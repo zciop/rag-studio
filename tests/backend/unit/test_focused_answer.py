@@ -28,3 +28,8 @@ def test_unique_span_recovery_does_not_override_explicit_invalid_citation():
     ambiguous = [*ev, generate.EvidenceItem("c", "15일 이후입니다.")]
     assert focused_answer.resolve_unique_span("15일", ambiguous).status == "error"
     assert focused_answer.resolve_unique_span("근거 부족", ev).status == "abstained"
+
+
+def test_recovery_rejects_malformed_numeric_citation():
+    ev = [generate.EvidenceItem("a", "정답은 15일 [99 입니다.")]
+    assert focused_answer.resolve_unique_span("15일 [99", ev).status == "error"

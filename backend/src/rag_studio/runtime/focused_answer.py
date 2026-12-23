@@ -4,12 +4,26 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from html import escape
 
 from . import generate
 from .tokenize import get_tokenizer
+
+_QUOTE_MAP = str.maketrans(
+    {
+        "’": "'",
+        "‘": "'",
+        "‚": "'",
+        "‛": "'",
+        "“": '"',
+        "”": '"',
+        "„": '"',
+        "‟": '"',
+    }
+)
 
 
 def focus(question: str, evidence: Sequence[generate.EvidenceItem]) -> list[generate.EvidenceItem]:
@@ -92,22 +106,144 @@ def parse(text: str, evidence: Sequence[generate.EvidenceItem]) -> generate.GenR
     return generate.GenResult(phrase, result.citations, "answered", notes={**base_notes, "exact_source_span": True})
 
 
+def _fold_char(ch: str) -> str:
+    normalized = unicodedata.normalize("NFKC", ch).translate(_QUOTE_MAP).casefold()
+    return "".join(c for c in normalized if not c.isspace())
+
+
+def _is_ignorable(ch: str) -> bool:
+    return unicodedata.category(ch).startswith("P")
+
+
+def _fold(text: str) -> str:
+    """Comparison key: NFKC, quote/case fold, whitespace-free, edge punctuation removed.
+
+    Internal punctuation is kept so a decimal like ``1.5`` can never collapse into ``15``.
+    """
+    folded = "".join(_fold_char(ch) for ch in text)
+    start, end = 0, len(folded)
+    while start < end and _is_ignorable(folded[start]):
+        start += 1
+    while end > start and _is_ignorable(folded[end - 1]):
+        end -= 1
+    return folded[start:end]
+
+
+def _fold_with_index(text: str) -> tuple[str, list[int]]:
+    """Folded source text plus the original character index for every folded character."""
+    chars: list[str] = []
+    indexes: list[int] = []
+    for i, ch in enumerate(text):
+        for c in _fold_char(ch):
+            chars.append(c)
+            indexes.append(i)
+    return "".join(chars), indexes
+
+
+def _valid_key(key: str) -> bool:
+    return 1 <= len(key) <= 160 and any(c.isalnum() for c in key) and not generate.INJECTION.search(key)
+
+
+def _has_citation_fragment(text: str) -> bool:
+    return bool(generate.CITE.search(text) or re.search(r"\[\s*\d", text))
+
+
+def _original_spans(key: str, item: generate.EvidenceItem) -> set[str]:
+    folded, indexes = _fold_with_index(item.text)
+    spans: set[str] = set()
+    start = folded.find(key)
+    while start != -1:
+        end = start + len(key) - 1
+        spans.add(item.text[indexes[start] : indexes[end] + 1])
+        start = folded.find(key, start + 1)
+    return spans
+
+
+def _unique_normalized_span(key: str, items: Sequence[generate.EvidenceItem]) -> tuple[str, str] | None:
+    """Return (chunk_id, exact original substring) only when one document and one span match."""
+    found: dict[str, set[str]] = {}
+    for item in items:
+        if generate.INJECTION.search(item.text):
+            continue
+        spans = _original_spans(key, item)
+        if spans:
+            found.setdefault(item.chunk_id, set()).update(spans)
+    if len(found) != 1:
+        return None
+    chunk_id, spans = next(iter(found.items()))
+    if len(spans) != 1:
+        return None
+    span = next(iter(spans))
+    if not 1 <= len(span) <= 160 or not any(c.isalnum() for c in span) or generate.INJECTION.search(span):
+        return None
+    return chunk_id, span
+
+
 def resolve_unique_span(text: str, evidence: Sequence[generate.EvidenceItem]) -> generate.GenResult:
-    """Recover only a uniquely attributable literal answer; never repair an invalid explicit citation."""
+    """Recover a uniquely attributable literal or normalized source span.
+
+    Never repairs an invalid explicit citation, never guesses across documents, and always
+    returns a substring that exists verbatim in the cited source document.
+    """
     parsed = parse(text, evidence)
-    if parsed.status != "error" or (parsed.error or {}).get("code") != "CITATION_MISSING":
+    if parsed.status != "error":
         return parsed
-    phrase = text.strip()
-    if not 1 <= len(phrase) <= 160 or generate.INJECTION.search(phrase) or not any(c.isalnum() for c in phrase):
-        return parsed
-    if generate.CITE.search(phrase) or re.search(r"\[\s*\d", phrase):
-        return parsed
-    matches = {item.chunk_id for item in evidence if phrase in item.text and not generate.INJECTION.search(item.text)}
-    if len(matches) != 1:
-        return parsed
-    return generate.GenResult(
-        phrase,
-        sorted(matches),
-        "answered",
-        notes={"exact_source_span": True, "citation_origin": "unique_literal_match"},
-    )
+    code = (parsed.error or {}).get("code")
+    raw = (text or "").strip()
+    if code == "CITATION_MISSING":
+        if not 1 <= len(raw) <= 160 or generate.INJECTION.search(raw) or not any(c.isalnum() for c in raw):
+            return parsed
+        if _has_citation_fragment(raw):
+            return parsed
+        literal_matches = {
+            item.chunk_id for item in evidence if raw in item.text and not generate.INJECTION.search(item.text)
+        }
+        if len(literal_matches) > 1:
+            return parsed
+        if len(literal_matches) == 1:
+            return generate.GenResult(
+                raw,
+                sorted(literal_matches),
+                "answered",
+                notes={"exact_source_span": True, "citation_origin": "unique_literal_match", "raw": raw[:2000]},
+            )
+        key = _fold(raw)
+        if not _valid_key(key):
+            return parsed
+        recovered = _unique_normalized_span(key, evidence)
+        if recovered is None:
+            return parsed
+        chunk_id, span = recovered
+        return generate.GenResult(
+            span,
+            [chunk_id],
+            "answered",
+            notes={"exact_source_span": True, "citation_origin": "normalized_literal_match", "raw": raw[:2000]},
+        )
+    if code == "ANSWER_SPAN_MISSING":
+        notes = parsed.notes or {}
+        phrase = notes.get("phrase") or generate.CITE.sub("", raw).strip()
+        cited = list(notes.get("cited_chunk_ids") or [])
+        if len(cited) != 1 or not phrase or len(phrase) > 160:
+            return parsed
+        if generate.INJECTION.search(phrase) or _has_citation_fragment(phrase) or not any(c.isalnum() for c in phrase):
+            return parsed
+        key = _fold(phrase)
+        if not _valid_key(key):
+            return parsed
+        candidates = [item for item in evidence if item.chunk_id == cited[0]]
+        recovered = _unique_normalized_span(key, candidates)
+        if recovered is None:
+            return parsed
+        chunk_id, span = recovered
+        return generate.GenResult(
+            span,
+            [chunk_id],
+            "answered",
+            notes={
+                "exact_source_span": True,
+                "citation_origin": "normalized_span_in_cited_doc",
+                "raw": raw[:2000],
+            },
+        )
+    return parsed

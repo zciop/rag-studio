@@ -47,6 +47,8 @@ MODEL_INFO = {
 }
 FIXTURE_LIMIT = 10
 POLICIES = ("index_only", "include_text")
+MCP_DEPENDENCY = "mcp>=1.30,<3"
+MCP_TOOLS = ("search_knowledge", "answer_question", "package_info")
 
 
 def slug(name: str) -> str:
@@ -268,8 +270,26 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
         }
     )
     checks.append({"key": "cost", "status": "ok", "message": "생성·자동 검증·검색은 유료 API를 부르지 않아요"})
+    checks.append(
+        {
+            "key": "mcp",
+            "status": "ok",
+            "message": "MCP 서버(mcp_server.py) 포함 · stdio · 선택 의존성 mcp(설치할 때만 동작) · 외부 전송 없음",
+        }
+    )
     files = (
-        ["README.md", "pyproject.toml", "requirements.txt", "Dockerfile", "manifest.json", "spec.json", "server.py"]
+        [
+            "README.md",
+            "pyproject.toml",
+            "requirements.txt",
+            "requirements-mcp.txt",
+            "Dockerfile",
+            "manifest.json",
+            "spec.json",
+            "server.py",
+            "mcp_server.py",
+            "mcp.config.example.json",
+        ]
         + [
             "fixtures/expected.json",
             "rag_studio/__init__.py",
@@ -402,6 +422,8 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
     for f in RUNTIME_FILES:
         _write(root, f"rag_studio/runtime/{f}", (PKG_ROOT / "runtime" / f).read_bytes())
     _write(root, "server.py", (TEMPLATE / "server.py").read_bytes())
+    _write(root, "mcp_server.py", (TEMPLATE / "mcp_server.py").read_bytes())
+    _write(root, "mcp.config.example.json", _mcp_config(x.name).encode("utf-8"))
     if cross:
         _write(root, "prepare_models.py", (TEMPLATE / "prepare_models.py").read_bytes())
 
@@ -412,6 +434,21 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
     corpus = json.loads(files.get(x.project_id, f"indexes/{row.id}/corpus.json"))
     if not include_text:
         corpus = [{"id": c["id"], "text": "", "meta": c.get("meta", {})} for c in corpus]
+    # 인용(문서·리비전·쪽·문자 위치)용 원문 범위. 글 내용이 아니라 숫자 좌표만 더한다.
+    snap = s.get(Snapshot, x.snapshot_id)
+    spans: dict[str, tuple[int, int]] = {}
+    if snap is not None:
+        for cid, char_start, char_end in s.execute(
+            select(Chunk.id, Chunk.char_start, Chunk.char_end).where(
+                Chunk.revision_id.in_(snap.revision_ids), Chunk.config_hash == snap.chunk_config_hash
+            )
+        ):
+            spans[str(cid)] = (int(char_start), int(char_end))
+    for c in corpus:
+        span = spans.get(c["id"])
+        if span is not None:
+            meta = c.setdefault("meta", {})
+            meta["char_start"], meta["char_end"] = span
     _write(root, "index/corpus.json", json.dumps(corpus, ensure_ascii=False).encode("utf-8"))
     _write(root, "spec.json", json.dumps(v.spec, ensure_ascii=False, indent=2).encode("utf-8"))
 
@@ -480,12 +517,15 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
     pins = [f"{n}=={ver}" for n, ver, _ in deps if ver]
     title = f"{x.name} (RAG Studio 내보내기 · 구성 v{v.seq})"
     _write(root, "requirements.txt", ("\n".join(pins) + "\n").encode("utf-8"))
+    _write(root, "requirements-mcp.txt", (MCP_DEPENDENCY + "\n").encode("utf-8"))
     pyproject = (
         "[project]\n"
         f'name = "{re.sub(r"[^a-z0-9-]+", "-", x.name.lower()).strip("-") or "rag"}-export"\n'
         'version = "1.0.0"\n'
         'requires-python = ">=3.12"\n'
         "dependencies = [\n" + "".join(f'    "{p}",\n' for p in pins) + "]\n\n"
+        "[project.optional-dependencies]\n"
+        f'mcp = ["{MCP_DEPENDENCY}"]\n\n'
         "[tool.uv]\npackage = false\n"
     )
     _write(root, "pyproject.toml", pyproject.encode("utf-8"))
@@ -527,6 +567,15 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
             else "none"
         ),
         "external_config": external_config,
+        "mcp": {
+            "server": "mcp_server.py",
+            "config_example": "mcp.config.example.json",
+            "requirements": "requirements-mcp.txt",
+            "transport": "stdio",
+            "tools": list(MCP_TOOLS),
+            "optional_dependency": MCP_DEPENDENCY,
+            "network_egress": "none_by_default",
+        },
     }
     _write(root, "manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))
     return manifest
@@ -675,6 +724,27 @@ def zip_package(files: LocalFileStore, x: ExportRow) -> bytes:
     return buf.getvalue()
 
 
+def _mcp_config(name: str) -> str:
+    """Claude Desktop · Claude Code · Cursor MCP 설정에 붙여 넣을 예시(절대 경로만 바꾼다)."""
+    config = {
+        "mcpServers": {
+            f"rag-studio-{name}": {
+                "command": "uv",
+                "args": [
+                    "run",
+                    "--with",
+                    "mcp",
+                    "--directory",
+                    f"/ABSOLUTE/PATH/TO/{name}",
+                    "python",
+                    "mcp_server.py",
+                ],
+            }
+        }
+    }
+    return json.dumps(config, ensure_ascii=False, indent=2) + "\n"
+
+
 def _dockerfile(cross: bool = False) -> str:
     return (
         "FROM python:3.12-slim\n"
@@ -753,8 +823,58 @@ Docker: `docker build -t {x.name.lower()} .` 후 `docker run -p 127.0.0.1:8000:8
   `langgraph_search().invoke({{"question": "질문"}})`는 검색 결과와 근거 상태를 돌려줘요.
   유료 생성은 자동 실행하지 않아요. 외부 추적과 콜백은 끄고 별도 환경에서 사용하세요.
 
+## MCP 서버로 쓰기 (Claude Code · Cursor · Claude Desktop)
+
+이 패키지에는 로컬 stdio MCP 서버 `mcp_server.py`가 들어 있어요. AI 에이전트가 검색과 근거 기반 답변을
+도구로 바로 부를 수 있어요. 공식 Python `mcp` 패키지(MIT)는 선택 의존성이라 기본 설치에는 들어가지 않아요.
+
+uv를 쓰면(설치 없이 한 번에 실행):
+
+```
+uv run --with mcp python mcp_server.py
+```
+
+pip만 쓰면:
+
+```
+python -m pip install -r requirements-mcp.txt
+python mcp_server.py
+```
+
+`mcp.config.example.json`을 Claude Desktop · Claude Code(`.mcp.json`) · Cursor(`.cursor/mcp.json`)의 MCP 설정에
+붙여 넣고 `/ABSOLUTE/PATH/TO/{x.name}` 부분만 이 폴더의 절대 경로로 바꾸세요.
+
+Claude Code CLI:
+
+```
+claude mcp add {x.name} -- uv run --with mcp --directory /absolute/path/to/{x.name} python mcp_server.py
+```
+
+도구:
+- `search_knowledge(query, top_k=5)` — 검색 순위와 문서·리비전·쪽·문자 위치 인용
+- `answer_question(query)` — `answer`, `citations`, `abstained`를 돌려줘요. 근거가 부족하거나
+  색인만 있는 패키지면 기권해요.
+- `package_info()` — 구성 해시·매니페스트 해시·검색 모드·문서 수 (비밀값·API 키 없음)
+
+기본 실행은 표준 입출력(stdio)만 쓰고 외부로 전송하지 않으며, 색인은 읽기만 해요. 외부 LLM(유료) 답변은
+MCP 도구에서 호출하지 않아요 — 그 구성은 HTTP 서버의 `/answer`(소유자 인증)를 쓰세요.
+`mcp` 패키지가 없으면 설치 방법을 안내하는 메시지를 내고 끝나요.
+
+### EN — MCP server (optional, stdio)
+
+```
+uv run --with mcp python mcp_server.py
+# or: python -m pip install -r requirements-mcp.txt && python mcp_server.py
+```
+
+Paste `mcp.config.example.json` into your Claude Desktop / Claude Code / Cursor MCP config, replace the
+placeholder path with this folder's absolute path, and call the `search_knowledge`, `answer_question`,
+and `package_info` tools. The server speaks stdio only, is read-only, makes no network requests by default,
+and `answer_question` returns `answer`, `citations`, and `abstained` (true when grounded evidence is insufficient).
+
 ## 들어 있는 것 / 없는 것
 
+- MCP 서버: `mcp_server.py`(stdio) · `mcp.config.example.json` · `requirements-mcp.txt`(선택 의존성 mcp, MIT)
 - 데이터 정책: {"원문 포함(청크 글 포함, 동의함)" if include_text else "색인만 — 청크 글과 원본 문서는 넣지 않았어요"}
 - API 키·비밀값은 넣지 않았어요. 파일 목록·해시·의존성 라이선스·모델은 `manifest.json`에 있어요.
 - `fixtures/expected.json`: Studio에서 같은 질문으로 낸 검색 순위(독립 실행 검증의 기준)

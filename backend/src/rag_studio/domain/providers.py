@@ -38,6 +38,23 @@ class Provider(BaseModel):
         return self.kind != "ollama"
 
 
+# Phase 2 슬롯: Nebius Token Factory 직결 프리셋(제3자 라우터 없음).
+# 기본 꺼짐 — 명시로 켜기 전까지 어떤 호출도 하지 않는다.
+NEBIUS_BASE_URL = "https://api.tokenfactory.nebius.com/v1"
+NEBIUS_API_KEY_ENV = "NEBIUS_API_KEY"
+
+
+def nebius_preset() -> Provider:
+    """Nebius Token Factory 프리셋 — 기존 openai_compat 경로 재사용, 키는 환경 변수 이름만, 기본 꺼짐."""
+    return Provider(
+        id="nebius",
+        kind="openai_compat",
+        base_url=NEBIUS_BASE_URL,
+        api_key_env=NEBIUS_API_KEY_ENV,
+        enabled=False,
+    )
+
+
 class ProvidersSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

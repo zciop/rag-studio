@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -186,9 +187,20 @@ def remaining_budget(s: Session, project_id: str) -> float:
 
 
 def gate(
-    s: Session, project_id: str, p: Provider, model: str, prompt_text: str, max_tokens: int, confirmed: bool
+    s: Session,
+    project_id: str,
+    p: Provider,
+    model: str,
+    prompt_text: str,
+    max_tokens: int,
+    confirmed: bool,
+    *,
+    extra_input_tokens: int = 0,
 ) -> dict[str, Any]:
-    """유료 호출 허용 여부. 허용되면 예상 정보를, 아니면 DomainError(호출 없음)."""
+    """유료 호출 허용 여부. 허용되면 예상 정보를, 아니면 DomainError(호출 없음).
+
+    extra_input_tokens는 텍스트로 셀 수 없는 비전 이미지 등의 추가 입력 토큰 추정이다(기본 0).
+    """
     if not p.paid:
         # 무료라는 사실이 외부 전송을 허용한다는 의미는 아니다.
         url = urlsplit(p.base_url)
@@ -236,7 +248,9 @@ def gate(
             status_code=409,
             stage="generate",
         )
-    tin, tout = estimate_tokens(prompt_text), max_tokens
+    if not isinstance(extra_input_tokens, int) or isinstance(extra_input_tokens, bool) or extra_input_tokens < 0:
+        raise DomainError("PRICE_INVALID", "추가 입력 토큰 추정값이 올바르지 않아요", status_code=422, stage="generate")
+    tin, tout = estimate_tokens(prompt_text) + extra_input_tokens, max_tokens
     est = tin / 1000 * price.input_per_1k + tout / 1000 * price.output_per_1k
     if tout <= 0 or not math.isfinite(est):
         raise DomainError("PRICE_INVALID", "비용을 안전하게 추정할 수 없어요", status_code=422, stage="generate")
@@ -296,6 +310,7 @@ def reserve(
     reservation_id: str | None = None,
     approved_price: dict[str, Any] | None = None,
     reservation_limit: float | None = None,
+    extra_input_tokens: int = 0,
 ) -> tuple[str, dict[str, Any]]:
     """독립 트랜잭션에서 검사+예약을 원자적으로 커밋한다. 실패 시 호출 금지."""
     if not p.paid:
@@ -310,7 +325,16 @@ def reserve(
             proj = ledger.get(Project, project_id)
             if proj is None or proj.deleted_at is not None:
                 raise DomainError("PROJECT_REQUIRED", "비용을 기록할 프로젝트가 없어요", status_code=422)
-            info = gate(ledger, project_id, current, model, prompt_text, max_tokens, confirmed)
+            info = gate(
+                ledger,
+                project_id,
+                current,
+                model,
+                prompt_text,
+                max_tokens,
+                confirmed,
+                extra_input_tokens=extra_input_tokens,
+            )
             price = price_of(ledger, current, model)
             assert price is not None
             amount = info["tokens_in_est"] / 1000 * price.input_per_1k + max_tokens / 1000 * price.output_per_1k
@@ -427,7 +451,7 @@ def call(
     project_id: str,
     p: Provider,
     model: str,
-    messages: list[dict[str, str]],
+    messages: Sequence[Mapping[str, Any]],
     max_tokens: int,
     confirmed: bool,
     *,
@@ -438,21 +462,34 @@ def call(
     reservation_id: str | None = None,
     approved_price: dict[str, Any] | None = None,
     reservation_limit: float | None = None,
+    response_format: dict[str, Any] | None = None,
+    extra_input_tokens: int = 0,
+    trust_env: bool = True,
 ) -> tuple[llm.LLMReply, float | None, dict[str, Any]]:
-    """Studio의 공통 유료 호출 경계: 예약 커밋 → 네트워크 → 독립 정산."""
+    """Studio의 공통 유료 호출 경계: 예약 커밋 → 네트워크 → 독립 정산.
+
+    messages의 content는 문자열 또는 비전 parts 목록일 수 있다.
+    텍스트만 토큰 추정에 쓰고 image 토큰은 extra_input_tokens로 더한다.
+    """
     if s.info.get("remote"):
         raise DomainError("REMOTE_LOCAL_REQUIRED", "LLM 호출은 현재 로컬에서만 지원해요", status_code=409)
     if evaluation_id is not None:
         ev = s.get(EvaluationRow, evaluation_id)
         if ev is not None:
             _check_approval(s, ev, p, model)
-    prompt = "\n".join(m["content"] for m in messages)
+    prompt = "\n".join(llm.message_text(m["content"]) for m in messages)
     cfg = llm.ProviderConfig(p.kind, p.base_url, model, p.api_key_env)
+    # 확장 인자는 기본값이 아닐 때만 넘긴다 — 기존 llm.chat 대역(테스트)과 호출자 계약을 그대로 둔다.
+    chat_kwargs: dict[str, Any] = {}
+    if not trust_env:
+        chat_kwargs["trust_env"] = False
+    if response_format is not None:
+        chat_kwargs["response_format"] = response_format
     llm.check_deadline(deadline)
     if not p.paid:
-        info = gate(s, project_id, p, model, prompt, max_tokens, confirmed)
+        info = gate(s, project_id, p, model, prompt, max_tokens, confirmed, extra_input_tokens=extra_input_tokens)
         cfg.timeout = llm.remaining_timeout(deadline)
-        reply = llm.chat(cfg, messages, max_tokens, temperature, transport=transport)
+        reply = llm.chat(cfg, messages, max_tokens, temperature, transport=transport, **chat_kwargs)
         llm.check_deadline(deadline)
         return reply, None, info
     rid, info = reserve(
@@ -467,6 +504,7 @@ def call(
         reservation_id=reservation_id,
         approved_price=approved_price,
         reservation_limit=reservation_limit,
+        extra_input_tokens=extra_input_tokens,
     )
     try:
         cfg.timeout = llm.remaining_timeout(deadline)
@@ -475,7 +513,7 @@ def call(
         settle(s, rid, None, None, not_sent=True)
         raise
     try:
-        reply = llm.chat(cfg, messages, max_tokens, temperature, transport=transport)
+        reply = llm.chat(cfg, messages, max_tokens, temperature, transport=transport, **chat_kwargs)
     except llm.LLMError as e:
         settle(s, rid, None, None, not_sent=e.code == "API_KEY_MISSING")
         raise

@@ -24,7 +24,7 @@ const STATUS: Record<ExportInfo["status"], { tone: Tone; label: string }> = {
   verified: { tone: "ok", label: "검증됨" },
   verify_failed: { tone: "err", label: "검증 실패" },
 };
-const FORMS = ["Python 패키지", "FastAPI 서버", "실행 안내(README)", "Dockerfile"];
+const FORMS = ["Python 패키지", "FastAPI 서버", "MCP 서버(stdio)", "실행 안내(README)", "Dockerfile"];
 
 export function ExportPage() {
   const { pid = "" } = useParams();
@@ -110,6 +110,7 @@ export function ExportPage() {
                     GitHub 저장소로 보내기 · 승인 필요
                   </button>
                 </div>
+                <p className="field__hint">MCP 서버(mcp_server.py · mcp.config.example.json)가 함께 들어 있어요 — 선택 의존성 mcp를 설치하면 Claude Code · Cursor · Claude Desktop에서 도구로 써요.</p>
               </div>
               <div className="field">
                 <span className="field__label">데이터</span>

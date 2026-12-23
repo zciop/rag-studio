@@ -56,8 +56,9 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k not in ("edges", "candidate_edges")}, ensure_ascii=False))
-    if not graph["edges"]:
-        raise ValueError("model produced no valid relation drafts")
+    if not graph["edges"] or not candidate["edges"]:
+        raise ValueError("baseline or candidate produced no valid relation drafts")
+    assert not semantic_graph.reviewed_expansion(candidate, " ".join(c["text"] for c in chunks), set(source))
 
 
 if __name__ == "__main__":

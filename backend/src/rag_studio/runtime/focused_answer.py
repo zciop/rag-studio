@@ -66,14 +66,30 @@ def messages(question: str, evidence: Sequence[generate.EvidenceItem]) -> list[d
 
 def parse(text: str, evidence: Sequence[generate.EvidenceItem]) -> generate.GenResult:
     result = generate.parse_llm_answer(text, evidence)
+    raw = (text or "").strip()[:2000]
     if result.status != "answered":
+        if result.status == "error":
+            result.notes = {**(result.notes or {}), "raw": raw}
         return result
     phrase = generate.CITE.sub("", result.answer or "").strip()
+    base_notes = {**(result.notes or {}), "raw": raw}
     if not phrase or len(phrase) > 160 or len(result.citations) != 1:
-        return generate.GenResult(None, [], "error", error={"code": "SHORT_ANSWER_INVALID"})
+        return generate.GenResult(
+            None,
+            [],
+            "error",
+            error={"code": "SHORT_ANSWER_INVALID"},
+            notes={**base_notes, "phrase": phrase[:2000], "cited_chunk_ids": list(result.citations)},
+        )
     if not any(e.chunk_id == result.citations[0] and phrase in e.text for e in evidence):
-        return generate.GenResult(None, [], "error", error={"code": "ANSWER_SPAN_MISSING"})
-    return generate.GenResult(phrase, result.citations, "answered", notes={"exact_source_span": True})
+        return generate.GenResult(
+            None,
+            [],
+            "error",
+            error={"code": "ANSWER_SPAN_MISSING"},
+            notes={**base_notes, "phrase": phrase[:2000], "cited_chunk_ids": [result.citations[0]]},
+        )
+    return generate.GenResult(phrase, result.citations, "answered", notes={**base_notes, "exact_source_span": True})
 
 
 def resolve_unique_span(text: str, evidence: Sequence[generate.EvidenceItem]) -> generate.GenResult:

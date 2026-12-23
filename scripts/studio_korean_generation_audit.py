@@ -9,16 +9,20 @@ import json
 import time
 import unicodedata
 from collections import Counter
+from dataclasses import asdict
 from pathlib import Path
 from statistics import mean
 
 import httpx
 from huggingface_hub import HfApi, hf_hub_download
 
-from rag_studio.runtime import focused_answer, generate, llm, structured_answer
+from rag_studio.runtime import focused_answer, generate, llm, stats, structured_answer
 
 REPO = "KorQuAD/squad_kor_v1"
 BASE = "http://127.0.0.1:11434"
+PROFILES = ("grounded", "korean_structured", "focused_span", "focused_unique_span")
+COMPARE_METRICS = ("em", "char_f1", "correct_source", "answered")
+RAW_LIMIT = 2000
 
 
 def normalized(text):
@@ -30,6 +34,89 @@ def scores(answer, gold):
     a, b = normalized(answer), normalized(gold)
     overlap = sum((Counter(a) & Counter(b)).values())
     return float(a == b), 2 * overlap / (len(a) + len(b)) if a and b else 0.0
+
+
+def _metric(record, metric):
+    if metric == "answered":
+        return 1.0 if record["status"] == "answered" else 0.0
+    return float(record[metric])
+
+
+def summarize(results):
+    """Per-profile metrics with coverage separated from citation accuracy and precision."""
+    summary = {}
+    present = [p for p in PROFILES if any(r["profile"] == p for r in results)]
+    present += sorted({r["profile"] for r in results} - set(present))
+    for profile in present:
+        group = [r for r in results if r["profile"] == profile]
+        total = len(group)
+        answered = [r for r in group if r["status"] == "answered"]
+        correct_all = sum(1 for r in group if r["correct_source"])
+        correct_answered = sum(1 for r in answered if r["correct_source"])
+        errors = Counter(r["error"] for r in group if r["status"] == "error" and r.get("error"))
+        summary[profile] = {
+            "n": total,
+            "em": mean(r["em"] for r in group),
+            "char_f1": mean(r["char_f1"] for r in group),
+            "ms": mean(r["ms"] for r in group),
+            "correct_source": correct_all / total,
+            "citation_accuracy_all": correct_all / total,
+            "coverage": len(answered) / total,
+            "citation_precision_answered": correct_answered / len(answered) if answered else None,
+            "answered": len(answered),
+            "answered_with_wrong_source": len(answered) - correct_answered,
+            "error_counts": dict(sorted(errors.items())),
+            "status": dict(sorted(Counter(r["status"] for r in group).items())),
+        }
+    return summary
+
+
+def paired_vs_grounded(results):
+    """Paired bootstrap (seed 42, 10,000 resamples) of each candidate arm minus grounded."""
+    by_profile: dict[str, dict[str, dict]] = {}
+    for record in results:
+        by_profile.setdefault(record["profile"], {})[record["id"]] = record
+    baseline = by_profile.get("grounded", {})
+    comparisons = {}
+    for profile in PROFILES:
+        if profile == "grounded" or profile not in by_profile or not baseline:
+            continue
+        common = [row_id for row_id in baseline if row_id in by_profile[profile]]
+        if not common:
+            continue
+        comparisons[profile] = {}
+        for metric in COMPARE_METRICS:
+            a = [_metric(baseline[row_id], metric) for row_id in common]
+            b = [_metric(by_profile[profile][row_id], metric) for row_id in common]
+            diff = stats.paired_bootstrap(a, b, resamples=10_000, seed=42)
+            comparisons[profile][metric] = {**asdict(diff), "significant": diff.significant, "verdict": diff.verdict()}
+    return comparisons
+
+
+def make_record(row, profile, result, raw_response, evidence, selected, usage, ms):
+    assert not generate.verify_citations(result.citations, [e.chunk_id for e in evidence])
+    metrics = [scores(result.answer or "", gold) for gold in row["answers"]["text"]]
+    return {
+        "id": row["id"],
+        "profile": profile,
+        "status": result.status,
+        "error": (result.error or {}).get("code"),
+        "em": max(x[0] for x in metrics),
+        "char_f1": max(x[1] for x in metrics),
+        "correct_source": row["id"] in result.citations,
+        "citations": result.citations,
+        "tokens": usage,
+        "ms": ms,
+        "answer": result.answer,
+        "raw_response": (raw_response or "")[:RAW_LIMIT],
+        "citation_origin": (result.notes or {}).get("citation_origin"),
+        "evidence_ids": [e.chunk_id for e in evidence],
+        "selected_ids": [e.chunk_id for e in selected] if selected is not None else None,
+        "gold_ids": [row["id"]],
+        "gold_span_in_selected": (
+            any(gold in e.text for gold in row["answers"]["text"] for e in selected) if selected is not None else None
+        ),
+    }
 
 
 def main():
@@ -89,10 +176,12 @@ def main():
         for profile in ("grounded", "korean_structured", "focused_span"):
             start = time.perf_counter()
             recovered = None
+            selected = None
             messages = generate.build_messages(row["question"], evidence, "grounded")
             if profile == "grounded":
                 reply = llm.chat(cfg, messages, max_tokens=128, temperature=0, trust_env=False)
-                result = generate.parse_llm_answer(reply.text, evidence)
+                raw_response = reply.text
+                result = generate.parse_llm_answer(raw_response, evidence)
                 usage = [reply.tokens_in, reply.tokens_out]
             elif profile == "focused_span":
                 selected = focused_answer.focus(row["question"], evidence)
@@ -104,10 +193,12 @@ def main():
                         temperature=0,
                         trust_env=False,
                     )
-                    result = focused_answer.parse(reply.text, selected)
-                    recovered = focused_answer.resolve_unique_span(reply.text, selected)
+                    raw_response = reply.text
+                    result = focused_answer.parse(raw_response, selected)
+                    recovered = focused_answer.resolve_unique_span(raw_response, selected)
                     usage = [reply.tokens_in, reply.tokens_out]
                 else:
+                    raw_response = ""
                     result = generate.GenResult(None, [], "abstained")
                     recovered = result
                     usage = [0, 0]
@@ -136,46 +227,17 @@ def main():
                     .raise_for_status()
                     .json()
                 )
-                result = structured_answer.parse(response["message"]["content"], evidence)
+                raw_response = response["message"]["content"]
+                result = structured_answer.parse(raw_response, evidence)
                 usage = [response.get("prompt_eval_count"), response.get("eval_count")]
-            metrics = [scores(result.answer or "", gold) for gold in row["answers"]["text"]]
-            assert not generate.verify_citations(result.citations, [e.chunk_id for e in evidence])
-            record = {
-                "id": row["id"],
-                "profile": profile,
-                "status": result.status,
-                "error": (result.error or {}).get("code"),
-                "em": max(x[0] for x in metrics),
-                "char_f1": max(x[1] for x in metrics),
-                "correct_source": row["id"] in result.citations,
-                "citations": result.citations,
-                "tokens": usage,
-                "ms": (time.perf_counter() - start) * 1000,
-            }
-            results.append(record)
+            ms = (time.perf_counter() - start) * 1000
+            results.append(make_record(row, profile, result, raw_response, evidence, selected, usage, ms))
             if recovered is not None:
-                recovered_metrics = [scores(recovered.answer or "", gold) for gold in row["answers"]["text"]]
                 results.append(
-                    {
-                        **record,
-                        "profile": "focused_unique_span",
-                        "status": recovered.status,
-                        "error": (recovered.error or {}).get("code"),
-                        "em": max(x[0] for x in recovered_metrics),
-                        "char_f1": max(x[1] for x in recovered_metrics),
-                        "correct_source": row["id"] in recovered.citations,
-                        "citations": recovered.citations,
-                        "citation_origin": recovered.notes.get("citation_origin"),
-                    }
+                    make_record(row, "focused_unique_span", recovered, raw_response, evidence, selected, usage, ms)
                 )
         print(f"{i + 1}/24 paired questions", flush=True)
-    summary = {}
-    for profile in ("grounded", "korean_structured", "focused_span", "focused_unique_span"):
-        group = [r for r in results if r["profile"] == profile]
-        summary[profile] = {
-            **{k: mean(r[k] for r in group) for k in ("em", "char_f1", "correct_source", "ms")},
-            "status": dict(Counter(r["status"] for r in group)),
-        }
+    summary = summarize(results)
     report = {
         "dataset": REPO,
         "revision": revision,
@@ -183,6 +245,7 @@ def main():
         "model": model,
         "scope": "24 fixed gold-containing-context diagnostic cases, not retrieval or official KorQuAD score",
         "summary": summary,
+        "paired_vs_grounded": paired_vs_grounded(results),
         "rows": results,
         "automatic_promotion": False,
     }

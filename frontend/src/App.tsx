@@ -4,6 +4,7 @@ import { createBrowserRouter, Link, RouterProvider } from "react-router-dom";
 import { AppShell } from "./app/AppShell";
 import { EmptyState, Spinner } from "./components/ui";
 import { ToastProvider } from "./components/Toast";
+import { useI18n } from "./i18n";
 import { AppSettings } from "./routes/AppSettings";
 import { ProjectHome } from "./routes/ProjectHome";
 import { ProjectSettings } from "./routes/ProjectSettings";
@@ -29,9 +30,10 @@ import { TemplatesPage } from "./routes/TemplatesPage";
 const ExperimentPage = lazy(() => import("./routes/ExperimentPage").then((m) => ({ default: m.ExperimentPage })));
 
 function NotFound() {
+  const { t } = useI18n();
   return (
     <div className="page">
-      <EmptyState title="찾을 수 없는 화면이에요" body="주소를 확인하거나 모든 프로젝트로 돌아가세요." actions={<Link to="/">모든 프로젝트</Link>} />
+      <EmptyState title={t("notFound.title")} body={t("notFound.body")} actions={<Link to="/">{t("notFound.action")}</Link>} />
     </div>
   );
 }

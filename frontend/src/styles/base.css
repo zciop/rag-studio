@@ -45,9 +45,21 @@ a {
   padding: var(--space-4) var(--space-3);
 }
 
+.shell__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-4) 0;
+}
+
+.shell__head .segmented__item {
+  padding: 0 var(--space-2);
+}
+
 .shell__brand {
   display: block;
-  padding: var(--space-2) var(--space-3) var(--space-4);
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
   color: var(--color-sidebar-ink);
   font-size: var(--fs-section);
   line-height: var(--lh-section);
@@ -1099,9 +1111,84 @@ legend {
 .project-home__history[open] summary { margin-bottom: var(--space-3); }
 .project-home__jobs li { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-2) 0; }
 .project-home__jobs time { margin-inline-start: auto; }
+/* 1분 체험 배너(G01): 샘플 자료로 핵심 흐름(자료 → 검색 비교 → 내보내기·MCP)을 안내한다. */
+.walkthrough {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4) var(--space-6);
+  align-items: center;
+  padding: var(--space-5);
+  margin-bottom: var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-lg);
+}
+.walkthrough__eyebrow {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--color-accent);
+}
+.walkthrough__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-lead);
+  line-height: var(--lh-lead);
+}
+.walkthrough__body {
+  margin: 0 0 var(--space-1);
+  color: var(--color-ink-2);
+}
+.walkthrough__hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--color-ink-3);
+}
+.walkthrough__action {
+  justify-self: end;
+}
+.walkthrough__steps {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.walkthrough__steps li {
+  min-width: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+.walkthrough__step-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.walkthrough__step-body {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--color-ink-2);
+}
+
+/* 내보내기: MCP 서버 안내(P19). */
+.mcp-tools {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-5);
+  color: var(--color-ink-2);
+}
+.mcp-tools li + li {
+  margin-top: var(--space-1);
+}
+
 @media (max-width: 640px) {
   .project-home__next { padding: var(--space-4); }
   .project-home__steps li { grid-template-columns: 20px minmax(0, 1fr); }
   .project-home__steps li > .badge { grid-column: 2; justify-self: start; }
   .project-home__jobs time { margin-inline-start: 0; }
+  .walkthrough { grid-template-columns: minmax(0, 1fr); }
+  .walkthrough__action { justify-self: start; }
+  .walkthrough__steps { grid-template-columns: minmax(0, 1fr); }
 }

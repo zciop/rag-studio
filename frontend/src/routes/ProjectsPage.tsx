@@ -6,18 +6,20 @@ import { api, errorMessage, type Health, type Overview, type Project, type Proje
 import { Badge, Button, Card, EmptyState, Notice, Segmented, Spinner } from "../components/ui";
 import { Menu } from "../components/Menu";
 import { useToast } from "../components/Toast";
+import { useI18n } from "../i18n";
 import { NewProjectModal } from "./NewProjectModal";
 
-const MODE_LABEL: Record<ProjectMode, string> = { build: "구축", evaluate: "평가", template: "템플릿" };
+const MODE_KEY: Record<ProjectMode, string> = { build: "mode.build", evaluate: "mode.evaluate", template: "mode.template" };
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
+function formatDate(iso: string, lang: string) {
+  return new Date(iso).toLocaleString(lang === "ko" ? "ko-KR" : "en-US", { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function ProjectsPage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
+  const { lang, t } = useI18n();
   const [modal, setModal] = useState<ProjectMode | null>(null);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"updated" | "name">("updated");
@@ -54,8 +56,8 @@ export function ProjectsPage() {
     onSuccess: (p, v) => {
       refresh();
       if (v.op === "archive")
-        toast({ tone: "neutral", message: `‘${p.name}’을 보관했어요 — 목록 아래 ‘보관된 프로젝트’에서 다시 꺼낼 수 있어요.`, action: { label: "되돌리기", onClick: () => action.mutate({ id: p.id, op: "unarchive" }) } });
-      if (v.op === "duplicate") toast({ tone: "ok", message: `‘${p.name}’을 만들었어요 — 설정만 복사하고 원문·평가 결과는 비워 뒀어요.` });
+        toast({ tone: "neutral", message: t("home.toastArchived", { name: p.name }), action: { label: t("home.toastArchivedUndo"), onClick: () => action.mutate({ id: p.id, op: "unarchive" }) } });
+      if (v.op === "duplicate") toast({ tone: "ok", message: t("home.toastDuplicated", { name: p.name }) });
     },
     onError: (e) => toast({ tone: "err", message: errorMessage(e) }),
   });
@@ -71,36 +73,46 @@ export function ProjectsPage() {
     <div className="page">
       <header className="page__head">
         <div>
-          <h1 className="page__title">{empty ? "무엇을 만들거나 점검할지부터 고르세요" : "모든 프로젝트"}</h1>
-          <p className="page__sub">
-            {empty ? "프로젝트마다 자료·구성·평가 기록이 따로 저장돼요." : "멈춘 지점에서 바로 이어서 하거나 새 프로젝트를 시작하세요."}
-          </p>
+          <h1 className="page__title">{empty ? t("home.emptyTitle") : t("home.title")}</h1>
+          <p className="page__sub">{empty ? t("home.emptySub") : t("home.sub")}</p>
         </div>
         {!empty && (
           <Button variant="primary" onClick={() => setModal("build")}>
-            ＋ 새 프로젝트
+            {t("home.newProject")}
           </Button>
         )}
       </header>
 
-      <div className="row"><Link className="btn btn--secondary" to="/settings/storage">프로젝트 가져오기 (.rsproj)</Link></div>
+      <div className="row"><Link className="btn btn--secondary" to="/settings/storage">{t("home.importProject")}</Link></div>
 
       {engineDown && (
-        <Notice tone="err">엔진을 시작하지 못했어요 — 백엔드에 연결할 수 없어요. 터미널의 rag-studio 로그를 확인하세요.</Notice>
+        <Notice tone="err">{t("home.engineDown")}</Notice>
       )}
+
+      <Walkthrough
+        pending={sample.isPending}
+        disabled={engineDown || sample.isPending}
+        onStart={() => sample.mutate()}
+      />
 
       {empty ? (
         <>
           <div className="grid-3">
-            <StartCard title="자료로 시작하기" body="PDF·DOCX·TXT 등 문서를 넣고 검색·답변 구성을 만들어요. 필요한 것: 문서 파일." cta="자료로 시작하기" disabled={engineDown} onClick={() => setModal("build")} />
-            <StartCard title="연결해서 평가하기" body="이미 만든 RAG의 API를 연결해 같은 기준으로 평가해요. 필요한 것: API 주소." cta="연결해서 평가하기" disabled={engineDown} onClick={() => setModal("evaluate")} />
-            <StartCard title="샘플 프로젝트 열기" body="가상 사내 규정 6개와 평가 질문 20개로 바로 둘러봐요. 누를 때만 만들어요." cta={sample.isPending ? "만드는 중…" : "샘플 프로젝트 열기"} disabled={engineDown || sample.isPending} onClick={() => sample.mutate()} />
+            <StartCard title={t("home.startSources.title")} body={t("home.startSources.body")} cta={t("home.startSources.cta")} disabled={engineDown} onClick={() => setModal("build")} />
+            <StartCard title={t("home.startEvaluate.title")} body={t("home.startEvaluate.body")} cta={t("home.startEvaluate.cta")} disabled={engineDown} onClick={() => setModal("evaluate")} />
+            <StartCard
+              title={t("home.startSample.title")}
+              body={t("home.startSample.body")}
+              cta={sample.isPending ? t("home.startSample.pending") : t("home.startSample.cta")}
+              disabled={engineDown || sample.isPending}
+              onClick={() => sample.mutate()}
+            />
           </div>
           <EnvLine health={health.data} info={info.data} />
         </>
       ) : (
         <>
-          <Card title="이어서 작업">
+          <Card title={t("home.resumeTitle")}>
             {recent.map((p, i) => {
               const ov = overviews[i]?.data;
               return (
@@ -109,12 +121,12 @@ export function ProjectsPage() {
                     <Link to={`/projects/${p.id}`}>{p.name}</Link>
                     <div className="row muted">
                       {p.modes.map((m) => (
-                        <Badge key={m}>{MODE_LABEL[m]}</Badge>
+                        <Badge key={m}>{t(MODE_KEY[m])}</Badge>
                       ))}
-                      <span>{formatDate(p.updated_at)}</span>
+                      <span>{formatDate(p.updated_at, lang)}</span>
                     </div>
                   </div>
-                  <div className="muted">{ov ? ov.next_action.reason : "다음 할 일 계산 중…"}</div>
+                  <div className="muted">{ov ? ov.next_action.reason : t("home.nextPending")}</div>
                   {ov && (
                     <Button size="sm" onClick={() => nav(ov.next_action.href)}>
                       {ov.next_action.label}
@@ -125,40 +137,40 @@ export function ProjectsPage() {
             })}
           </Card>
 
-          <div className="grid-3" aria-label="새로 시작하기">
-            <StartCard title="새 RAG 구축" body="문서로 검색·답변 파이프라인을 만들어요." cta="구축으로 시작" onClick={() => setModal("build")} />
-            <StartCard title="기존 RAG 평가" body="외부 RAG를 연결해 같은 기준으로 평가해요." cta="평가로 시작" onClick={() => setModal("evaluate")} />
-            <StartCard title="템플릿에서 시작" body="저장한 구성을 골라 바로 시작해요." cta="템플릿으로 시작" onClick={() => setModal("template")} />
+          <div className="grid-3" aria-label={t("home.newStartAria")}>
+            <StartCard title={t("home.newBuild.title")} body={t("home.newBuild.body")} cta={t("home.newBuild.cta")} onClick={() => setModal("build")} />
+            <StartCard title={t("home.newEval.title")} body={t("home.newEval.body")} cta={t("home.newEval.cta")} onClick={() => setModal("evaluate")} />
+            <StartCard title={t("home.newTemplate.title")} body={t("home.newTemplate.body")} cta={t("home.newTemplate.cta")} onClick={() => setModal("template")} />
           </div>
 
           <Card
-            title="전체 프로젝트"
+            title={t("home.allProjectsTitle")}
             actions={
               <>
                 <input
                   className="input"
                   type="search"
-                  aria-label="이름·ID로 검색"
-                  placeholder="이름·ID로 검색"
+                  aria-label={t("home.searchLabel")}
+                  placeholder={t("home.searchPlaceholder")}
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                 />
-                <Segmented label="정렬" value={sort} onChange={setSort} options={[{ value: "updated", label: "최근 수정" }, { value: "name", label: "이름" }]} />
+                <Segmented label={t("home.sortLabel")} value={sort} onChange={setSort} options={[{ value: "updated", label: t("home.sortUpdated") }, { value: "name", label: t("home.sortName") }]} />
               </>
             }
           >
             {filtered.length === 0 ? (
-              <EmptyState title="검색 결과가 없어요" body="이름이나 ID 일부로 다시 찾아보세요." />
+              <EmptyState title={t("home.searchEmptyTitle")} body={t("home.searchEmptyBody")} />
             ) : (
               <table className="table">
                 <thead>
                   <tr>
-                    <th>이름</th>
-                    <th>ID</th>
-                    <th>방식</th>
-                    <th>마지막 수정</th>
+                    <th>{t("home.colName")}</th>
+                    <th>{t("home.colId")}</th>
+                    <th>{t("home.colMode")}</th>
+                    <th>{t("home.colUpdated")}</th>
                     <th className="table__actions">
-                      <span className="sr-only">행 메뉴</span>
+                      <span className="sr-only">{t("home.rowMenu")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -166,18 +178,18 @@ export function ProjectsPage() {
                   {filtered.map((p) => (
                     <tr key={p.id} onDoubleClick={() => nav(`/projects/${p.id}`)}>
                       <td>
-                        <Link to={`/projects/${p.id}`}>{p.name}</Link> {p.is_sample && <Badge tone="warn">샘플</Badge>}
+                        <Link to={`/projects/${p.id}`}>{p.name}</Link> {p.is_sample && <Badge tone="warn">{t("home.sampleBadge")}</Badge>}
                       </td>
                       <td className="muted">{p.id}</td>
-                      <td>{p.modes.map((m) => MODE_LABEL[m]).join(" · ")}</td>
-                      <td className="muted">{formatDate(p.updated_at)}</td>
+                      <td>{p.modes.map((m) => t(MODE_KEY[m])).join(" · ")}</td>
+                      <td className="muted">{formatDate(p.updated_at, lang)}</td>
                       <td className="table__actions">
                         <Menu
-                          label={`${p.name} 메뉴`}
+                          label={t("home.rowMenuAria", { name: p.name })}
                           items={[
-                            { label: "열기", onSelect: () => nav(`/projects/${p.id}`) },
-                            { label: "복제(설정만)", onSelect: () => action.mutate({ id: p.id, op: "duplicate" }) },
-                            { label: "보관", onSelect: () => action.mutate({ id: p.id, op: "archive" }) },
+                            { label: t("home.actionOpen"), onSelect: () => nav(`/projects/${p.id}`) },
+                            { label: t("home.actionDuplicate"), onSelect: () => action.mutate({ id: p.id, op: "duplicate" }) },
+                            { label: t("home.actionArchive"), onSelect: () => action.mutate({ id: p.id, op: "archive" }) },
                           ]}
                         />
                       </td>
@@ -188,13 +200,13 @@ export function ProjectsPage() {
             )}
             {(archived.data?.length ?? 0) > 0 && (
               <details className="muted">
-                <summary>보관된 프로젝트 {archived.data?.length}개</summary>
+                <summary>{t("home.archivedSummary", { count: archived.data?.length ?? 0 })}</summary>
                 <ul>
                   {archived.data?.map((p) => (
                     <li key={p.id} className="row">
                       {p.name}
                       <Button size="sm" variant="ghost" onClick={() => action.mutate({ id: p.id, op: "unarchive" })}>
-                        보관 해제
+                        {t("home.unarchive")}
                       </Button>
                     </li>
                   ))}
@@ -211,6 +223,39 @@ export function ProjectsPage() {
   );
 }
 
+/** 1분 체험 배너: API 키 없이 앱 번들 샘플 자료로 자료 → 검색 비교 → 내보내기·MCP 흐름을 안내한다. */
+function Walkthrough({ pending, disabled, onStart }: { pending: boolean; disabled?: boolean; onStart: () => void }) {
+  const { t } = useI18n();
+  const steps = [
+    { title: t("walkthrough.step1.title"), body: t("walkthrough.step1.body") },
+    { title: t("walkthrough.step2.title"), body: t("walkthrough.step2.body") },
+    { title: t("walkthrough.step3.title"), body: t("walkthrough.step3.body") },
+  ];
+  return (
+    <section className="walkthrough" aria-labelledby="walkthrough-title">
+      <div>
+        <p className="walkthrough__eyebrow">{t("walkthrough.eyebrow")}</p>
+        <h2 id="walkthrough-title" className="walkthrough__title">{t("walkthrough.title")}</h2>
+        <p className="walkthrough__body">{t("walkthrough.body")}</p>
+        <p className="walkthrough__hint">{t("walkthrough.hint")}</p>
+      </div>
+      <div className="walkthrough__action">
+        <Button variant="primary" onClick={onStart} disabled={disabled}>
+          {pending ? t("walkthrough.ctaPending") : t("walkthrough.cta")}
+        </Button>
+      </div>
+      <ol className="walkthrough__steps">
+        {steps.map((s) => (
+          <li key={s.title}>
+            <p className="walkthrough__step-title">{s.title}</p>
+            <p className="walkthrough__step-body">{s.body}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function StartCard({ title, body, cta, onClick, disabled }: { title: string; body: string; cta: string; onClick: () => void; disabled?: boolean }) {
   return (
     <Card>
@@ -224,10 +269,12 @@ function StartCard({ title, body, cta, onClick, disabled }: { title: string; bod
 }
 
 function EnvLine({ health, info }: { health?: Health; info?: SystemInfo }) {
+  const { t } = useI18n();
   return (
-    <p className="muted" aria-label="이 PC 상태">
-      이 PC: {health ? "엔진 연결됨" : "엔진 확인 중"} · {info ? `${info.mode === "local" ? "로컬" : "Vercel"} 모드 · DB ${info.db_dialect} · v${info.app_version}` : "—"} · 유료 API 기본 차단(0원) ·{" "}
-      <Link to="/settings">앱 설정</Link>
+    <p className="muted" aria-label={t("env.aria")}>
+      {t("env.prefix")} {health ? t("env.connected") : t("env.checking")} ·{" "}
+      {info ? `${info.mode === "local" ? t("env.modeLocal") : t("env.modeVercel")} · ${t("env.db", { db: info.db_dialect })} · ${t("env.version", { version: info.app_version })}` : "—"} · {t("env.paidBlocked")} ·{" "}
+      <Link to="/settings">{t("env.appSettings")}</Link>
     </p>
   );
 }

@@ -1,0 +1,22 @@
+name: Studio bilingual retrieval audit
+on:
+  pull_request:
+    paths: ['scripts/studio_korean_retrieval_audit.py','scripts/studio_bilingual_retrieval_report.py','benchmarks/bilingual-retrieval-v1.json','backend/src/rag_studio/runtime/**','.github/workflows/studio-bilingual-retrieval.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  korean:
+    runs-on: ubuntu-latest
+    env: {PYTHONHASHSEED: "0", OMP_NUM_THREADS: "1", HF_HUB_DISABLE_IMPLICIT_TOKEN: "1", HF_HUB_DISABLE_TELEMETRY: "1"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - run: uv run --locked python -c "from pathlib import Path; from rag_studio.application import model_library; model_library.download(Path('$RUNNER_TEMP/models'))"
+      - run: uv run --locked --with pyarrow==19.0.1 python scripts/studio_korean_retrieval_audit.py --out dist/bilingual/korean-retrieval.json --cache "$RUNNER_TEMP/hf" --models "$RUNNER_TEMP/models" --require-dense
+      - run: uv run --locked --with pyarrow==19.0.1 python scripts/studio_bilingual_retrieval_report.py --manifest benchmarks/bilingual-retrieval-v1.json --korean dist/bilingual/korean-retrieval.json --out dist/bilingual/bilingual-retrieval-v1.json --enforce-gates
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: bilingual-retrieval-v1, path: dist/bilingual/}

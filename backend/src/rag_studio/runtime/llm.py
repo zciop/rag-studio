@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from time import monotonic
 from typing import Any
@@ -21,6 +22,24 @@ class LLMError(Exception):
     def __init__(self, code: str, message: str, retryable: bool = True) -> None:
         super().__init__(message)
         self.code, self.message, self.retryable = code, message, retryable
+
+
+def message_text(content: Any) -> str:
+    """메시지 content의 텍스트 부분만 꺼낸다. 비전 메시지(content가 parts 목록)의 image_url은 세지 않는다."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(
+            part["text"]
+            for part in content
+            if isinstance(part, dict) and part.get("type") == "text" and isinstance(part.get("text"), str)
+        )
+    return str(content)
+
+
+def _openai_chat_url(base: str) -> str:
+    """OpenAI 호환 대화 엔드포인트. base가 /v1까지 포함(예: Nebius Token Factory)해도 /v1이 겹치지 않는다."""
+    return f"{base}/chat/completions" if base.endswith("/v1") else f"{base}/v1/chat/completions"
 
 
 def remaining_timeout(deadline: float | None, default: float = 60.0) -> float:
@@ -92,14 +111,20 @@ def installed_ollama_models(base_url: str, *, transport: httpx.BaseTransport | N
 
 def chat(
     cfg: ProviderConfig,
-    messages: list[dict[str, str]],
+    messages: Sequence[Mapping[str, Any]],
     max_tokens: int = 512,
     temperature: float = 0.0,
     transport: httpx.BaseTransport | None = None,
     *,
     trust_env: bool = True,
+    response_format: dict[str, Any] | None = None,
 ) -> LLMReply:
+    """messages의 content는 문자열 또는 OpenAI 비전 parts 목록([{"type":"text",...},{"type":"image_url",...}]).
+
+    response_format은 openai_compat에서만 본문에 실린다(구조화 출력). 기존 ollama·anthropic 경로는 그대로다.
+    """
     base = cfg.base_url.rstrip("/")
+    payload_messages = [dict(m) for m in messages]
     try:
         with httpx.Client(timeout=cfg.timeout, transport=transport, follow_redirects=False, trust_env=trust_env) as c:
             if cfg.kind == "ollama":
@@ -107,7 +132,7 @@ def chat(
                     f"{base}/api/chat",
                     json={
                         "model": cfg.model,
-                        "messages": messages,
+                        "messages": payload_messages,
                         "stream": False,
                         "options": {"temperature": temperature, "num_predict": max_tokens},
                     },
@@ -115,24 +140,31 @@ def chat(
                 d = _ok(r)
                 return LLMReply(d["message"]["content"], d.get("prompt_eval_count"), d.get("eval_count"))
             if cfg.kind == "openai_compat":
+                body: dict[str, Any] = {
+                    "model": cfg.model,
+                    "messages": payload_messages,
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                }
+                if response_format is not None:
+                    body["response_format"] = response_format
                 r = c.post(
-                    f"{base}/v1/chat/completions",
+                    _openai_chat_url(base),
                     headers={"Authorization": f"Bearer {cfg.api_key()}"},
-                    json={
-                        "model": cfg.model,
-                        "messages": messages,
-                        "max_tokens": max_tokens,
-                        "temperature": temperature,
-                    },
+                    json=body,
                 )
                 d = _ok(r)
                 u = d.get("usage") or {}
-                return LLMReply(
-                    d["choices"][0]["message"]["content"], u.get("prompt_tokens"), u.get("completion_tokens")
-                )
+                try:
+                    content = d["choices"][0]["message"]["content"]
+                except (KeyError, IndexError, TypeError) as e:
+                    raise LLMError("LLM_RESPONSE_INVALID", "제공자 응답에 답 본문이 없어요", retryable=False) from e
+                if not isinstance(content, str):
+                    raise LLMError("LLM_RESPONSE_INVALID", "제공자 응답 본문 형식이 올바르지 않아요", retryable=False)
+                return LLMReply(content, u.get("prompt_tokens"), u.get("completion_tokens"))
             if cfg.kind == "anthropic":
-                system = "\n".join(m["content"] for m in messages if m["role"] == "system")
-                rest = [m for m in messages if m["role"] != "system"]
+                system = "\n".join(message_text(m["content"]) for m in messages if m["role"] == "system")
+                rest = [m for m in payload_messages if m["role"] != "system"]
                 r = c.post(
                     f"{base}/v1/messages",
                     headers={"x-api-key": cfg.api_key(), "anthropic-version": "2023-06-01"},

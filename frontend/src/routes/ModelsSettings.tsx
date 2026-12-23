@@ -7,6 +7,21 @@ import { useToast } from "../components/Toast";
 
 const KIND_LABEL = { ollama: "Ollama (로컬·무료)", openai_compat: "OpenAI 호환 (유료)", anthropic: "Anthropic (유료)" } as const;
 
+// Phase 2 슬롯: Nebius Token Factory 직결 프리셋(제3자 라우터 없음). 기본 꺼짐 — 저장 후 표에서 켜고, 키는 환경 변수에만 둔다.
+const PROVIDER_PRESETS: { id: string; label: string; item: ProviderItem }[] = [
+  {
+    id: "nebius",
+    label: "Nebius Token Factory (OpenAI 호환·유료)",
+    item: {
+      id: "nebius",
+      kind: "openai_compat",
+      base_url: "https://api.tokenfactory.nebius.com/v1",
+      api_key_env: "NEBIUS_API_KEY",
+      enabled: false,
+    },
+  },
+];
+
 export function ModelsSettings() {
   const qc = useQueryClient();
   const toast = useToast();
@@ -61,6 +76,7 @@ export function ModelsSettings() {
               <th>종류</th>
               <th>주소</th>
               <th>키 위치</th>
+              <th>상태</th>
               <th>연결 테스트</th>
             </tr>
           </thead>
@@ -74,9 +90,17 @@ export function ModelsSettings() {
                 <td className="mono">{p.base_url}</td>
                 <td className="mono">{p.api_key_env ?? "—"}</td>
                 <td>
+                  <Checkbox
+                    id={`pv-enabled-${p.id}`}
+                    label={p.enabled ? "켜짐" : "꺼짐"}
+                    checked={p.enabled}
+                    onChange={(e) => save.mutate({ section: "providers", items: items.map((x) => (x.id === p.id ? { ...x, enabled: e.target.checked } : x)) })}
+                  />
+                </td>
+                <td>
                   <div className="row">
                     <input className="input" aria-label={`${p.id} 테스트 모델`} placeholder="모델 이름" value={testModel[p.id] ?? ""} onChange={(e) => { setTestModel((x) => ({ ...x, [p.id]: e.target.value })); setPaidConfirmed(false); }} />
-                    <Button size="sm" disabled={!testModel[p.id] || test.isPending || (p.kind !== "ollama" && (!testProject || !paidConfirmed))} onClick={() => { test.mutate({ id: p.id, confirm: p.kind !== "ollama" && paidConfirmed }); setPaidConfirmed(false); }}>
+                    <Button size="sm" disabled={!p.enabled || !testModel[p.id] || test.isPending || (p.kind !== "ollama" && (!testProject || !paidConfirmed))} onClick={() => { test.mutate({ id: p.id, confirm: p.kind !== "ollama" && paidConfirmed }); setPaidConfirmed(false); }}>
                       테스트
                     </Button>
                   </div>
@@ -91,12 +115,19 @@ export function ModelsSettings() {
           </tbody>
         </table>
         <h3 className="section-title">제공자 추가</h3>
+        <div className="row">
+          {PROVIDER_PRESETS.map((preset) => (
+            <Button key={preset.id} size="sm" onClick={() => setDraft({ ...preset.item })}>{preset.label} 프리셋</Button>
+          ))}
+          <span className="muted">프리셋은 기본 꺼짐이에요 — 저장한 뒤 표에서 켜고, 유료 호출 전에는 단가와 외부 전송 설정을 확인하세요.</span>
+        </div>
         <div className="grid-3">
           <TextField id="pv-id" label="ID" value={draft.id} onChange={(e) => setDraft({ ...draft, id: e.target.value })} hint="영문 소문자, 예: openai" />
           <SelectField id="pv-kind" label="종류" value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as ProviderItem["kind"] })} options={Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))} />
           <TextField id="pv-url" label="주소" value={draft.base_url} onChange={(e) => setDraft({ ...draft, base_url: e.target.value })} />
           <TextField id="pv-env" label="키 환경 변수 이름" value={draft.api_key_env ?? ""} onChange={(e) => setDraft({ ...draft, api_key_env: e.target.value })} hint="예: OPENAI_API_KEY — 키 값 자체를 넣지 마세요" />
         </div>
+        <Checkbox id="pv-enabled" label="지금 켜기 (기본은 꺼짐 — 켜기 전까지 호출하지 않아요)" checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} />
         <Button
           variant="primary"
           disabled={!draft.id || save.isPending}

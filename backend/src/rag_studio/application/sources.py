@@ -14,7 +14,7 @@ from ..adapters import parsers
 from ..errors import DomainError, NotFoundError
 from ..storage.files import FileStore
 from ..storage.models_data import Document, DocumentRevision, Job
-from . import final_test, jobs
+from . import final_test, jobs, vision_parse
 from .projects import get_project
 
 
@@ -114,7 +114,13 @@ def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
         options.get("image_engine") in ("paddle", "paddle-contrast") or options.get("ocr_profile") == "ko-paddle"
     ):
         raise DomainError("LOCAL_ONLY", "PaddleOCR은 로컬 모드에서만 지원해요", status_code=409)
-    allowed = {"csv_header", "ocr", "ocr_profile", "image_psm", "image_engine"}
+    allowed = {"csv_header", "ocr", "ocr_profile", "image_psm", "image_engine", "provider_id", "confirm_cost", "pages"}
+    # confirm_cost는 한 번의 유료 재파싱 승인이다 — 이전 개정본에서 새 개정본으로 이어받지 않는다.
+    carried = {k: v for k, v in (rev.parse_options or {}).items() if k != "confirm_cost"}
+    merged = {**carried, **{k: v for k, v in options.items() if k in allowed}}
+    if not vision_parse.requested(merged):
+        # Nemotron VL을 쓰지 않는 개정본에는 남은 VL 옵션을 끌고 가지 않는다.
+        merged = {k: v for k, v in merged.items() if k not in ("provider_id", "confirm_cost", "pages")}
     seq = (s.scalar(select(func.max(DocumentRevision.seq)).where(DocumentRevision.document_id == doc.id)) or 0) + 1
     new = DocumentRevision(
         id=jobs.new_id("rev"),
@@ -126,7 +132,7 @@ def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
         kind=rev.kind,
         storage_key=rev.storage_key,
         parse_status="pending",
-        parse_options={**(rev.parse_options or {}), **{k: v for k, v in options.items() if k in allowed}},
+        parse_options=merged,
     )
     s.add(new)
     doc.current_revision_id = new.id
@@ -259,8 +265,16 @@ def _ingest_one(s: Session, files: FileStore, pid: str, rev: DocumentRevision, c
         check_revision(s, rev, "")
         return "SOURCE_HASH"
     try:
-        res = parsers.parse(rev.kind, data, rev.parse_options)
-    except parsers.ParseError as e:
+        if vision_parse.requested(rev.parse_options):
+            # 유료 외부 비전 파싱은 예산·외부 전송 게이트를 통과한 이 경로로만 호출한다(기본값은 parsers.parse 그대로).
+            # 예약이 독립 트랜잭션이라 열린 쓰기 트랜잭션(예: final_test.lock)이 있으면 SQLite에서 막힌다.
+            # 네트워크 호출 전에 지금 트랜잭션을 끝낸다(네트워크는 짧은 트랜잭션 밖에서만).
+            s.commit()
+            res = vision_parse.parse_document(s, pid, rev.kind, data, rev.parse_options)
+        else:
+            res = parsers.parse(rev.kind, data, rev.parse_options)
+    except (parsers.ParseError, DomainError) as e:
+        # DomainError는 게이트 차단(외부 전송·한도 0원·단가 미상·확인 필요·초과)이며 호출 0회로 끝난다.
         rev.parse_status, rev.parse_error = "error", {"code": e.code, "message": e.message}
         s.flush()
         check_revision(s, rev, "")
@@ -298,7 +312,12 @@ def _ingest_one(s: Session, files: FileStore, pid: str, rev: DocumentRevision, c
         if res.needs_ocr_pages
         else None
     )
-    if res.warnings and (rev.kind == "xlsx" or res.parser == "pdf.docling" or rev.kind in parsers.IMAGE_KINDS):
+    if res.warnings and (
+        rev.kind == "xlsx"
+        or res.parser == "pdf.docling"
+        or "nebius_nemotron_vl" in res.parser
+        or rev.kind in parsers.IMAGE_KINDS
+    ):
         rev.parse_error = {**(rev.parse_error or {}), "warnings": res.warnings}
     rev.parser, rev.page_count = res.parser, res.page_count
     rev.char_count, rev.block_count = len(res.text), len(res.blocks)

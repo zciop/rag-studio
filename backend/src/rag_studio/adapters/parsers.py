@@ -268,6 +268,16 @@ def parse_pdf(data: bytes) -> ParseResult:
 
 def parse(kind: str, data: bytes, options: dict[str, Any] | None = None) -> ParseResult:
     options = options or {}
+    from .nemotron_vl import PROFILE as NEMOTRON_VL_PROFILE
+
+    if options.get("ocr_profile") == NEMOTRON_VL_PROFILE or options.get("image_engine") == NEMOTRON_VL_PROFILE:
+        # 유료 외부 비전 호출은 순수 함수인 여기서 직접 하지 않는다.
+        # application.vision_parse(예산·외부 전송 게이트)만 호출한다.
+        raise ParseError(
+            "VISION_GATE_REQUIRED",
+            "Nebius Nemotron VL 파싱은 예산·외부 전송 게이트를 거치는"
+            " application.vision_parse 경로에서만 실행할 수 있어요",
+        )
     match kind:
         case "pdf":
             if options.get("ocr"):

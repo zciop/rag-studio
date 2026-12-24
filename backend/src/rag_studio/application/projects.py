@@ -215,18 +215,32 @@ def duplicate_project(s: Session, files: FileStore | None, pid: str) -> Project:
 SAMPLE_PKG = "rag_studio.samples"
 
 
-def create_sample(s: Session, files: FileStore | None) -> Project:
-    """샘플 프로젝트: 합성 사내 규정 문서 6개 + 평가 질문 20개(앱 번들). 명시적으로 눌렀을 때만 만든다."""
+def create_sample(s: Session, files: FileStore | None, lang: str = "ko") -> Project:
+    """샘플 프로젝트: 합성 사내 규정 문서 6개 + 평가 질문 20개(앱 번들). 명시적으로 눌렀을 때만 만든다.
+
+    lang="en"이면 원본 6개에 더해 짧은 영문 규정 3개(합성)를 함께 넣는다(해외 심사위원용 기본 샘플).
+    기본값 ko의 문서 수·이름은 그대로라 기존 동작과 테스트가 바뀌지 않는다.
+    """
     if s.info.get("remote"):
         raise DomainError("REMOTE_LOCAL_REQUIRED", "샘플은 로컬에서 만든 뒤 가져오세요", status_code=409)
+    english = lang == "en"
     p = create_project(
-        s, files, ProjectCreate(name="샘플 · 가상 사내 규정", modes=["build"], language="ko"), is_sample=True
+        s,
+        files,
+        ProjectCreate(
+            name="Sample · Fictional company policies" if english else "샘플 · 가상 사내 규정",
+            modes=["build"],
+            language="en" if english else "ko",
+        ),
+        is_sample=True,
     )
     if files is not None:
         from .sources import upload_many
 
         root = resources.files(SAMPLE_PKG)
         docs = sorted(root.joinpath("docs").iterdir(), key=lambda x: x.name)
+        if english:
+            docs = docs + sorted(root.joinpath("docs_en").iterdir(), key=lambda x: x.name)
         upload_many(s, files, p.id, [(d.name, d.read_bytes()) for d in docs])
         files.put(p.id, "datasets/sample_questions.json", root.joinpath("questions.json").read_bytes())
     return p

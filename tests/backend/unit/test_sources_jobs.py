@@ -194,6 +194,18 @@ def test_sample_project_ingests_six_docs(client: TestClient, app):
     assert jl[0]["kind"] == "ingest" and jl[0]["status"] == "succeeded"
 
 
+def test_sample_project_english_adds_english_docs(client: TestClient, app):
+    created = client.post("/api/v1/projects:sample?lang=en").json()["data"]
+    pid = created["id"]
+    assert created["language"] == "en" and created["name"].startswith("Sample")
+    drain(app)
+    docs = client.get(f"/api/v1/projects/{pid}/sources").json()["data"]
+    names = {d["name"] for d in docs}
+    assert len(docs) == 9 and {d["status"] for d in docs} == {"parsed"}
+    assert {"07_Annual_Leave_Policy_EN.md", "08_Travel_Expense_Policy_EN.md", "09_Remote_Work_Policy_EN.md"} <= names
+    assert "06_Cafeteria_Guide_EN.md" in names
+
+
 # ---------------------------------------------------------------- Job 러너
 
 

@@ -1,0 +1,38 @@
+// OwnerGate(소유자 확인·모바일 읽기 전용) 문구.
+export const ownerKo = {
+  "owner.checking": "접근 상태 확인 중…",
+  "owner.retry": "다시 확인",
+  "owner.title": "RAG Studio · 소유자 확인",
+  "owner.intro": "개인 작업 공간에 접근하려면 소유자 암호를 확인해 주세요.",
+  "owner.notConfigured": "관리자가 배포 환경의 OWNER_PASSWORD_HASH를 설정해야 해요.",
+  "owner.passwordLabel": "소유자 암호",
+  "owner.remember": "30일 동안 이 기기 기억",
+  "owner.submit": "소유자 확인",
+  "owner.mobileReadOnly": "휴대폰 읽기 전용 · 편집과 실행은 데스크톱에서 이용하세요.",
+  "owner.logout": "로그아웃",
+  "owner.project": "프로젝트",
+  "owner.select": "선택",
+  "owner.noRecords": "기록 없음",
+  "owner.record": "기록",
+  "owner.evaluationHistory": "평가 기록",
+  "owner.jobHistory": "실행 이력",
+} as const;
+
+export const ownerEn = {
+  "owner.checking": "Checking access…",
+  "owner.retry": "Check again",
+  "owner.title": "RAG Studio · Owner verification",
+  "owner.intro": "Enter the owner password to access this private workspace.",
+  "owner.notConfigured": "An administrator needs to set OWNER_PASSWORD_HASH in the deployment environment.",
+  "owner.passwordLabel": "Owner password",
+  "owner.remember": "Remember this device for 30 days",
+  "owner.submit": "Verify owner",
+  "owner.mobileReadOnly": "Read-only on mobile · Edit and run on a desktop.",
+  "owner.logout": "Sign out",
+  "owner.project": "Project",
+  "owner.select": "Select",
+  "owner.noRecords": "No records",
+  "owner.record": "record",
+  "owner.evaluationHistory": "Evaluation history",
+  "owner.jobHistory": "Job history",
+} as const satisfies Record<keyof typeof ownerKo, string>;

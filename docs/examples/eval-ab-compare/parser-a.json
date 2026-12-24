@@ -1,0 +1,18 @@
+{
+  "label": "Parser A (Docling baseline)",
+  "id": "parser-a",
+  "n": 24,
+  "mode": "parse + grounded answer",
+  "metrics": {
+    "em": 0.5833,
+    "char_f1": 0.625,
+    "hit_at_1": 0.875,
+    "ndcg_at_5": 0.9012
+  },
+  "citation_precision_answered": 0.95,
+  "citation_accuracy_all": 0.7917,
+  "latency": { "p95_ms": 820 },
+  "tokens": { "input": 100000, "output": 20000 },
+  "pricing": { "input_per_1m_usd": 0.2, "output_per_1m_usd": 0.6 },
+  "notes": ["문서 예시용 가상 수치 — 실제 측정값이 아니다"]
+}

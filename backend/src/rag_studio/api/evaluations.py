@@ -49,6 +49,18 @@ def get_evaluation(pid: str, eid: str, s: DB) -> dict[str, Any]:
     return {"data": svc.summary(s, svc.get_evaluation(s, pid, eid))}
 
 
+@router.get("/projects/{pid}/evaluations:compare")
+def compare_evaluations(pid: str, s: DB, a: str, b: str, format: str = "json") -> Any:
+    """A/B 비교 카드(Shareable Eval Card). format=md는 GitHub PR 코멘트용 Markdown."""
+    get_project(s, pid)
+    result = svc.compare_evaluations(s, pid, a, b)
+    if format == "md":
+        return PlainTextResponse(result["markdown"], media_type="text/markdown; charset=utf-8")
+    if format != "json":
+        raise DomainError("VALIDATION_ERROR", "format은 json 또는 md만 지원해요", status_code=422)
+    return {"data": result}
+
+
 @router.get("/projects/{pid}/evaluations/{eid}/breakdown")
 def breakdown(pid: str, eid: str, s: DB, by: str = "type") -> dict[str, Any]:
     if by != "type":

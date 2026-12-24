@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, errorMessage, type CaseResultInfo, type EvaluationSummary, type JobInfo, type MetricResultInfo } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, SelectField, Spinner, TextField } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { QTYPE_LABEL } from "./DatasetsPage";
 import { METRIC_LABEL } from "./EvaluationsPage";
 import { formatMetric, HelpButton } from "../features/learning/Learning";
@@ -96,6 +97,7 @@ export function EvalReportPage() {
           <h1 className="page__title">{tx("평가 결과")}</h1>
         </div>
       </header>
+      <LoadProblems queries={[live, cases]} />
 
       {s.external && <Notice tone="neutral">{tx("외부 RAG 평가 · 제공되지 않은 값은 N/A이며, 내부 단계의 실패 원인은 확정할 수 없어요. 문자열 일치·문자 F1은 표현 비교이며 사실 정확성·의미 동등성 검증은 아니에요.")}{s.conditions?.candidate_level === "document" && tx(" 문서 이름만 받은 평가라 검색 지표는 문서 단위예요. 원문 위치를 맞혔는지는 알 수 없어요.")}</Notice>}
       {!!s.metrics.answer_exact_match && !s.external && <Notice tone="neutral">{tx("정답 문자열 지표는 표현 비교이며 의미·사실 정확성은 별도 검증이 필요해요.")}</Notice>}

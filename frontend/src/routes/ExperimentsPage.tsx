@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, errorMessage, type DatasetInfo, type ExperimentListItem, type ExperimentSummary } from "../api/client";
 import { Modal } from "../components/Modal";
 import { Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField, Spinner, TextField } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { tx, useLang } from "../i18n/tx";
 
 export function ExperimentsPage() {
@@ -65,6 +66,7 @@ export function ExperimentsPage() {
           {tx("새 실험")}
         </Button>
       </header>
+      <LoadProblems queries={[datasets]} />
       <Card title={tx("실험 목록")}>
         {list.isLoading ? (
           <Spinner />

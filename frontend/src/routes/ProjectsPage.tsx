@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type Health, type Overview, type Project, type ProjectMode, type SystemInfo } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, Spinner } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { Menu } from "../components/Menu";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
@@ -84,6 +85,7 @@ export function ProjectsPage() {
           </Button>
         )}
       </header>
+      <LoadProblems queries={[archived, info]} />
 
       <div className="row"><Link className="btn btn--secondary" to="/settings/storage">{t("home.importProject")}</Link></div>
 

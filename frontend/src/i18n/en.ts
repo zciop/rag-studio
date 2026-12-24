@@ -1710,4 +1710,13 @@ export const EN: Readonly<Record<string, string>> = {
   "요청이 실패했어요 ({0})": "The request failed ({0})",
   "업로드 실패 ({0})": "Upload failed ({0})",
   "백엔드에 연결하지 못했어요. rag-studio가 실행 중인지 확인하세요.": "Could not reach the backend. Check that rag-studio is running.",
+  "목표와 성공 조건": "Goal and success criteria",
+  "숫자로 정한 성공 조건이 아직 없어요.": "No measurable success criteria yet.",
+  "무엇을 이루면 성공인지 적어 두면 평가 결과로 달성 여부를 보여 줘요.": "Write down what success means, and evaluations show whether it was reached.",
+  "목표 보기·바꾸기": "See or change the goal",
+  "목표 적기": "Set a goal",
+  "파이썬·명령줄에서 쓰기": "Use from Python and the command line",
+  "받은 폴더에서 RAG Studio 없이 바로 실행해요. verify는 Studio에서 저장한 순위·근거 위치·답변·인용과 비교해요.": "Run it in the downloaded folder without RAG Studio. verify compares ranks, evidence locations, answers and citations with the results saved in Studio.",
+  "이 화면의 일부를 불러오지 못했어요. 비어 보이는 곳이 실제로 빈 것이 아닐 수 있어요.": "Part of this page could not be loaded. Places that look empty may not really be empty.",
+  "다시 불러오기": "Load again",
 };

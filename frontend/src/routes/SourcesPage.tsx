@@ -12,6 +12,7 @@ import {
   type UploadResult,
 } from "../api/client";
 import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField, Spinner, TextField } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { parseTableQuestion } from "../features/tables/questionPlan";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
@@ -145,6 +146,7 @@ export function SourcesPage() {
           </p>
         </div>
       </header>
+      <LoadProblems queries={[issues, snapshots]} />
 
       <div
         className={`drop ${drag ? "drop--active" : ""}`}

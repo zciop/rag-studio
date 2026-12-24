@@ -6,6 +6,7 @@ import { api, errorMessage, type PipelineVersionInfo, type SpecChange, type Vers
 import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toast";
 import { Badge, Button, Card, EmptyState, Notice, SelectField, Spinner } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { METRIC_LABEL } from "./EvaluationsPage";
 import { denominators, metricValue } from "./EvalReportPage";
 import { tx, useLang } from "../i18n/tx";
@@ -72,6 +73,7 @@ export function VersionComparePage() {
           </Button>
         )}
       </header>
+      <LoadProblems queries={[versions]} />
 
       {versions.isLoading ? (
         <Spinner />

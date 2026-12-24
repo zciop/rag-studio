@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, errorMessage, type Block, type ChunkItem, type Revision, type SnapshotInfo } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, Spinner } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { useI18n } from "../i18n";
 import { tx, useLang } from "../i18n/tx";
 
@@ -97,6 +98,7 @@ export function ReviewPage() {
         </div>
         <Link to={`/projects/${pid}/sources`}>{tx("자료 목록으로")}</Link>
       </header>
+      <LoadProblems queries={[blocks, snapshots, chunks]} />
 
       <div className="row wrap review-toolbar">
         <Segmented<View>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, errorMessage } from "../api/client";
 import { tx, useLang } from "../i18n/tx";
+import { LoadProblems } from "../components/LoadProblems";
 
 type Snapshot = { id: string; seq: number };
 type Chunk = { id: string; text: string };
@@ -25,6 +26,7 @@ export function SemanticGraphPanel({ pid }: { pid: string }) {
   const review=useMutation({mutationFn:({id,decision}:{id:string;decision:string})=>api.post<Graph>(path+":review",{edge_id:id,decision,confirmed:true}),onSuccess:()=>void graph.refetch()});
   const busy=build.isPending||review.isPending;
   return <details className="card"><summary>{tx("의미 관계 그래프 (실험)")}</summary>
+      <LoadProblems queries={[snapshots, chunks]} />
     <p>{tx("로컬 qwen2.5:3b로 관계 초안을 만들어요. 인용문이 일치해도 관계의 진실성이 검증된 것은 아니에요.")}</p>
     <label>{tx("스냅샷")}{" "}<select disabled={busy} value={sid} onChange={e => { setSid(e.target.value); setSelected([]); setOffset(0);setTerm(""); build.reset(); }}>
       <option value="">{tx("선택")}</option>{snapshots.data?.map(s => <option key={s.id} value={s.id}>{tx("스냅샷 {0}", s.seq)}</option>)}

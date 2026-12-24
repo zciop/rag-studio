@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type CaseResultDetail, type SourceDoc } from "../api/client";
 import { useToast } from "../components/Toast";
 import { Badge, Button, Card, Notice, SelectField, Spinner, TextField, type Tone } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { tx, useLang, sx } from "../i18n/tx";
 
 export const CAUSE_LABEL: Record<string, string> = {
@@ -101,6 +102,7 @@ function FailureCase() {
           </Button>
         </div>
       </header>
+      <LoadProblems queries={[sources]} />
 
       <div className="case-review">
         <div className="stack">

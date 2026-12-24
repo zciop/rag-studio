@@ -20,6 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from ..runtime.answer_evidence import LOCATOR_KEYS
 from ..storage.files import LocalFileStore
 from ..storage.models_data import ExportRow
 from . import exports, jobs
@@ -114,6 +115,38 @@ def install(root: Path) -> str:
     return f"{how} · rag_studio = 패키지 안 코드"
 
 
+def package_contract(root: Path, fixtures: list[dict[str, Any]]) -> str:
+    """새 venv에서 rag.py를 실행해 순위·근거 위치·답변·인용이 Studio와 같은지, Studio 없이 도는지 확인한다."""
+    if not (root / "rag.py").is_file():
+        return "이 패키지에는 rag.py가 없어요(이전 버전에서 만듦)"
+    python = str(venv_python(root / ".venv"))
+    try:
+        ran = subprocess.run(
+            [python, "rag.py", "verify", "--json"],
+            cwd=root,
+            env=_clean_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=STEP_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise StepFailed(f"{STEP_TIMEOUT}초 안에 끝나지 않았어요: rag.py verify") from e
+    try:
+        out = json.loads(ran.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError) as e:
+        raise StepFailed(f"rag.py verify 실행 실패({ran.returncode}): {ran.stderr.strip()[-300:]}") from e
+    if not out["ok"] or ran.returncode != 0 or out["questions"] != len(fixtures):
+        kinds = sorted({d["kind"] for d in out["differences"]})
+        raise StepFailed(f"Studio와 다른 결과 {len(out['differences'])}개: {', '.join(kinds)}")
+    c = out["checked"]
+    return (
+        f"Studio 없이 실행 · {out['questions']}문항의 순위 {c['ranking']}·근거 위치 {c['evidence']}·"
+        f"답변 {c['answer']}·인용 {c['citation']}건 일치"
+    )
+
+
 def serve_and_compare(root: Path, fixtures: list[dict[str, Any]]) -> tuple[str, str, list[dict[str, Any]]]:
     port = _free_port()
     log = (root / "verify-server.log").open("w", encoding="utf-8")
@@ -141,7 +174,9 @@ def serve_and_compare(root: Path, fixtures: list[dict[str, Any]]) -> tuple[str, 
         serve_msg = f"/health ok · 청크 {health['chunks']}개 · 구성 해시 {str(health['config_hash'])[:12]}"
         diffs = []
         for fx in fixtures:
-            got = [c["chunk_id"] for c in _http("POST", f"{base}/query", {"question": fx["question"]})["candidates"]]
+            found = _http("POST", f"{base}/query", {"question": fx["question"]})["candidates"]
+            got = [c["chunk_id"] for c in found]
+            places = [{"chunk_id": c["chunk_id"], **{k: c["meta"].get(k) for k in LOCATOR_KEYS}} for c in found]
             if got != fx["ranking"]:
                 first = next(
                     (i for i, (a, b) in enumerate(zip(got, fx["ranking"], strict=False)) if a != b),
@@ -155,14 +190,19 @@ def serve_and_compare(root: Path, fixtures: list[dict[str, Any]]) -> tuple[str, 
                         "export": got[:5],
                     }
                 )
+            elif "evidence" in fx and places != fx["evidence"]:
+                diffs.append({"question": fx["question"], "kind": "evidence_location"})
         answer_fixtures = [fx for fx in fixtures if "answer_result" in fx]
         for fx in answer_fixtures:
             try:
-                got_answer = _http("POST", f"{base}/answer", {"question": fx["question"]})
+                got_answer = _http(
+                    "POST", f"{base}/answer", {"question": fx["question"], "include_citation_details": True}
+                )
             except (urllib.error.URLError, TimeoutError, ValueError):
                 diffs.append({"question": fx["question"], "kind": "answer_endpoint_error"})
                 continue
-            if got_answer != fx["answer_result"]:
+            details = got_answer.pop("citation_details", None)
+            if got_answer != fx["answer_result"] or details != fx.get("answer_citations", details):
                 diffs.append({"question": fx["question"], "kind": "answer_or_citation"})
         # Limit nondeterministic local LLM verification to two fixed non-test fixtures.
         local_fixtures = [fx for fx in fixtures if "local_answer_evidence" in fx][:2]
@@ -227,6 +267,7 @@ def run_verification(files: LocalFileStore, x: ExportRow, save: Callable[[dict[s
         ("copy", "새 폴더로 복사"),
         ("integrity", "파일 해시 확인"),
         ("venv", "새 venv 설치(README 명령)"),
+        ("contract", "명령줄·파이썬으로 같은 결과 확인"),
         ("serve", "/health · /query"),
         ("compare", "Studio 순위와 비교"),
     ]
@@ -253,6 +294,8 @@ def run_verification(files: LocalFileStore, x: ExportRow, save: Callable[[dict[s
                 done(key, "ok", integrity(root, manifest), time.monotonic() - t0)
             elif key == "venv":
                 done(key, "ok", install(root), time.monotonic() - t0)
+            elif key == "contract":
+                done(key, "ok", package_contract(root, fixtures), time.monotonic() - t0)
             elif key == "serve":
                 serve_msg, compare_msg, diffs = serve_and_compare(root, fixtures)
                 done("serve", "ok", serve_msg, time.monotonic() - t0)

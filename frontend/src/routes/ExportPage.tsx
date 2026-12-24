@@ -6,6 +6,7 @@ import { api, errorMessage, type ExportInfo, type ExportPreview, type ExportStep
 import { Modal } from "../components/Modal";
 import { formatTime } from "../components/status";
 import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField, Spinner, type Tone } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { useI18n } from "../i18n";
 import { tx, sx } from "../i18n/tx";
 
@@ -78,6 +79,7 @@ export function ExportPage() {
           <p className="page__sub">{tx("검증한 구성을 RAG Studio 없이 실행되는 폴더로 만들어요. 만든 뒤 새 폴더·새 가상환경에서 실제로 실행해 Studio와 같은 결과인지 확인해요.")}</p>
         </div>
       </header>
+      <LoadProblems queries={[versions, exportsQ]} />
 
       {versions.isLoading ? (
         <Spinner />
@@ -165,6 +167,13 @@ export function ExportPage() {
                 </Button>
               </div>
             </Card>
+
+            {p && (
+              <Card title={tx("파이썬·명령줄에서 쓰기")}>
+                <p>{tx("받은 폴더에서 RAG Studio 없이 바로 실행해요. verify는 Studio에서 저장한 순위·근거 위치·답변·인용과 비교해요.")}</p>
+                <pre className="json" tabIndex={0} role="region" aria-label={tx("파이썬·명령줄에서 쓰기")}>{`python rag.py search "${tx("질문")}"\npython rag.py answer "${tx("질문")}" --json\npython rag.py verify\n\nfrom rag import Rag\nRag().search("${tx("질문")}")`}</pre>
+              </Card>
+            )}
 
             {p && (
               <Card title={t("export.mcpSectionTitle")}>

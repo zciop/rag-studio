@@ -4,6 +4,7 @@ import { NavLink, Navigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 import { api, errorMessage, type BudgetSettings, type GeneralSettings, type SecuritySettings, type Usage } from "../api/client";
 import { Badge, Button, Card, Checkbox, Notice, SelectField, Spinner, TextField } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { useToast } from "../components/Toast";
 import { CapabilitiesSettings } from "./CapabilitiesSettings";
 import { DeploySettings } from "./DeploySettings";
@@ -132,6 +133,7 @@ function Budget() {
   const u = usage.data;
   return (
     <>
+      <LoadProblems queries={[usage]} />
       <Card title={tx("이번 달 사용액 ({0})", u?.month ?? "—")} actions={<Badge tone="warn">{tx("추정")}</Badge>}>
         <p className="stat">{u ? tx("{0}원", u.total_cost_est.toLocaleString("ko-KR")) : "—"}</p>
         <p className="muted">

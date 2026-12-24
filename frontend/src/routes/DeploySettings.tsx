@@ -3,6 +3,7 @@ import { advanceUntilStopped, type ChunkProgress } from "./remoteChunks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../api/client";
 import { tx, useLang } from "../i18n/tx";
+import { LoadProblems } from "../components/LoadProblems";
 
 interface Usage { metric: string; used: number | null; limit: number | null; unit: string; source: string; warning: string }
 interface Deploy { mode: string; url: string | null; protection_verified: boolean | null; backup: unknown; jobs_backend: string }
@@ -45,7 +46,9 @@ export function DeploySettings() {
   if (deploy.isPending) return <p>{tx("배포 상태 확인 중…")}</p>;
   if (deploy.isError) return <p role="alert">{errorMessage(deploy.error)}</p>;
   if (!remote) return <section><h2>{tx("배포 안 함 · 로컬 실행")}</h2><p>{tx("현재 이 PC에서 실행 중이에요. 원격 계정 연결은 소유자가 직접 진행해야 해요.")}</p><a href="https://vercel.com/docs/deployment-protection" target="_blank" rel="noreferrer">{tx("Vercel 배포 보호 안내")}</a></section>;
-  return <section><h2>{tx("배포·접근")}</h2><p>{deploy.data?.url ?? tx("배포 URL 미확인")}</p>
+  return <section><h2>{tx("배포·접근")}</h2>
+      <LoadProblems queries={[sessions, events]} />
+    <p>{deploy.data?.url ?? tx("배포 URL 미확인")}</p>
     <h3>{tx("배포 보호 확인")}</h3><p>{tx("All Deployments 보호 및 익명 접근 차단을 Vercel 콘솔과 curl로 확인해야 해요. 앱이 자동 인증하지 않아요.")}</p>
     <h3>{tx("사용량·한도")}</h3><table><thead><tr><th>{tx("항목")}</th><th>{tx("측정")}</th><th>{tx("한도")}</th><th>{tx("상태")}</th></tr></thead><tbody>{usage.data?.map((u) => <tr key={u.metric}><td>{u.metric}</td><td>{u.used ?? "—"} {u.unit} · {u.source}</td><td>{u.limit ?? "—"}</td><td>{u.warning}</td></tr>)}</tbody></table>
     {usage.isError && <p role="alert">{errorMessage(usage.error)}</p>}

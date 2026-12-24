@@ -1,11 +1,12 @@
 // Project home: lead with the next concrete action and current readiness, not technical experiments.
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, errorMessage, type Overview } from "../api/client";
+import { api, errorMessage, type Overview, type ProductContractDetail } from "../api/client";
 import { JOB_KIND, JOB_STATUS, formatTime } from "../components/status";
 import { SemanticGraphPanel } from "./SemanticGraphPanel";
 import { Badge, Button, Card, Notice, Spinner } from "../components/ui";
-import { tx, useLang, sx } from "../i18n/tx";
+import { useI18n } from "../i18n";
+import { sx, tx, useLang } from "../i18n/tx";
 
 const STAGE_TONE = { done: "ok", todo: "neutral", unavailable: "warn" } as const;
 const STAGE_TEXT = { get done() { return tx("확인 완료"); }, get todo() { return tx("미확인"); }, get unavailable() { return tx("사용 불가"); } } as const;
@@ -75,6 +76,7 @@ export function ProjectHome() {
 
       <section aria-label={tx("평가와 현재 구성")} className="project-home__section">
         <h2>{tx("품질 확인")}</h2>
+        <GoalCard pid={pid} />
         <Card title={tx("마지막 평가 이후 변화")}>
           <p className={d.change.comparable ? undefined : "muted"}>{sx(d.change.sentence)}</p>
           {d.change.evaluation_ids.length>0&&<p className="row wrap">{d.change.evaluation_ids.map((id,i)=>(
@@ -97,5 +99,31 @@ export function ProjectHome() {
         {d.source_count>0&&<SemanticGraphPanel key={pid} pid={pid}/>}
       </section>
     </div>
+  );
+}
+
+const GOAL_TONE = { met: "ok", unmet: "err", unmeasured: "neutral" } as const;
+
+/** 목표와 성공 조건. 판정은 제품 계약 화면과 같은 값을 읽기만 하고, 잰 적이 없으면 미측정으로 둔다. */
+function GoalCard({ pid }: { pid: string }) {
+  const { t } = useI18n();
+  const contract = useQuery({ queryKey: ["contract", pid], queryFn: () => api.get<ProductContractDetail | null>(`/projects/${pid}/contract`) });
+  const c = contract.data;
+  const criteria = c?.judgement.criteria ?? [];
+  return (
+    <Card title={tx("목표와 성공 조건")}>
+      {contract.isLoading && <Spinner />}
+      {contract.isError && <p className="muted">{errorMessage(contract.error)}</p>}
+      {contract.isSuccess && (c ? <>
+        <p>{c.content.purpose}</p>
+        {criteria.length > 0
+          ? <p className="row wrap">{(["met", "unmet", "unmeasured"] as const).map((status) => {
+              const count = criteria.filter((x) => x.status === status).length;
+              return count > 0 && <Badge key={status} tone={GOAL_TONE[status]}>{t(`contract.${status}`)} {count}/{criteria.length}</Badge>;
+            })}</p>
+          : <p className="muted">{tx("숫자로 정한 성공 조건이 아직 없어요.")}</p>}
+      </> : <p className="muted">{tx("무엇을 이루면 성공인지 적어 두면 평가 결과로 달성 여부를 보여 줘요.")}</p>)}
+      <Link to={`/projects/${pid}/contract`}>{c ? tx("목표 보기·바꾸기") : tx("목표 적기")}</Link>
+    </Card>
   );
 }

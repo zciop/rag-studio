@@ -87,6 +87,12 @@ def _clamp_top_k(top_k: Any) -> int:
     return max(1, min(k, MAX_TOP_K))
 
 
+def _history(history: Any) -> list[str] | None:
+    """HTTP 서버와 같은 한도: 앞선 질문 5개, 하나에 2,000자."""
+    turns = [str(h)[:2000] for h in history or [] if str(h).strip()] if isinstance(history, list) else []
+    return turns[-5:] or None
+
+
 def _retrieval_mode(spec: PipelineSpec) -> str:
     types = {n.type for n in spec.nodes if n.id in spec.lanes.online}
     dense = bool(types & DENSE_TYPES)
@@ -113,10 +119,11 @@ def _abstain(q: str, code: str, message: str, capability: str) -> dict[str, Any]
     }
 
 
-def search_knowledge(query: str, top_k: int = DEFAULT_TOP_K) -> dict[str, Any]:
+def search_knowledge(query: str, top_k: int = DEFAULT_TOP_K, history: list[str] | None = None) -> dict[str, Any]:
     """검색 파이프라인으로 질문과 가까운 청크를 찾아 순위와 원문 위치 인용을 돌려준다.
 
     원문을 포함한 패키지면 청크 글(`text`)도 함께 돌려주고, 색인만 있는 패키지면 인용·점수만 돌려준다.
+    history는 앞선 질문들이다. 대화 맥락을 쓰는 구성에서만 검색에 반영된다.
     """
     k = _clamp_top_k(top_k)
     q = (query or "").strip()
@@ -130,7 +137,9 @@ def search_knowledge(query: str, top_k: int = DEFAULT_TOP_K) -> dict[str, Any]:
         }
     try:
         spec, art, _ = _load()
-        cands, _stages, _notes = engine.run_online(spec, art, q, _embedder, cross_encoder=_cross)
+        cands, _stages, _notes = engine.run_online(
+            spec, art, q, _embedder, history=_history(history), cross_encoder=_cross
+        )
     except Exception as exc:  # 도구 경계에서는 오류를 데이터로 돌려준다
         return {
             "query": q,
@@ -154,7 +163,7 @@ def search_knowledge(query: str, top_k: int = DEFAULT_TOP_K) -> dict[str, Any]:
     return {"query": q, "top_k": k, "count": len(results), "results": results}
 
 
-def answer_question(query: str) -> dict[str, Any]:
+def answer_question(query: str, history: list[str] | None = None) -> dict[str, Any]:
     """내보낸 근거 기반 답변 파이프라인으로 답한다. 반환: answer, citations, abstained.
 
     근거가 부족하거나 색인만 있는 패키지면 `abstained=true`, `answer=null`, 빈 인용을 돌려준다.
@@ -188,7 +197,9 @@ def answer_question(query: str) -> dict[str, Any]:
     if node is None:
         return _abstain(q, "ANSWER_NODE_UNAVAILABLE", "답변 노드를 찾을 수 없어요", capability)
     try:
-        cands, _stages, notes = engine.run_online(spec, art, q, _embedder, cross_encoder=_cross)
+        cands, _stages, notes = engine.run_online(
+            spec, art, q, _embedder, history=_history(history), cross_encoder=_cross
+        )
         p: Any = params_of(spec, node.id)
         rewritten = next((n["question"] for n in notes if n["kind"] == "answer_query"), q)
         evidence = answer_evidence.collect(cands, art, notes, p.evidence_k)
@@ -301,8 +312,10 @@ def build_server() -> Any:
         name="search_knowledge",
         description="검색 파이프라인으로 질문과 가까운 청크를 찾아 순위와 문서·리비전·쪽·문자 위치 인용을 돌려줍니다.",
     )
-    def _search_knowledge_tool(query: str, top_k: int = DEFAULT_TOP_K) -> dict[str, Any]:
-        return search_knowledge(query, top_k)
+    def _search_knowledge_tool(
+        query: str, top_k: int = DEFAULT_TOP_K, history: list[str] | None = None
+    ) -> dict[str, Any]:
+        return search_knowledge(query, top_k, history)
 
     @server.tool(
         name="answer_question",
@@ -311,8 +324,8 @@ def build_server() -> Any:
             "근거가 부족하면 abstained=true, answer=null입니다."
         ),
     )
-    def _answer_question_tool(query: str) -> dict[str, Any]:
-        return answer_question(query)
+    def _answer_question_tool(query: str, history: list[str] | None = None) -> dict[str, Any]:
+        return answer_question(query, history)
 
     @server.tool(
         name="package_info",

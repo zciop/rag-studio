@@ -698,4 +698,10 @@ export const SERVER: Readonly<Record<string, string>> = {
   "재현 가능성": "Reproducibility",
   "출고 시점": "as created",
   "작업이 취소됐어요": "The job was cancelled.",
+  "명령줄·파이썬으로 같은 결과 확인": "Same results from the command line and Python",
+  "Studio 없이 실행 · {}문항의 순위 {}·근거 위치 {}·답변 {}·인용 {}건 일치": "Runs without Studio · {0} questions: {1} ranks, {2} evidence locations, {3} answers and {4} citations match",
+  "이 패키지에는 rag.py가 없어요(이전 버전에서 만듦)": "This package has no rag.py (built with an earlier version)",
+  "{}문항 모두 Studio와 검색 순위 일치 · 추출형 답변·인용 {}문항 비교, 불일치·오류 {}개": "Ranks of all {0} questions match Studio · {1} extractive answers and citations compared, {2} mismatches or errors",
+  "{}문항 모두 Studio와 검색 순위 일치": "Ranks of all {0} questions match Studio",
+  "{}문항 중 {}개 검색 순위 불일치": "Ranks differ for {1} of {0} questions",
 };

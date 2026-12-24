@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type DatasetInfo, type MetricResultInfo, type PipelineVersionInfo } from "../api/client";
 import { Button, Card, Checkbox, Notice, SelectField, TextField } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { tx, useLang, errorText } from "../i18n/tx";
 
 type Preview = { baseline_runs?: number; strategy: "grid" | "bayesian"; comparison_case_cap: number; trial_limit: number; reindex_candidates: number; candidates: number; dev_cases: number; screen_cases: number; survivors: number; planned_case_runs: number; estimated_seconds: number; estimated_cost: number; budget_may_stop: boolean };
@@ -57,6 +58,7 @@ export function OptimizationPage() {
   return (
     <div className="page page--wide">
       <header className="page__head"><div><h1 className="page__title">{tx("자동 최적화")}</h1><p className="page__sub">{tx("잠긴 dev 데이터에서 기준과 후보를 비교해 문항별 하락이 없는 구성만 승인할 수 있어요.")}</p></div></header>
+      <LoadProblems queries={[ds, vs]} />
       <Notice tone="neutral">{tx("검색 전용 · 유료 생성 없이 0원. 격자+가지치기 또는 Optuna TPE를 선택할 수 있어요. 같은 조건에서 두 전략을 비교하세요.")}</Notice>
       <Card title={tx("탐색 조건")}>
         {!frozen.length && <Notice tone="warn"><Link to={`${base}/datasets`}>{tx("평가셋")}</Link>{tx("에서 dev가 있는 버전을 잠그세요.")}</Notice>}

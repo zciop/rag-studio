@@ -14,6 +14,7 @@ import {
   type SourceDoc,
 } from "../api/client";
 import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField, Spinner, TextField } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 
 import { HelpButton } from "../features/learning/Learning";
 import { tx, useLang, sx } from "../i18n/tx";
@@ -66,6 +67,7 @@ export function EvaluationsPage() {
           </Button>
         </div>
       </header>
+      <LoadProblems queries={[datasets]} />
       <Card title={tx("평가 기록")}>
         {evals.isLoading ? (
           <Spinner />
@@ -183,6 +185,7 @@ function EvalDrawer({ open, onClose, pid, datasets, initialDs, initialSplit }: {
               </Button>
             </Dialog.Close>
           </header>
+      <LoadProblems queries={[versions, catalog, providers]} />
 
           {usable.length === 0 ? (
             <Notice tone="warn">

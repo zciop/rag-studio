@@ -11,7 +11,7 @@ from . import generate as gen
 LOCATOR_KEYS = ("document_id", "document", "revision_id", "page", "char_start", "char_end")
 
 
-def _locator(art: engine.Artifacts, chunk_id: str) -> dict[str, Any]:
+def locator(art: engine.Artifacts, chunk_id: str) -> dict[str, Any]:
     meta: dict[str, Any] = art.corpus[chunk_id].meta if chunk_id in art.corpus else {}
     return {"chunk_id": chunk_id, **{k: meta.get(k) for k in LOCATOR_KEYS}}
 
@@ -22,9 +22,9 @@ def citation_details(
     """내보낸 패키지의 인용 정보. Studio와 같은 근거 번호와 뒷받침 위치를 쓴다."""
     return [
         {
-            **_locator(art, r["chunk_id"]),
+            **locator(art, r["chunk_id"]),
             "evidence_no": r["evidence_no"],
-            "support": [_locator(art, cid) for cid in r["support"]],
+            "support": [locator(art, cid) for cid in r["support"]],
         }
         for r in gen.citation_refs(result, evidence)
     ]

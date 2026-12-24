@@ -6,6 +6,7 @@ import { api, apiUpload, errorMessage, type DatasetInfo, type EvalCaseItem, type
 import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toast";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, SelectField, Spinner, TextField, type Tone } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { tx, useLang, sx, errorText } from "../i18n/tx";
 
 type Filter = "all" | "draft" | "no_gold" | "excluded";
@@ -171,6 +172,7 @@ export function DatasetsPage() {
           </div>
         )}
       </header>
+      <LoadProblems queries={[cases, leaks]} />
       <Modal open={bulkOpen} onOpenChange={(v) => { if (!bulkApply.isPending) { setBulkOpen(v); setBulkConfirmed(false); } }} title={tx("가져온 문항 일괄 검수")} description={tx("원문 위치와 현재 스냅샷 연결을 점검한 후보입니다. 의미적 정답 검증은 아닙니다.")} footer={<Button variant="primary" disabled={!bulkConfirmed || bulkApply.isPending || !bulkPreview.data?.eligible.length} onClick={() => bulkApply.mutate()}>{tx("확인한 문항 일괄 승인")}</Button>}>
         <p>{tx("승인 후보 {0}개 · 보류 {1}개", bulkPreview.data?.eligible.length ?? 0, bulkPreview.data?.skipped.length ?? 0)}</p>
         <div className="review-preview"><table className="table"><thead><tr><th>{tx("질문")}</th><th>{tx("제공된 정답")}</th></tr></thead><tbody>{bulkPreview.data?.eligible.map(x => <tr key={x.id}><td>{x.question}</td><td>{x.answer}</td></tr>)}</tbody></table>

@@ -8,6 +8,7 @@ import { api, errorMessage, type JobInfo, type ExperimentCandidate, type Experim
 import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toast";
 import { Badge, Button, Card, EmptyState, Notice, SelectField, Spinner, type Tone } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { METRIC_LABEL } from "./EvaluationsPage";
 import { denominators, metricValue } from "./EvalReportPage";
 import { tx, useLang, errorText } from "../i18n/tx";
@@ -112,6 +113,7 @@ export function ExperimentPage() {
 
   return (
     <div className="page page--wide">
+      <LoadProblems queries={[versions]} />
       {preparationId && preparation.isError && <Notice tone="err">{errorMessage(preparation.error)}</Notice>}
       {preparationId && preparation.data && preparation.data.status !== "succeeded" && <Notice tone={TERMINAL.has(preparation.data.status) ? "err" : "progress"}>{TERMINAL.has(preparation.data.status) ? tx("비교 준비 실패: {0}", preparation.data.error?.message ?? preparation.data.status) : tx("색인을 준비하고 비교 평가를 접수하는 중이에요.")} <Link to={`/projects/${pid}/jobs`}>{tx("실행 이력")}</Link></Notice>}
       <p className="muted">

@@ -15,6 +15,7 @@ import {
 } from "../api/client";
 import { useToast } from "../components/Toast";
 import { Badge, Button, Card, Notice, Segmented, SelectField, Spinner, TextField } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { QTYPE_LABEL, reviewBadge } from "./DatasetsPage";
 import { tx, useLang } from "../i18n/tx";
 
@@ -223,6 +224,7 @@ function CaseReview() {
           <h1 className="page__title">{tx("질문 검수")}</h1>
         </div>
       </header>
+      <LoadProblems queries={[ds, cases, sources, snapshots, mapping, text, blocks]} />
       <div className="case-review">
         <Card
           title={

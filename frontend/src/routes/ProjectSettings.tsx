@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type BudgetSettings, type Project, type ProjectLanguage } from "../api/client";
 import { Button, Card, Checkbox, Notice, SelectField, Spinner, TextField } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { Modal } from "../components/Modal";
 import { ProjectArchiveActions } from "./OperationsSettings";
 import { useToast } from "../components/Toast";
@@ -79,6 +80,7 @@ function ProjectSettingsForm({ pid, initial }: { pid: string; initial: Project }
           <p className="page__sub">{tx("이 프로젝트에만 적용돼요. 다른 프로젝트에는 전파되지 않아요.")}</p>
         </div>
       </header>
+      <LoadProblems queries={[appBudget]} />
 
       <Card title={tx("일반")}>
         <TextField id="p-name" label={tx("이름")} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />

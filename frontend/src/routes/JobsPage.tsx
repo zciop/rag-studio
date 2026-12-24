@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type JobEventItem, type JobInfo, type JobStatus } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, Spinner } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { useToast } from "../components/Toast";
 import { JOB_KIND, JOB_STATUS, formatTime } from "../components/status";
 import { tx, useLang, sx, errorText } from "../i18n/tx";
@@ -58,6 +59,7 @@ export function JobsPage() {
           <p className="page__sub">{tx("모든 비동기 작업의 진행·실패·중단을 있는 그대로 보여 줘요. 진행률은 처리한 항목 수 / 전체 항목 수예요.")}</p>
         </div>
       </header>
+      <LoadProblems queries={[events]} />
       <div className="grid-2">
         <Card
           title={tx("작업")}

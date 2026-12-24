@@ -9,7 +9,7 @@ import { Badge, Button, Card, EmptyState, Notice, SelectField, Spinner } from ".
 import { LoadProblems } from "../components/LoadProblems";
 import { METRIC_LABEL } from "./EvaluationsPage";
 import { denominators, metricValue } from "./EvalReportPage";
-import { tx, useLang } from "../i18n/tx";
+import { tx, useLang, sx } from "../i18n/tx";
 
 const KIND: Record<SpecChange["kind"], string> = {
   get node_added() { return tx("노드 추가"); },
@@ -123,7 +123,7 @@ export function VersionComparePage() {
                 )}
               </Card>
 
-              {d.impact && <Card title={tx("변경 영향 및 다음 검증")}><p>{d.impact.recommendation}</p><p className="muted">{tx("색인 설정 변경:")}{" "}{d.impact.requires_index ? tx("있음") : tx("없음")}{" "}{tx("· 영향 노드")}{" "}{d.impact.affected_nodes.length ? d.impact.affected_nodes.join(", ") : tx("없음")}</p><p className="muted">{tx("구성 기반 권고이며 실제 성능 개선은 평가 후 판단해요.")}</p></Card>}
+              {d.impact && <Card title={tx("변경 영향 및 다음 검증")}><p>{sx(d.impact.recommendation)}</p><p className="muted">{tx("색인 설정 변경:")}{" "}{d.impact.requires_index ? tx("있음") : tx("없음")}{" "}{tx("· 영향 노드")}{" "}{d.impact.affected_nodes.length ? d.impact.affected_nodes.join(", ") : tx("없음")}</p><p className="muted">{tx("구성 기반 권고이며 실제 성능 개선은 평가 후 판단해요.")}</p></Card>}
               <Card title={tx("같은 조건 평가 결과")}>
                 {d.results.length === 0 ? (
                   <EmptyState

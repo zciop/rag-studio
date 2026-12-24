@@ -132,7 +132,7 @@ function NewProjectDialog({ initialMode, onClose, templateId }: { initialMode: P
               ))}
             </div>
           </fieldset>
-          {start === "template" && <><SelectField id="project-template" label={tx("시작 템플릿")} value={template} onChange={(e) => setTemplate(e.target.value)} options={[{ value: "", label: tx("템플릿 선택") }, ...(templates.data ?? []).map((t) => ({ value: t.id, label: t.name }))]} hint={tx("구성만 복사하고 원문과 평가 결과는 가져오지 않아요.")} />{templates.isError && <Notice tone="err">{errorMessage(templates.error)}</Notice>}</>}
+          {start === "template" && <><SelectField id="project-template" label={tx("시작 템플릿")} value={template} onChange={(e) => setTemplate(e.target.value)} options={[{ value: "", label: tx("템플릿 선택") }, ...(templates.data ?? []).map((t) => ({ value: t.id, label: sx(t.name) }))]} hint={tx("구성만 복사하고 원문과 평가 결과는 가져오지 않아요.")} />{templates.isError && <Notice tone="err">{errorMessage(templates.error)}</Notice>}</>}
           <div className="grid-3">
             <SelectField
               id="project-language"

@@ -134,10 +134,10 @@ export function EvalReportPage() {
           <Card emphasis>
             {s.interpretation.sentences.map((t, i) => (
               <p key={i} className={i === 0 ? "report__lead" : "report__line"}>
-                {t}
+                {sx(t)}
               </p>
             ))}
-            {s.interpretation.next_actions.length > 0 && <><h3>{tx("개선 실험 후보")}</h3><ul>{s.interpretation.next_actions.map((a) => <li key={a}>{a}</li>)}</ul><p className="muted">{tx("원인 후보는 실제 근거·Trace와 대조하고 한 번에 한 변수를 바꿔 같은 DEV로 검증하세요.")}</p></>}
+            {s.interpretation.next_actions.length > 0 && <><h3>{tx("개선 실험 후보")}</h3><ul>{s.interpretation.next_actions.map((a) => <li key={a}>{sx(a)}</li>)}</ul><p className="muted">{tx("원인 후보는 실제 근거·Trace와 대조하고 한 번에 한 변수를 바꿔 같은 DEV로 검증하세요.")}</p></>}
             <div className="row">
               {firstFail && (
                 <Link className="btn btn--primary btn--sm" to={`${base}/cases/${firstFail.id}`}>
@@ -202,9 +202,9 @@ export function EvalReportPage() {
                     const r = t.metrics.recall;
                     return (
                       <tr key={t.type}>
-                        <td>{QTYPE_LABEL[t.type] ?? t.type}</td>
+                        <td>{QTYPE_LABEL[t.type] ?? sx(t.type)}</td>
                         <td>{t.n}</td>
-                        <td>{r?.value !== null && r ? <meter className="bar" min={0} max={1} low={0.5} high={0.8} optimum={1} value={r.value} aria-label={`${t.type} Recall`} /> : "—"}</td>
+                        <td>{r?.value !== null && r ? <meter className="bar" min={0} max={1} low={0.5} high={0.8} optimum={1} value={r.value} aria-label={`${sx(t.type)} Recall`} /> : "—"}</td>
                         <td>{metricValue(r)}</td>
                         <td className="muted">
                           {r ? `${r.eligible} / ${r.failed}` : "—"}
@@ -275,7 +275,7 @@ export function EvalReportPage() {
           >
             {cause && (
               <p className="muted">
-                {tx("원인 필터: {0}", s.failures[cause]?.label ?? cause)}{" "}
+                {tx("원인 필터: {0}", s.failures[cause]?.label !== undefined ? sx(s.failures[cause].label) : cause)}{" "}
                 <button type="button" className="link" onClick={() => setCause(null)}>
                   {tx("해제")}
                 </button>
@@ -302,7 +302,7 @@ export function EvalReportPage() {
                           Q-{String(x.seq).padStart(3, "0")}
                         </Link>
                       </td>
-                      <td>{x.confirmed_cause ? <Badge tone="err">{tx("{0} · 확정", s.failures[x.confirmed_cause]?.label ?? x.confirmed_cause)}</Badge> : x.cause_label ? <Badge tone="warn">{x.cause_label}</Badge> : needsAnswerReview(x) ? <Badge tone="warn">{tx("표현 검토")}</Badge> : hasQualityGap(x) ? <Badge tone="warn">{tx("품질 검토")}</Badge> : s.external ? <Badge tone="neutral">{tx("원인 미확정")}</Badge> : <Badge tone="ok">{tx("통과")}</Badge>}</td>
+                      <td>{x.confirmed_cause ? <Badge tone="err">{tx("{0} · 확정", sx(s.failures[x.confirmed_cause]?.label) ?? x.confirmed_cause)}</Badge> : x.cause_label ? <Badge tone="warn">{sx(x.cause_label)}</Badge> : needsAnswerReview(x) ? <Badge tone="warn">{tx("표현 검토")}</Badge> : hasQualityGap(x) ? <Badge tone="warn">{tx("품질 검토")}</Badge> : s.external ? <Badge tone="neutral">{tx("원인 미확정")}</Badge> : <Badge tone="ok">{tx("통과")}</Badge>}</td>
                       <td>{x.values.recall ? (x.values.recall.status === "excluded" ? tx("제외") : x.values.recall.value?.toFixed(2) ?? "—") : "—"}</td>
                       {s.metrics.answer_exact_match && <td>{x.values.answer_exact_match?.status === "scored" ? (x.values.answer_exact_match.value === 1 ? tx("일치") : tx("불일치")) : x.values.answer_exact_match?.status === "failed" ? tx("실행 실패") : "—"}</td>}
                       <td className="muted">{x.answer_status ?? "—"}</td>
@@ -323,7 +323,7 @@ export function EvalReportPage() {
                 {failures.map(([key, v]) => (
                   <li key={key}>
                     <button type="button" className="link" onClick={() => { setFilter("failed"); setCause(key); }}>
-                      {v.label}
+                      {sx(v.label)}
                     </button>
                     <span>
                       {v.count}
@@ -370,7 +370,7 @@ export function EvalReportPage() {
       {!running && s.ended_at && !s.external && c?.split === "dev" && <RepeatAndImprove key={eid} pid={pid} eid={eid} target={c.target} mode={c.mode} />}
       {!running && s.ended_at && s.external && c?.split === "dev" && <Card title={tx("외부 RAG 개선 및 재평가")}><p>{tx("실패 문항의 실제 응답과 근거를 확인하고 외부 코드에서 수정하세요. 내부 trace가 없는 원인은 가설로만 다뤄요. 기존 문항·K·지표를 유지하여 수정본을 연결할 수 있어요.")}</p><Link className="btn btn--secondary" to={`/projects/${pid}/connections?repeat=${eid}`}>{tx("수정한 외부 RAG 동일 DEV 평가")}</Link></Card>}
       {!!s.generation_evidence?.measured && <Card title={tx("검색과 생성 사이의 근거 손실")}><p className="muted">{tx("원문 범위 기준 측정 {0}문항 · 의미 충실도와는 별개예요.", s.generation_evidence.measured)}</p><dl className="kv"><dt>{tx("검색에서 근거 부족")}</dt><dd>{tx("{0}개", s.generation_evidence.retrieval_incomplete)}</dd><dt>{tx("검색 성공, 생성 입력에서 누락")}</dt><dd>{tx("{0}개", s.generation_evidence.generation_input_incomplete)}</dd><dt>{tx("모든 근거 전달")}</dt><dd>{tx("{0}개", s.generation_evidence.complete)}</dd></dl></Card>}
-      {!running && !!s.diagnostic_priorities?.length && <Card title={tx("실패 원인별 개선 우선순위")}><p className="muted">{tx("데이터·실행·필터 문제를 먼저 검토하고, 실제 실패 건수를 기준으로 정렬해요. 자동 판정은 가설이며 원인 확정 및 비용 승인은 별도예요.")}</p>{s.diagnostic_priorities.map((p) => <div key={p.cause} className="stack"><strong>{tx("{0} · {1}건 (확정 {2}건)", p.label, p.count, p.confirmed)}</strong><p>{p.action}{p.stages.length ? tx(" · 관련 단계 {0}", p.stages.join(", ")) : ""}</p><div className="row wrap">{p.case_result_ids.map((id, i) => <Link key={id} to={`${base}/cases/${id}`}>{tx("근거 문항 {0}", i + 1)}</Link>)}</div></div>)}</Card>}
+      {!running && !!s.diagnostic_priorities?.length && <Card title={tx("실패 원인별 개선 우선순위")}><p className="muted">{tx("데이터·실행·필터 문제를 먼저 검토하고, 실제 실패 건수를 기준으로 정렬해요. 자동 판정은 가설이며 원인 확정 및 비용 승인은 별도예요.")}</p>{s.diagnostic_priorities.map((p) => <div key={p.cause} className="stack"><strong>{tx("{0} · {1}건 (확정 {2}건)", sx(p.label), p.count, p.confirmed)}</strong><p>{sx(p.action)}{p.stages.length ? tx(" · 관련 단계 {0}", p.stages.join(", ")) : ""}</p><div className="row wrap">{p.case_result_ids.map((id, i) => <Link key={id} to={`${base}/cases/${id}`}>{tx("근거 문항 {0}", i + 1)}</Link>)}</div></div>)}</Card>}
       {!running && s.ended_at && <CompositePanel key={eid} pid={pid} eid={eid} metrics={s.metrics} />}
       {!running && s.ended_at && <RubricPanel pid={pid} eid={eid} />}
       {!running && s.ended_at && <SharePanel key={`share-${eid}`} pid={pid} eid={eid} crowd={s.crowd} />}
@@ -445,7 +445,7 @@ function RepeatAndImprove({pid,eid,target,mode}:{pid:string;eid:string;target:st
     <label className="checkbox"><input type="checkbox" checked={confirmed} onChange={e=>{setConfirmed(e.target.checked);pf.reset();}}/>{tx("외부 전송과 비용이 필요한 경우 실행 전 확인")}</label>
     <Button disabled={pf.isPending||run.isPending} onClick={()=>pf.mutate()}>{tx("동일 조건 확인")}</Button>
     {pf.data&&<><p>{tx("예상 비용 {0}원 · {1}문항", pf.data.est_cost??tx("미측정"), pf.data.eligible_counts.total)}</p>{pf.data.blockers.map(b=><Notice key={b.code} tone="warn">{sx(b.message)}</Notice>)}<Button disabled={!!pf.data.blockers.length||run.isPending} onClick={()=>run.mutate()}>{tx("재평가 실행")}</Button></>}
-    {(mode==="retrieve"||mode==="answer")&&<><SelectField id="improvement-strategy" label={tx("비교 전략")} value={strategy} options={[{value:"auto",label:tx("원인에 맞는 개선 자동 추천")},{value:"parameter",label:tx("실패 기반 숫자 설정")},{value:"architecture",label:tx("검색 구조 변경")},{value:"embedding",label:tx("설치된 임베딩 비교")},{value:"chunking",label:tx("동일 원문 청킹 크기 비교")},...(mode==="answer"?[{value:"prompt",label:tx("검색 고정 프롬프트 비교")}]:[])]} onChange={e=>{setStrategy(e.target.value);preview.reset();setConfirmPaid(false);}}/><p className="field__hint">{tx("같은 원문·DEV·K를 유지하고 선택한 지표의 문항별 하락이 있으면 적용을 차단해요. 청킹 실험은 별도 실험용 스냅샷을 만들고 기본 자료를 유지해요. 임베딩은 설치된 E5와 테스트용 hash에 한정해요.")}</p>{mode==="answer"&&<TextField id="improve-max-cost" label={tx("유료 비교 전체 예상 비용 한도 (원)")} type="number" min={0} value={maxCost} onChange={e=>{setMaxCost(Number(e.target.value));preview.reset();setConfirmPaid(false);}}/>}<Button disabled={preview.isPending||compare.isPending||!Number.isFinite(maxCost)||maxCost<0} onClick={()=>{setConfirmPaid(false);preview.mutate();}}>{tx("실패 기반 개선 후보 생성")}</Button>{preview.data&&<>{preview.data.diagnostic_advice&&<Notice>{tx("{0} · 관련 문항 {1}개", preview.data.diagnostic_advice.reason, Object.values(preview.data.diagnostic_advice.evidence).flat().filter((id,i,a)=>a.indexOf(id)===i).length)}</Notice>}<p>{tx("{0}.{1} 비교", preview.data.node, preview.data.parameter)}</p>{preview.data.candidates.map(c=><p key={c.label}>{c.label}</p>)}{preview.data.approval.paid&&<><p>{tx("총 예상 {0}원 · 승인 상한 {1}원 · 후보별 {2}원. 실제 청구액은 추정과 다를 수 있어요.", preview.data.approval.total_estimate, preview.data.approval.max_total, preview.data.approval.per_candidate?.toFixed(2))}</p><p>{tx("전송 대상: {0}", Object.values(preview.data.approval.providers).map(p=>p.base_url).join(", "))}</p><label className="checkbox"><input type="checkbox" checked={confirmPaid} onChange={e=>setConfirmPaid(e.target.checked)}/>{tx("문항·검색 근거의 외부 전송과 전체 예상 비용을 승인해요.")}</label></>}<Button disabled={compare.isPending||(preview.data.approval.paid&&!confirmPaid)} onClick={()=>compare.mutate()}>{tx("같은 DEV 비교 실험 시작")}</Button></>}</>}
+    {(mode==="retrieve"||mode==="answer")&&<><SelectField id="improvement-strategy" label={tx("비교 전략")} value={strategy} options={[{value:"auto",label:tx("원인에 맞는 개선 자동 추천")},{value:"parameter",label:tx("실패 기반 숫자 설정")},{value:"architecture",label:tx("검색 구조 변경")},{value:"embedding",label:tx("설치된 임베딩 비교")},{value:"chunking",label:tx("동일 원문 청킹 크기 비교")},...(mode==="answer"?[{value:"prompt",label:tx("검색 고정 프롬프트 비교")}]:[])]} onChange={e=>{setStrategy(e.target.value);preview.reset();setConfirmPaid(false);}}/><p className="field__hint">{tx("같은 원문·DEV·K를 유지하고 선택한 지표의 문항별 하락이 있으면 적용을 차단해요. 청킹 실험은 별도 실험용 스냅샷을 만들고 기본 자료를 유지해요. 임베딩은 설치된 E5와 테스트용 hash에 한정해요.")}</p>{mode==="answer"&&<TextField id="improve-max-cost" label={tx("유료 비교 전체 예상 비용 한도 (원)")} type="number" min={0} value={maxCost} onChange={e=>{setMaxCost(Number(e.target.value));preview.reset();setConfirmPaid(false);}}/>}<Button disabled={preview.isPending||compare.isPending||!Number.isFinite(maxCost)||maxCost<0} onClick={()=>{setConfirmPaid(false);preview.mutate();}}>{tx("실패 기반 개선 후보 생성")}</Button>{preview.data&&<>{preview.data.diagnostic_advice&&<Notice>{tx("{0} · 관련 문항 {1}개", preview.data.diagnostic_advice.reason, Object.values(preview.data.diagnostic_advice.evidence).flat().filter((id,i,a)=>a.indexOf(id)===i).length)}</Notice>}<p>{tx("{0}.{1} 비교", preview.data.node, preview.data.parameter)}</p>{preview.data.candidates.map(c=><p key={c.label}>{sx(c.label)}</p>)}{preview.data.approval.paid&&<><p>{tx("총 예상 {0}원 · 승인 상한 {1}원 · 후보별 {2}원. 실제 청구액은 추정과 다를 수 있어요.", preview.data.approval.total_estimate, preview.data.approval.max_total, preview.data.approval.per_candidate?.toFixed(2))}</p><p>{tx("전송 대상: {0}", Object.values(preview.data.approval.providers).map(p=>p.base_url).join(", "))}</p><label className="checkbox"><input type="checkbox" checked={confirmPaid} onChange={e=>setConfirmPaid(e.target.checked)}/>{tx("문항·검색 근거의 외부 전송과 전체 예상 비용을 승인해요.")}</label></>}<Button disabled={compare.isPending||(preview.data.approval.paid&&!confirmPaid)} onClick={()=>compare.mutate()}>{tx("같은 DEV 비교 실험 시작")}</Button></>}</>}
     {mode==="retrieve"&&<CyclePanel pid={pid} eid={eid}/>}
     {[pf.error,run.error,preview.error,compare.error].filter(Boolean).map((e,i)=><Notice key={i} tone="warn">{errorMessage(e)}</Notice>)}
   </Card>;

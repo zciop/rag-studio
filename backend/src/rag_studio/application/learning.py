@@ -63,7 +63,10 @@ def concept(term: str) -> dict[str, Any]:
             return {
                 "key": key,
                 **entry,
-                "related_terms": [{"key": k, "label": glossary()[k]["term"]} for k in entry.get("related", [])],
+                "related_terms": [
+                    {"key": k, "label": glossary()[k]["term"], "label_en": glossary()[k]["en"]["term"]}
+                    for k in entry.get("related", [])
+                ],
             }
     raise NotFoundError("개념")
 

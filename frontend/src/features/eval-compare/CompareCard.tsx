@@ -21,14 +21,15 @@ function RunMeta({ tag, meta }: { tag: string; meta: CompareRunMeta }) {
           .filter(Boolean)
           .join(" · ")}
       </span>
-      {meta.cost_basis && <span className="compare-meta__sub">{tx("비용 근거: {0}", meta.cost_basis)}</span>}
+      {meta.cost_basis && <span className="compare-meta__sub">{tx("비용 근거: {0}", sx(meta.cost_basis))}</span>}
     </div>
   );
 }
 
 export function CompareCard({ payload, filename = "eval-ab-compare.md" }: { payload: ComparePayload; filename?: string }) {
   useLang();
-  const { card, markdown } = payload;
+  const { card } = payload;
+  const markdown = sx(payload.markdown);
   const toast = useToast();
 
   const copy = async () => {
@@ -116,7 +117,7 @@ export function CompareCard({ payload, filename = "eval-ab-compare.md" }: { payl
                 {index === 0 && (
                   <th scope="rowgroup" rowSpan={section.rows.length} className="compare-section">
                     {sx(section.title)}
-                    <span className="compare-section__verdict">{section.verdict}</span>
+                    <span className="compare-section__verdict">{sx(section.verdict)}</span>
                   </th>
                 )}
                 <td>{sx(row.label)}</td>

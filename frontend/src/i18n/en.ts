@@ -1396,7 +1396,6 @@ export const EN: Readonly<Record<string, string>> = {
   "기존 초안 노드 {0}개 → 새 구성 {1}개": "Current draft {0} nodes → new setup {1} nodes",
   "새 프로젝트 기본 템플릿": "Default template for new projects",
   "기본 구성": "Default setup",
-  " · 사용 ": " · used ",
   "개": "times",
   "새 프로젝트에만 복사돼요. 기존 초안이나 저장 버전에는 전파되지 않아요. 샘플 프로젝트는 비교 재현을 위해 고정 구성을 사용해요.": "Copied to new projects only. Existing drafts and saved versions are not changed. The sample project keeps a fixed setup so comparisons can be reproduced.",
   "기본값 저장": "Save default",
@@ -1719,4 +1718,5 @@ export const EN: Readonly<Record<string, string>> = {
   "받은 폴더에서 RAG Studio 없이 바로 실행해요. verify는 Studio에서 저장한 순위·근거 위치·답변·인용과 비교해요.": "Run it in the downloaded folder without RAG Studio. verify compares ranks, evidence locations, answers and citations with the results saved in Studio.",
   "이 화면의 일부를 불러오지 못했어요. 비어 보이는 곳이 실제로 빈 것이 아닐 수 있어요.": "Part of this page could not be loaded. Places that look empty may not really be empty.",
   "다시 불러오기": "Load again",
+  "{0} · 사용 {1}개": "{0} · used {1} times",
 };

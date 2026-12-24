@@ -17,7 +17,7 @@ import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectFie
 import { LoadProblems } from "../components/LoadProblems";
 
 import { HelpButton } from "../features/learning/Learning";
-import { tx, useLang, sx } from "../i18n/tx";
+import { tx, useLang, sx, localeTag } from "../i18n/tx";
 
 export const METRIC_LABEL: Record<string, string> = {
   recall: "Recall",
@@ -37,7 +37,7 @@ export const METRIC_LABEL: Record<string, string> = {
 };
 
 function fmtTime(iso: string) {
-  return new Date(iso).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" });
+  return new Date(iso).toLocaleString(localeTag(), { dateStyle: "short", timeStyle: "short" });
 }
 
 export function EvaluationsPage() {

@@ -242,7 +242,7 @@ export function ExportPage() {
                             {t.mark}
                           </span>
                           <span>
-                            {st.label}
+                            {sx(st.label)}
                             {st.seconds !== undefined && st.status === "ok" && <span className="muted">{" "}{tx("· {0}초", st.seconds)}</span>}
                             {(st.message || st.detail) && <span className="verify-steps__msg">{sx(st.message || st.detail)}</span>}
                             {st.diffs?.map((d) => (

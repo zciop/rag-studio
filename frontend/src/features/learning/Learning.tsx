@@ -6,18 +6,21 @@ import { api, apiUpload, errorMessage, type DatasetInfo, type MetricResultInfo }
 import { Button, Card, Notice, SelectField, Spinner } from "../../components/ui";
 import { Modal } from "../../components/Modal";
 import type { Spec } from "../builder/types";
-import { tx, useLang } from "../../i18n/tx";
+import { tx, useLang, sx } from "../../i18n/tx";
 
 interface SourceIdeas { snapshot_id: string | null; sampled_chars: number; total_chars: number; sampled_revisions: number; ready_revisions: number; sampled_documents: number; ready_documents: number; unready_documents: number; table_documents: number; ideas: { task: string; title: string; purpose: string; example_question: string; evidence: { revision_id: string; name: string; excerpt: string }[] }[] }
 
-interface Concept {
-  key: string;
+interface ConceptText {
   term: string;
   short: string;
   analogy: string;
   when_to_change: string;
+}
+interface Concept extends ConceptText {
+  key: string;
+  en: ConceptText;
   related: string[];
-  related_terms: { key: string; label: string }[];
+  related_terms: { key: string; label: string; label_en: string }[];
 }
 interface Insights {
   evaluation_id: string | null;
@@ -65,12 +68,13 @@ function ExperimentChoice({ pid, submit, pending, error, k = 5 }: { pid: string;
 }
 
 export function HelpButton({ term, label, evaluationId, parameter }: { term: string; label: string; evaluationId?: string; parameter?: ParamComparison }) {
-  useLang();
+  const lang = useLang();
   const { pid = "" } = useParams();
   const nav = useNavigate();
   const [active, setActive] = useState<string | null>(null);
   const [compare, setCompare] = useState(false);
   const concept = useQuery({ queryKey: ["glossary", active], enabled: active !== null, queryFn: () => api.get<Concept>(`/glossary/${encodeURIComponent(active!)}`), staleTime: Infinity });
+  const text = lang === "en" ? concept.data?.en : concept.data;
   const actual = useQuery({
     queryKey: ["insights", pid, active, evaluationId],
     enabled: !!pid && !!active,
@@ -86,13 +90,13 @@ export function HelpButton({ term, label, evaluationId, parameter }: { term: str
       <Dialog.Overlay className="modal__overlay" />
       <Dialog.Content className="learning-drawer">
         <div className="row learning-drawer-head">
-          <Dialog.Title className="modal__title">{concept.data?.term ?? tx("개념 도움말")}</Dialog.Title>
+          <Dialog.Title className="modal__title">{text?.term ?? tx("개념 도움말")}</Dialog.Title>
           <Dialog.Close asChild><Button size="sm" disabled={create.isPending} aria-label={tx("개념 도움말 닫기")}>{tx("닫기")}</Button></Dialog.Close>
         </div>
         <Dialog.Description className="muted">{tx("개념을 이해하고 실제 프로젝트 결과와 연결해요.")}</Dialog.Description>
         {concept.isLoading ? <Spinner /> : concept.isError ? <Notice tone="err">{errorMessage(concept.error)}</Notice> : concept.data && <div className="learning-stack">
-          <section><h3 className="section-title">{tx("한 줄 정의")}</h3><p>{concept.data.short}</p></section>
-          <section><h3 className="section-title">{tx("비유")}</h3><p>{concept.data.analogy}</p></section>
+          <section><h3 className="section-title">{tx("한 줄 정의")}</h3><p>{text?.short}</p></section>
+          <section><h3 className="section-title">{tx("비유")}</h3><p>{text?.analogy}</p></section>
           <Card title={tx("이 프로젝트의 실제 수치")}>
             {actual.isLoading ? <Spinner /> : actual.isError ? <Notice tone="err">{errorMessage(actual.error)}</Notice> : actual.data?.metric ? <>
               <strong className="metric-tile__value" data-testid="help-metric">{formatMetric(actual.data.metric)}</strong>
@@ -101,13 +105,13 @@ export function HelpButton({ term, label, evaluationId, parameter }: { term: str
               {actual.data.evaluation_id && <Link to={`/projects/${pid}/evaluations/${actual.data.evaluation_id}`}>{tx("수치의 평가 리포트")}</Link>}
             </> : <p className="muted">{actual.data?.metric_id ? tx("아직 해당 지표의 평가 결과가 없어요.") : tx("이 개념에 대응하는 직접 측정 지표가 없어요.")}</p>}
           </Card>
-          <section><h3 className="section-title">{tx("언제 바꾸나요?")}</h3><p>{concept.data.when_to_change}</p></section>
+          <section><h3 className="section-title">{tx("언제 바꾸나요?")}</h3><p>{text?.when_to_change}</p></section>
           {pid && active === term && parameter && <section>
             <Button onClick={() => setCompare(!compare)}>{tx("설정값 3개로 비교하기")}</Button>
             {compare && <ExperimentChoice pid={pid} submit={(choice) => create.mutate(choice)} pending={create.isPending} error={create.error} />}
           </section>}
           {pid && (!parameter || active !== term) && <Link to={`/projects/${pid}/experiments`}>{tx("실험에서 비교하기")}</Link>}
-          {!!concept.data.related_terms.length && <section><h3 className="section-title">{tx("관련 개념")}</h3><div className="row wrap">{concept.data.related_terms.map((r) => <Button key={r.key} size="sm" onClick={() => { setActive(r.key); setCompare(false); }}>{r.label}</Button>)}</div></section>}
+          {!!concept.data.related_terms.length && <section><h3 className="section-title">{tx("관련 개념")}</h3><div className="row wrap">{concept.data.related_terms.map((r) => <Button key={r.key} size="sm" onClick={() => { setActive(r.key); setCompare(false); }}>{lang === "en" ? r.label_en : r.label}</Button>)}</div></section>}
         </div>}
       </Dialog.Content>
     </Dialog.Portal>
@@ -201,10 +205,10 @@ export function RecommendationWizard({ pid, open, onClose, onApply, dirty }: { p
           {ideas.data.unready_documents > 0 && <Notice tone="warn">{tx("아직 읽지 못한 자료 {0}개는 추천에 포함하지 않았어요.", ideas.data.unready_documents)}</Notice>}
           {ideas.data.table_documents > 0 && <Notice>{tx("표 자료가 있어요. 수치 집계는 직접 계산을 활용하고 검색 답변과 별도로 확인하세요.")}</Notice>}
           {ideas.data.ideas.length === 0 && <p>{tx("추천할 텍스트가 부족해요. 아래에서 목적을 직접 입력할 수 있어요.")}</p>}
-          {ideas.data.ideas.map(idea => <Card key={idea.task} title={idea.title}>
-            <p>{idea.purpose}</p><p className="muted">{tx("예상 질문: {0}", idea.example_question)}</p>
+          {ideas.data.ideas.map(idea => <Card key={idea.task} title={sx(idea.title)}>
+            <p>{sx(idea.purpose)}</p><p className="muted">{tx("예상 질문: {0}", sx(idea.example_question))}</p>
             <details><summary>{tx("추천에 사용한 원문")}</summary>{idea.evidence.map(e => <p key={e.revision_id}><strong>{e.name}</strong> · {e.excerpt}</p>)}</details>
-            <Button disabled={ideas.data?.snapshot_id !== ideaSnapshot || persist.isPending || create.isPending || extract.isPending || rec.isFetching} onClick={() => { persist.mutate({ purpose: idea.purpose, task: idea.task, priority, assessment }); }}>{tx("이 목적 사용하기")}</Button>
+            <Button disabled={ideas.data?.snapshot_id !== ideaSnapshot || persist.isPending || create.isPending || extract.isPending || rec.isFetching} onClick={() => { persist.mutate({ purpose: sx(idea.purpose), task: idea.task, priority, assessment }); }}>{tx("이 목적 사용하기")}</Button>
           </Card>)}
           <p className="field__hint">{tx("선택한 스냅샷의 처음·중간·끝 표본을 분석해요. 최대 60개 리비전, 100만 자 초과 리비전은 제외해요. 전체 내용 분석이나 품질 보장은 아니에요.")}</p>
         </>}
@@ -244,9 +248,9 @@ export function RecommendationWizard({ pid, open, onClose, onApply, dirty }: { p
         {plan.data && <Card title={tx("평가·제출 준비 계획")}>
           <p>{tx("공식 기준:")}{" "}{plan.data.official_criteria_status === "user_entered_unverified" ? tx("직접 입력 · 원문 확인 필요") : tx("미입력")}{" "}{tx("· 공식 점수 미측정")}</p>
           {plan.data.official_criteria && <p className="muted">{plan.data.official_criteria}</p>}
-          <p>{tx("내부 검색 실험: {0}@{1} · {2}", plan.data.internal_search.primary_metric, plan.data.internal_search.k, plan.data.internal_search.scope)}</p>
-          <ul>{plan.data.steps.map((step) => <li key={step}>{step}</li>)}</ul>
-          {!!plan.data.product_checks.length && <p>{tx("자체 서비스 검증: {0}", plan.data.product_checks.join(" · "))}</p>}
+          <p>{tx("내부 검색 실험: {0}@{1} · {2}", plan.data.internal_search.primary_metric, plan.data.internal_search.k, sx(plan.data.internal_search.scope))}</p>
+          <ul>{plan.data.steps.map((step) => <li key={step}>{sx(step)}</li>)}</ul>
+          {!!plan.data.product_checks.length && <p>{tx("자체 서비스 검증: {0}", plan.data.product_checks.map((x) => sx(x)).join(" · "))}</p>}
           <Link to={`/projects/${pid}/datasets`}>{tx("제공 문항 가져오기 또는 자체 평가셋 만들기")}</Link>
           <Button disabled={edited || extract.isPending} onClick={() => {
             const url = URL.createObjectURL(new Blob([JSON.stringify({ purpose: brief.purpose, assessment: plan.data, design: r?.design ?? null }, null, 2)], { type: "application/json" }));
@@ -260,19 +264,19 @@ export function RecommendationWizard({ pid, open, onClose, onApply, dirty }: { p
           <p>{tx("자료 {0}개 · 청크 {1}개 · 표 신호", r.stats.documents, r.stats.chunks)}{" "}{r.stats.table_signal ? tx("있음") : tx("미발견")}{" "}{tx("· 개정 리비전 문서 {0}개", r.stats.revised_documents)}</p>
           <p className="muted">{tx("언어 추정: {0} · 청크 {1}개 분석. 자원은 자동 측정하지 않아요.", LANGUAGES[r.stats.language] ?? r.stats.language, r.stats.sampled_chunks)}</p>
         </Card>
-        {r.design && <Card title={tx("추천 과업 · {0}", r.design.task_label)}>
+        {r.design && <Card title={tx("추천 과업 · {0}", sx(r.design.task_label))}>
           <p>{r.design.classification === "explicit" ? tx("직접 선택한 과업") : tx("목적 문구의 키워드 기반 추정")} · {r.design.matched_signals.join(", ") || tx("자동 추정 근거 없음")}</p>
           {!!r.design.other_matches.length && <Notice tone="warn">{tx("다른 과업 신호도 있어요. 주요 과업을 직접 선택해 확인하세요.")}</Notice>}
-          <h3 className="section-title">{tx("검증해야 할 질문 유형")}</h3><p>{r.design.case_types.join(" · ")}</p>
-          <h3 className="section-title">{tx("평가 목표")}</h3><p>{r.design.metrics.join(" · ")}</p>
-          <h3 className="section-title">{tx("추가 준비·미검증 기술")}</h3><ul>{r.design.prerequisites.map((item) => <li key={item}>{item}</li>)}</ul>
+          <h3 className="section-title">{tx("검증해야 할 질문 유형")}</h3><p>{r.design.case_types.map((x) => sx(x)).join(" · ")}</p>
+          <h3 className="section-title">{tx("평가 목표")}</h3><p>{r.design.metrics.map((x) => sx(x)).join(" · ")}</p>
+          <h3 className="section-title">{tx("추가 준비·미검증 기술")}</h3><ul>{r.design.prerequisites.map((item) => <li key={item}>{sx(item)}</li>)}</ul>
           <p className="field__hint">{tx("고정 스냅샷·검수 dev 문항·검색 k={0} · 외부 모델 호출 없음. 목표 지표 중 미구현 항목은 이번 비교에서 측정하지 않아요.", r.assessment?.k ?? 5)}</p>
         </Card>}
-        {r.warnings.map((w) => <Notice key={w} tone="warn">{w}</Notice>)}
+        {r.warnings.map((w) => <Notice key={w} tone="warn">{sx(w)}</Notice>)}
         <div role="radiogroup" aria-label={tx("추천 구성 선택")} className="learning-stack">
           {r.candidates.map((c) => <Card key={c.id}>
-            <label className="row"><input type="radio" name="recommended-config" checked={selected?.id === c.id} onChange={() => setChoice(c.id)} /><strong>{c.label}{r.recommended === c.id ? tx(" · 추천") : ""}</strong></label>
-            <p>{c.reasons.join(" · ")}</p><p className="muted">{tx("{0} · 외부 API 비용 {1}원", c.tradeoffs.join(" · "), c.cost_est)}</p>
+            <label className="row"><input type="radio" name="recommended-config" checked={selected?.id === c.id} onChange={() => setChoice(c.id)} /><strong>{sx(c.label)}{r.recommended === c.id ? tx(" · 추천") : ""}</strong></label>
+            <p>{c.reasons.map((x) => sx(x)).join(" · ")}</p><p className="muted">{tx("{0} · 외부 API 비용 {1}원", c.tradeoffs.map((x) => sx(x)).join(" · "), c.cost_est)}</p>
           </Card>)}
         </div>
         {dirty && <label className="checkbox"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />{tx("저장하지 않은 현재 변경을 추천 구성으로 교체할게요.")}</label>}

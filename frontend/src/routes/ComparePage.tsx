@@ -6,10 +6,10 @@ import { api, errorMessage, type EvaluationListItem } from "../api/client";
 import { Card, EmptyState, Notice, SelectField, Spinner } from "../components/ui";
 import { CompareCard } from "../features/eval-compare/CompareCard";
 import type { ComparePayload } from "../features/eval-compare/types";
-import { tx, useLang } from "../i18n/tx";
+import { tx, useLang, localeTag } from "../i18n/tx";
 
 function optionLabel(e: EvaluationListItem): string {
-  const when = new Date(e.created_at).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" });
+  const when = new Date(e.created_at).toLocaleString(localeTag(), { dateStyle: "short", timeStyle: "short" });
   return `${e.id} · ${e.mode === "answer" ? tx("답변까지") : tx("검색만")} · k=${e.k} · ${e.executed}/${e.total} · ${when}`;
 }
 

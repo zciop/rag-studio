@@ -24,6 +24,11 @@ function subscribe(notify: () => void): () => void {
   return () => listeners.delete(notify);
 }
 
+/** 날짜·시각 표기에 쓰는 지역. */
+export function localeTag(): string {
+  return current === "en" ? "en-US" : "ko-KR";
+}
+
 /** 언어가 바뀌면 이 훅을 부른 화면을 다시 그린다. */
 export function useLang(): Lang {
   return useSyncExternalStore(subscribe, txLang, txLang);
@@ -41,6 +46,8 @@ export function tx(ko: string, ...args: unknown[]): string {
     return Array.isArray(value) ? value.join("") : String(value);
   });
 }
+
+const JOINTS = ["\n", " | ", " · ", " — ", ": ", ", "];
 
 const patterns: { re: RegExp; en: string }[] = Object.entries(SERVER)
   .filter(([ko]) => ko.includes("{}"))
@@ -61,6 +68,13 @@ export function sx(text: string | null | undefined): string | null | undefined {
   for (const { re, en } of patterns) {
     const found = re.exec(text);
     if (found) return en.replace(/\{(\d+)\}/g, (_, digits: string) => sx(found[Number(digits) + 1] ?? ""));
+  }
+  // 여러 설명을 이어 붙인 글은 이음표마다 나눠, 아는 조각만 바꾼다.
+  for (const joint of JOINTS) {
+    if (!text.includes(joint)) continue;
+    const parts = text.split(joint);
+    const changed = parts.map((part) => sx(part));
+    if (changed.some((part, i) => part !== parts[i])) return changed.join(joint);
   }
   return text;
 }

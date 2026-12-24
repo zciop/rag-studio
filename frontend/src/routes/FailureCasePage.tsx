@@ -88,7 +88,7 @@ function FailureCase() {
       <header className="page__head">
         <div>
           <p className="muted mono">
-            {eid} · Q-{String(d.seq).padStart(3, "0")} · {d.cause_label ?? tx("실패 없음")}
+            {eid} · Q-{String(d.seq).padStart(3, "0")} · {sx(d.cause_label) ?? tx("실패 없음")}
             {d.confirmed_cause ? tx(" · 확정: {0}", CAUSE_LABEL[d.confirmed_cause]) : ""}
           </p>
           <h1 className="page__title">“{d.question}”</h1>

@@ -50,6 +50,8 @@ test("서버 설명은 가장 자세한 꼴로 맞추고, 사용자가 쓴 글�
     "You have 3 sources. Create the snapshot used for indexing and evaluation.");
   expect(sx("읽음 2 · 처리 중 0 · 확인 필요 1")).toBe("read 2 · processing 0 · needs attention 1");
   expect(sx("우리 회사 규정 안내")).toBe("우리 회사 규정 안내");
+  expect(sx("파일을 못 읽음 · 완료")).toBe("파일을 못 읽음 · done"); // 아는 조각만 바꾼다
+  expect(sx("Run B(`e2`) 우세 — 정확도: B 우세 (1/8), 동률 7")).toBe("Run B (`e2`) better — Accuracy: B better (1/8), tie 7");
   expect(Object.values(SERVER).filter((text) => /[가-힣]/.test(text))).toEqual([]);
 });
 

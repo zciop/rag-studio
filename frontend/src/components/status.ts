@@ -1,7 +1,7 @@
 // 상태 → 배지 색·문구 (파랑=진행, 초록=완료, 주황=확인 필요, 빨강=실패. 글자를 항상 함께 쓴다)
 import type { JobStatus, ParseStatus } from "../api/client";
 import type { Tone } from "./ui";
-import { tx } from "../i18n/tx";
+import { tx, localeTag } from "../i18n/tx";
 
 export const PARSE_STATUS: Record<ParseStatus, { tone: Tone; label: string }> = {
   pending: { tone: "progress", get label() { return tx("처리 중"); } },
@@ -36,5 +36,5 @@ export function formatBytes(n: number): string {
 }
 
 export function formatTime(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "medium" }) : "—";
+  return iso ? new Date(iso).toLocaleString(localeTag(), { dateStyle: "short", timeStyle: "medium" }) : "—";
 }

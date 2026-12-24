@@ -294,6 +294,7 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
             "manifest.json",
             "spec.json",
             "server.py",
+            "rag.py",
             "mcp_server.py",
             "mcp.config.example.json",
         ]
@@ -430,6 +431,7 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
     for f in RUNTIME_FILES:
         _write(root, f"rag_studio/runtime/{f}", (PKG_ROOT / "runtime" / f).read_bytes())
     _write(root, "server.py", (TEMPLATE / "server.py").read_bytes())
+    _write(root, "rag.py", (TEMPLATE / "rag.py").read_bytes())
     _write(root, "mcp_server.py", (TEMPLATE / "mcp_server.py").read_bytes())
     _write(root, "mcp.config.example.json", _mcp_config(x.name).encode("utf-8"))
     if cross:
@@ -462,8 +464,12 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
 
     # 3) 검증 기준: Studio에서 같은 질문으로 낸 순위(패키지와 같은 색인 파일로 계산)
     art = pipelines.load_artifacts(files, row)
-    if not include_text:
-        art.corpus = {k: engine.ChunkRecord(r.id, "", r.meta) for k, r in art.corpus.items()}
+    # 패키지의 corpus.json과 같은 내용(원문 정책·원문 위치)으로 맞춘다. 검색 순위에는 쓰이지 않는 값이다.
+    exported = {c["id"]: c for c in corpus}
+    art.corpus = {
+        k: engine.ChunkRecord(r.id, r.text if include_text else "", exported[k].get("meta", {}))
+        for k, r in art.corpus.items()
+    }
     answer_node = next((n for n in spec.nodes if n.type == "answer.extractive" and n.id in spec.lanes.online), None)
     answer_enabled = bool(answer_node and include_text and x.options.get("consented"))
     local_node = next((n for n in spec.nodes if n.type == "answer.llm" and n.id in spec.lanes.online), None)
@@ -491,7 +497,11 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
         cands, _st, notes = engine.run_online(
             spec, art, q, pipelines.embedder_factory, cross_encoder=pipelines.cross_factory if cross else None
         )
-        fixture: dict[str, Any] = {"question": q, "ranking": [c.chunk_id for c in cands]}
+        fixture: dict[str, Any] = {
+            "question": q,
+            "ranking": [c.chunk_id for c in cands],
+            "evidence": [answer_evidence.locator(art, c.chunk_id) for c in cands],
+        }
         if answer_enabled and answer_node is not None:
             p: Any = params_of(spec, answer_node.id)
             rewritten = next((n["question"] for n in notes if n["kind"] == "answer_query"), q)
@@ -509,6 +519,8 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
                 "answer_status": result.status,
                 "citations": result.citations,
             }
+            answered = result.status == "answered" and result.answer and result.citations
+            fixture["answer_citations"] = answer_evidence.citation_details(result, evidence, art) if answered else []
         if local_enabled and local_node is not None:
             local_params: Any = params_of(spec, local_node.id)
             evidence = answer_evidence.collect(cands, art, notes, local_params.evidence_k)
@@ -575,6 +587,11 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
             else "none"
         ),
         "external_config": external_config,
+        "sdk": {
+            "module": "rag.py",
+            "contract": "rag-studio-package/1",
+            "commands": ["search", "answer", "info", "verify"],
+        },
         "mcp": {
             "server": "mcp_server.py",
             "config_example": "mcp.config.example.json",
@@ -676,6 +693,7 @@ def _build(ctx: jobs.JobContext) -> None:
                     "status": "not_run",
                     "message": "독립 실행 검증은 아직 실행하지 않았어요",
                 },
+                {"key": "contract", "label": "명령줄·파이썬으로 같은 결과 확인", "status": "not_run", "message": ""},
                 {"key": "serve", "label": "/health · /query", "status": "not_run", "message": ""},
                 {"key": "compare", "label": "Studio 순위와 비교", "status": "not_run", "message": ""},
             ],
@@ -832,6 +850,46 @@ Docker: `docker build -t {x.name.lower()} .` 후 `docker run -p 127.0.0.1:8000:8
   `langgraph_search().invoke({{"question": "질문"}})`는 검색 결과와 근거 상태를 돌려줘요.
   유료 생성은 자동 실행하지 않아요. 외부 추적과 콜백은 끄고 별도 환경에서 사용하세요.
 
+## 파이썬 코드와 명령줄에서 쓰기
+
+```python
+from rag import Rag
+
+rag = Rag()
+rag.search("질문", top_k=5)["results"]   # 순위·청크 ID·점수·근거 위치
+rag.answer("질문")                        # answer·citations·abstained
+```
+
+```
+python rag.py search "질문" --top-k 5
+python rag.py answer "질문" --json
+python rag.py info
+python rag.py verify
+```
+
+이 폴더에서 실행하세요(다른 폴더의 코드에서는 `sys.path`에 이 폴더를 더하세요). HTTP·MCP와 같은 색인과 코드를
+쓰고, `--history "앞선 질문"`으로 대화 맥락을 줄 수 있어요. 외부 LLM 답변은 HTTP 서버에서만 실행해요.
+임베딩 모델을 쓰는 구성은 첫 실행 때 모델 파일을 huggingface.co에서 받고, 그 뒤에는 인터넷 없이 돌아요.
+질문과 자료는 보내지 않아요. 빈 질문이나 깨진 패키지는 오류(종료 코드 1)로 끝나요.
+`verify`는 `fixtures/expected.json`과 순위·근거 위치·답변·인용을 비교하고, 하나라도 다르면 종료 코드 1을 내요.
+
+### EN — use without RAG Studio
+
+Python 3.12. Create a virtual environment, `pip install -r requirements.txt`, then from this folder:
+
+```
+python rag.py search "your question" --top-k 5
+python rag.py answer "your question" --json
+python rag.py verify
+uvicorn server:app --port 8000   # GET /health, POST /query, POST /answer
+```
+
+`from rag import Rag` gives the same results in Python. No RAG Studio install or database is needed, and your
+questions and sources stay on this computer. A setup that uses an embedding model downloads the model file from
+huggingface.co on the first run; after that it works offline. When the evidence is not enough, `answer` returns
+`abstained: true` and `answer: null`. An empty question or a broken package is an error (exit code 1). `verify`
+compares ranks, evidence locations, answers and citations with the results saved in Studio.
+
 ## MCP 서버로 쓰기 (Claude Code · Cursor · Claude Desktop)
 
 이 패키지에는 로컬 stdio MCP 서버 `mcp_server.py`가 들어 있어요. AI 에이전트가 검색과 근거 기반 답변을
@@ -886,9 +944,9 @@ and `answer_question` returns `answer`, `citations`, and `abstained` (true when 
 - MCP 서버: `mcp_server.py`(stdio) · `mcp.config.example.json` · `requirements-mcp.txt`(선택 의존성 mcp, MIT)
 - 데이터 정책: {"원문 포함(청크 글 포함, 동의함)" if include_text else "색인만 — 청크 글과 원본 문서는 넣지 않았어요"}
 - API 키·비밀값은 넣지 않았어요. 파일 목록·해시·의존성 라이선스·모델은 `manifest.json`에 있어요.
-- `fixtures/expected.json`: Studio에서 같은 질문으로 낸 검색 순위(독립 실행 검증의 기준)
+- `fixtures/expected.json`: Studio에서 같은 질문으로 낸 검색 순위·근거 위치·답변(독립 실행 검증의 기준)
 - Cross-Encoder 모델 파일은 배포하지 않아요. 필요한 구성은 prepare_models.py로
   원본 고정 리비전을 내려받고 파일 해시를 확인하세요.
 - {answer_note}
-- 원문 문자 좌표의 독립 인용 반환은 지원하지 않아요. 외부 답변의 실제 정답률 및 과금은 검증하지 않아요.
+- 근거 위치(문서·리비전·쪽·문자 범위)는 검색과 답변 모두에서 돌려줘요. 외부 답변의 정답률과 과금은 검증하지 않아요.
 """

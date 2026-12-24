@@ -1,0 +1,46 @@
+name: Studio standalone package
+# 내보낸 패키지를 새 가상환경에서 Studio 없이 실행한다. 세 운영체제의 실제 컴퓨터를 쓰고 외부 모델은 부르지 않는다.
+on:
+  pull_request:
+    paths: ['scripts/studio_standalone.py','backend/src/rag_studio/export_template/**','backend/src/rag_studio/application/export*.py','backend/src/rag_studio/runtime/**','backend/src/rag_studio/domain/**','uv.lock','.github/workflows/studio-standalone.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run:
+    name: 독립 실행 / ${{ matrix.os }} / ${{ matrix.language }} / ${{ matrix.embedder }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        language: [ko, en]
+        embedder: [hash, e5]
+    env:
+      PYTHONUTF8: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+      KORQUAD_SHA256: 25ffeb51e6c51ec02c071b60a10188e10005c144110f0d876b26079d80a35bdf
+      SQUAD_SHA256: 80a5225e94905956a6446d296ca1093975c4d3b3260f1d6c8f68bc2ab77182d8
+    defaults:
+      run: {shell: bash}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - name: 공개 평가 자료(저장소에 넣지 않음)
+        run: |
+          mkdir -p data
+          curl -fsSL --retry 5 -o data/ko.json https://raw.githubusercontent.com/korquad/korquad.github.io/master/dataset/KorQuAD_v1.0_dev.json
+          curl -fsSL --retry 5 -o data/en.json https://raw.githubusercontent.com/rajpurkar/SQuAD-explorer/master/dataset/dev-v2.0.json
+          uv run --no-sync python -c "import hashlib,os,pathlib; [exit(f) for f,k in (('ko','KORQUAD_SHA256'),('en','SQUAD_SHA256')) if hashlib.sha256(pathlib.Path(f'data/{f}.json').read_bytes()).hexdigest()!=os.environ[k]]"
+      - name: 새 폴더와 새 가상환경에서 실행해 비교
+        run: uv run --no-sync python scripts/studio_standalone.py --file data/${{ matrix.language }}.json --language ${{ matrix.language }} --embedder ${{ matrix.embedder }} --out dist/standalone.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: standalone-${{ matrix.os }}-${{ matrix.language }}-${{ matrix.embedder }}
+          path: dist/standalone.json

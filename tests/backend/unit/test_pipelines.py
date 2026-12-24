@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -246,6 +247,9 @@ def test_every_node_glossary_term_exists():
     terms = yaml.safe_load((Path(__file__).resolve().parents[3] / "docs" / "glossary.yaml").read_text(encoding="utf-8"))
     missing = [n.type for n in REGISTRY.values() if n.glossary and n.glossary not in terms]
     assert missing == []
+    for key, entry in terms.items():  # 영어 화면의 개념 도움말
+        assert set(entry["en"]) == {"term", "short", "analogy", "when_to_change"}, key
+        assert all(v and not re.search("[가-힣]", v) for v in entry["en"].values()), key
 
 
 def test_changed_passages_only_reembedded(client: TestClient, app, monkeypatch: pytest.MonkeyPatch):

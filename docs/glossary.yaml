@@ -19,7 +19,13 @@
     "term": "후보 수 (Top-K)",
     "short": "검색이 다음 단계로 넘기는 후보 문단 수",
     "analogy": "책상에 올려 둘 책의 권수",
-    "when_to_change": "Recall이 낮으면 늘리고, 재순위를 켜면 20–50"
+    "when_to_change": "Recall이 낮으면 늘리고, 재순위를 켜면 20–50",
+    "en": {
+      "term": "Candidates (Top-K)",
+      "short": "How many passages search hands to the next step",
+      "analogy": "How many books you put on the desk",
+      "when_to_change": "Raise it when Recall is low; 20–50 when reranking is on"
+    }
   },
   "rrf": {
     "related": [
@@ -32,7 +38,13 @@
     "term": "RRF (순위 결합)",
     "short": "여러 검색 결과를 점수 대신 순위로 합치는 방법. 점수 = Σ 1/(k+순위)",
     "analogy": "여러 심사위원의 순위표를 합산",
-    "when_to_change": "Hybrid 검색에서 기본. k는 보통 60"
+    "when_to_change": "Hybrid 검색에서 기본. k는 보통 60",
+    "en": {
+      "term": "RRF (rank fusion)",
+      "short": "Combines several result lists by rank instead of score. Score = Σ 1/(k+rank)",
+      "analogy": "Adding up the rankings of several judges",
+      "when_to_change": "The default for hybrid search. k is usually 60"
+    }
   },
   "bm25": {
     "related": [
@@ -47,7 +59,13 @@
     "term": "BM25 (키워드 검색)",
     "short": "질문 단어가 문서에 얼마나 특이하게 자주 나오는지로 점수를 매김",
     "analogy": "색인에서 단어 찾기",
-    "when_to_change": "용어가 정확한 문서에 강함"
+    "when_to_change": "용어가 정확한 문서에 강함",
+    "en": {
+      "term": "BM25 (keyword search)",
+      "short": "Scores passages by how often and how distinctively the question words appear",
+      "analogy": "Finding a word in a book index",
+      "when_to_change": "Strong when documents use the exact terms"
+    }
   },
   "dense": {
     "related": [],
@@ -57,7 +75,13 @@
     "term": "Dense 검색 (의미 검색)",
     "short": "문장을 벡터로 바꿔 의미가 가까운 문단을 찾음",
     "analogy": "말뜻이 비슷한 문장 찾기",
-    "when_to_change": "표현이 달라도 찾아야 할 때"
+    "when_to_change": "표현이 달라도 찾아야 할 때",
+    "en": {
+      "term": "Dense search (semantic)",
+      "short": "Turns text into vectors and finds passages with a close meaning",
+      "analogy": "Finding sentences that mean the same",
+      "when_to_change": "When the wording differs but the passage should still be found"
+    }
   },
   "embedding": {
     "related": [],
@@ -68,7 +92,13 @@
     "term": "임베딩",
     "short": "문장을 숫자 벡터로 바꾸는 것. 모델이 바뀌면 색인을 다시 만들어야 함",
     "analogy": "문장의 좌표",
-    "when_to_change": "언어·문서 길이에 맞는 모델 선택"
+    "when_to_change": "언어·문서 길이에 맞는 모델 선택",
+    "en": {
+      "term": "Embedding",
+      "short": "Turning text into a numeric vector. A new model needs a new index",
+      "analogy": "Coordinates of a sentence",
+      "when_to_change": "Choose a model that fits the language and document length"
+    }
   },
   "rerank": {
     "related": [],
@@ -79,7 +109,13 @@
     "term": "재순위 (Rerank)",
     "short": "검색 후보를 다시 비교해 순서를 조정해요. 현재 기본 재순위는 핵심어 겹침 방식이에요.",
     "analogy": "2차 면접",
-    "when_to_change": "정확도가 중요하고 지연을 감수할 때"
+    "when_to_change": "정확도가 중요하고 지연을 감수할 때",
+    "en": {
+      "term": "Reranking",
+      "short": "Compares the candidates again and reorders them. The default method uses keyword overlap.",
+      "analogy": "A second interview",
+      "when_to_change": "When precision matters and extra latency is acceptable"
+    }
   },
   "chunk": {
     "related": [],
@@ -87,7 +123,13 @@
     "term": "청크",
     "short": "검색 단위로 자른 문단 조각",
     "analogy": "책의 쪽 대신 단락 카드",
-    "when_to_change": "너무 크면 잡음, 작으면 맥락 손실"
+    "when_to_change": "너무 크면 잡음, 작으면 맥락 손실",
+    "en": {
+      "term": "Chunk",
+      "short": "A piece of text cut to be the unit of search",
+      "analogy": "A paragraph card instead of a page",
+      "when_to_change": "Too large adds noise, too small loses context"
+    }
   },
   "ndcg": {
     "related": [
@@ -101,7 +143,13 @@
     "term": "nDCG@k",
     "short": "정답이 위쪽 순위에 있을수록 높은 점수(0–1)",
     "analogy": "시험 답이 앞장에 있을수록 가산",
-    "when_to_change": "순위 품질 비교의 기본 지표"
+    "when_to_change": "순위 품질 비교의 기본 지표",
+    "en": {
+      "term": "nDCG@k",
+      "short": "Higher when correct evidence is near the top (0–1)",
+      "analogy": "Extra credit for answers at the front",
+      "when_to_change": "The default metric for ranking quality"
+    }
   },
   "recall": {
     "related": [
@@ -115,7 +163,13 @@
     "term": "Recall@k",
     "short": "상위 k개 안에 정답 근거가 몇 % 들어왔는지",
     "analogy": "그물에 걸린 비율",
-    "when_to_change": "후보 수·검색 방식 조정 판단"
+    "when_to_change": "후보 수·검색 방식 조정 판단",
+    "en": {
+      "term": "Recall@k",
+      "short": "How much of the correct evidence is in the top k",
+      "analogy": "The share caught in the net",
+      "when_to_change": "Decides candidate counts and search methods"
+    }
   },
   "mrr": {
     "related": [],
@@ -125,7 +179,13 @@
     "term": "MRR",
     "short": "첫 정답이 나온 순위의 역수 평균",
     "analogy": "첫 정답까지 몇 번째인가",
-    "when_to_change": "답이 하나인 질문에 유용"
+    "when_to_change": "답이 하나인 질문에 유용",
+    "en": {
+      "term": "MRR",
+      "short": "Mean of the reciprocal rank of the first correct result",
+      "analogy": "How far down the first correct answer is",
+      "when_to_change": "Useful when a question has one answer"
+    }
   },
   "abstention": {
     "related": [],
@@ -133,7 +193,13 @@
     "term": "답변 보류",
     "short": "근거가 없을 때 답하지 않는 것",
     "analogy": "모르면 모른다고 하기",
-    "when_to_change": "답 없는 질문 평가"
+    "when_to_change": "답 없는 질문 평가",
+    "en": {
+      "term": "Declining",
+      "short": "Not answering when there is no evidence",
+      "analogy": "Saying you do not know",
+      "when_to_change": "Evaluating questions without an answer"
+    }
   },
   "na_vs_zero": {
     "related": [],
@@ -141,7 +207,13 @@
     "term": "N/A와 0점",
     "short": "N/A는 측정할 수 없는 것, 0점은 측정했는데 실패한 것",
     "analogy": "측정할 수 없는 문항과 채점했지만 실패한 문항의 차이",
-    "when_to_change": "절대 섞지 않음"
+    "when_to_change": "절대 섞지 않음",
+    "en": {
+      "term": "N/A versus 0",
+      "short": "N/A could not be measured. 0 was measured and failed",
+      "analogy": "A question that cannot be graded versus one graded as wrong",
+      "when_to_change": "Never mix them"
+    }
   },
   "bootstrap_ci": {
     "related": [],
@@ -149,7 +221,13 @@
     "term": "95% 구간 (부트스트랩)",
     "short": "문항을 다시 뽑아 차이를 여러 번 계산해 얻은 범위. 0을 포함하면 차이를 확인하지 못함",
     "analogy": "여러 번 다시 시험 본 결과의 폭",
-    "when_to_change": "두 구성 비교 시 항상 확인"
+    "when_to_change": "두 구성 비교 시 항상 확인",
+    "en": {
+      "term": "95% interval (bootstrap)",
+      "short": "The range of the difference when questions are resampled many times. If it includes 0, no difference is confirmed",
+      "analogy": "The spread of results if you sat the exam many times",
+      "when_to_change": "Always check it when comparing two setups"
+    }
   },
   "split": {
     "related": [],
@@ -157,7 +235,13 @@
     "term": "train / dev / test",
     "short": "탐색용(dev)과 최종 확인용(test) 질문을 나눈 것",
     "analogy": "연습 문제와 실전 시험",
-    "when_to_change": "test는 최종 후보에서 한 번만"
+    "when_to_change": "test는 최종 후보에서 한 번만",
+    "en": {
+      "term": "train / dev / test",
+      "short": "Separate questions for exploring (dev) and for the final check (test)",
+      "analogy": "Practice questions and the real exam",
+      "when_to_change": "Use test once, for the final candidate only"
+    }
   },
   "metadata_filter": {
     "related": [],
@@ -168,7 +252,13 @@
     "term": "메타데이터 필터",
     "short": "문서 이름·연도 같은 속성 조건에 맞지 않는 후보를 빼는 단계. 뺀 후보와 이유는 실행 추적에 남음",
     "analogy": "검색 결과에서 '2025년 자료만' 체크",
-    "when_to_change": "개정본이 섞여 옛 규정이 답에 끼어들 때"
+    "when_to_change": "개정본이 섞여 옛 규정이 답에 끼어들 때",
+    "en": {
+      "term": "Metadata filter",
+      "short": "Removes candidates that do not match conditions such as document name or year. Removed ones and the reason stay in the run trace",
+      "analogy": "Ticking \"2025 only\" in search results",
+      "when_to_change": "When old revisions get into answers"
+    }
   },
   "snapshot": {
     "related": [],
@@ -179,7 +269,13 @@
     "term": "스냅샷",
     "short": "자료 버전과 청킹 설정을 고정한 불변 묶음. 색인·평가는 스냅샷 기준으로 실행",
     "analogy": "실험용 교재 판본을 고정해 두기",
-    "when_to_change": "자료나 청킹 설정을 바꾼 뒤 새로 만든다"
+    "when_to_change": "자료나 청킹 설정을 바꾼 뒤 새로 만든다",
+    "en": {
+      "term": "Snapshot",
+      "short": "A fixed bundle of source versions and chunking settings. Indexes and evaluations run on it",
+      "analogy": "Fixing the edition of a textbook for an experiment",
+      "when_to_change": "Create a new one after changing sources or chunking"
+    }
   },
   "dry_run": {
     "related": [],
@@ -187,7 +283,13 @@
     "term": "dry-run (시험 실행)",
     "short": "저장하지 않은 초안 구성으로 질문 하나를 실제 엔진에 돌려 보는 것",
     "analogy": "리허설",
-    "when_to_change": "노드 설정을 바꿀 때마다 결과 차이를 바로 확인"
+    "when_to_change": "노드 설정을 바꿀 때마다 결과 차이를 바로 확인",
+    "en": {
+      "term": "Dry run",
+      "short": "Runs one question on the real engine with an unsaved draft",
+      "analogy": "A rehearsal",
+      "when_to_change": "See the difference right after each node change"
+    }
   },
   "multi_query": {
     "related": [],
@@ -197,7 +299,13 @@
     "term": "질의 확장 (Multi-query)",
     "short": "질문을 여러 형태(원문·핵심어 등)로 바꿔 각각 검색한 뒤 순위를 합치는 방법",
     "analogy": "같은 질문을 말을 바꿔 여러 번 물어보기",
-    "when_to_change": "질문 표현과 문서 표현이 달라 놓치는 문단이 많을 때"
+    "when_to_change": "질문 표현과 문서 표현이 달라 놓치는 문단이 많을 때",
+    "en": {
+      "term": "Query expansion (multi-query)",
+      "short": "Rewrites the question in several forms, searches each and fuses the ranks",
+      "analogy": "Asking the same thing in different words",
+      "when_to_change": "When passages are missed because of different wording"
+    }
   },
   "parent_child": {
     "related": [],
@@ -207,7 +315,13 @@
     "term": "부모 문맥 확장 (Parent-child)",
     "short": "작은 청크로 찾고, 답할 때는 앞뒤 청크까지 함께 읽게 하는 방법. 겹치는 후보는 하나로 묶음",
     "analogy": "검색은 문장 단위, 읽기는 문단 단위",
-    "when_to_change": "찾은 청크가 너무 짧아 답에 필요한 맥락이 잘릴 때"
+    "when_to_change": "찾은 청크가 너무 짧아 답에 필요한 맥락이 잘릴 때",
+    "en": {
+      "term": "Parent context (parent-child)",
+      "short": "Finds small chunks but reads the neighboring ones when answering. Overlapping candidates are merged",
+      "analogy": "Search by sentence, read by paragraph",
+      "when_to_change": "When a found chunk is too short to answer from"
+    }
   },
   "sparse": {
     "related": [],
@@ -218,7 +332,13 @@
     "term": "Sparse 검색 (희소 벡터)",
     "short": "단어별 TF-IDF 가중치 벡터로 질문과 문서를 비교해요. 학습형 sparse는 현재 기본 구현이 아니에요.",
     "analogy": "단어 중요도 표끼리 맞대기",
-    "when_to_change": "키워드 검색(BM25)과 다른 신호를 하나 더 섞고 싶을 때"
+    "when_to_change": "키워드 검색(BM25)과 다른 신호를 하나 더 섞고 싶을 때",
+    "en": {
+      "term": "Sparse search",
+      "short": "Compares TF-IDF weight vectors of the question and passages. Learned sparse models are not the default here.",
+      "analogy": "Matching two tables of important words",
+      "when_to_change": "When you want one more signal beside BM25"
+    }
   },
   "extractive_answer": {
     "related": [],
@@ -228,7 +348,13 @@
     "term": "추출형 답변",
     "short": "생성 모델 없이 근거 문서의 문장을 그대로 골라 답하는 방식. 비용 0원, 지어낸 말이 없음",
     "analogy": "책에서 해당 문장에 형광펜 긋기",
-    "when_to_change": "정확한 원문 인용이 중요하거나 유료 API를 쓰지 않을 때"
+    "when_to_change": "정확한 원문 인용이 중요하거나 유료 API를 쓰지 않을 때",
+    "en": {
+      "term": "Extractive answer",
+      "short": "Answers by picking source sentences as they are, without a generation model. Costs nothing and invents nothing",
+      "analogy": "Highlighting the sentence in a book",
+      "when_to_change": "When exact quotes matter or no paid API is used"
+    }
   },
   "llm_answer": {
     "related": [],
@@ -238,7 +364,13 @@
     "term": "LLM 답변",
     "short": "근거 문서만 보고 언어 모델이 답을 쓰고, 문장마다 [번호]로 근거를 붙이는 방식. 번호가 틀리면 답을 막음",
     "analogy": "출처 각주를 다는 요약",
-    "when_to_change": "여러 문서를 종합하거나 자연스러운 문장이 필요할 때(로컬 Ollama는 0원, 외부 API는 비용 확인)"
+    "when_to_change": "여러 문서를 종합하거나 자연스러운 문장이 필요할 때(로컬 Ollama는 0원, 외부 API는 비용 확인)",
+    "en": {
+      "term": "LLM answer",
+      "short": "A language model writes from the evidence only and marks each sentence with [number]. Wrong numbers block the answer",
+      "analogy": "A summary with footnotes",
+      "when_to_change": "When several documents must be combined (local Ollama is free, external APIs need cost approval)"
+    }
   },
   "citation": {
     "related": [],
@@ -246,7 +378,13 @@
     "term": "인용",
     "short": "답의 근거가 된 청크와 원문 위치. 검색 후보에 없는 근거를 대면 '위조 인용'으로 막음",
     "analogy": "각주",
-    "when_to_change": "—"
+    "when_to_change": "—",
+    "en": {
+      "term": "Citation",
+      "short": "The chunk and source location behind an answer. Citing something that was not retrieved is blocked as fabricated",
+      "analogy": "A footnote",
+      "when_to_change": "—"
+    }
   },
   "gold_locator": {
     "related": [],
@@ -254,7 +392,13 @@
     "term": "정답 근거 (gold)",
     "short": "질문의 정답이 들어 있는 원문 위치(문서·리비전·쪽·글자 범위). 청크가 아니라 원문에 저장해 청킹을 바꿔도 그대로 남음",
     "analogy": "교과서 몇 쪽 몇째 줄에 밑줄",
-    "when_to_change": "원문이 바뀌어 '재매핑 필요'가 뜰 때 다시 지정"
+    "when_to_change": "원문이 바뀌어 '재매핑 필요'가 뜰 때 다시 지정",
+    "en": {
+      "term": "Gold evidence",
+      "short": "The source location (document, revision, page, characters) that holds the answer. It stays valid when chunking changes",
+      "analogy": "Underlining a line in a textbook",
+      "when_to_change": "Set it again when \"needs remapping\" appears"
+    }
   },
   "split_leakage": {
     "related": [],
@@ -262,7 +406,13 @@
     "term": "split 누수",
     "short": "같은 대화 그룹이나 거의 같은 질문이 dev와 test에 나뉘어 들어간 것. 0이어야 test 점수를 믿을 수 있음",
     "analogy": "연습 문제가 실전 시험에 그대로 나옴",
-    "when_to_change": "항상 0 유지. 0이 아니면 다시 나누기"
+    "when_to_change": "항상 0 유지. 0이 아니면 다시 나누기",
+    "en": {
+      "term": "Split leakage",
+      "short": "The same conversation group or near-identical questions in both dev and test. Test scores are reliable only at 0",
+      "analogy": "Practice questions appearing in the real exam",
+      "when_to_change": "Keep it at 0; split again if it is not"
+    }
   },
   "dataset_freeze": {
     "related": [],
@@ -270,7 +420,13 @@
     "term": "평가셋 잠금",
     "short": "평가에 쓴 버전을 고정해 수정 불가로 만드는 것. 고치려면 다음 버전에서",
     "analogy": "시험지 인쇄 후에는 고치지 않음",
-    "when_to_change": "기준 비교를 시작하기 전"
+    "when_to_change": "기준 비교를 시작하기 전",
+    "en": {
+      "term": "Locked dataset",
+      "short": "Fixes the version used in evaluation so it cannot be edited. Changes go into the next version",
+      "analogy": "No edits after the exam is printed",
+      "when_to_change": "Before starting a baseline comparison"
+    }
   },
   "failure_cause": {
     "related": [],
@@ -278,7 +434,13 @@
     "term": "실패 원인 분류",
     "short": "검색 누락·순위 낮음·필터 탈락·재순위 탈락·근거 부족 판단·생성/인용 오류·시스템 오류 7종. 실행 추적만으로 정하고 LLM을 쓰지 않음",
     "analogy": "틀린 문제의 오답 노트",
-    "when_to_change": "자동 판정이 틀리면 문항 화면에서 원인을 확정"
+    "when_to_change": "자동 판정이 틀리면 문항 화면에서 원인을 확정",
+    "en": {
+      "term": "Failure causes",
+      "short": "Seven kinds: missed by search, low rank, filtered out, dropped by reranking, declined for lack of evidence, generation or citation error, system error. Decided from the trace, without an LLM",
+      "analogy": "A notebook of wrong answers",
+      "when_to_change": "Confirm the cause on the question page if the automatic one is wrong"
+    }
   },
   "eval_preflight": {
     "related": [],
@@ -286,7 +448,13 @@
     "term": "실행 전 점검",
     "short": "평가 전에 분모(평가할 문항 수)·색인·예상 시간·비용·차단 사유를 미리 보여 주는 단계. 여기서 본 분모가 결과 분모와 같음",
     "analogy": "시험 전 응시 인원·시험지 확인",
-    "when_to_change": "차단 사유가 있으면 그것부터 해결"
+    "when_to_change": "차단 사유가 있으면 그것부터 해결",
+    "en": {
+      "term": "Check before running",
+      "short": "Shows the denominator, index, time, cost and blockers before evaluation. The same denominator appears in the results",
+      "analogy": "Counting candidates and papers before the exam",
+      "when_to_change": "Fix blockers first"
+    }
   },
   "llm_judge": {
     "related": [],
@@ -294,7 +462,13 @@
     "term": "LLM 판정 (추정)",
     "short": "LLM이 답이 근거에 충실한지 0/1로 채점한 값. 결정적 지표가 아니라 항상 '추정'으로 표시하고, 형식을 지키지 않은 판정은 0점",
     "analogy": "다른 사람에게 채점을 맡긴 점수",
-    "when_to_change": "결정 지표(Recall 등)로 설명되지 않는 답 품질을 볼 때. 유료 판정자는 비용 확인 후"
+    "when_to_change": "결정 지표(Recall 등)로 설명되지 않는 답 품질을 볼 때. 유료 판정자는 비용 확인 후",
+    "en": {
+      "term": "LLM judge (estimated)",
+      "short": "An LLM scores 0 or 1 for whether the answer follows the evidence. Always marked as estimated, and badly formatted judgements score 0",
+      "analogy": "Asking someone else to grade",
+      "when_to_change": "When Recall and similar metrics do not explain answer quality. Paid judges need cost approval"
+    }
   },
   "auto_question": {
     "related": [],
@@ -302,7 +476,13 @@
     "term": "자동 생성 질문 (초안)",
     "short": "자료에서 숫자·기간·금액이 든 문장을 골라 빈칸형 질문을 만든 것. 사람이 검수해야 평가에 들어감",
     "analogy": "문제집 초안",
-    "when_to_change": "평가셋 문항이 부족할 때. 검수에서 어색한 문항은 제외"
+    "when_to_change": "평가셋 문항이 부족할 때. 검수에서 어색한 문항은 제외",
+    "en": {
+      "term": "Generated questions (draft)",
+      "short": "Fill-in questions made from source sentences with numbers, periods or amounts. A person must review them first",
+      "analogy": "A draft workbook",
+      "when_to_change": "When there are too few questions. Leave out awkward ones"
+    }
   },
   "experiment": {
     "related": [],
@@ -310,7 +490,13 @@
     "term": "실험 (조건 고정 비교)",
     "short": "잠긴 평가셋·같은 스냅샷·같은 k와 지표로 여러 구성 버전을 평가해 비교하는 것. 조건이 다른 후보는 넣을 수 없음",
     "analogy": "같은 시험지·같은 채점 기준으로 여러 학생 비교",
-    "when_to_change": "구성을 바꿔 정말 나아졌는지 확인할 때"
+    "when_to_change": "구성을 바꿔 정말 나아졌는지 확인할 때",
+    "en": {
+      "term": "Experiment (fixed conditions)",
+      "short": "Compares setup versions with a locked dataset and the same snapshot, k and metric. Candidates with other conditions are not allowed",
+      "analogy": "Several students, one exam, one grading key",
+      "when_to_change": "To check whether a change really helped"
+    }
   },
   "pareto": {
     "related": [],
@@ -318,7 +504,13 @@
     "term": "Pareto (품질-지연 균형)",
     "short": "다른 후보보다 품질과 속도 모두에서 뒤지지 않는 후보들. 둘 다 나쁜 후보는 고를 이유가 없어 뺌",
     "analogy": "가격과 성능 모두 밀리는 제품은 후보에서 제외",
-    "when_to_change": "적용할 버전을 고를 때 이 집합 안에서 고른다"
+    "when_to_change": "적용할 버전을 고를 때 이 집합 안에서 고른다",
+    "en": {
+      "term": "Pareto (quality versus latency)",
+      "short": "Candidates not beaten on both quality and speed. Those worse on both are never worth choosing",
+      "analogy": "Dropping a product that loses on both price and performance",
+      "when_to_change": "Choose the version to apply from this set"
+    }
   },
   "export_package": {
     "related": [],
@@ -326,7 +518,13 @@
     "term": "내보내기 패키지",
     "short": "평가한 구성(같은 spec·실행 엔진·색인)을 RAG Studio 없이 실행되는 폴더로 만든 것. 같은 질문에 Studio와 같은 검색 순위를 내야 함",
     "analogy": "앱 없이도 돌아가는 완성품 상자",
-    "when_to_change": "구성을 다른 서비스에 붙이거나 다른 PC에서 실행할 때"
+    "when_to_change": "구성을 다른 서비스에 붙이거나 다른 PC에서 실행할 때",
+    "en": {
+      "term": "Export package",
+      "short": "A folder that runs the evaluated setup without RAG Studio. The same question must give the same ranking",
+      "analogy": "A finished box that works without the app",
+      "when_to_change": "To use the setup in another service or PC"
+    }
   },
   "data_policy": {
     "related": [],
@@ -334,7 +532,13 @@
     "term": "데이터 포함 정책",
     "short": "내보낼 때 청크 글(원문 일부)을 넣을지. 기본은 '색인만'(단어 빈도·벡터만), 원본 문서 파일은 어떤 경우에도 넣지 않음",
     "analogy": "책 내용 대신 색인 카드만 넘기기",
-    "when_to_change": "재순위·부모 확장처럼 글이 필요한 노드를 쓸 때만 '원문 포함'(동의 필요)"
+    "when_to_change": "재순위·부모 확장처럼 글이 필요한 노드를 쓸 때만 '원문 포함'(동의 필요)",
+    "en": {
+      "term": "Data policy",
+      "short": "Whether chunk text is exported. The default is index only (term counts and vectors); original files are never included",
+      "analogy": "Handing over index cards instead of the book",
+      "when_to_change": "Choose \"with source text\" only for nodes that need it, such as reranking (consent required)"
+    }
   },
   "bayesian_tpe": {
     "related": [],
@@ -342,7 +546,13 @@
     "term": "Bayesian TPE 탐색",
     "short": "이전 dev 평가 점수를 이용해 다음 설정 조합을 선택하는 Optuna 탐색 전략",
     "analogy": "시험 결과를 보고 다음 공부 방법을 선택",
-    "when_to_change": "같은 실행 상한에서 격자 탐색과 비교할 때"
+    "when_to_change": "같은 실행 상한에서 격자 탐색과 비교할 때",
+    "en": {
+      "term": "Bayesian TPE search",
+      "short": "An Optuna strategy that uses earlier dev scores to choose the next settings",
+      "analogy": "Choosing how to study next from your last exam",
+      "when_to_change": "To compare with grid search under the same limit"
+    }
   },
   "official_reteco_metric": {
     "related": [],
@@ -350,7 +560,13 @@
     "term": "RETECO nDCG@10 (로컬 계산)",
     "short": "원본 topic/document ID와 qrels, TREC run으로 계산한 대회 지표. 주최 측 점수와 일반 Studio 지표는 별개",
     "analogy": "대회 채점 방식으로 풀어 본 모의 시험",
-    "when_to_change": "공식 데이터 릴리스의 train/dev run을 검증할 때"
+    "when_to_change": "공식 데이터 릴리스의 train/dev run을 검증할 때",
+    "en": {
+      "term": "RETECO nDCG@10 (local)",
+      "short": "The competition metric calculated from original topic and document IDs, qrels and a TREC run. Not the organizer's score or a regular Studio metric",
+      "analogy": "A mock exam graded the competition way",
+      "when_to_change": "To verify a train or dev run of the official release"
+    }
   },
   "conversation_context": {
     "related": [],
@@ -360,7 +576,13 @@
     "term": "대화 맥락 (실험적)",
     "short": "이전 질문으로 후속 질문 재작성",
     "analogy": "질문에 맞춰 자료를 다시 찾기",
-    "when_to_change": "기준 검색과 비교할 때"
+    "when_to_change": "기준 검색과 비교할 때",
+    "en": {
+      "term": "Conversation context (experimental)",
+      "short": "Rewrites a follow-up question using earlier questions",
+      "analogy": "Looking again with the question in mind",
+      "when_to_change": "When comparing with baseline search"
+    }
   },
   "question_decomposition": {
     "related": [],
@@ -370,7 +592,13 @@
     "term": "질문 분해 (실험적)",
     "short": "독립 질문을 나눠 검색",
     "analogy": "질문에 맞춰 자료를 다시 찾기",
-    "when_to_change": "기준 검색과 비교할 때"
+    "when_to_change": "기준 검색과 비교할 때",
+    "en": {
+      "term": "Question splitting (experimental)",
+      "short": "Splits a question and searches each part",
+      "analogy": "Looking again with the question in mind",
+      "when_to_change": "When comparing with baseline search"
+    }
   },
   "adaptive_retrieval": {
     "related": [],
@@ -380,7 +608,13 @@
     "term": "적응형 검색 (실험적)",
     "short": "후보 부족 시 추가 검색",
     "analogy": "질문에 맞춰 자료를 다시 찾기",
-    "when_to_change": "기준 검색과 비교할 때"
+    "when_to_change": "기준 검색과 비교할 때",
+    "en": {
+      "term": "Adaptive search (experimental)",
+      "short": "Searches again when there are too few candidates",
+      "analogy": "Looking again with the question in mind",
+      "when_to_change": "When comparing with baseline search"
+    }
   },
   "multi_hop": {
     "related": [],
@@ -390,7 +624,13 @@
     "term": "다단계 검색 (실험적)",
     "short": "명시적 원문 참조를 따라 검색",
     "analogy": "질문에 맞춰 자료를 다시 찾기",
-    "when_to_change": "기준 검색과 비교할 때"
+    "when_to_change": "기준 검색과 비교할 때",
+    "en": {
+      "term": "Multi-step search (experimental)",
+      "short": "Follows references stated in the sources",
+      "analogy": "Looking again with the question in mind",
+      "when_to_change": "When comparing with baseline search"
+    }
   },
   "temporal_reasoning": {
     "related": [
@@ -406,7 +646,13 @@
     "term": "시간 추론 (실험적)",
     "short": "유효기간으로 후보 필터 및 겹침 경고. 직접 입력한 동일 항목·단위 수치 차이도 표시하며 내용 모순으로 단정하지 않음",
     "analogy": "질문에 맞춰 자료를 다시 찾기",
-    "when_to_change": "기준 검색과 비교할 때"
+    "when_to_change": "기준 검색과 비교할 때",
+    "en": {
+      "term": "Time reasoning (experimental)",
+      "short": "Filters candidates by validity dates and warns about overlaps. It also shows differences between numbers you entered for the same item and unit, without calling them contradictions",
+      "analogy": "Looking again with the question in mind",
+      "when_to_change": "When comparing with baseline search"
+    }
   },
   "query_input": {
     "term": "사용자 질문",
@@ -419,7 +665,13 @@
     ],
     "aliases": [
       "node.query.input"
-    ]
+    ],
+    "en": {
+      "term": "User question",
+      "short": "The original question. Context or splitting nodes may change the query used for search.",
+      "analogy": "The words you look a book up by",
+      "when_to_change": "Use a test run to check that question and evidence match"
+    }
   },
   "tokenizer": {
     "term": "토크나이저",
@@ -434,7 +686,13 @@
       "param.index.bm25.tokenizer",
       "param.index.sparse.tokenizer",
       "param.rerank.lexical.tokenizer"
-    ]
+    ],
+    "en": {
+      "term": "Tokenizer",
+      "short": "How text is cut into words or character pieces for search. Indexing and searching must use the same one.",
+      "analogy": "Cutting the entries of an index card",
+      "when_to_change": "Kiwi when Korean endings vary a lot; character bigrams for a light start"
+    }
   },
   "bm25_k1": {
     "term": "BM25 k1",
@@ -447,7 +705,13 @@
     ],
     "aliases": [
       "param.index.bm25.k1"
-    ]
+    ],
+    "en": {
+      "term": "BM25 k1",
+      "short": "How much the score keeps growing when a word repeats.",
+      "analogy": "Not giving endless credit for repeating a word",
+      "when_to_change": "Compare when long documents repeat words"
+    }
   },
   "bm25_b": {
     "term": "BM25 b",
@@ -460,7 +724,13 @@
     ],
     "aliases": [
       "param.index.bm25.b"
-    ]
+    ],
+    "en": {
+      "term": "BM25 b",
+      "short": "How much document length is corrected. 0 is none, 1 is full.",
+      "analogy": "Correcting a grading that favors long answers",
+      "when_to_change": "Compare when chunk lengths differ a lot"
+    }
   },
   "rrf_k": {
     "term": "RRF k",
@@ -473,7 +743,13 @@
     ],
     "aliases": [
       "param.fuse.rrf.k"
-    ]
+    ],
+    "en": {
+      "term": "RRF k",
+      "short": "The constant used when fusing ranks of different searches. It is not the number of candidates k.",
+      "analogy": "Adjusting the gap in credit between rank 1 and rank 10",
+      "when_to_change": "Compare small and large k on the same dataset"
+    }
   },
   "final_top": {
     "term": "최종 후보 수",
@@ -487,7 +763,13 @@
     "aliases": [
       "param.fuse.rrf.top",
       "param.rerank.lexical.top"
-    ]
+    ],
+    "en": {
+      "term": "Final candidates",
+      "short": "How many candidates remain after fusion or reranking.",
+      "analogy": "Shortlisting papers for the final review",
+      "when_to_change": "Compare Recall and latency to see whether answers are cut off"
+    }
   },
   "sparse_method": {
     "term": "희소 벡터 방식",
@@ -500,7 +782,13 @@
     ],
     "aliases": [
       "param.index.sparse.method"
-    ]
+    ],
+    "en": {
+      "term": "Sparse vector method",
+      "short": "Only TF-IDF is supported now. It is not a learned semantic vector.",
+      "analogy": "Giving rare words more weight than common ones",
+      "when_to_change": "Compare actual results with BM25"
+    }
   },
   "query_method": {
     "term": "질의 확장 방식",
@@ -513,7 +801,13 @@
     ],
     "aliases": [
       "param.query.expand.method"
-    ]
+    ],
+    "en": {
+      "term": "Expansion method",
+      "short": "Searches the original question and a keyword query separately, then fuses them.",
+      "analogy": "Looking for the same thing with other words",
+      "when_to_change": "Compare when answers are missed repeatedly"
+    }
   },
   "query_count": {
     "term": "질의 수",
@@ -527,7 +821,13 @@
     "aliases": [
       "param.query.decompose.max_queries",
       "param.query.expand.max_queries"
-    ]
+    ],
+    "en": {
+      "term": "Number of queries",
+      "short": "The most sub-queries to search. More queries mean more work.",
+      "analogy": "Splitting into several questions",
+      "when_to_change": "Compare Recall and latency on multi-part questions"
+    }
   },
   "context_window": {
     "term": "앞뒤 청크 수",
@@ -540,7 +840,13 @@
     ],
     "aliases": [
       "param.expand.parent.window"
-    ]
+    ],
+    "en": {
+      "term": "Neighboring chunks",
+      "short": "How many passages around the chosen chunk are read together.",
+      "analogy": "Reading the lines before and after",
+      "when_to_change": "Adjust when answers miss context"
+    }
   },
   "evidence_k": {
     "term": "답변 근거 수",
@@ -554,7 +860,13 @@
     "aliases": [
       "param.answer.extractive.evidence_k",
       "param.answer.llm.evidence_k"
-    ]
+    ],
+    "en": {
+      "term": "Evidence count",
+      "short": "How many top results the answer node reads.",
+      "analogy": "How many papers to read before answering",
+      "when_to_change": "Compare missing evidence with needless context"
+    }
   },
   "max_sentences": {
     "term": "최대 문장 수",
@@ -566,7 +878,13 @@
     ],
     "aliases": [
       "param.answer.extractive.max_sentences"
-    ]
+    ],
+    "en": {
+      "term": "Maximum sentences",
+      "short": "The most source sentences an extractive answer can use.",
+      "analogy": "Deciding how many sentences to quote",
+      "when_to_change": "When answers are too long or miss something"
+    }
   },
   "min_overlap": {
     "term": "최소 겹침 비율",
@@ -579,7 +897,13 @@
     ],
     "aliases": [
       "param.answer.extractive.min_overlap"
-    ]
+    ],
+    "en": {
+      "term": "Minimum overlap",
+      "short": "The least share of question keywords a sentence must contain. Below it, the answer may be declined.",
+      "analogy": "Matching keywords of question and answer",
+      "when_to_change": "Compare needless answers with too much declining"
+    }
   },
   "provider": {
     "term": "모델 제공자",
@@ -591,7 +915,13 @@
     ],
     "aliases": [
       "param.answer.llm.provider_id"
-    ]
+    ],
+    "en": {
+      "term": "Model provider",
+      "short": "The connection that runs the generation model. External providers need transfer and cost approval.",
+      "analogy": "Choosing who writes the document",
+      "when_to_change": "Choose by installed models, cost and security policy"
+    }
   },
   "model": {
     "term": "생성 모델",
@@ -604,7 +934,13 @@
     ],
     "aliases": [
       "param.answer.llm.model"
-    ]
+    ],
+    "en": {
+      "term": "Generation model",
+      "short": "The identifier of the model that writes answers from evidence.",
+      "analogy": "Choosing the engine that writes",
+      "when_to_change": "Verify answer quality with the same evidence"
+    }
   },
   "max_tokens": {
     "term": "최대 출력 토큰",
@@ -616,7 +952,13 @@
     ],
     "aliases": [
       "param.answer.llm.max_tokens"
-    ]
+    ],
+    "en": {
+      "term": "Maximum output tokens",
+      "short": "The most tokens the model can use for an answer.",
+      "analogy": "A length limit for an essay",
+      "when_to_change": "Check whether answers are cut off"
+    }
   },
   "temperature": {
     "term": "온도",
@@ -628,7 +970,13 @@
     ],
     "aliases": [
       "param.answer.llm.temperature"
-    ]
+    ],
+    "en": {
+      "term": "Temperature",
+      "short": "Adjusts the probability distribution during generation. A low value does not guarantee accuracy.",
+      "analogy": "How varied the wording of answers may be",
+      "when_to_change": "Compare reproducibility with variety"
+    }
   },
   "max_turns": {
     "term": "이전 질문 수",
@@ -640,7 +988,13 @@
     ],
     "aliases": [
       "param.query.context.max_turns"
-    ]
+    ],
+    "en": {
+      "term": "Earlier questions",
+      "short": "The most earlier user questions used to rewrite a follow-up. Earlier answers are not used.",
+      "analogy": "How many previous questions to look back at",
+      "when_to_change": "Compare topic changes and lost context by turn"
+    }
   },
   "reference_date": {
     "term": "기준일",
@@ -652,7 +1006,13 @@
     ],
     "aliases": [
       "param.filter.temporal.reference_date"
-    ]
+    ],
+    "en": {
+      "term": "Reference date",
+      "short": "The date used to read words like today or last year. If empty, they are not interpreted.",
+      "analogy": "The date on the calendar for checking a policy",
+      "when_to_change": "State the date your evaluation question means"
+    }
   },
   "validity": {
     "term": "문서 유효기간",
@@ -665,7 +1025,13 @@
     ],
     "aliases": [
       "param.filter.temporal.validity"
-    ]
+    ],
+    "en": {
+      "term": "Document validity",
+      "short": "Validity period and topic set for each revision. facts are used only to compare numbers of the same item and unit.",
+      "analogy": "A table of when each revision applies",
+      "when_to_change": "Enter dates and numbers checked in the source"
+    }
   },
   "min_hits": {
     "term": "추가 검색 기준 후보 수",
@@ -678,7 +1044,13 @@
     ],
     "aliases": [
       "param.retrieve.adaptive.min_hits"
-    ]
+    ],
+    "en": {
+      "term": "Threshold for extra search",
+      "short": "Starts one limited extra search when BM25 returns too few candidates.",
+      "analogy": "Rewording a search that found too little",
+      "when_to_change": "Compare recovery and extra work at the same k"
+    }
   },
   "max_hops": {
     "term": "최대 검색 단계",
@@ -690,7 +1062,13 @@
     ],
     "aliases": [
       "param.retrieve.multihop.max_hops"
-    ]
+    ],
+    "en": {
+      "term": "Maximum search steps",
+      "short": "How many steps of stated references may be followed.",
+      "analogy": "Following references to other documents",
+      "when_to_change": "Compare missed documents with the number of searches"
+    }
   },
   "bridge_terms": {
     "term": "고유명사 연결 검색",
@@ -703,7 +1081,13 @@
     ],
     "aliases": [
       "param.retrieve.multihop.bridge_terms"
-    ]
+    ],
+    "en": {
+      "term": "Proper noun linking",
+      "short": "An experimental setting that searches again with English proper nouns from found documents when there is no stated reference.",
+      "analogy": "Looking up a person named in the first document",
+      "when_to_change": "Turn it on only while measuring multi-evidence recall and regressions together"
+    }
   },
   "hit": {
     "term": "Hit@k",
@@ -716,7 +1100,13 @@
     ],
     "aliases": [
       "metric.hit"
-    ]
+    ],
+    "en": {
+      "term": "Hit@k",
+      "short": "1 if any correct evidence is in the top k, otherwise 0, averaged over questions.",
+      "analogy": "Whether at least one answer was found",
+      "when_to_change": "To see whether search works at all"
+    }
   },
   "precision": {
     "term": "Precision@k",
@@ -729,7 +1119,13 @@
     ],
     "aliases": [
       "metric.precision"
-    ]
+    ],
+    "en": {
+      "term": "Precision@k",
+      "short": "The share of the top k that is newly found correct evidence. The same evidence is not counted twice.",
+      "analogy": "The share of right ones among those reviewed",
+      "when_to_change": "To check whether too many candidates add noise"
+    }
   },
   "map": {
     "term": "MAP@k",
@@ -742,7 +1138,13 @@
     ],
     "aliases": [
       "metric.map"
-    ]
+    ],
+    "en": {
+      "term": "MAP@k",
+      "short": "The mean of AP, which adds up Precision at each rank where evidence appears.",
+      "analogy": "Whether several answers gather near the top",
+      "when_to_change": "To compare rankings with several pieces of evidence"
+    }
   },
   "abstention_accuracy": {
     "term": "보류 정확도",
@@ -754,7 +1156,13 @@
     ],
     "aliases": [
       "metric.abstention_accuracy"
-    ]
+    ],
+    "en": {
+      "term": "Declining accuracy",
+      "short": "Whether answering or declining was right for answerable and unanswerable questions.",
+      "analogy": "Answering what you know and not what you do not",
+      "when_to_change": "Compare too much declining with guessing"
+    }
   },
   "citation_validity": {
     "term": "인용 유효성",
@@ -766,7 +1174,13 @@
     ],
     "aliases": [
       "metric.citation_validity"
-    ]
+    ],
+    "en": {
+      "term": "Citation validity",
+      "short": "Whether citations link to evidence that was actually retrieved. It does not guarantee a correct meaning.",
+      "analogy": "Checking that a footnote points to a real source",
+      "when_to_change": "When citations are linked wrongly"
+    }
   },
   "faithfulness_judge": {
     "term": "근거 충실성 (추정)",
@@ -779,7 +1193,13 @@
     ],
     "aliases": [
       "metric.faithfulness_judge"
-    ]
+    ],
+    "en": {
+      "term": "Faithfulness (estimated)",
+      "short": "An LLM judges whether the answer follows the evidence. It is not a definite verdict.",
+      "analogy": "Asking a reviewer to compare answer and source",
+      "when_to_change": "Cross-check with human review"
+    }
   },
   "answer_exact_match": {
     "term": "정답 문자열 일치",
@@ -791,7 +1211,13 @@
     ],
     "aliases": [
       "metric.answer_exact_match"
-    ]
+    ],
+    "en": {
+      "term": "Answer exact match",
+      "short": "The share equal to the reviewed answer after normalizing Unicode NFKC, case and spaces. It does not judge meaning.",
+      "analogy": "Comparing two answers after tidying them",
+      "when_to_change": "A baseline for short, fixed answers; have people review free text"
+    }
   },
   "answer_char_f1": {
     "term": "정답 문자 F1",
@@ -803,7 +1229,13 @@
     ],
     "aliases": [
       "metric.answer_char_f1"
-    ]
+    ],
+    "en": {
+      "term": "Answer character F1",
+      "short": "F1 of shared characters between the normalized answer and the reviewed answer. It ignores order, negation and units.",
+      "analogy": "The share of letters two answers have in common",
+      "when_to_change": "Only for exploring partial matches; evaluate meaning separately"
+    }
   },
   "rerank_strategy": {
     "term": "재순위 방식",
@@ -816,7 +1248,13 @@
     ],
     "aliases": [
       "param.rerank.lexical.strategy"
-    ]
+    ],
+    "en": {
+      "term": "Reranking method",
+      "short": "Orders by keyword coverage, or blends it with the original search rank.",
+      "analogy": "Adding a criterion while keeping the first ranking",
+      "when_to_change": "When checking nDCG and worse questions before and after reranking on the same DEV"
+    }
   },
   "lexical_weight": {
     "term": "재순위 핵심어 비중",
@@ -829,7 +1267,13 @@
     ],
     "aliases": [
       "param.rerank.lexical.lexical_weight"
-    ]
+    ],
+    "en": {
+      "term": "Keyword weight in reranking",
+      "short": "The weight of the keyword rank in rank_blend. 0 keeps the original order, 1 uses keywords only.",
+      "analogy": "Weighing the first ranking against an extra score sheet",
+      "when_to_change": "When correct results fall after reranking"
+    }
   },
   "dense_weight": {
     "term": "의미 검색 비중",
@@ -842,7 +1286,13 @@
     ],
     "aliases": [
       "param.fuse.rrf.dense_weight"
-    ]
+    ],
+    "en": {
+      "term": "Semantic weight",
+      "short": "The share of Dense when fused directly with BM25. 0.5 is the existing equal weight.",
+      "analogy": "Giving two rankings different votes",
+      "when_to_change": "Compare on the same DEV with exact terms and similar meanings"
+    }
   },
   "deduplicate": {
     "term": "중복 문장 제거",
@@ -852,7 +1302,13 @@
     "related": [],
     "aliases": [
       "param.answer.extractive.deduplicate"
-    ]
+    ],
+    "en": {
+      "term": "Remove repeated sentences",
+      "short": "Uses the same sentence only once so the limited sentences are not wasted.",
+      "analogy": "Checking the same source with a clearer rule",
+      "when_to_change": "When checking results and regressions per question on the same DEV"
+    }
   },
   "prompt_profile": {
     "term": "근거 답변 프롬프트",
@@ -862,7 +1318,13 @@
     "related": [],
     "aliases": [
       "param.answer.llm.prompt_profile"
-    ]
+    ],
+    "en": {
+      "term": "Answer prompt",
+      "short": "Chooses the existing wording or one that asks for conditions, numbers and evidence.",
+      "analogy": "Checking the same source with a clearer rule",
+      "when_to_change": "When checking results and regressions per question on the same DEV"
+    }
   },
   "recover_missing_citation": {
     "term": "인용 누락 재시도",
@@ -874,7 +1336,13 @@
     ],
     "aliases": [
       "param.answer.llm.recover_missing_citation"
-    ]
+    ],
+    "en": {
+      "term": "Retry missing citations",
+      "short": "Asks local Ollama once more for a shorter answer, only when it answered without citations.",
+      "analogy": "Rewriting only answers that forgot the footnotes",
+      "when_to_change": "Experimental. Turn it on only while checking latency and citations"
+    }
   },
   "focus_codes": {
     "term": "오류 코드 추가 검색",
@@ -884,7 +1352,13 @@
     "related": [],
     "aliases": [
       "param.retrieve.adaptive.focus_codes"
-    ]
+    ],
+    "en": {
+      "term": "Extra search for error codes",
+      "short": "An experimental option that searches once more with an explicit error code.",
+      "analogy": "Checking the same source with a clearer rule",
+      "when_to_change": "When checking results and regressions per question on the same DEV"
+    }
   },
   "cross_model": {
     "term": "재순위 모델",
@@ -896,7 +1370,13 @@
     ],
     "aliases": [
       "param.rerank.cross.model"
-    ]
+    ],
+    "en": {
+      "term": "Reranking model",
+      "short": "Reads each candidate with the question and orders them again. MiniLM is for English, BGE Reranker v2 M3 for many languages.",
+      "analogy": "Choosing the interviewer who reads the same resumes",
+      "when_to_change": "When the top order is often wrong in Korean or mixed languages. BGE is installed separately; compare latency too"
+    }
   },
   "cross_prefix": {
     "term": "신경망 평가 후보 수",
@@ -908,7 +1388,13 @@
     ],
     "aliases": [
       "param.rerank.cross.prefix"
-    ]
+    ],
+    "en": {
+      "term": "Candidates scored by the model",
+      "short": "How many top candidates the model scores. The rest keep their order.",
+      "analogy": "How many people reach the final interview",
+      "when_to_change": "When comparing real quality and latency"
+    }
   },
   "cross_weight": {
     "term": "신경망 순위 비중",
@@ -921,7 +1407,13 @@
     ],
     "aliases": [
       "param.rerank.cross.weight"
-    ]
+    ],
+    "en": {
+      "term": "Model rank weight",
+      "short": "How much the model rank counts against the original rank",
+      "analogy": "The weights of two score sheets",
+      "when_to_change": "After checking averages and worse questions on the same DEV"
+    }
   },
   "corrective_retrieval": {
     "term": "보수적 재검색 (실험적)",
@@ -934,7 +1426,13 @@
     ],
     "aliases": [
       "node.retrieve.corrective"
-    ]
+    ],
+    "en": {
+      "term": "Conservative extra search (experimental)",
+      "short": "When candidates are few and keyword coverage is low, searches once more and adds results after the existing ones.",
+      "analogy": "Filling only the empty seats",
+      "when_to_change": "Compare on the same DEV when both problems happen together"
+    }
   },
   "corrective_min_coverage": {
     "term": "재검색 최소 커버리지",
@@ -946,7 +1444,13 @@
     ],
     "aliases": [
       "param.retrieve.corrective.min_coverage"
-    ]
+    ],
+    "en": {
+      "term": "Minimum coverage for extra search",
+      "short": "The share of keywords found in the candidates. It does not guarantee a correct answer.",
+      "analogy": "Checking that key words of the question appear",
+      "when_to_change": "Compare needless searches with missed evidence"
+    }
   },
   "corrective_quality_k": {
     "term": "커버리지 확인 후보 수",
@@ -959,7 +1463,13 @@
     ],
     "aliases": [
       "param.retrieve.corrective.quality_k"
-    ]
+    ],
+    "en": {
+      "term": "Candidates checked for coverage",
+      "short": "How many top candidates are used to measure keyword coverage",
+      "analogy": "How many of the first results you look at",
+      "when_to_change": "Verify together with candidate count and latency"
+    }
   },
   "evidence_graph": {
     "term": "근거 관계 검색",
@@ -982,7 +1492,13 @@
       "param.retrieve.graph_indexed.seed_k",
       "param.retrieve.graph_indexed.max_depth",
       "param.retrieve.graph_indexed.additions"
-    ]
+    ],
+    "en": {
+      "term": "Evidence relation search",
+      "short": "An experimental search that follows real titles and stated references to find more evidence.",
+      "analogy": "Following references between manuals",
+      "when_to_change": "Only when comparing full evidence recall and regressions together"
+    }
   },
   "rare_answer_terms": {
     "term": "희귀 핵심어 우선",
@@ -995,7 +1511,13 @@
     ],
     "aliases": [
       "param.answer.extractive.rare_terms"
-    ]
+    ],
+    "en": {
+      "term": "Prefer rare keywords",
+      "short": "Gives more weight to question words that are rare in the evidence. Experimental.",
+      "analogy": "Paying more attention to a part number than a common word",
+      "when_to_change": "When the evidence is there but an unrelated sentence is chosen; compare on the same DEV"
+    }
   },
   "answer_lang_f1": {
     "term": "언어별 정답 F1",
@@ -1008,7 +1530,13 @@
     ],
     "aliases": [
       "metric.answer_lang_f1"
-    ]
+    ],
+    "en": {
+      "term": "Answer F1 per language",
+      "short": "How much the answer overlaps the reviewed answer, by words in English and by characters in Korean, Japanese and Chinese. It does not judge meaning.",
+      "analogy": "Measuring the same length with a ruler for each language",
+      "when_to_change": "When comparing setups on questions with short answers"
+    }
   },
   "answer_overall_f1": {
     "term": "답변·보류 통합 F1",
@@ -1021,7 +1549,13 @@
     ],
     "aliases": [
       "metric.answer_overall_f1"
-    ]
+    ],
+    "en": {
+      "term": "Overall F1 with declining",
+      "short": "Averages per-language F1 for answerable questions with whether unanswerable ones were declined.",
+      "analogy": "One report card for solved questions and those you should skip",
+      "when_to_change": "When setting the declining threshold with unanswerable questions in the set"
+    }
   },
   "key_fact_recall": {
     "term": "핵심 사실 포함률",
@@ -1033,7 +1567,13 @@
     ],
     "aliases": [
       "metric.key_fact_recall"
-    ]
+    ],
+    "en": {
+      "term": "Key fact coverage",
+      "short": "The share of listed key facts that appear in the answer word for word. Different wording counts as missing.",
+      "analogy": "A checklist of things not to forget",
+      "when_to_change": "When dates, amounts or names must be in the answer"
+    }
   },
   "cross_language": {
     "term": "질문과 자료의 언어가 다를 때",
@@ -1046,6 +1586,12 @@
     ],
     "aliases": [
       "param.fuse.rrf.cross_language"
-    ]
+    ],
+    "en": {
+      "term": "When question and source languages differ",
+      "short": "Whether to blend keyword results or use semantic search only when the languages differ. The default is to blend.",
+      "analogy": "Finding by meaning instead of letters in a foreign book",
+      "when_to_change": "When people often ask in English about Korean sources"
+    }
   }
 }

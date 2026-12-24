@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, errorMessage, type Capabilities, type ModelFacts, type SupportLevel } from "../api/client";
 import { Badge, Button, Card, Notice, Spinner, type Tone } from "../components/ui";
 import { useI18n } from "../i18n";
+import { sx } from "../i18n/tx";
 
 const TONE: Record<SupportLevel, Tone> = { supported: "ok", optional: "neutral", experimental: "warn", unverified: "warn", unsupported: "neutral" };
 
@@ -21,7 +22,7 @@ function ScrollTable({ label, head, children }: { label: string; head: string[];
 }
 
 function Source({ source }: { source: { title: string | null; url: string | null } }) {
-  return source.url ? <a href={source.url} target="_blank" rel="noreferrer">{source.title}</a> : <>{source.title ?? "—"}</>;
+  return source.url ? <a href={source.url} target="_blank" rel="noreferrer">{sx(source.title)}</a> : <>{sx(source.title) ?? "—"}</>;
 }
 
 export function CapabilitiesSettings() {
@@ -45,11 +46,11 @@ export function CapabilitiesSettings() {
         <ScrollTable label={t("capabilities.models")} head={[t("capabilities.name"), t("capabilities.support"), t("capabilities.state"), t("capabilities.license"), t("capabilities.source"), t("capabilities.limits")]}>
           {q.data.models.map((m) => (
             <tr key={m.id}>
-              <td>{m.name}{m.paid && <> <Badge tone="warn">{t("capabilities.paid")}</Badge></>}</td>
+              <td>{sx(m.name)}{m.paid && <> <Badge tone="warn">{t("capabilities.paid")}</Badge></>}</td>
               <td>{support(m.support)}</td>
               <td>{state(m)}{!!m.resources.download_mb && <div className="muted">{t("capabilities.download", { mb: m.resources.download_mb })}</div>}</td>
               <td>
-                {!m.license ? t("capabilities.licenseUnknown") : m.license_source ? <a href={m.license_source} target="_blank" rel="noreferrer">{m.license}</a> : m.license}
+                {!m.license ? t("capabilities.licenseUnknown") : m.license_source ? <a href={m.license_source} target="_blank" rel="noreferrer">{sx(m.license)}</a> : sx(m.license)}
                 {m.commercial_use === false && <div><Badge tone="warn">{t("capabilities.nonCommercial")}</Badge></div>}
               </td>
               <td><Source source={m.source} /></td>
@@ -65,7 +66,7 @@ export function CapabilitiesSettings() {
               <td>{nodeName(x.id, x.label)}</td>
               <td>{support(x.support)}</td>
               <td>{x.resources.map((r) => t(`capabilities.res.${r}`)).join(", ")}</td>
-              <td>{x.license ?? t("capabilities.licenseUnknown")}</td>
+              <td>{sx(x.license) ?? t("capabilities.licenseUnknown")}</td>
               <td><Source source={x.source} />{x.fidelity !== "standard" && <div className="muted">{t(`capabilities.${x.fidelity}`)}</div>}</td>
               <td>{x.limits[lang]}</td>
             </tr>

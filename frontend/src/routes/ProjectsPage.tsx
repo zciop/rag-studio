@@ -4,10 +4,12 @@ import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type Health, type Overview, type Project, type ProjectMode, type SystemInfo } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, Spinner } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { Menu } from "../components/Menu";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
 import { NewProjectModal } from "./NewProjectModal";
+import { sx } from "../i18n/tx";
 
 const MODE_KEY: Record<ProjectMode, string> = { build: "mode.build", evaluate: "mode.evaluate", template: "mode.template" };
 
@@ -83,6 +85,7 @@ export function ProjectsPage() {
           </Button>
         )}
       </header>
+      <LoadProblems queries={[archived, info]} />
 
       <div className="row"><Link className="btn btn--secondary" to="/settings/storage">{t("home.importProject")}</Link></div>
 
@@ -127,10 +130,10 @@ export function ProjectsPage() {
                       <span>{formatDate(p.updated_at, lang)}</span>
                     </div>
                   </div>
-                  <div className="muted">{ov ? ov.next_action.reason : t("home.nextPending")}</div>
+                  <div className="muted">{ov ? sx(ov.next_action.reason) : t("home.nextPending")}</div>
                   {ov && (
                     <Button size="sm" onClick={() => nav(ov.next_action.href)}>
-                      {ov.next_action.label}
+                      {sx(ov.next_action.label)}
                     </Button>
                   )}
                 </div>

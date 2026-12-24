@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, errorMessage } from "../api/client";
 import { useI18n } from "../i18n";
+import { LoadProblems } from "../components/LoadProblems";
 
 type Snapshot = { id: string; seq: number; documents: { id: string; name: string; revision_id: string }[] };
 type Hit = { document_id: string; revision_id: string; name: string; page: number; similarity: number; visual_rank: number; text_rank: number | null; fusion_score: number | null };
@@ -34,6 +35,7 @@ export function VisualSearchPanel({ pid }: { pid: string }) {
       ? t("playground.visual.cacheReused")
       : t("playground.visual.cacheRecomputed");
   return <details className="card"><summary>{t("playground.visual.summary")}</summary>
+    <LoadProblems queries={[snapshots]} />
     <p>{t("playground.visual.body")}</p>
     <label>{t("playground.visual.snapshot")} <select disabled={busy} value={sid} onChange={(e) => { setSid(e.target.value); setRid(""); reset(); }}>
       <option value="">{t("playground.visual.select")}</option>{snapshots.data?.map((s) => <option key={s.id} value={s.id}>{t("playground.visual.snapshotOption", { seq: s.seq })}</option>)}

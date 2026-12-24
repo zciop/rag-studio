@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CompareCard } from "./CompareCard";
+import { setTxLang } from "../../i18n/tx";
 import type { ComparePayload } from "./types";
 
 const MARKDOWN = "### A/B 평가 비교 카드 — bm25_char_bigram vs dense_hybrid_rrf\n\n| 구분 | 지표 | Run A | Run B | Δ (B−A) | 우세 |\n";
@@ -113,6 +114,19 @@ describe("CompareCard", () => {
     };
     render(<CompareCard payload={warned} />);
     expect(screen.getByText(/평가 조건이 달라요: k 5 ≠ 1/)).toBeInTheDocument();
+  });
+
+  it("영어 화면에서도 사용자가 붙인 구성 이름은 그대로 둔다", () => {
+    const named: ComparePayload = {
+      markdown: "- **Run A**: 균형 · 3문항",
+      card: { ...payload.card, left: { ...payload.card.left, label: "균형" }, warnings: ["평가 조건이 달라요: k 5 ≠ 1. 같은 조건의 평가끼리 비교하세요."] },
+    };
+    setTxLang("en");
+    render(<CompareCard payload={named} />);
+    expect(screen.getByText(/The evaluation conditions differ: k 5 ≠ 1/)).toBeInTheDocument();
+    expect(screen.getByText("- **Run A**: 균형 · 3 questions")).toBeInTheDocument();
+    expect(screen.queryByText(/Balanced/)).toBeNull();
+    setTxLang("ko");
   });
 
   it("Markdown 복사 버튼은 카드의 Markdown을 클립보드에 쓴다", async () => {

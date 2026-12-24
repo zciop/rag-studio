@@ -1,15 +1,16 @@
 // G02 새 프로젝트 (모달 2단계)
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type BudgetSettings, type NameCheck, type Project, type ProjectLanguage, type ProjectMode } from "../api/client";
 import { Button, Notice, SelectField, TextField } from "../components/ui";
 import { Modal } from "../components/Modal";
+import { tx, useLang, sx, templateText } from "../i18n/tx";
 
 const CHOICES: { value: ProjectMode; title: string; body: string }[] = [
-  { value: "build", title: "자료 추가부터", body: "문서를 넣고 구성을 만들어요" },
-  { value: "evaluate", title: "외부 RAG 연결부터", body: "이미 만든 RAG를 평가해요" },
-  { value: "template", title: "템플릿부터", body: "저장한 구성으로 시작해요" },
+  { value: "build", get title() { return tx("자료 추가부터"); }, get body() { return tx("문서를 넣고 구성을 만들어요"); } },
+  { value: "evaluate", get title() { return tx("외부 RAG 연결부터"); }, get body() { return tx("이미 만든 RAG를 평가해요"); } },
+  { value: "template", get title() { return tx("템플릿부터"); }, get body() { return tx("저장한 구성으로 시작해요"); } },
 ];
 
 function newKey() {
@@ -22,6 +23,7 @@ export function NewProjectModal({ mode, onClose, templateId }: { mode: ProjectMo
 }
 
 function NewProjectDialog({ initialMode, onClose, templateId }: { initialMode: ProjectMode; onClose: () => void; templateId?: string }) {
+  useLang();
   const open = true;
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -29,7 +31,7 @@ function NewProjectDialog({ initialMode, onClose, templateId }: { initialMode: P
   const [name, setName] = useState("");
   const [start, setStart] = useState<ProjectMode>(initialMode);
   const [template, setTemplate] = useState(templateId ?? "");
-  const templates = useQuery({ queryKey: ["templates"], queryFn: () => api.get<{ id: string; name: string }[]>("/templates"), enabled: start === "template" });
+  const templates = useQuery({ queryKey: ["templates"], queryFn: () => api.get<{ id: string; name: string; source: string }[]>("/templates"), enabled: start === "template" });
   const [language, setLanguage] = useState<ProjectLanguage>("ko");
   const [budget, setBudget] = useState("0");
   const [created, setCreated] = useState<Project | null>(null);
@@ -46,13 +48,13 @@ function NewProjectDialog({ initialMode, onClose, templateId }: { initialMode: P
 
   const budgetNum = Number(budget);
   const appLimit = appBudget.data?.app_limit ?? 0;
-  const budgetError = useMemo(() => {
-    if (budget.trim() === "" || Number.isNaN(budgetNum) || budgetNum < 0) return "0 이상의 숫자를 입력하세요";
-    if (budgetNum > appLimit) return `앱 한도(${appLimit.toLocaleString("ko-KR")}원)보다 클 수 없어요`;
+  const budgetError = (() => {
+    if (budget.trim() === "" || Number.isNaN(budgetNum) || budgetNum < 0) return tx("0 이상의 숫자를 입력하세요");
+    if (budgetNum > appLimit) return tx("앱 한도({0}원)보다 클 수 없어요", appLimit.toLocaleString("ko-KR"));
     return null;
-  }, [budget, budgetNum, appLimit]);
+  })();
 
-  const nameError = name.length > 0 && check.data && !check.data.valid ? check.data.message : name.trim() === "" && name.length > 0 ? "이름을 입력하세요" : null;
+  const nameError = name.length > 0 && check.data && !check.data.valid ? sx(check.data.message) : name.trim() === "" && name.length > 0 ? tx("이름을 입력하세요") : null;
   const canNext = name.trim().length > 0 && !!check.data?.valid && !!appBudget.data && !nameError && !budgetError && !check.isFetching && !check.isError && !appBudget.isError && (start !== "template" || !!template && !!templates.data?.some((t) => t.id === template));
 
   const create = useMutation({
@@ -80,24 +82,24 @@ function NewProjectDialog({ initialMode, onClose, templateId }: { initialMode: P
     <Modal
       open={open}
       onOpenChange={(o) => { if (!o && !create.isPending) { onClose(); if (created) nav(`/projects/${created.id}`); } }}
-      title={step === 1 ? "새 프로젝트 (1/2)" : "자료 추가 (2/2)"}
-      description={step === 1 ? "이름과 시작 방식만 정하면 바로 시작해요. 나머지는 나중에 바꿀 수 있어요." : undefined}
+      title={step === 1 ? tx("새 프로젝트 (1/2)") : tx("자료 추가 (2/2)")}
+      description={step === 1 ? tx("이름과 시작 방식만 정하면 바로 시작해요. 나머지는 나중에 바꿀 수 있어요.") : undefined}
       footer={
         step === 1 ? (
           <>
             <Button variant="ghost" onClick={onClose} disabled={create.isPending}>
-              취소
+              {tx("취소")}
             </Button>
             <Button variant="primary" onClick={submit} disabled={!canNext || create.isPending}>
-              {create.isPending ? "만드는 중…" : start === "build" ? "다음: 자료 추가" : "만들기"}
+              {create.isPending ? tx("만드는 중…") : start === "build" ? tx("다음: 자료 추가") : tx("만들기")}
             </Button>
           </>
         ) : (
           <>
             <Button variant="ghost" onClick={(e) => { if (e.detail > 1) return; onClose(); if (created) nav(`/projects/${created.id}`); }}>
-              나중에 추가
+              {tx("나중에 추가")}
             </Button>
-            <Button variant="primary" onClick={(e) => { if (e.detail > 1) return; if (created) { onClose(); nav(`/projects/${created.id}/sources`); } }}>자료 추가하기</Button>
+            <Button variant="primary" onClick={(e) => { if (e.detail > 1) return; if (created) { onClose(); nav(`/projects/${created.id}/sources`); } }}>{tx("자료 추가하기")}</Button>
           </>
         )
       }
@@ -111,16 +113,16 @@ function NewProjectDialog({ initialMode, onClose, templateId }: { initialMode: P
         >
           <TextField
             id="project-name"
-            label="이름"
+            label={tx("이름")}
             autoFocus
             maxLength={200}
             value={name}
             onChange={(e) => setName(e.target.value)}
             error={nameError}
-            warning={!nameError && check.data?.duplicate ? check.data.message : null}
+            warning={!nameError && check.data?.duplicate ? sx(check.data.message) : null}
           />
           <fieldset className="field">
-            <legend className="field__label">무엇부터 할까요?</legend>
+            <legend className="field__label">{tx("무엇부터 할까요?")}</legend>
             <div className="grid-3">
               {CHOICES.map((c) => (
                 <button key={c.value} type="button" className="choice" aria-pressed={start === c.value} onClick={() => setStart(c.value)}>
@@ -130,39 +132,39 @@ function NewProjectDialog({ initialMode, onClose, templateId }: { initialMode: P
               ))}
             </div>
           </fieldset>
-          {start === "template" && <><SelectField id="project-template" label="시작 템플릿" value={template} onChange={(e) => setTemplate(e.target.value)} options={[{ value: "", label: "템플릿 선택" }, ...(templates.data ?? []).map((t) => ({ value: t.id, label: t.name }))]} hint="구성만 복사하고 원문과 평가 결과는 가져오지 않아요." />{templates.isError && <Notice tone="err">{errorMessage(templates.error)}</Notice>}</>}
+          {start === "template" && <><SelectField id="project-template" label={tx("시작 템플릿")} value={template} onChange={(e) => setTemplate(e.target.value)} options={[{ value: "", label: tx("템플릿 선택") }, ...(templates.data ?? []).map((t) => ({ value: t.id, label: templateText(t, t.name) }))]} hint={tx("구성만 복사하고 원문과 평가 결과는 가져오지 않아요.")} />{templates.isError && <Notice tone="err">{errorMessage(templates.error)}</Notice>}</>}
           <div className="grid-3">
             <SelectField
               id="project-language"
-              label="자료 언어"
+              label={tx("자료 언어")}
               value={language}
               onChange={(e) => setLanguage(e.target.value as ProjectLanguage)}
               options={[
-                { value: "ko", label: "한국어" },
-                { value: "en", label: "영어" },
-                { value: "mixed", label: "한국어·영어 섞임" },
+                { value: "ko", label: tx("한국어") },
+                { value: "en", label: tx("영어") },
+                { value: "mixed", label: tx("한국어·영어 섞임") },
               ]}
             />
             <TextField
               id="project-budget"
-              label="비용 한도(원)"
+              label={tx("비용 한도(원)")}
               inputMode="numeric"
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
               error={budgetError}
-              hint="기본 0원 — 유료 API를 부르지 않아요"
+              hint={tx("기본 0원 — 유료 API를 부르지 않아요")}
             />
           </div>
-          {(check.isError || appBudget.isError) && <Notice tone="err">{errorMessage(check.error ?? appBudget.error)} <Button size="sm" onClick={() => { if (name) void check.refetch(); void appBudget.refetch(); }}>다시 시도</Button></Notice>}
+          {(check.isError || appBudget.isError) && <Notice tone="err">{errorMessage(check.error ?? appBudget.error)} <Button size="sm" onClick={() => { if (name) void check.refetch(); void appBudget.refetch(); }}>{tx("다시 시도")}</Button></Notice>}
           {create.isError && <Notice tone="err">{errorMessage(create.error)}</Notice>}
           <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
         </form>
       ) : (
         <div className="drop" role="note">
           <p>
-            ‘{created?.name}’을 만들었어요. 자료를 추가하면 파일을 읽고 검색에 사용할 수 있도록 처리해요.
+            {tx("‘{0}’을 만들었어요. 자료를 추가하면 파일을 읽고 검색에 사용할 수 있도록 처리해요.", created?.name)}
           </p>
-          <p className="muted">‘자료 추가하기’로 자료 화면에 가거나 ‘나중에 추가’로 프로젝트 홈에서 이어서 작업하세요.</p>
+          <p className="muted">{tx("‘자료 추가하기’로 자료 화면에 가거나 ‘나중에 추가’로 프로젝트 홈에서 이어서 작업하세요.")}</p>
         </div>
       )}
     </Modal>

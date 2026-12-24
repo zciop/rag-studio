@@ -6,24 +6,26 @@ import { api, errorMessage, type ExportInfo, type ExportPreview, type ExportStep
 import { Modal } from "../components/Modal";
 import { formatTime } from "../components/status";
 import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField, Spinner, type Tone } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { useI18n } from "../i18n";
+import { tx, sx } from "../i18n/tx";
 
 type Policy = "index_only" | "include_text";
 
 const STEP_TONE: Record<ExportStep["status"], { tone: Tone; mark: string; label: string }> = {
-  ok: { tone: "ok", mark: "✓", label: "통과" },
-  warn: { tone: "warn", mark: "!", label: "주의" },
-  fail: { tone: "err", mark: "✕", label: "실패" },
-  pending: { tone: "progress", mark: "…", label: "진행 대기" },
-  not_run: { tone: "neutral", mark: "○", label: "아직 안 함" },
-  skipped: { tone: "neutral", mark: "–", label: "건너뜀" },
+  ok: { tone: "ok", mark: "✓", get label() { return tx("통과"); } },
+  warn: { tone: "warn", mark: "!", get label() { return tx("주의"); } },
+  fail: { tone: "err", mark: "✕", get label() { return tx("실패"); } },
+  pending: { tone: "progress", mark: "…", get label() { return tx("진행 대기"); } },
+  not_run: { tone: "neutral", mark: "○", get label() { return tx("아직 안 함"); } },
+  skipped: { tone: "neutral", mark: "–", get label() { return tx("건너뜀"); } },
 };
 const STATUS: Record<ExportInfo["status"], { tone: Tone; label: string }> = {
-  queued: { tone: "progress", label: "만드는 중" },
-  built: { tone: "progress", label: "생성됨 · 검증 대기" },
-  failed: { tone: "err", label: "검사 실패" },
-  verified: { tone: "ok", label: "검증됨" },
-  verify_failed: { tone: "err", label: "검증 실패" },
+  queued: { tone: "progress", get label() { return tx("만드는 중"); } },
+  built: { tone: "progress", get label() { return tx("생성됨 · 검증 대기"); } },
+  failed: { tone: "err", get label() { return tx("검사 실패"); } },
+  verified: { tone: "ok", get label() { return tx("검증됨"); } },
+  verify_failed: { tone: "err", get label() { return tx("검증 실패"); } },
 };
 
 export function ExportPage() {
@@ -67,22 +69,23 @@ export function ExportPage() {
   const cur = list.find((x) => x.id === selected) ?? list[0];
   const p = preview.data;
   const blockers = p?.blockers ?? [];
-  const forms = ["Python 패키지", "FastAPI 서버", t("export.mcpChip"), "실행 안내(README)", "Dockerfile"];
+  const forms = [tx("Python 패키지"), tx("FastAPI 서버"), t("export.mcpChip"), tx("실행 안내(README)"), "Dockerfile"];
 
   return (
     <div className="page page--wide">
       <header className="page__head">
         <div>
-          <h1 className="page__title">내보내기</h1>
-          <p className="page__sub">검증한 구성을 RAG Studio 없이 실행되는 폴더로 만들어요. 만든 뒤 새 폴더·새 가상환경에서 실제로 실행해 Studio와 같은 결과인지 확인해요.</p>
+          <h1 className="page__title">{tx("내보내기")}</h1>
+          <p className="page__sub">{tx("검증한 구성을 RAG Studio 없이 실행되는 폴더로 만들어요. 만든 뒤 새 폴더·새 가상환경에서 실제로 실행해 Studio와 같은 결과인지 확인해요.")}</p>
         </div>
       </header>
+      <LoadProblems queries={[versions, exportsQ]} />
 
       {versions.isLoading ? (
         <Spinner />
       ) : !versions.data?.length ? (
         <Card>
-          <EmptyState title="내보낼 구성 버전이 없어요" body="Builder에서 색인을 만들고 버전으로 저장하세요." actions={<Link to={`/projects/${pid}/builder`}>Builder로</Link>} />
+          <EmptyState title={tx("내보낼 구성 버전이 없어요")} body={tx("Builder에서 색인을 만들고 버전으로 저장하세요.")} actions={<Link to={`/projects/${pid}/builder`}>{tx("Builder로")}</Link>} />
         </Card>
       ) : (
         <div className="report">
@@ -90,34 +93,34 @@ export function ExportPage() {
             <Card>
               <SelectField
                 id="ex-version"
-                label="구성"
+                label={tx("구성")}
                 value={vid}
                 onChange={(e) => { setVersionId(e.target.value); setLocalAnswer(false);setExternalAnswer(false); }}
-                options={(versions.data ?? []).map((v) => ({ value: v.id, label: `v${v.seq}${v.active ? " (활성)" : ""}${v.note ? ` · ${v.note}` : ""}` }))}
+                options={(versions.data ?? []).map((v) => ({ value: v.id, label: `v${v.seq}${v.active ? tx(" (활성)") : ""}${v.note ? ` · ${v.note}` : ""}` }))}
               />
               {p && (
                 <p className="muted">
-                  스냅샷 {p.conditions.snapshot_id ?? "—"} · 색인 {p.conditions.index_id ?? "없음"} · 구성 해시 <span className="mono">{p.conditions.config_hash.slice(0, 12)}</span>
+                  {tx("스냅샷 {0} · 색인 {1} · 구성 해시", p.conditions.snapshot_id ?? "—", p.conditions.index_id ?? tx("없음"))}{" "}<span className="mono">{p.conditions.config_hash.slice(0, 12)}</span>
                 </p>
               )}
               <div className="field">
-                <span className="field__label">형태</span>
-                <div className="row wrap" role="group" aria-label="형태">
+                <span className="field__label">{tx("형태")}</span>
+                <div className="row wrap" role="group" aria-label={tx("형태")}>
                   {forms.map((f) => (
                     <span key={f} className="chip is-on">
                       {f}
                     </span>
                   ))}
-                  <button type="button" className="chip" disabled title="외부 계정 작업이라 소유자 승인이 필요해요(진행 기록 소유자 확인 #12)">
-                    GitHub 저장소로 보내기 · 승인 필요
+                  <button type="button" className="chip" disabled title={tx("외부 계정 작업이라 소유자 승인이 필요해요(진행 기록 소유자 확인 #12)")}>
+                    {tx("GitHub 저장소로 보내기 · 승인 필요")}
                   </button>
                 </div>
                 <p className="field__hint">{t("export.mcpHint")}</p>
               </div>
               <div className="field">
-                <span className="field__label">데이터</span>
+                <span className="field__label">{tx("데이터")}</span>
                 <Segmented<Policy>
-                  label="데이터 포함 정책"
+                  label={tx("데이터 포함 정책")}
                   value={policy}
                   onChange={(v) => {
                     if (v === "include_text" && !consent) setAskConsent(true);
@@ -125,45 +128,52 @@ export function ExportPage() {
                     if (v === "index_only") {setLocalAnswer(false);setExternalAnswer(false);}
                   }}
                   options={[
-                    { value: "index_only", label: "원문 제외 · 색인만" },
-                    { value: "include_text", label: "원문 포함(청크 글)" },
+                    { value: "index_only", label: tx("원문 제외 · 색인만") },
+                    { value: "include_text", label: tx("원문 포함(청크 글)") },
                   ]}
                 />
-                <p className="field__hint">원본 문서 파일은 어떤 경우에도 넣지 않아요. 청크 글을 넣으려면 자료 권한 확인과 별도 동의가 필요해요.</p>
+                <p className="field__hint">{tx("원본 문서 파일은 어떤 경우에도 넣지 않아요. 청크 글을 넣으려면 자료 권한 확인과 별도 동의가 필요해요.")}</p>
               </div>
 
-              {policy === "include_text" && <div className="field"><Checkbox id="ex-local-answer" label="로컬 LLM 답변 포함 (실험)" checked={localAnswer} onChange={e => {setLocalAnswer(e.target.checked);if(e.target.checked)setExternalAnswer(false);}} aria-describedby="ex-local-hint" /><p id="ex-local-hint" className="field__hint">지원되는 Qwen 로컬 모델의 LLM 구성이 필요해요. 유료 API는 연결하지 않으며, 인용 계약만 확인해요.</p></div>}
-              {policy==="include_text"&&<div className="field"><Checkbox id="ex-external-answer" label="외부 LLM 답변 기능 포함 및 실행 시 근거 전송에 동의 (실험)" checked={externalAnswer} onChange={e=>{setExternalAnswer(e.target.checked);if(e.target.checked)setLocalAnswer(false);}} aria-describedby="ex-external-hint"/><p id="ex-external-hint" className="field__hint">공식 OpenAI 또는 Anthropic API 구성만 지원해요. 키를 패키지에 넣지 않고 자동 검증은 실제 과금하지 않아요. 독립 실행 시 별도 소유자 인증과 호출 한도가 필요해요.</p></div>}
-              <h3 className="preflight__title">내보내기 전 확인</h3>
+              {policy === "include_text" && <div className="field"><Checkbox id="ex-local-answer" label={tx("로컬 LLM 답변 포함 (실험)")} checked={localAnswer} onChange={e => {setLocalAnswer(e.target.checked);if(e.target.checked)setExternalAnswer(false);}} aria-describedby="ex-local-hint" /><p id="ex-local-hint" className="field__hint">{tx("지원되는 Qwen 로컬 모델의 LLM 구성이 필요해요. 유료 API는 연결하지 않으며, 인용 계약만 확인해요.")}</p></div>}
+              {policy==="include_text"&&<div className="field"><Checkbox id="ex-external-answer" label={tx("외부 LLM 답변 기능 포함 및 실행 시 근거 전송에 동의 (실험)")} checked={externalAnswer} onChange={e=>{setExternalAnswer(e.target.checked);if(e.target.checked)setLocalAnswer(false);}} aria-describedby="ex-external-hint"/><p id="ex-external-hint" className="field__hint">{tx("공식 OpenAI 또는 Anthropic API 구성만 지원해요. 키를 패키지에 넣지 않고 자동 검증은 실제 과금하지 않아요. 독립 실행 시 별도 소유자 인증과 호출 한도가 필요해요.")}</p></div>}
+              <h3 className="preflight__title">{tx("내보내기 전 확인")}</h3>
               {preview.isLoading ? (
-                <Spinner label="점검 중" />
+                <Spinner label={tx("점검 중")} />
               ) : preview.isError ? (
                 <Notice tone="err">{errorMessage(preview.error)}</Notice>
               ) : p ? (
                 <ul className="preflight__list">
                   {p.checks.map((c) => (
                     <li key={c.key + c.message} className={c.status === "warn" ? "preflight__warn" : undefined}>
-                      {c.status === "ok" ? "✓" : "!"} {c.key === "mcp" && c.status === "ok" ? t("export.mcpCheck") : c.message}
+                      {c.status === "ok" ? "✓" : "!"} {c.key === "mcp" && c.status === "ok" ? t("export.mcpCheck") : sx(c.message)}
                     </li>
                   ))}
                   {blockers.map((b) => (
                     <li key={b.code} className="preflight__block" role="alert">
-                      ✕ {b.message}
+                      ✕ {sx(b.message)}
                     </li>
                   ))}
-                  <li className="preflight__warn">○ 독립 실행 검증 · 만든 뒤 자동으로 실행해요</li>
+                  <li className="preflight__warn">{tx("○ 독립 실행 검증 · 만든 뒤 자동으로 실행해요")}</li>
                 </ul>
               ) : null}
               {create.isError && <Notice tone="err">{errorMessage(create.error)}</Notice>}
               <div className="row case-review__actions">
                 <Button onClick={() => preview.refetch()} disabled={preview.isFetching}>
-                  구성 미리보기
+                  {tx("구성 미리보기")}
                 </Button>
                 <Button variant="primary" disabled={!p || blockers.length > 0 || create.isPending} onClick={() => create.mutate()}>
-                  패키지 만들고 검증
+                  {tx("패키지 만들고 검증")}
                 </Button>
               </div>
             </Card>
+
+            {p && (
+              <Card title={tx("파이썬·명령줄에서 쓰기")}>
+                <p>{tx("받은 폴더에서 RAG Studio 없이 바로 실행해요. verify는 Studio에서 저장한 순위·근거 위치·답변·인용과 비교해요.")}</p>
+                <pre className="json" tabIndex={0} role="region" aria-label={tx("파이썬·명령줄에서 쓰기")}>{`python rag.py search "${tx("질문")}"\npython rag.py answer "${tx("질문")}" --json\npython rag.py verify\n\nfrom rag import Rag\nRag().search("${tx("질문")}")`}</pre>
+              </Card>
+            )}
 
             {p && (
               <Card title={t("export.mcpSectionTitle")}>
@@ -175,19 +185,19 @@ export function ExportPage() {
                   <li>{t("export.mcpToolInfo")}</li>
                 </ul>
                 <p className="field__hint">{t("export.mcpClients")} · {t("export.mcpOptional")}</p>
-                <pre className="json">uv run --with mcp python mcp_server.py</pre>
+                <pre className="json" tabIndex={0}>uv run --with mcp python mcp_server.py</pre>
                 <p className="field__hint">{t("export.mcpRunHint")}</p>
               </Card>
             )}
 
             {p && (
-              <Card title="의존성 · 라이선스">
+              <Card title={tx("의존성 · 라이선스")}>
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>패키지</th>
-                      <th>버전</th>
-                      <th>라이선스</th>
+                      <th>{tx("패키지")}</th>
+                      <th>{tx("버전")}</th>
+                      <th>{tx("라이선스")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -205,9 +215,9 @@ export function ExportPage() {
           </div>
 
           <aside className="report__side">
-            <Card title="패키지 구성 · 미리보기">
+            <Card title={tx("패키지 구성 · 미리보기")}>
               {p ? (
-                <pre className="json" aria-label="패키지 파일 구성">
+                <pre className="json" tabIndex={0} role="region" aria-label={tx("패키지 파일 구성")}>
                   {[`${p.name}/`, ...p.files.map((f, i) => `${i === p.files.length - 1 ? "└" : "├"} ${f}`)].join("\n")}
                 </pre>
               ) : (
@@ -216,11 +226,11 @@ export function ExportPage() {
             </Card>
 
             <Card
-              title="독립 실행 검증"
+              title={tx("독립 실행 검증")}
               actions={cur ? <Badge tone={STATUS[cur.status].tone}>{STATUS[cur.status].label}</Badge> : undefined}
             >
               {!cur ? (
-                <p className="muted">패키지를 만들면 새 폴더 · 새 가상환경 · /health·/query · Studio 순위 비교를 차례로 실행해요. 원문 포함 추출형 구성은 /answer의 답변·인용 ID도 비교해요. 모든 단계가 통과해야 ‘검증됨’이에요.</p>
+                <p className="muted">{tx("패키지를 만들면 새 폴더 · 새 가상환경 · /health·/query · Studio 순위 비교를 차례로 실행해요. 원문 포함 추출형 구성은 /answer의 답변·인용 ID도 비교해요. 모든 단계가 통과해야 ‘검증됨’이에요.")}</p>
               ) : (
                 <>
                   <ol className="verify-steps">
@@ -232,12 +242,12 @@ export function ExportPage() {
                             {t.mark}
                           </span>
                           <span>
-                            {st.label}
-                            {st.seconds !== undefined && st.status === "ok" && <span className="muted"> · {st.seconds}초</span>}
-                            {(st.message || st.detail) && <span className="verify-steps__msg">{st.message || st.detail}</span>}
+                            {sx(st.label)}
+                            {st.seconds !== undefined && st.status === "ok" && <span className="muted">{" "}{tx("· {0}초", st.seconds)}</span>}
+                            {(st.message || st.detail) && <span className="verify-steps__msg">{sx(st.message || st.detail)}</span>}
                             {st.diffs?.map((d) => (
                               <span key={d.question} className="verify-steps__msg">
-                                “{d.question}” {d.first_diff_rank}위부터 달라요 — Studio {d.studio.join(", ")} / 패키지 {d.export.join(", ")}
+                                {tx("“{0}” {1}위부터 달라요 — Studio {2} / 패키지 {3}", d.question, d.first_diff_rank, d.studio.join(", "), d.export.join(", "))}
                               </span>
                             ))}
                           </span>
@@ -245,26 +255,26 @@ export function ExportPage() {
                       );
                     })}
                   </ol>
-                  {cur.verification.status === "failed" && <Notice tone="err">검증에 실패했어요. 패키지는 남겨 두었어요 — 실패 단계의 사유를 확인하고 다시 검증하세요. 오프라인이면 의존성 설치(새 venv) 단계에서 실패할 수 있어요.</Notice>}
+                  {cur.verification.status === "failed" && <Notice tone="err">{tx("검증에 실패했어요. 패키지는 남겨 두었어요 — 실패 단계의 사유를 확인하고 다시 검증하세요. 오프라인이면 의존성 설치(새 venv) 단계에서 실패할 수 있어요.")}</Notice>}
                   <div className="row wrap">
                     {cur.status !== "queued" && cur.status !== "failed" && (
                       <a className="btn btn--secondary btn--sm" href={`/api/v1/projects/${pid}/exports/${cur.id}/download`} download={`${cur.name}.zip`}>
-                        zip 내려받기
+                        {tx("zip 내려받기")}
                       </a>
                     )}
                     {(cur.status === "verified" || cur.status === "verify_failed") && (
                       <Button size="sm" onClick={() => reverify.mutate(cur.id)} disabled={reverify.isPending}>
-                        다시 검증
+                        {tx("다시 검증")}
                       </Button>
                     )}
                   </div>
-                  {cur.verification.verified_dir && <p className="field__hint">검증한 폴더: <span className="mono">{cur.verification.verified_dir}</span></p>}
+                  {cur.verification.verified_dir && <p className="field__hint">{tx("검증한 폴더:")}{" "}<span className="mono">{cur.verification.verified_dir}</span></p>}
                 </>
               )}
             </Card>
 
             {list.length > 1 && (
-              <Card title="내보내기 기록">
+              <Card title={tx("내보내기 기록")}>
                 <ul className="cause-list">
                   {list.map((x) => (
                     <li key={x.id}>
@@ -284,11 +294,11 @@ export function ExportPage() {
       <Modal
         open={askConsent}
         onOpenChange={setAskConsent}
-        title="청크 글(원문 일부)을 패키지에 넣을까요?"
-        description="패키지를 받는 사람이 자료 내용을 볼 수 있어요. 자료를 외부로 내보낼 권한이 있는지 먼저 확인하세요. 원본 문서 파일은 넣지 않아요."
+        title={tx("청크 글(원문 일부)을 패키지에 넣을까요?")}
+        description={tx("패키지를 받는 사람이 자료 내용을 볼 수 있어요. 자료를 외부로 내보낼 권한이 있는지 먼저 확인하세요. 원본 문서 파일은 넣지 않아요.")}
         footer={
           <>
-            <Button onClick={() => setAskConsent(false)}>취소</Button>
+            <Button onClick={() => setAskConsent(false)}>{tx("취소")}</Button>
             <Button
               variant="primary"
               disabled={!consent}
@@ -297,12 +307,12 @@ export function ExportPage() {
                 setAskConsent(false);
               }}
             >
-              원문 포함으로 바꾸기
+              {tx("원문 포함으로 바꾸기")}
             </Button>
           </>
         }
       >
-        <Checkbox id="ex-consent" label="자료 권한을 확인했고, 청크 글을 패키지에 넣는 데 동의해요" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        <Checkbox id="ex-consent" label={tx("자료 권한을 확인했고, 청크 글을 패키지에 넣는 데 동의해요")} checked={consent} onChange={(e) => setConsent(e.target.checked)} />
       </Modal>
     </div>
   );

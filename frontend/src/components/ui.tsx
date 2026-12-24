@@ -1,5 +1,6 @@
 // 기본 컴포넌트. 스타일은 styles/ui.css(토큰 변수만 사용). ADR 0012.
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { tx, useLang } from "../i18n/tx";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -173,7 +174,8 @@ export function Notice({ tone = "neutral", children }: { tone?: Tone; children: 
   );
 }
 
-export function Spinner({ label = "불러오는 중" }: { label?: string }) {
+export function Spinner({ label = tx("불러오는 중") }: { label?: string }) {
+  useLang();
   return (
     <span className="spinner" role="status">
       {label}…

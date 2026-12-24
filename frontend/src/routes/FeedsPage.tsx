@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type Feed, type FeedDetail, type FeedItemState, type FeedOutcome, type FeedProvider } from "../api/client";
 import { Badge, Button, Card, Checkbox, EmptyState, Notice, SelectField, Spinner, TextField, type Tone } from "../components/ui";
 import { useI18n } from "../i18n";
+import { errorText } from "../i18n/tx";
 
 const PROVIDERS: FeedProvider[] = ["folder", "web", "tavily", "composio"];
 const STATUS_TONE: Record<Feed["status"], Tone> = { active: "ok", disconnected: "neutral", permission: "warn" };
@@ -128,7 +129,7 @@ function FeedRow({ pid, feed, open, onOpen }: { pid: string; feed: Feed; open: b
       <p className="muted" role="status">
         {last ? <>{t("feeds.last", { time: time(last.ended_at) })}{OUTCOMES.filter((o) => last.counts[o]).map((o) => ` · ${t(`feeds.count.${o}`, { n: last.counts[o] ?? 0 })}`)}</> : t("feeds.never")}
       </p>
-      {last?.error && <Notice tone="warn">{last.error.message} ({last.error.code})</Notice>}
+      {last?.error && <Notice tone="warn">{errorText(last.error)} ({last.error.code})</Notice>}
       {!off && feed.external && <Checkbox id={`${feed.id}-external`} label={t("feeds.confirmExternal")} checked={external} onChange={(e) => setExternal(e.target.checked)} />}
       {!off && feed.uses_credits && <Checkbox id={`${feed.id}-credits`} label={t("feeds.confirmCredits")} checked={credits} onChange={(e) => setCredits(e.target.checked)} />}
       <div className="row wrap">
@@ -165,7 +166,7 @@ function FeedEntries({ pid, feed }: { pid: string; feed: Feed }) {
           <thead><tr><th>{t("feeds.origin")}</th><th>{t("feeds.state")}</th><th>{t("feeds.fetched")}</th><th>{t("feeds.hash")}</th></tr></thead>
           <tbody>{entries.map((e) => (
             <tr key={e.id}>
-              <td>{e.document_id && e.state !== "removed" ? <Link to={`/projects/${pid}/sources/${e.document_id}/review`}>{e.origin}</Link> : e.origin}{e.error && <div className="muted">{e.error.message}</div>}</td>
+              <td>{e.document_id && e.state !== "removed" ? <Link to={`/projects/${pid}/sources/${e.document_id}/review`}>{e.origin}</Link> : e.origin}{e.error && <div className="muted">{errorText(e.error)}</div>}</td>
               <td><Badge tone={STATE_TONE[e.state]}>{t(`feeds.state.${e.state}`)}</Badge></td>
               <td>{time(e.fetched_at)}</td>
               <td className="mono">{e.sha256?.slice(0, 12) ?? "—"}</td>

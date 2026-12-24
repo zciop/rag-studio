@@ -6,6 +6,7 @@ import { Background, BackgroundVariant, Handle, Position, ReactFlow, type Connec
 import "@xyflow/react/dist/style.css";
 import { api, ApiError, errorMessage, type JobInfo } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, SelectField, Spinner } from "../components/ui";
+import { LoadProblems } from "../components/LoadProblems";
 import { useToast } from "../components/Toast";
 import { CanvasControls, FIT_VIEW_OPTIONS, LaneLegend } from "../features/builder/CanvasToolbar";
 import { Inspector } from "../features/builder/Inspector";
@@ -339,6 +340,7 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
           </Button>
         </div>
       </header>
+      <LoadProblems queries={[versions, job]} />
 
       {wizard && <RecommendationWizard pid={pid} open={wizard} dirty={dirty} onClose={closeWizard} onApply={(next) => { setSpec(next); setSelected(next.nodes.find((n) => n.type === "fuse.rrf")?.id ?? next.nodes[0]?.id ?? null); setResult(null); closeWizard(); }} />}
       {offlineChanged && <Notice tone="warn">{t("builder.notice.offlineChanged")}</Notice>}

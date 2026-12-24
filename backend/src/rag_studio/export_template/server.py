@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import FastAPI, Header, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from rag_studio.domain.schemas import PipelineSpec
 from rag_studio.runtime import (
@@ -25,7 +25,7 @@ from rag_studio.runtime import (
     portable_llm,
 )
 from rag_studio.runtime.cross_encoder import CrossEncoder, installed_cross, load_cross
-from rag_studio.runtime.dense import Embedder, get_embedder
+from rag_studio.runtime.dense import Embedder
 from rag_studio.runtime.nodes import params_of
 
 ROOT = Path(__file__).resolve().parent
@@ -43,7 +43,7 @@ def _load() -> tuple[PipelineSpec, engine.Artifacts, dict[str, Any]]:
 
 @lru_cache(maxsize=4)
 def _embedder(name: str) -> Embedder:
-    return get_embedder(name)
+    return artifacts.package_embedder(_load()[1], name)
 
 
 @lru_cache(maxsize=1)
@@ -57,6 +57,7 @@ def _cross(model: str = CrossEncoder.MODEL) -> CrossEncoder:
 def search(question: str, history: list[str] | None = None) -> list[dict[str, Any]]:
     """질문 → 최종 검색 후보(순위대로). 원문을 포함한 패키지면 청크 글도 돌려준다."""
     spec, art, _ = _load()
+    question = question.strip()  # LangChain·LangGraph 연결은 HTTP 검사를 거치지 않고 여기로 온다
     cands, _stages, _notes = engine.run_online(spec, art, question, _embedder, history=history, cross_encoder=_cross)
     out = []
     for c in cands:
@@ -84,9 +85,13 @@ def langgraph_search() -> Any:
 app = FastAPI(title="RAG Studio 내보내기 — 검색 서버")
 
 
+# Studio처럼 앞뒤 공백을 뺀다. 남겨 두면 의미 검색의 순위가 Studio와 달라진다.
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
 class Query(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
-    history: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(default_factory=list, max_length=5)
+    question: Text
+    history: list[Text] = Field(default_factory=list, max_length=5)
     confirm_paid: bool = False
     include_citation_details: bool = False  # true면 인용 번호·원문 위치를 함께 준다(기본 응답 형식은 그대로)
 

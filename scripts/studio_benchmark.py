@@ -369,7 +369,7 @@ def track_cross(a: argparse.Namespace) -> dict[str, Any]:
 
     code = {"ko": "kor_Hang", "en": "eng_Latn"}
     ask, read = a.pair.split("-")
-    data = belebele.load(a.file, code[ask], code[read])
+    data = belebele.load_belebele(a.file, code[ask], code[read])
     ids = sorted(data["docs"])
     cases = order(data["cases"], lambda c: c["id"])[: a.cases]
     systems = {}
@@ -930,7 +930,7 @@ def cross_sets(a: argparse.Namespace, pair: tuple[str, str], sizes: dict[str, in
     import studio_language_retrieval as belebele
 
     code = {"ko": "kor_Hang", "en": "eng_Latn"}
-    data = belebele.load(a.file / "belebele", code[pair[0]], code[pair[1]])
+    data = belebele.load_belebele(a.file / "belebele", code[pair[0]], code[pair[1]])
     ids = {d: i for i, d in enumerate(sorted(data["docs"]))}
     cases = iter(order(data["cases"], lambda c: "improve:" + c["id"]))
     sets = {

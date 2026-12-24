@@ -15,9 +15,9 @@ def variants(raw: dict[str, Any], k: int) -> list[dict[str, Any]]:
     types = {n["type"] for n in raw["nodes"]}
     query = next(n["id"] for n in raw["nodes"] if n["type"] == "query.input")
 
-    def offer(label: str, spec: dict[str, Any]) -> None:
+    def offer(label: str, spec: dict[str, Any], technique: str) -> None:
         if not validate_spec(PipelineSpec.model_validate(spec)):
-            result.append({"label": label, "spec": spec})
+            result.append({"label": label, "spec": spec, "technique": technique})
 
     def identifier(base: str) -> str:
         i = 1
@@ -38,23 +38,23 @@ def variants(raw: dict[str, Any], k: int) -> list[dict[str, Any]]:
         spec["edges"] = [[nid if a == query else a, b] for a, b in spec["edges"]]
         spec["edges"].append([query, nid])
         spec["lanes"]["online"].insert(spec["lanes"]["online"].index(query) + 1, nid)
-        offer(label, spec)
+        offer(label, spec, kind)
 
     for n in raw["nodes"]:
         if n["type"] == "retrieve.bm25":
             spec = copy.deepcopy(raw)
             target = next(v for v in spec["nodes"] if v["id"] == n["id"])
             target["type"] = "retrieve.adaptive"
-            offer("적응형 BM25로 교체", spec)
+            offer("적응형 BM25로 교체", spec, "retrieve.adaptive")
             correction = copy.deepcopy(raw)
             target = next(v for v in correction["nodes"] if v["id"] == n["id"])
             target["type"] = "retrieve.corrective"
-            offer("근거 커버리지 기반 재검색", correction)
+            offer("근거 커버리지 기반 재검색", correction, "retrieve.corrective")
             if "retrieve.graph" not in types:
                 graph = copy.deepcopy(raw)
                 target = next(v for v in graph["nodes"] if v["id"] == n["id"])
                 target["type"] = "retrieve.graph"
-                offer("원문 관계 그래프 검색", graph)
+                offer("원문 관계 그래프 검색", graph, "retrieve.graph")
             break
 
     # A separate lexical signal is useful only when the graph has an unambiguous BM25 sink.
@@ -87,7 +87,7 @@ def variants(raw: dict[str, Any], k: int) -> list[dict[str, Any]]:
             ]
             spec["lanes"]["offline"].append(sparse_index)
             spec["lanes"]["online"] += [sparse_retrieve, fuse]
-            offer("BM25 + TF-IDF 하이브리드", spec)
+            offer("BM25 + TF-IDF 하이브리드", spec, "retrieve.sparse")
 
     answer = next((n for n in raw["nodes"] if n["type"].startswith("answer.")), None)
     candidates = {n["id"] for n in raw["nodes"] if REGISTRY[n["type"]].output == "candidates"}
@@ -112,5 +112,5 @@ def variants(raw: dict[str, Any], k: int) -> list[dict[str, Any]]:
             if kind == "rerank.lexical":
                 spec["edges"].append([qsrc, nid])
             spec["lanes"]["online"].append(nid)
-            offer(label, spec)
+            offer(label, spec, kind)
     return result

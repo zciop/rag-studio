@@ -354,6 +354,38 @@ class ProductContractRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class ResearchRunRow(Base):
+    """연구 에이전트 실행(P0-03). 시작할 때 정한 조건(config)은 바꾸지 않고 진행 상태만 갱신한다."""
+
+    __tablename__ = "research_runs"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # improve | diagnose
+    status: Mapped[str] = mapped_column(String(24), index=True)
+    config: Mapped[dict[str, Any]] = mapped_column(JSON)
+    state: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ResearchStepRow(Base):
+    """연구 단계 기록(추가 전용). source로 규칙·Mock·로컬 모델·외부 모델·실측 엔진을 구분한다."""
+
+    __tablename__ = "research_steps"
+    __table_args__ = (UniqueConstraint("run_id", "seq", name="uq_research_step_seq"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id"), index=True)
+    run_id: Mapped[str] = mapped_column(String(40), ForeignKey("research_runs.id"), index=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(24))
+    source: Mapped[str] = mapped_column(String(16))  # engine | rules | mock | local | external
+    detail: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    model: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class CaseResultRow(Base):
     """평가 문항 결과(CaseResult). 평가·문항 쌍마다 하나(재시도 시 이어서 실행)."""
 

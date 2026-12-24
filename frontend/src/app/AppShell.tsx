@@ -20,6 +20,7 @@ const PROJECT_ICONS: Record<string, IconName> = {
   "nav.datasets": "database",
   "nav.evaluations": "clipboardCheck",
   "nav.experiments": "flask",
+  "nav.research": "spark",
   "nav.optimize": "sparkles",
   "nav.connections": "plug",
   "nav.jobs": "history",

@@ -19,7 +19,15 @@ from ..runtime import design_advisor, diagnostic_planner, improvement_graph
 from ..runtime.chunking import ChunkConfig
 from ..runtime.language import summarize
 from ..runtime.nodes import REGISTRY, validate_spec
-from ..storage.models_data import Chunk, DocumentRevision, EvaluationRow, Job, PipelineVersion, Snapshot
+from ..storage.models_data import (
+    Chunk,
+    DocumentRevision,
+    EvaluationRow,
+    Job,
+    PipelineVersion,
+    ResearchRunRow,
+    Snapshot,
+)
 from . import budget, datasets, evaluations, experiments, final_test, jobs, pipelines, similarity, snapshots
 from .projects import get_project
 from .sources import read_text
@@ -447,6 +455,11 @@ def compare_job(ctx: jobs.JobContext) -> None:
             if e.limits.get("cycle_root_id"):
                 root = s.get(Job, e.limits["cycle_root_id"])
                 if root is None or root.params.get("cycle", {}).get("status") != "running":
+                    raise jobs.Cancelled()
+            research = e.limits.get("research_run_id")
+            if research:
+                run = s.get(ResearchRunRow, research)
+                if run is None or run.status != "running":
                     raise jobs.Cancelled()
             approval = e.limits.get("auto_approval") or {}
             for provider_id, approved in ctx.params.get("approved_providers", {}).items():

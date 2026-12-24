@@ -25,6 +25,7 @@ import { ReviewPage } from "./routes/ReviewPage";
 import { SourcesPage } from "./routes/SourcesPage";
 import { VersionComparePage } from "./routes/VersionComparePage";
 import { OptimizationPage } from "./routes/OptimizationPage";
+import { ResearchPage } from "./routes/ResearchPage";
 import { ConnectionsPage } from "./routes/ConnectionsPage";
 import { TemplatesPage } from "./routes/TemplatesPage";
 
@@ -67,6 +68,8 @@ export function routes() {
         { path: "/projects/:pid/evaluations/:eid/cases/:crid", element: <FailureCasePage /> },
         { path: "/projects/:pid/experiments", element: <ExperimentsPage /> },
         { path: "/projects/:pid/optimize", element: <OptimizationPage /> },
+        { path: "/projects/:pid/research", element: <ResearchPage /> },
+        { path: "/projects/:pid/research/:rid", element: <ResearchPage /> },
         { path: "/projects/:pid/connections", element: <ConnectionsPage /> },
         { path: "/projects/:pid/experiments/:xid", element: (
             <Suspense fallback={<Spinner />}>

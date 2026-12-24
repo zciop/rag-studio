@@ -14,6 +14,7 @@ import io
 import json
 import math
 import sys
+from datetime import datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from types import SimpleNamespace
@@ -757,6 +758,9 @@ def _run(ctx: jobs.JobContext) -> None:
             with ctx.db.session() as s:
                 ev = s.get(EvaluationRow, eid)
                 case = s.get(EvalCaseRow, cid)
+                deadline = ev.preflight.get("deadline_at") if ev is not None else None
+                if deadline and jobs.now() >= datetime.fromisoformat(deadline):
+                    raise DomainError("RESEARCH_TIME_LIMIT", "연구 시간 한도에 닿아 평가를 멈췄어요", status_code=409)
                 assert ev is not None
                 verify_case_input(ev, case)
                 assert case is not None
@@ -768,7 +772,7 @@ def _run(ctx: jobs.JobContext) -> None:
             if failed:
                 ctx.item_failed()
     except DomainError as e:
-        if e.code not in budget.STOP_CODES and e.code != "EVAL_CASE_CHANGED":
+        if e.code not in budget.STOP_CODES and e.code not in ("EVAL_CASE_CHANGED", "RESEARCH_TIME_LIMIT"):
             raise
         # 정책 중단은 미실행 문항을 실패 0점으로 채우지 않는다.
         # 현재 미완료 문항의 Run/Case는 롤백되지만 이미 커밋된 비용은 원장에 남는다.

@@ -28,6 +28,7 @@ export const PROJECT_NAV: ProjectNavGroup[] = [
       { path: "datasets", labelKey: "nav.datasets" },
       { path: "evaluations", labelKey: "nav.evaluations" },
       { path: "experiments", labelKey: "nav.experiments" },
+      { path: "research", labelKey: "nav.research" },
       { path: "optimize", labelKey: "nav.optimize" },
       { path: "connections", labelKey: "nav.connections" },
     ],

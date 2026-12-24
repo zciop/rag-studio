@@ -1,0 +1,50 @@
+name: Studio research agent
+# 연구 에이전트를 로컬 Ollama 모델로 실제 실행한다. 유료 API·외부 추론 호출 없음.
+on:
+  pull_request:
+    paths: ['scripts/studio_research_agent.py','backend/src/rag_studio/application/research*.py','backend/src/rag_studio/domain/research.py','backend/src/rag_studio/runtime/improvement_graph.py','.github/workflows/studio-research-agent.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: 연구 에이전트 / ${{ matrix.language }} / ${{ matrix.model }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [ko, en]
+        # 둘 다 Apache-2.0. 비상업 라이선스인 3B는 쓰지 않는다.
+        model: ['qwen2.5:1.5b', 'qwen2.5:7b']
+    env:
+      PYTHONUTF8: "1"
+      KORQUAD_SHA256: 25ffeb51e6c51ec02c071b60a10188e10005c144110f0d876b26079d80a35bdf
+      SQUAD_SHA256: 80a5225e94905956a6446d296ca1093975c4d3b3260f1d6c8f68bc2ab77182d8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - name: 공개 평가 자료(저장소에 넣지 않음)
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/ko.json" https://raw.githubusercontent.com/korquad/korquad.github.io/master/dataset/KorQuAD_v1.0_dev.json
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/en.json" https://raw.githubusercontent.com/rajpurkar/SQuAD-explorer/master/dataset/dev-v2.0.json
+          printf '%s  %s\n%s  %s\n' "$KORQUAD_SHA256" "$RUNNER_TEMP/ko.json" "$SQUAD_SHA256" "$RUNNER_TEMP/en.json" | sha256sum -c
+      - name: 로컬 CPU 모델
+        env: {MODEL: "${{ matrix.model }}"}
+        run: |
+          docker run -d --name rs-ollama -p 127.0.0.1:11434:11434 ollama/ollama:0.40.17
+          for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 2; done
+          docker exec rs-ollama ollama pull "$MODEL"
+          curl -fsS http://127.0.0.1:11434/api/tags | python3 -c 'import json,sys; [print(m["name"], m["digest"], m["size"]) for m in json.load(sys.stdin)["models"]]'
+      - name: 연구 실행
+        env: {MODEL: "${{ matrix.model }}", LANGUAGE_CODE: "${{ matrix.language }}"}
+        run: uv run --no-sync python scripts/studio_research_agent.py --file "$RUNNER_TEMP/$LANGUAGE_CODE.json" --language "$LANGUAGE_CODE" --model "$MODEL" --seed p0-03-report --show --out dist/research.json
+      - if: always()
+        run: docker stats --no-stream rs-ollama || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: research-agent-${{ strategy.job-index }}
+          path: dist/research.json

@@ -31,7 +31,7 @@ MAX_ARCHIVE = 256 * 1024 * 1024
 MAX_EXPANDED = 512 * 1024 * 1024
 EXCLUDED = {"usage_records", "budget_reservations", "exports"}
 # 나중에 추가한 표. 그 전에 만든 백업에는 없으므로 빈 표로 읽는다.
-ADDED_TABLES = ("product_contracts",)
+ADDED_TABLES = ("product_contracts", "research_runs", "research_steps")
 SAFE_FILE = re.compile(
     r"^(?:project\.json|sources/[\w-]+/[\w-]+\.(?:pdf|docx|txt|md|csv|json|xlsx|png|jpg|jpeg)"
     r"|assessment-originals/[0-9a-f]{64}"
@@ -356,6 +356,10 @@ def _rewrite(rows: dict[str, list[dict[str, Any]]], mapping: dict[str, str]) -> 
         row["status"] = "active"
     for row in rewritten["jobs"]:
         row["params"]["imported_history"] = True
+    for row in rewritten["research_runs"]:
+        if row["status"] == "running":  # 멈춘 연구를 다른 프로젝트에서 이어서 하지 않는다
+            row["status"] = "cancelled"
+            row["state"] = {**row["state"], "reason": "가져온 이력이에요. 새 연구를 시작하세요", "pending_step": None}
     for row in rewritten["evaluations"]:
         row["preflight"]["budget_scope_version"] = None
     return rewritten

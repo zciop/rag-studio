@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -465,11 +465,14 @@ def call(
     response_format: dict[str, Any] | None = None,
     extra_input_tokens: int = 0,
     trust_env: bool = True,
+    cancel: Callable[[], bool] | None = None,
+    context_tokens: int | None = None,
 ) -> tuple[llm.LLMReply, float | None, dict[str, Any]]:
     """Studio의 공통 유료 호출 경계: 예약 커밋 → 네트워크 → 독립 정산.
 
     messages의 content는 문자열 또는 비전 parts 목록일 수 있다.
     텍스트만 토큰 추정에 쓰고 image 토큰은 extra_input_tokens로 더한다.
+    cancel을 주면 스트리밍으로 받으며 도중에 취소할 수 있다. 취소된 유료 호출은 사용량을 몰라 예약을 유지한다.
     """
     if s.info.get("remote"):
         raise DomainError("REMOTE_LOCAL_REQUIRED", "LLM 호출은 현재 로컬에서만 지원해요", status_code=409)
@@ -485,11 +488,22 @@ def call(
         chat_kwargs["trust_env"] = False
     if response_format is not None:
         chat_kwargs["response_format"] = response_format
+    send = llm.chat
+    longest = 60.0
+    if cancel is not None:
+        longest = 600.0  # 취소할 수 있는 호출은 호출자가 정한 마감까지 기다린다
+        send = llm.stream
+        chat_kwargs |= {"cancel": cancel, "context_tokens": context_tokens}
+    # 지원하지 않는 기능은 예산을 예약하기 전에 막는다.
+    if response_format is not None:
+        llm.require_feature(p.kind, "structured_output")
+    if cancel is not None:
+        llm.require_feature(p.kind, "streaming")
     llm.check_deadline(deadline)
     if not p.paid:
         info = gate(s, project_id, p, model, prompt, max_tokens, confirmed, extra_input_tokens=extra_input_tokens)
-        cfg.timeout = llm.remaining_timeout(deadline)
-        reply = llm.chat(cfg, messages, max_tokens, temperature, transport=transport, **chat_kwargs)
+        cfg.timeout = llm.remaining_timeout(deadline, longest)
+        reply = send(cfg, messages, max_tokens, temperature, transport=transport, **chat_kwargs)
         llm.check_deadline(deadline)
         return reply, None, info
     rid, info = reserve(
@@ -507,15 +521,16 @@ def call(
         extra_input_tokens=extra_input_tokens,
     )
     try:
-        cfg.timeout = llm.remaining_timeout(deadline)
+        cfg.timeout = llm.remaining_timeout(deadline, longest)
     except llm.LLMError:
         # 예약 후 마감됐지만 네트워크 전송은 아직 하지 않았다.
         settle(s, rid, None, None, not_sent=True)
         raise
     try:
-        reply = llm.chat(cfg, messages, max_tokens, temperature, transport=transport, **chat_kwargs)
+        reply = send(cfg, messages, max_tokens, temperature, transport=transport, **chat_kwargs)
     except llm.LLMError as e:
-        settle(s, rid, None, None, not_sent=e.code == "API_KEY_MISSING")
+        # 연결 실패와 4xx 거절은 생성이 시작되지 않았다. 시간 초과·5xx·중단은 과금 여부를 몰라 예약을 유지한다.
+        settle(s, rid, None, None, not_sent=e.rejected or e.code == "API_KEY_MISSING")
         raise
     except Exception:
         # 전송 여부나 과금 여부를 확정할 수 없으므로 보수적으로 예약 유지.

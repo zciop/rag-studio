@@ -1,0 +1,145 @@
+{
+  "schema_version": "public-data-v1",
+  "checked_at": "2026-12-25",
+  "note": "원본 문항과 문서는 저장소에 넣지 않는다. 받은 파일의 해시가 다르면 측정을 멈춘다.",
+  "sets": {
+    "qa": {
+      "license": "KorQuAD 1.0 CC BY-ND 2.0 KR · SQuAD 2.0 CC BY-SA 4.0",
+      "use": "한국어·영어 검색과 답변, 답이 없는 질문",
+      "files": {
+        "ko.json": {
+          "url": "https://raw.githubusercontent.com/korquad/korquad.github.io/master/dataset/KorQuAD_v1.0_dev.json",
+          "sha256": "25ffeb51e6c51ec02c071b60a10188e10005c144110f0d876b26079d80a35bdf"
+        },
+        "en.json": {
+          "url": "https://raw.githubusercontent.com/rajpurkar/SQuAD-explorer/master/dataset/dev-v2.0.json",
+          "sha256": "80a5225e94905956a6446d296ca1093975c4d3b3260f1d6c8f68bc2ab77182d8"
+        }
+      }
+    },
+    "belebele": {
+      "license": "CC BY-SA 4.0 (MTEB의 BelebeleRetrieval과 같은 자료)",
+      "use": "질문과 자료의 언어가 다를 때의 검색",
+      "files": {
+        "kor_Hang.jsonl": {
+          "url": "https://huggingface.co/datasets/facebook/belebele/resolve/c8e56b6fb6e58e7000e648ffb8828375ac7c059b/data/kor_Hang.jsonl",
+          "sha256": "e995f945e9dd7a87ed9c2c727b3fac01cf0e82fa94989cf448266d4f1c136fe2"
+        },
+        "eng_Latn.jsonl": {
+          "url": "https://huggingface.co/datasets/facebook/belebele/resolve/c8e56b6fb6e58e7000e648ffb8828375ac7c059b/data/eng_Latn.jsonl",
+          "sha256": "15af884c2b5994fdc71199e79d553a1864b08ce1b31894aa87f6be925a064a31"
+        }
+      }
+    },
+    "mtrag": {
+      "license": "Apache-2.0 (IBM MT-RAG)",
+      "use": "앞선 질문이 있는 대화 검색",
+      "files": {
+        "conversations.json": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/conversations/conversations.json",
+          "sha256": "1a30baf5e025b4915e87556c64de37d7fe96e98f9f4ea9f3cf9322199e538f89"
+        },
+        "clapnq_questions.jsonl": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/clapnq/clapnq_questions.jsonl",
+          "sha256": "59ca817c12bcd13059fa675a9ee47cd76b6cba9b33eb3495907711d523cbd763"
+        },
+        "clapnq_lastturn.jsonl": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/clapnq/clapnq_lastturn.jsonl",
+          "sha256": "df1313e94929f32d8c3b9b70b2e045a129db2f2fc7bec0adb5d20828b112178e"
+        },
+        "clapnq_rewrite.jsonl": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/clapnq/clapnq_rewrite.jsonl",
+          "sha256": "7e510ceae50c1897797c79c51c6002b56d11c252843282b5c62ccfe88baab44e"
+        },
+        "clapnq_qrels.tsv": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/clapnq/qrels/dev.tsv",
+          "sha256": "0766bc3e8fb6f515c34b33a97e568394303214915a2f835533705979b2303d97"
+        },
+        "cloud_questions.jsonl": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/cloud/cloud_questions.jsonl",
+          "sha256": "8c38d26821b2ef81de4b8fc9d1683391c063394a46bc7cd949bfa1b09ea1498e"
+        },
+        "cloud_lastturn.jsonl": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/cloud/cloud_lastturn.jsonl",
+          "sha256": "85851a3d24fd09d07b6817ad023604f42ed3313af34dc95431c039890ddda1cb"
+        },
+        "cloud_rewrite.jsonl": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/cloud/cloud_rewrite.jsonl",
+          "sha256": "f999821b4179bd900a8c06fcf849a895f2a1eb56adb6ae10b5bc95bb468c6a4c"
+        },
+        "cloud_qrels.tsv": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/cloud/qrels/dev.tsv",
+          "sha256": "925635635bf0e60b20d8ea0b18160cff878897acf8e0bf54e7096cc0ade8bd3b"
+        },
+        "fiqa_questions.jsonl": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/fiqa/fiqa_questions.jsonl",
+          "sha256": "d9a883e115e4412738f4ea01ce961e77cecc9b85039e6d351cd67d7e4e75fb8d"
+        },
+        "fiqa_lastturn.jsonl": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/fiqa/fiqa_lastturn.jsonl",
+          "sha256": "c491ac98e0ae1bc9f5db26e42fdcbb815ef7111b1fcf26794a7481d6c19ee2e6"
+        },
+        "fiqa_rewrite.jsonl": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/fiqa/fiqa_rewrite.jsonl",
+          "sha256": "88706f60953539e3927b05e3e6c20b39e4d9211df9247cd7de4035ae50ac5f15"
+        },
+        "fiqa_qrels.tsv": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/fiqa/qrels/dev.tsv",
+          "sha256": "a10ec0b5cba634d6c4ad02dd86de715a258ebd313dbcf5fa2d0a77bb0e121abc"
+        },
+        "govt_questions.jsonl": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/govt/govt_questions.jsonl",
+          "sha256": "29a956a20878d03d62d95108c6c51f7b27a2864a63acb7b066c48f6e8ad7e67f"
+        },
+        "govt_lastturn.jsonl": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/govt/govt_lastturn.jsonl",
+          "sha256": "d24b26f4488f3416a84db8bb150b01095d0894b4274e3750f193ab4c38b09a75"
+        },
+        "govt_rewrite.jsonl": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/govt/govt_rewrite.jsonl",
+          "sha256": "d84cf9f1598875a5cd28616a6648155948072c27363a31c85a51050cf4078835"
+        },
+        "govt_qrels.tsv": {
+          "url": "https://raw.githubusercontent.com/IBM/mt-rag-benchmark/main/mtrag-human/retrieval_tasks/govt/qrels/dev.tsv",
+          "sha256": "46acb9b882297b6ff68978a56fd4ec57ea1c340cd604c62787a9ad69ac880d34"
+        }
+      }
+    },
+    "tables": {
+      "license": "TAT-QA CC BY 4.0 · FinQA MIT",
+      "use": "재무 표 질문과 계산",
+      "files": {
+        "tatqa_dev.json": {
+          "url": "https://raw.githubusercontent.com/NExTplusplus/TAT-QA/master/dataset_raw/tatqa_dataset_dev.json",
+          "sha256": "8da095a819af6db3c14877c6df2d4d29960e41d1a63dd1fa853507bd2a616af5"
+        },
+        "finqa_test.json": {
+          "url": "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/test.json",
+          "sha256": "831dbfb2e785dbc227f895ce3f24046433467aec67b09db2bd6ac7692a8a30dc"
+        }
+      }
+    },
+    "chartqa": {
+      "license": "GPL-3.0 (평가에만 쓰고 배포물에 넣지 않음)",
+      "use": "차트 그림 질문",
+      "images": "https://raw.githubusercontent.com/vis-nlp/ChartQA/main/ChartQA%20Dataset/test/png/",
+      "files": {
+        "test_human.json": {
+          "url": "https://raw.githubusercontent.com/vis-nlp/ChartQA/main/ChartQA%20Dataset/test/test_human.json",
+          "sha256": "5fba61b508a96b85cd5906bb14adfc1ba552bdcf88ac568ed6e2f79dcf0460b7"
+        }
+      }
+    }
+  },
+  "covered_elsewhere": {
+    "BEIR SciFact·NFCorpus, HotpotQA": "보호 회귀 검사(studio-protected-regression.yml)에서 이전 코드와 비교한다",
+    "RETECO(TEMPO·RECOR 개발용)": "studio-real-answer-reteco.yml에서 고정 기준과 비교한다"
+  },
+  "not_used": {
+    "FinanceBench": "저장소에 라이선스 파일이 없어 허용 범위를 확인하지 못했다",
+    "DocVQA": "가입하고 이용 조건에 동의해야 받을 수 있다. 약관 동의는 사용자가 할 일이다",
+    "SpreadsheetBench": "CC BY-SA 4.0이지만 시트를 고치는 과제다. 이 제품은 원본을 고치지 않고 읽기 전용으로 계산한다",
+    "MIRACL": "Apache-2.0. 한국어 말뭉치가 148만 문단이라 일반 CPU 실행기에서 전체를 색인할 수 없다. 일부만 쓰면 이름은 같아도 다른 시험이 된다",
+    "MLDR": "자료가 Hugging Face에만 있어 개발 환경에서 라이선스와 분량을 확인하지 못했다"
+  }
+}

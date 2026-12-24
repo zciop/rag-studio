@@ -1,0 +1,128 @@
+name: Studio unified free benchmark
+# 공개 자료와 로컬 모델만 쓴다. 유료 API·외부 추론 호출 없음. 목표에 못 미쳐도 작업은 성공으로 끝나고, 요약에 FAIL로 적힌다.
+on:
+  pull_request:
+    paths: ['scripts/studio_benchmark.py','scripts/studio_sbom.py','benchmarks/public-data-v1.json','.github/workflows/studio-benchmark.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONUTF8: "1"
+  HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+  HF_HUB_DISABLE_TELEMETRY: "1"
+  BENCH_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+jobs:
+  track:
+    name: 벤치마크 / ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: qa-ko, data: qa, models: e5, llm: 'qwen2.5:1.5b qwen2.5:7b', args: 'qa --file data/qa/ko.json --language ko --repeat'}
+          - {name: qa-en, data: qa, models: e5, llm: 'qwen2.5:1.5b qwen2.5:7b', args: 'qa --file data/qa/en.json --language en --repeat'}
+          - {name: cross-ko-en, data: belebele, models: all, args: 'cross --file data/belebele --pair ko-en --cases 100'}
+          - {name: cross-en-ko, data: belebele, models: all, args: 'cross --file data/belebele --pair en-ko --cases 100'}
+          - {name: conversation, data: mtrag, models: e5, args: 'conversation --file data/mtrag --cases 100 --docs 1000'}
+          - {name: table, data: tables, models: e5, args: 'table --file data/tables --cases 100'}
+          - {name: image-1, data: chartqa, vision: true, shard: 1/4}
+          - {name: image-2, data: chartqa, vision: true, shard: 2/4}
+          - {name: image-3, data: chartqa, vision: true, shard: 3/4}
+          - {name: image-4, data: chartqa, vision: true, shard: 4/4}
+          - {name: improve-1, data: 'qa,belebele', models: all, args: 'improve --file data/qa --only ko-작은-조각,ko-나쁜-BM25-값'}
+          - {name: improve-2, data: 'qa,belebele', models: all, args: 'improve --file data/qa --only en-작은-조각,en-글자-토크나이저'}
+          - {name: improve-3, data: 'qa,belebele', models: all, args: 'improve --file data/qa --only en-나쁜-BM25-값,ko-답이-너무-김'}
+          - {name: improve-4, data: 'qa,belebele', models: all, args: 'improve --file data/qa --only en-근거-없이-답함,en-답이-너무-김'}
+          - {name: improve-5, data: 'qa,belebele', models: all, args: 'improve --file data/qa --only ko-질문-en-자료,en-질문-ko-자료'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - name: 공개 자료 받고 해시 확인(저장소에 넣지 않음)
+        env: {DATA: "${{ matrix.data }}", SHARD: "${{ matrix.shard || '1/1' }}"}
+        run: |
+          uv run --no-sync python scripts/studio_benchmark.py fetch --file benchmarks/public-data-v1.json --out data --only "$DATA" --cases 100 --shard "$SHARD"
+          if [ -d data/belebele ] && [ -d data/qa ]; then mv data/belebele data/qa/belebele; fi
+      - name: 검색용 로컬 모델(고정 revision)
+        if: matrix.models
+        env: {MODELS: "${{ matrix.models }}"}
+        run: |
+          uv run --no-sync python - <<'PY'
+          import os
+          from pathlib import Path
+          from rag_studio.application import model_library, optional_models
+          root = Path("models")
+          print(model_library.download(root))
+          if os.environ["MODELS"] == "all":
+              for mid in optional_models.MODELS:
+                  print(mid, optional_models.download(root, mid))
+          PY
+      - name: 답변·그림용 로컬 모델
+        if: matrix.llm || matrix.vision
+        env: {LLM: "${{ matrix.llm || 'qwen2.5vl:3b' }}"}
+        run: |
+          docker run -d --name rs-ollama -p 127.0.0.1:11434:11434 ollama/ollama:0.40.17
+          for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 2; done
+          for model in $LLM; do docker exec rs-ollama ollama pull "$model" > /dev/null 2>&1; done
+          docker exec rs-ollama ollama list
+      - name: 실행
+        env: {ARGS: "${{ matrix.args }}", MODELS: "${{ matrix.models }}", LLM: "${{ matrix.llm }}", SHARD: "${{ matrix.shard }}", NAME: "${{ matrix.name }}"}
+        run: |
+          read -ra RUN <<< "${ARGS:-image --file data/chartqa --cases 100 --shard $SHARD}"
+          if [ -n "$MODELS" ]; then RUN+=(--models models); fi
+          for model in $LLM; do RUN+=(--llm "$model"); done
+          uv run --no-sync python scripts/studio_benchmark.py "${RUN[@]}" --out "dist/$NAME.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-${{ matrix.name }}
+          path: dist/*.json
+  gate:
+    name: 벤치마크 / 보안·라이선스·SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - uses: pnpm/action-setup@v4
+        with: {package_json_file: frontend/package.json}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: uv sync --locked
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: uv run --no-sync python scripts/studio_sbom.py --out dist/sbom.cdx.json
+      - run: uv run --no-sync python scripts/check_secrets.py
+      - name: 예산 초과 0(Mock 제공자)
+        run: uv run --no-sync pytest -q tests/backend/unit/test_budget_reservations.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: dist/sbom.cdx.json
+  summary:
+    name: 벤치마크 / 요약
+    needs: [track, gate]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v4
+        with: {pattern: benchmark-*, path: results, merge-multiple: true}
+      - run: uv run --no-sync python scripts/studio_benchmark.py summary --file results --out dist/summary.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-summary
+          path: dist/summary.json

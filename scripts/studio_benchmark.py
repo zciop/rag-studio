@@ -759,16 +759,17 @@ def calculate(b: Lab, cases: list[dict[str, Any]]) -> dict[str, Any]:
 # ---------------------------------------------------------------- 차트
 
 
-def track_image(a: argparse.Namespace) -> dict[str, Any]:
-    rows = json.loads((a.file / "test_human.json").read_text(encoding="utf-8"))
+def chart_cases(folder: Path, count: int, shard: str) -> list[dict[str, Any]]:
+    rows = json.loads((folder / "test_human.json").read_text(encoding="utf-8"))
     seen: dict[str, dict[str, Any]] = {}
     for r in order(rows, lambda r: f"{r['imgname']}:{r['query']}"):
         seen.setdefault(r["imgname"], r)  # 그림 하나에 질문 하나
-    part, parts = (int(x) for x in a.shard.split("/"))
-    cases = list(seen.values())[: a.cases][part - 1 :: parts]
-    if a.list_images:
-        print("\n".join(r["imgname"] for r in cases))
-        raise SystemExit(0)
+    part, parts = (int(x) for x in shard.split("/"))
+    return list(seen.values())[:count][part - 1 :: parts]
+
+
+def track_image(a: argparse.Namespace) -> dict[str, Any]:
+    cases = chart_cases(a.file, a.cases, a.shard)
     count: Counter[str] = Counter()
     ms, wrong = [], []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -892,12 +893,13 @@ def track_improve(a: argparse.Namespace) -> dict[str, Any]:
             r = opt.optimize(b, ids["dev"], ids["test"], argparse.Namespace(k=5), mode, True)
             before = b.measure(ids["holdout"], b.baseline, 5, mode)
             best = r["recommended_version_id"]
-            check = None
+            passed, check = bool(best and (r["review"] or {}).get("passed")), None
             if best:
                 after = b.measure(ids["holdout"], best, 5, mode)
                 check = opt.paired(before, after)
             results[name] = {
-                "status": "성공" if best and check and check["ci95"][0] > 0 else "실패",
+                "status": "성공" if passed and check and check["ci95"][0] > 0 else "실패",
+                "final_test_passed": passed,
                 "mode": mode,
                 "recommended": bool(best),
                 "reason": r["reason"],
@@ -905,7 +907,7 @@ def track_improve(a: argparse.Namespace) -> dict[str, Any]:
                     f"{x['stage']}: {c['label']}"
                     for x in r["rounds"]
                     for c in x["candidates"]
-                    if c["outcome"] == "kept"
+                    if c["outcome"] == "improved"
                 ],
                 "final_test": (r["review"] or {}).get("paired"),
                 "holdout": check,
@@ -939,6 +941,39 @@ def cross_sets(a: argparse.Namespace, pair: tuple[str, str], sizes: dict[str, in
         for name, n in sizes.items()
     }
     return [data["docs"][d] for d in ids], sets, pair[1]
+
+
+# ---------------------------------------------------------------- 자료 받기
+
+
+def fetch(a: argparse.Namespace) -> None:
+    """benchmarks/public-data-v1.json에 적은 공개 자료를 받고 해시를 확인한다. --only로 고른다(쉼표)."""
+    import httpx
+
+    sets = json.loads(a.file.read_text(encoding="utf-8"))["sets"]
+    with httpx.Client(follow_redirects=True, timeout=120, transport=httpx.HTTPTransport(retries=3)) as web:
+
+        def get(url: str) -> bytes:
+            for wait in (0, 5, 20):
+                time.sleep(wait)
+                r = web.get(url)
+                if r.is_success:
+                    return r.content
+            raise SystemExit(f"받지 못했어요({r.status_code}): {url}")
+
+        for name in a.only.split(",") if a.only else sets:
+            folder = a.out / name
+            folder.mkdir(parents=True, exist_ok=True)
+            for file, info in sets[name]["files"].items():
+                raw = get(info["url"])
+                if hashlib.sha256(raw).hexdigest() != info["sha256"]:
+                    raise SystemExit(f"자료가 달라졌어요: {name}/{file}")
+                (folder / file).write_bytes(raw)
+            if "images" in sets[name]:
+                (folder / "png").mkdir(exist_ok=True)
+                for image in chart_cases(folder, a.cases, a.shard):
+                    (folder / "png" / image["imgname"]).write_bytes(get(sets[name]["images"] + image["imgname"]))
+            print(name, "받음")
 
 
 # ---------------------------------------------------------------- 모으기
@@ -1003,7 +1038,7 @@ TRACKS: dict[str, Callable[[argparse.Namespace], dict[str, Any]]] = {
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("track", choices=(*TRACKS, "summary"))
+    p.add_argument("track", choices=("fetch", *TRACKS, "summary"))
     p.add_argument("--file", type=Path, required=True, help="자료 파일이나 폴더. summary는 결과 폴더")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--language", choices=("ko", "en"), default="ko")
@@ -1013,21 +1048,22 @@ def main() -> None:
     p.add_argument("--unanswerable", type=int, default=100)
     p.add_argument("--dev", type=int, default=80)
     p.add_argument("--test", type=int, default=150)
-    p.add_argument("--only", default="", help="improve에서 고를 실패 이름(쉼표)")
+    p.add_argument("--only", default="", help="improve에서 고를 실패 이름, fetch에서 고를 자료 이름(쉼표)")
     p.add_argument("--models", type=Path, help="설치한 로컬 임베딩·재순위 모델 폴더")
     p.add_argument("--llm", action="append", default=[], help="답하게 할 로컬 Ollama 모델")
     p.add_argument("--llm-cases", type=int, default=40)
     p.add_argument("--shard", default="1/1")
-    p.add_argument("--list-images", action="store_true", help="받을 그림 이름만 적는다")
     p.add_argument("--repeat", action="store_true", help="새 프로젝트에서 다시 실행해 결과가 같은지 비교")
     a = p.parse_args()
     if a.track == "summary":
         summary(a)
         return
+    if a.track == "fetch":
+        fetch(a)
+        return
     random.seed(0)
     started = time.perf_counter()
-    if not a.list_images:
-        base.guard_network()
+    base.guard_network()
     write(a, TRACKS[a.track](a), started)
 
 

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from ..errors import DomainError, NotFoundError
 from ..runtime import design_advisor, diagnostic_planner, improvement_graph
 from ..runtime.chunking import ChunkConfig
+from ..runtime.language import summarize
 from ..runtime.nodes import REGISTRY, validate_spec
 from ..storage.models_data import Chunk, DocumentRevision, EvaluationRow, Job, PipelineVersion, Snapshot
 from . import budget, datasets, evaluations, experiments, final_test, jobs, pipelines, similarity, snapshots
@@ -117,6 +118,7 @@ def stats_of(s: Session, pid: str, snapshot_id: str | None) -> dict[str, Any]:
     en = sum(len(re.findall(r"[A-Za-z]", text)) for text in sample)
     ratio = ko / (ko + en) if ko + en else None
     language = "unknown" if ratio is None else "ko" if ratio >= 0.8 else "en" if ratio <= 0.2 else "mixed"
+    profile = summarize(sample)
     return {
         "snapshot_id": snap.id,
         "documents": len({r.document_id for r in revisions}),
@@ -125,6 +127,8 @@ def stats_of(s: Session, pid: str, snapshot_id: str | None) -> dict[str, Any]:
         "chunks": snap.chunk_count,
         "sampled_chunks": len(sample),
         "language": language,
+        "text_language": profile.language,
+        "language_shares": profile.shares,
         "dense_ready": pipelines.local_embedding_revision() is not None,
         "reference_signal_chunks": sum(
             bool(re.search(r"참조\s*:|see also\s*:|cross-reference|관련 문서", text, re.I)) for text in sample
@@ -138,6 +142,8 @@ def candidates_for(stats: dict[str, Any], profile: str) -> dict[str, Any]:
     """동일 통계·자원 선택·규칙 버전 → 동일 추천. 성능 측정이 아닌 출발점."""
     sid = stats["snapshot_id"]
     tokenizer = "kiwi" if stats["language"] in ("ko", "mixed") else "char_bigram"
+    if stats.get("text_language") in ("en", "ja", "zh", "latin", "mixed"):
+        tokenizer = "multilingual"
     wide = 30 if stats["table_signal"] else 20
     if profile == "low" or stats["chunks"] > 5000:
         wide = 15
@@ -253,9 +259,13 @@ def recommend(
 
 def _local_only(raw: dict[str, Any]) -> bool:
     models = {n["params"].get("embedder", "onnx.e5_small_q8") for n in raw["nodes"] if n["type"] == "index.dense"}
-    return models <= {"hash"} or (
-        models <= {"hash", "onnx.e5_small_q8"} and pipelines.local_embedding_revision() is not None
-    )
+    # 설치·해시 검증이 끝난 모델만 다운로드 없이 쓸 수 있다.
+    ready = {
+        "hash": lambda: True,
+        "onnx.e5_small_q8": lambda: pipelines.local_embedding_revision() is not None,
+        "onnx.bge_m3_q8": pipelines.bge_m3_available,
+    }
+    return all(m in ready and ready[m]() for m in models)
 
 
 def parameter_variants(
@@ -556,7 +566,7 @@ def improvement_preview(
                 raw = copy.deepcopy(v.spec)
                 changed = next(n for n in raw["nodes"] if n["id"] == node["id"])
                 current = node["params"].get("embedder", "onnx.e5_small_q8")
-                changed["params"]["embedder"] = "onnx.e5_small_q8" if current == "hash" else "hash"
+                changed["params"]["embedder"] = "hash" if current == "onnx.e5_small_q8" else "onnx.e5_small_q8"
                 candidates.append({"label": f"{node['id']} → {changed['params']['embedder']}", "spec": raw})
                 break
         else:

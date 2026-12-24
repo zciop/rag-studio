@@ -20,13 +20,13 @@ from sqlalchemy.orm import Session
 from ..domain.schemas import PipelineSpec
 from ..errors import DomainError, NotFoundError
 from ..runtime import artifacts, engine, evidence_graph
-from ..runtime.cross_encoder import CrossEncoder, installed_cross, load_cross
+from ..runtime.cross_encoder import CrossEncoder, cross_models_of, installed_cross, load_cross
 from ..runtime.dense import Embedder, IndexMismatchError, get_embedder, index_from_bytes, index_to_bytes
 from ..runtime.incremental import PassageReuse
 from ..runtime.nodes import REGISTRY, SpecError, validate_spec
 from ..storage.files import BlobFileStore, FileStore, StorageError
 from ..storage.models_data import Chunk, Document, ExperimentRow, IndexRow, Job, Pipeline, PipelineVersion, Snapshot
-from . import final_test, jobs, model_library, snapshots
+from . import final_test, jobs, model_library, optional_models, snapshots
 from .projects import get_project
 
 DEFAULT_NAME = "기본 파이프라인"
@@ -77,31 +77,42 @@ def _embedder(name: str) -> Embedder:
         if meta is None:
             raise ValueError("모델을 설치하거나 해시를 확인하세요")
         return get_embedder(name, revision=meta["revision"], local_dir=_model_root / name, batch_size=_embedding_batch)
+    if name == optional_models.BGE_M3.id:
+        if _model_root is None or optional_models.installed(_model_root, name, verify=True) is None:
+            raise ValueError("모델을 설치하거나 해시를 확인하세요")
+        return get_embedder(name, local_dir=_model_root / name)
     return get_embedder(name)
 
 
-@lru_cache(maxsize=1)
-def _cross_encoder(root: Path) -> CrossEncoder:
-    return load_cross(root)
+@lru_cache(maxsize=2)
+def _cross_encoder(root: Path, model: str = CrossEncoder.MODEL) -> CrossEncoder:
+    return load_cross(root, model)
 
 
-def cross_available() -> bool:
-    return _model_root is not None and installed_cross(_model_root, verify=True) is not None
+def cross_export_metadata(model: str = CrossEncoder.MODEL) -> dict[str, Any] | None:
+    return installed_cross(_model_root, verify=True, model=model) if _model_root is not None else None
 
 
-def cross_export_metadata() -> dict[str, Any] | None:
-    return installed_cross(_model_root, verify=True) if _model_root is not None else None
+def cross_available(model: str = CrossEncoder.MODEL) -> bool:
+    return cross_export_metadata(model) is not None
 
 
-def cross_factory() -> CrossEncoder:
+def cross_ready(spec: PipelineSpec) -> bool:
+    """구성의 재순위 노드가 쓰는 모델이 설치돼 있는지. 재순위 노드가 없으면 True."""
+    return all(
+        cross_available() if m == CrossEncoder.MODEL else cross_available(m) for m in cross_models_of(spec.nodes)
+    )
+
+
+def cross_factory(model: str = CrossEncoder.MODEL) -> CrossEncoder:
     try:
         if _model_root is None:
             raise ValueError("no local model directory")
-        return _cross_encoder(_model_root)
+        return _cross_encoder(_model_root, model)
     except Exception as exc:  # noqa: BLE001 — 모델 로딩 실패는 사용자에게 명시
         raise DomainError(
             "CROSS_ENCODER_UNAVAILABLE",
-            "모델 라이브러리에서 영어 Cross-Encoder를 설치·검증하세요",
+            f"모델 라이브러리에서 재순위 모델을 설치·검증하세요({model})",
             stage="rerank.cross",
             status_code=503,
         ) from exc
@@ -111,6 +122,12 @@ def local_embedding_revision() -> str | None:
     # 자동 비교에서는 설치·해시 검증이 끝난 모델만 사용한다.
     meta = model_library.installed(_model_root, verify=True) if _model_root is not None else None
     return str(meta["revision"]) if meta else None
+
+
+def bge_m3_available() -> bool:
+    from . import optional_models
+
+    return _model_root is not None and optional_models.installed(_model_root, "onnx.bge_m3_q8", verify=True) is not None
 
 
 def embedder_factory(name: str) -> Embedder:

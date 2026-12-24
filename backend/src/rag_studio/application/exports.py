@@ -27,7 +27,7 @@ from .. import secret_patterns
 from ..domain.schemas import PipelineSpec
 from ..errors import DomainError, NotFoundError
 from ..runtime import answer_evidence, artifacts, engine, generate, portable_external, portable_llm
-from ..runtime.cross_encoder import CrossEncoder
+from ..runtime.cross_encoder import cross_model_of, cross_models_of
 from ..runtime.nodes import params_of
 from ..storage.files import FileStore, LocalFileStore
 from ..storage.models_data import Chunk, EvalCaseRow, ExportRow, IndexRow, PipelineVersion, Snapshot
@@ -40,9 +40,11 @@ RUNTIME_FILES = sorted(p.name for p in (PKG_ROOT / "runtime").glob("*.py"))
 NEEDS_TEXT = ("rerank.", "expand.parent", "retrieve.multihop", "retrieve.graph")
 BASE_DEPS = ("fastapi", "uvicorn", "pydantic", "numpy", "httpx")
 KIWI_DEPS = ("kiwipiepy", "kiwipiepy_model")
+MULTILINGUAL_DEPS = (*KIWI_DEPS, "snowballstemmer")
 ONNX_DEPS = ("onnxruntime", "tokenizers", "huggingface_hub")
 MODEL_INFO = {
     "hash": {"license": "자체 코드(해시 임베딩)", "download": False},
+    "onnx.bge_m3_q8": {"license": "MIT (BAAI/bge-m3)", "download": True},
     "onnx.e5_small_q8": {"license": "MIT (intfloat/multilingual-e5-small)", "download": True},
 }
 FIXTURE_LIMIT = 10
@@ -73,13 +75,13 @@ def _dep_versions(spec: PipelineSpec) -> list[tuple[str, str, str]]:
     """(패키지, 버전, 라이선스). Studio와 같은 버전으로 고정한다."""
     names: list[str] = list(BASE_DEPS)
     tokenizers = {
-        str(n.params.get("tokenizer", "kiwi")) for n in spec.nodes if n.type in ("index.bm25", "index.sparse")
-    }
-    if "kiwi" in tokenizers or any(
-        n.type in ("query.expand", "retrieve.adaptive", "answer.extractive")
-        or (n.type == "rerank.lexical" and n.params.get("tokenizer", "kiwi") == "kiwi")
+        str(n.params.get("tokenizer", "kiwi"))
         for n in spec.nodes
-    ):
+        if n.type in ("index.bm25", "index.sparse", "rerank.lexical")
+    }
+    if "multilingual" in tokenizers or any(n.type == "answer.extractive" for n in spec.nodes):
+        names += MULTILINGUAL_DEPS
+    elif "kiwi" in tokenizers or any(n.type in ("query.expand", "retrieve.adaptive") for n in spec.nodes):
         names += KIWI_DEPS
     if any(
         n.type == "rerank.cross"
@@ -131,11 +133,16 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
     online = [n for n in spec.nodes if n.id in spec.lanes.online]
     text_nodes = [n.id for n in spec.nodes if n.type.startswith(NEEDS_TEXT) or n.type == "index.graph"]
     answer_nodes = [n.id for n in online if n.type.startswith("answer.")]
-    cross = any(n.type == "rerank.cross" for n in online)
-    cross_meta = pipelines.cross_export_metadata() if cross else None
+    cross_model = cross_model_of(online)
+    cross = cross_model is not None
+    cross_meta = pipelines.cross_export_metadata(cross_model) if cross_model else None
     if cross and cross_meta is None:
         blockers.append(
             {"code": "CROSS_ENCODER_UNAVAILABLE", "message": "Cross-Encoder 모델 설치 및 해시 검증이 필요해요"}
+        )
+    if len(cross_models_of(online)) > 1:
+        blockers.append(
+            {"code": "CROSS_ENCODER_MULTIPLE", "message": "서로 다른 재순위 모델 두 개를 쓰는 구성은 내보낼 수 없어요"}
         )
     if cross_meta is not None:
         checks.append(
@@ -250,10 +257,10 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
         models.append(
             {
                 "node": "rerank.cross",
-                "embedder": CrossEncoder.MODEL,
+                "embedder": cross_model,
                 "download": True,
                 "license": cross_meta.get("license") or "확인 필요",
-                "revision": CrossEncoder.REVISION,
+                "revision": cross_meta["revision"],
             }
         )
     deps = _dep_versions(spec)
@@ -410,8 +417,9 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
     spec = pipelines.parse_spec(v.spec)
     root = package_dir(files, x)
     include_text = x.options.get("data_policy") == "include_text"
-    cross = any(n.type == "rerank.cross" for n in spec.nodes)
-    cross_meta = pipelines.cross_export_metadata() if cross else None
+    cross_model = cross_model_of(spec.nodes)
+    cross = cross_model is not None
+    cross_meta = pipelines.cross_export_metadata(cross_model) if cross_model else None
     if cross and (cross_meta is None or not include_text or not x.options.get("consented")):
         raise DomainError("EXPORT_BLOCKED", "Cross-Encoder 설치와 원문 포함 동의가 필요해요", status_code=409)
 

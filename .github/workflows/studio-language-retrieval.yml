@@ -1,0 +1,51 @@
+name: Studio language direction retrieval
+# 한→한, 영→영, 한→영, 영→한을 같은 Belebele 문항으로 비교한다. 유료 API 호출 없음.
+on:
+  pull_request:
+    paths: ['scripts/studio_language_retrieval.py','backend/src/rag_studio/runtime/language.py','backend/src/rag_studio/runtime/tokenize.py','backend/src/rag_studio/runtime/dense.py','backend/src/rag_studio/runtime/cross_encoder.py','backend/src/rag_studio/application/optional_models.py','.github/workflows/studio-language-retrieval.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  direction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ['kor_Hang:kor_Hang', 'eng_Latn:eng_Latn', 'kor_Hang:eng_Latn', 'eng_Latn:kor_Hang', 'jpn_Jpan:jpn_Jpan', 'zho_Hans:zho_Hans']
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      BELEBELE_REVISION: c8e56b6fb6e58e7000e648ffb8828375ac7c059b
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - name: 공개 평가 자료(CC BY-SA 4.0, 저장소에 넣지 않음)
+        run: |
+          mkdir -p "$RUNNER_TEMP/belebele"
+          for lang in kor_Hang eng_Latn jpn_Jpan zho_Hans; do
+            curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/belebele/$lang.jsonl" "https://huggingface.co/datasets/facebook/belebele/resolve/$BELEBELE_REVISION/data/$lang.jsonl"
+          done
+          sha256sum "$RUNNER_TEMP"/belebele/*
+      - name: 로컬 모델 설치(고정 revision)
+        run: |
+          uv run --no-sync python - <<'PY'
+          import os
+          from pathlib import Path
+          from rag_studio.application import model_library, optional_models
+          root = Path(os.environ["RUNNER_TEMP"]) / "models"
+          print(model_library.download(root))
+          for mid in optional_models.MODELS:
+              print(mid, optional_models.download(root, mid))
+          PY
+      - name: 비교 실행
+        env: {PAIR: "${{ matrix.pair }}"}
+        run: uv run --no-sync python scripts/studio_language_retrieval.py --belebele "$RUNNER_TEMP/belebele" --pairs "$PAIR" --models "$RUNNER_TEMP/models" --embedders onnx.e5_small_q8,onnx.bge_m3_q8 --reranker --out "dist/language/${PAIR/:/-}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: language-retrieval-${{ strategy.job-index }}
+          path: dist/language

@@ -106,8 +106,55 @@ class OnnxE5Embedder:
         return _l2(np.vstack(out))
 
 
+class OnnxBgeM3Embedder:
+    """BGE-M3 양자화 ONNX(선택 설치, 로컬 전용). 문장 벡터는 첫 토큰(CLS)이며 질의 접두어가 없다."""
+
+    NAME = "onnx.bge_m3_q8"
+    REPO = "Xenova/bge-m3"
+    REVISION = "46ce10a0ac77ca4bab460d6676ba8260b33e68dc"
+    FILE = "onnx/model_quantized.onnx"
+    MODEL_ID = "BAAI/bge-m3@onnx-q8-cls-v1"
+    MAX_TOKENS = 1024
+
+    def __init__(self, revision: str | None = None, local_dir: Path | None = None, batch_size: int = 1) -> None:
+        import onnxruntime as ort
+        from huggingface_hub import hf_hub_download
+        from tokenizers import Tokenizer
+
+        if revision not in (None, self.REVISION):
+            raise ValueError("지원하지 않는 BGE-M3 revision이에요")
+        if local_dir is not None:
+            model, tok = str(local_dir / self.FILE), str(local_dir / "tokenizer.json")
+        else:
+            model = hf_hub_download(self.REPO, self.FILE, revision=self.REVISION, token=False)
+            tok = hf_hub_download(self.REPO, "tokenizer.json", revision=self.REVISION, token=False)
+        self.model_id, self.revision, self.dim = self.MODEL_ID, self.REVISION, 1024
+        self._tok = Tokenizer.from_file(tok)
+        self._tok.enable_truncation(self.MAX_TOKENS)
+        self._tok.no_padding()
+        self._sess = ort.InferenceSession(model, providers=["CPUExecutionProvider"])
+        self._inputs = {i.name for i in self._sess.get_inputs()}
+
+    def embed(self, texts: Sequence[str], kind: str = "passage") -> np.ndarray:
+        if not texts:
+            return np.zeros((0, self.dim), dtype=np.float32)
+        out = []
+        for text in texts:  # 동적 양자화는 배치 구성에 따라 값이 달라져 한 문장씩 추론한다.
+            ids = np.array([self._tok.encode(text).ids], dtype=np.int64)
+            feeds: dict[str, Any] = {"input_ids": ids, "attention_mask": np.ones_like(ids)}
+            if "token_type_ids" in self._inputs:
+                feeds["token_type_ids"] = np.zeros_like(ids)
+            hidden = np.asarray(self._sess.run(None, feeds)[0])
+            if hidden.ndim != 3 or hidden.shape[2] != self.dim or not np.isfinite(hidden[:, 0]).all():
+                raise ValueError("BGE-M3 출력 형식이 예상과 달라요")
+            out.append(hidden[:, 0])
+        return _l2(np.vstack(out))
+
+
 def get_embedder(name: str, **kw: Any) -> Embedder:
     match name:
+        case OnnxBgeM3Embedder.NAME:
+            return OnnxBgeM3Embedder(**kw)
         case "hash":
             return HashEmbedder(**kw)
         case "onnx.e5_small_q8":

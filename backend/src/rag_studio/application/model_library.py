@@ -179,14 +179,6 @@ def remove(s: Session, root: Path) -> None:
             idx.status = "model_missing"
 
 
-def mark_available(s: Session, revision: str) -> None:
-    for idx in s.scalars(select(IndexRow).where(IndexRow.status.in_(("ready", "model_missing")))):
-        models = [m for m in idx.models if m.get("model_id") in (MODEL_ID, LEGACY_MODEL_ID)]
-        if models:
-            compatible = all(m.get("model_id") == MODEL_ID and m.get("revision") == revision for m in models)
-            idx.status = "ready" if compatible else "model_missing"
-
-
 def cross_info(s: Session, root: Path) -> dict[str, Any]:
     usage: dict[str, dict[str, Any]] = {}
 

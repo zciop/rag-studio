@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import sqlite3
+from collections.abc import Set
 from contextlib import closing
+from datetime import datetime
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Literal
 
@@ -70,7 +73,26 @@ def _numeric(raw: str) -> Decimal:
     return num
 
 
-def _match(raw: str, rule: Where, threshold: Decimal | None) -> bool:
+_ISO_DAY = re.compile(r"(\d{4}-\d{2}-\d{2})(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?")
+
+
+def is_day(raw: str) -> bool:
+    match = _ISO_DAY.fullmatch(raw)
+    if match is None:
+        return False
+    try:
+        datetime.fromisoformat(raw)
+    except ValueError:
+        return False
+    return True
+
+
+def _ordered(raw: str) -> tuple[str, Decimal | datetime]:
+    """크기를 견줄 수 있는 값: ISO 날짜는 날짜끼리, 나머지는 수끼리 비교한다."""
+    return ("day", datetime.fromisoformat(raw)) if is_day(raw) else ("number", _numeric(raw))
+
+
+def _match(raw: str, rule: Where, threshold: tuple[str, Decimal | datetime] | None) -> bool:
     if rule.op == "empty":
         return not raw
     if rule.op == "not_empty":
@@ -82,15 +104,18 @@ def _match(raw: str, rule: Where, threshold: Decimal | None) -> bool:
     # Blank values are not numeric. Invalid nonempty values fail rather than silently coerce.
     if not raw:
         return False
-    value = _numeric(raw)
     assert threshold is not None
-    if rule.op == "gt":
-        return value > threshold
-    if rule.op == "gte":
-        return value >= threshold
-    if rule.op == "lt":
-        return value < threshold
-    return value <= threshold
+    kind, limit = threshold
+    found, value = _ordered(raw)
+    if found != kind:
+        raise ValueError("날짜와 수를 서로 비교할 수 없어요")
+    # 날짜만 적은 기준은 그날 하루 전체를 뜻한다.
+    if isinstance(value, datetime) and isinstance(limit, datetime):
+        if len(rule.value.strip()) == 10:
+            value = datetime.combine(value.date(), limit.time())
+        return {"gt": value > limit, "gte": value >= limit, "lt": value < limit, "lte": value <= limit}[rule.op]
+    assert isinstance(value, Decimal) and isinstance(limit, Decimal)
+    return {"gt": value > limit, "gte": value >= limit, "lt": value < limit, "lte": value <= limit}[rule.op]
 
 
 def _aggregate(records: list[tuple[int, str]], operation: str) -> str | None:
@@ -98,6 +123,9 @@ def _aggregate(records: list[tuple[int, str]], operation: str) -> str | None:
         return str(len(records))
     if not records:
         return None
+    if operation in ("min", "max") and all(is_day(raw) for _, raw in records):
+        days = [raw for _, raw in records]
+        return (min if operation == "min" else max)(days, key=datetime.fromisoformat)
     nums = [_numeric(raw) for _, raw in records]
     with localcontext() as ctx:
         ctx.prec = 160
@@ -114,7 +142,10 @@ def _aggregate(records: list[tuple[int, str]], operation: str) -> str | None:
     return str(number)
 
 
-def execute(columns: list[str], rows: list[tuple[int, list[str]]], query: Query) -> dict[str, Any]:
+def execute(
+    columns: list[str], rows: list[tuple[int, list[str]]], query: Query, repeated: Set[int] = frozenset()
+) -> dict[str, Any]:
+    """`repeated`는 병합 값을 되풀이한 행 번호다. 행 수에는 들어가지만 수치는 한 번만 센다."""
     mapping = {name: f"c{i}" for i, name in enumerate(columns)}
     if (
         any(f.column not in mapping for f in query.filters)
@@ -124,7 +155,7 @@ def execute(columns: list[str], rows: list[tuple[int, list[str]]], query: Query)
         raise ValueError("존재하지 않는 열")
     exact = [f for f in query.filters if f.op == "eq"]
     other = [f for f in query.filters if f.op != "eq"]
-    thresholds = [_numeric(f.value.strip()) if f.op in ("gt", "gte", "lt", "lte") else None for f in other]
+    thresholds = [_ordered(f.value.strip()) if f.op in ("gt", "gte", "lt", "lte") else None for f in other]
     condition = " AND ".join(f"{mapping[f.column]} = ?" for f in exact)
     suffix = f" WHERE {condition}" if condition else ""
     selected = mapping[query.column] if query.column else "row_no"
@@ -148,7 +179,12 @@ def execute(columns: list[str], rows: list[tuple[int, list[str]]], query: Query)
             )
         ]
     records = [(row[0], row[1]) for row in matched]
-    value = _aggregate(records, query.operation)
+
+    def total(items: list[tuple[int, str]]) -> str | None:
+        kept = items if query.operation == "count" else [item for item in items if item[0] not in repeated]
+        return _aggregate(kept, query.operation)
+
+    value = total(records)
     groups: list[dict[str, Any]] = []
     if query.group_by is not None:
         buckets: dict[str, list[tuple[int, str]]] = {}
@@ -159,7 +195,7 @@ def execute(columns: list[str], rows: list[tuple[int, list[str]]], query: Query)
         groups = [
             {
                 "key": key,
-                "value": _aggregate(bucket, query.operation),
+                "value": total(bucket),
                 "matched_rows": len(bucket),
                 "record_numbers": [row for row, _ in bucket],
             }

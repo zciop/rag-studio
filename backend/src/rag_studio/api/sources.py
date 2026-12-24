@@ -5,10 +5,11 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, Depends, File, Query, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,7 +19,8 @@ from ..application import jobs as job_svc
 from ..application import sources as svc
 from ..application.projects import get_project
 from ..errors import DomainError
-from ..runtime import excel_formula, structured_csv, structured_xlsx
+from ..runtime import excel_formula, sheet_sql, structured_csv, structured_xlsx
+from ..runtime.xlsx_table import TableOptions, read_table
 from ..storage.files import FileStore, LocalFileStore
 from ..storage.models_data import DocumentRevision, Job, JobEvent
 from .deps import db_session, file_store
@@ -148,6 +150,39 @@ def _xlsx_raw(pid: str, doc_id: str, rev_id: str, s: Session, fs: FileStore | No
     return rev, raw
 
 
+def table_options(
+    header_row: int = Query(1, ge=1, le=100),
+    header_rows: int = Query(1, ge=1, le=5),
+    last_row: int | None = Query(None, ge=1, le=20000),
+    merged: Literal["reject", "fill"] = "reject",
+    formulas: Literal["reject", "cached"] = "reject",
+    hidden_rows: Literal["include", "exclude"] = "include",
+    text_numbers: bool = False,
+    date_column: str | None = Query(None, min_length=1, max_length=2000),
+    fiscal_start_month: int = Query(1, ge=1, le=12),
+    fiscal_label: Literal["start", "end"] | None = None,
+) -> TableOptions:
+    try:
+        return TableOptions(
+            header_row=header_row,
+            header_rows=header_rows,
+            last_row=last_row,
+            merged=merged,
+            formulas=formulas,
+            hidden_rows=hidden_rows,
+            text_numbers=text_numbers,
+            date_column=date_column,
+            fiscal_start_month=fiscal_start_month,
+            fiscal_label=fiscal_label,
+        )
+    except ValidationError as exc:
+        message = str(exc.errors()[0]["msg"]).removeprefix("Value error, ")
+        raise DomainError("TABLE_INVALID", message, status_code=422) from exc
+
+
+XlsxOptions = Annotated[TableOptions, Depends(table_options)]
+
+
 @router.get("/projects/{pid}/sources/{doc_id}/revisions/{rev_id}/xlsx-table")
 def xlsx_table_schema(
     pid: str,
@@ -155,21 +190,23 @@ def xlsx_table_schema(
     rev_id: str,
     s: DB,
     fs: FS,
+    options: XlsxOptions,
     sheet: str | None = Query(None, max_length=128),
-    header_row: int = Query(1, ge=1, le=100),
 ) -> dict[str, Any]:
     rev, raw = _xlsx_raw(pid, doc_id, rev_id, s, fs)
     try:
-        sheets, columns, rows = structured_xlsx.read(raw, sheet, header_row)
+        table = read_table(raw, sheet, options)
     except (ValueError, ParseError) as exc:
         raise DomainError("TABLE_INVALID", str(exc), status_code=422) from exc
     return {
         "data": {
-            "sheets": sheets,
+            "sheets": table.sheets,
             "sheet": sheet,
-            "header_row": header_row,
-            "columns": columns,
-            "rows": len(rows),
+            "header_row": options.header_row,
+            "columns": table.columns,
+            "rows": len(table.rows),
+            "layout": table.summary() if sheet is not None else None,
+            "sql_available": sheet_sql.available(),
             "revision_id": rev.id,
             "sha256": rev.sha256,
         }
@@ -184,12 +221,12 @@ def xlsx_table_query(
     s: DB,
     fs: FS,
     body: structured_csv.Query,
+    options: XlsxOptions,
     sheet: str = Query(max_length=128),
-    header_row: int = Query(1, ge=1, le=100),
 ) -> dict[str, Any]:
     rev, raw = _xlsx_raw(pid, doc_id, rev_id, s, fs)
     try:
-        result = structured_xlsx.execute(raw, sheet, body, header_row)
+        result = structured_xlsx.execute(raw, sheet, body, options=options)
     except (ValueError, ParseError) as exc:
         raise DomainError("TABLE_INVALID", str(exc), status_code=422) from exc
     return {"data": {**result, "document_id": doc_id, "revision_id": rev.id, "sha256": rev.sha256}}
@@ -202,6 +239,19 @@ def xlsx_table_join(
     rev, raw = _xlsx_raw(pid, doc_id, rev_id, s, fs)
     try:
         result = structured_xlsx.execute_join(raw, body)
+    except (ValueError, ParseError) as exc:
+        raise DomainError("TABLE_INVALID", str(exc), status_code=422) from exc
+    return {"data": {**result, "document_id": doc_id, "revision_id": rev.id, "sha256": rev.sha256}}
+
+
+@router.post("/projects/{pid}/sources/{doc_id}/revisions/{rev_id}/xlsx-table:sql")
+def xlsx_table_sql(pid: str, doc_id: str, rev_id: str, s: DB, fs: FS, body: sheet_sql.SqlRequest) -> dict[str, Any]:
+    """선택한 시트에 읽기 전용 SELECT 한 문장을 실행한다."""
+    rev, raw = _xlsx_raw(pid, doc_id, rev_id, s, fs)
+    try:
+        result = sheet_sql.execute(raw, body)
+    except sheet_sql.SqlUnavailable as exc:
+        raise DomainError("SQL_UNAVAILABLE", str(exc), status_code=409) from exc
     except (ValueError, ParseError) as exc:
         raise DomainError("TABLE_INVALID", str(exc), status_code=422) from exc
     return {"data": {**result, "document_id": doc_id, "revision_id": rev.id, "sha256": rev.sha256}}

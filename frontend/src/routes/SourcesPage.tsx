@@ -14,6 +14,8 @@ import {
 import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField, Spinner, TextField } from "../components/ui";
 import { parseTableQuestion } from "../features/tables/questionPlan";
 import { useToast } from "../components/Toast";
+import { useI18n } from "../i18n";
+import { DEFAULT_OPTIONS, ExcelOptionsPanel, ExcelSql, optionsProblem, optionsQuery, ResultNotes, type ExcelLayout, type ExcelOptions, type Measure, type ResultLayout, type SheetNotes } from "./ExcelTools";
 import { formatBytes, PARSE_STATUS } from "../components/status";
 
 type Filter = "all" | "attention" | "pending" | "error";
@@ -21,6 +23,7 @@ const MAX_BYTES = 200 * 1024 * 1024;
 const ACCEPT = ".pdf,.docx,.txt,.md,.csv,.json,.xlsx,.png,.jpg,.jpeg";
 
 export function SourcesPage() {
+  const { t } = useI18n();
   const { pid = "" } = useParams();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -293,7 +296,7 @@ export function SourcesPage() {
                   </Button>
                 )}
                 {sel.current_revision && ["png","jpg","jpeg"].includes(sel.current_revision.kind) && <><Notice>이미지 OCR은 글자 추출만 지원해요. 손글씨·숫자·표는 원문과 대조하세요. Tesseract 및 한국어 언어팩, Pillow가 필요해요.</Notice><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_psm:11,image_engine:"tesseract"}})}>이미지 다시 읽기 (흩어진 글자)</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_psm:6,image_engine:"tesseract"}})}>이미지 다시 읽기 (한 블록)</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_engine:"paddle"}})}>한국어 PaddleOCR로 다시 읽기 (실험)</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_engine:"paddle-contrast"}})}>명암 보정 후 다시 읽기 (실험)</Button><p className="muted">별도 로컬 모델 설치가 필요해요. 기존 리비전은 유지되며 결과는 원문과 대조하세요.</p></>}
-                {sel.current_revision?.kind === "pdf" && <><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { ocr: true, ocr_profile: "default" } })}>OCR로 다시 읽기</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { ocr: true, ocr_profile: "ko-tesseract" } })}>한국어 OCR 실험 (로컬 Tesseract)</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{ocr:true,ocr_profile:"ko-paddle"}})}>스캔 쪽 PaddleOCR (실험)</Button></>}
+                {sel.current_revision?.kind === "pdf" && <><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { pdf_layout: true } })}>{t("pdf.layout")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { pdf_layout: false, ocr: false } })}>{t("pdf.plain")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { ocr: true, ocr_profile: "default" } })}>OCR로 다시 읽기</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { ocr: true, ocr_profile: "ko-tesseract" } })}>한국어 OCR 실험 (로컬 Tesseract)</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{ocr:true,ocr_profile:"ko-paddle"}})}>스캔 쪽 PaddleOCR (실험)</Button></>}
               </div>
             </>
           )}
@@ -329,16 +332,17 @@ export function SourcesPage() {
 type TableOperation = "count" | "sum" | "avg" | "min" | "max";
 type TableFilter = { column: string; op: string; value: string };
 const FILTER_OPTIONS = [{value:"eq",label:"같음"},{value:"ne",label:"다름"},{value:"gt",label:"초과"},{value:"gte",label:"이상"},{value:"lt",label:"미만"},{value:"lte",label:"이하"},{value:"empty",label:"빈 값"},{value:"not_empty",label:"값 있음"}];
-type TableSchema = { columns: string[]; rows: number; revision_id: string; sha256: string; sheets?: string[]; sheet?: string | null };
-type TableGroup = { key: string; value: string | null; matched_rows: number; record_numbers: number[]; group_cells?: string[]; value_cells?: string[] };
-type TableResult = { group_by?: string; groups?: TableGroup[]; operation: TableOperation; value: string | null; matched_rows: number; record_numbers: number[]; revision_id: string; sha256: string; sheet?: string; header_row?: number; value_cells?: string[]; filter_columns?: Record<string,string> };
+type TableSchema = { columns: string[]; rows: number; revision_id: string; sha256: string; sheets?: string[]; sheet?: string | null; layout?: ExcelLayout | null; sql_available?: boolean };
+type TableGroup = { key: string; value: string | null; matched_rows: number; record_numbers: number[]; group_cells?: string[]; value_cells?: string[]; currency?: string | null };
+type TableResult = { group_by?: string; groups?: TableGroup[]; operation: TableOperation; value: string | null; matched_rows: number; record_numbers: number[]; revision_id: string; sha256: string; sheet?: string; header_row?: number; value_cells?: string[]; filter_columns?: Record<string,string>; layout?: ResultLayout; measure?: Measure };
 
 function StructuredTable({ pid, docId, revisionId, kind }: { pid: string; docId: string; revisionId: string; kind: "csv" | "xlsx" }) {
   const excel = kind === "xlsx";
   const [sheet, setSheet] = useState("");
-  const [headerRow, setHeaderRow] = useState(1);
+  const [options, setOptions] = useState<ExcelOptions>(DEFAULT_OPTIONS);
+  const headerRow = options.header_row;
   const endpoint = `/projects/${pid}/sources/${docId}/revisions/${revisionId}/${excel ? "xlsx-table" : "table"}`;
-  const suffix = excel && sheet ? `?sheet=${encodeURIComponent(sheet)}&header_row=${headerRow}` : "";
+  const suffix = excel && sheet ? `?sheet=${encodeURIComponent(sheet)}&${optionsQuery(options)}` : "";
   const sheets = useQuery({ queryKey: ["xlsx-sheets", pid, docId, revisionId], enabled: excel, queryFn: () => api.get<TableSchema>(endpoint) });
   const [operation, setOperation] = useState<TableOperation>("count");
   const [column, setColumn] = useState("");
@@ -347,7 +351,7 @@ function StructuredTable({ pid, docId, revisionId, kind }: { pid: string; docId:
   const [expanded, setExpanded] = useState(false);
   const [tableQuestion, setTableQuestion] = useState("");
   const [planError, setPlanError] = useState("");
-  const schema = useQuery({ queryKey: ["structured-table", pid, docId, revisionId, sheet, headerRow], enabled: !excel || (!!sheet && Number.isInteger(headerRow) && headerRow >= 1 && headerRow <= 100), queryFn: () => api.get<TableSchema>(endpoint + suffix) });
+  const schema = useQuery({ queryKey: ["structured-table", pid, docId, revisionId, sheet, options], enabled: !excel || (!!sheet && Number.isInteger(headerRow) && headerRow >= 1 && headerRow <= 100 && !optionsProblem(options)), queryFn: () => api.get<TableSchema>(endpoint + suffix) });
   const run = useMutation({ mutationFn: () => api.post<TableResult>(endpoint + ":query" + suffix, {
     operation, column: operation === "count" ? null : column, group_by: groupBy || null,
     filters,
@@ -357,13 +361,16 @@ function StructuredTable({ pid, docId, revisionId, kind }: { pid: string; docId:
   const resetTable = () => { setOperation("count"); setColumn(""); setGroupBy(""); setFilters([]); setTableQuestion(""); setPlanError(""); run.reset(); setExpanded(false); };
   const updateFilter = (index: number, patch: Partial<TableFilter>) => { setFilters(old => old.map((f, i) => i === index ? {...f, ...patch} : f)); run.reset(); };
   const validHeader = Number.isInteger(headerRow) && headerRow >= 1 && headerRow <= 100;
+  const validOptions = validHeader && !optionsProblem(options);
+  const mixedTotal = !!result?.groups && result.value === null && result.groups.some(g => g.value !== null);
   return (
     <>
     <Card title="표 자료 직접 계산" actions={<Badge tone="neutral">읽기 전용</Badge>}>
-      <p className="muted">{excel ? "원본 Excel의 선택 시트에서 직접 계산해요. 선택한 머리글 행을 기준으로 읽어요. 단순 표만 지원하며 병합 셀·수식·오류가 있는 시트는 계산하지 않아요. 복합 표는 검토가 필요해요." : "LLM이나 임베딩 없이 원본 CSV에서 정확히 계산해요. 현재 리비전만 조회하며, RAG 평가 결과와는 별개예요."}</p>
-      {excel && (sheets.isLoading ? <Spinner /> : sheets.isError ? <Notice tone="warn">{errorMessage(sheets.error)}</Notice> : <SelectField id="xlsx-sheet" label="계산할 시트" value={sheet} options={[{value:"",label:"시트 선택"},...(sheets.data?.sheets ?? []).map(v=>({value:v,label:v}))]} disabled={run.isPending} onChange={e=>{setSheet(e.target.value);setHeaderRow(1);resetTable();}} />)}
-      {excel && sheet && <TextField id="xlsx-header-row" label="머리글 행 번호 (1~100)" value={String(headerRow || "")} disabled={run.isPending} onChange={e=>{setHeaderRow(Number(e.target.value));resetTable();}} />}
-      {excel && !sheet ? <p className="muted">시트를 선택하면 사용할 열을 보여 줘요.</p> : excel && !validHeader ? <Notice tone="warn">머리글 행 번호를 1~100 사이 정수로 입력하세요.</Notice> : schema.isLoading ? <Spinner /> : schema.isError ? <Notice tone="warn">{errorMessage(schema.error)}</Notice> : (
+      <p className="muted">{excel ? "원본 Excel의 선택 시트에서 직접 계산해요. 선택한 머리글 행을 기준으로 읽어요. 병합 칸이나 수식이 있는 시트는 표 읽기 설정에서 읽는 방법을 고르기 전에는 계산하지 않아요." : "LLM이나 임베딩 없이 원본 CSV에서 정확히 계산해요. 현재 리비전만 조회하며, RAG 평가 결과와는 별개예요."}</p>
+      {excel && (sheets.isLoading ? <Spinner /> : sheets.isError ? <Notice tone="warn">{errorMessage(sheets.error)}</Notice> : <SelectField id="xlsx-sheet" label="계산할 시트" value={sheet} options={[{value:"",label:"시트 선택"},...(sheets.data?.sheets ?? []).map(v=>({value:v,label:v}))]} disabled={run.isPending} onChange={e=>{setSheet(e.target.value);setOptions(DEFAULT_OPTIONS);resetTable();}} />)}
+      {excel && sheet && <TextField id="xlsx-header-row" label="머리글 행 번호 (1~100)" value={String(headerRow || "")} disabled={run.isPending} onChange={e=>{setOptions(old=>({...old,header_row:Number(e.target.value)}));resetTable();}} />}
+      {excel && sheet && <ExcelOptionsPanel value={options} columns={schema.data?.columns ?? []} layout={schema.data?.layout} disabled={run.isPending} onChange={next=>{setOptions(next);resetTable();}} />}
+      {excel && !sheet ? <p className="muted">시트를 선택하면 사용할 열을 보여 줘요.</p> : excel && !validHeader ? <Notice tone="warn">머리글 행 번호를 1~100 사이 정수로 입력하세요.</Notice> : excel && !validOptions ? null : schema.isLoading ? <Spinner /> : schema.isError ? <Notice tone="warn">{errorMessage(schema.error)}</Notice> : (
         <>
           <p className="muted">전체 {schema.data?.rows.toLocaleString("ko-KR")}개 레코드 · {schema.data?.columns.length}개 열</p>
           <details><summary>질문으로 계산 조건 설정</summary>
@@ -388,8 +395,9 @@ function StructuredTable({ pid, docId, revisionId, kind }: { pid: string; docId:
           <div className="row"><Button variant="primary" disabled={run.isPending || !schema.data || (operation !== "count" && !column) || filters.some(f=>!f.column || (["gt","gte","lt","lte"].includes(f.op) && !f.value.trim()))} onClick={() => run.mutate()}>{run.isPending ? "계산 중…" : "직접 계산"}</Button><span className="muted">외부 모델 호출 없음</span></div>
           {!!run.error && <Notice tone="err">{errorMessage(run.error)}</Notice>}
           {result && <div className="stack" aria-live="polite">
-            <dl className="kv"><dt>계산 결과</dt><dd className="mono" style={{overflowWrap:"anywhere"}}>{result.value ?? "해당하는 레코드 없음"}</dd><dt>일치 레코드</dt><dd>{result.matched_rows.toLocaleString("ko-KR")}개</dd><dt>원문 지문</dt><dd className="mono">{result.sha256.slice(0,16)}…</dd></dl>
-            {result.groups && <div className="stack"><p className="muted">{result.group_by} 기준 {result.groups.length}개 그룹</p><table className="table"><thead><tr><th>그룹</th><th>계산값</th><th>행 수</th></tr></thead><tbody>{result.groups.map(group=><tr key={group.key}><td>{group.key || "(빈 값)"}</td><td className="mono">{group.value ?? "없음"}</td><td>{group.matched_rows}</td></tr>)}</tbody></table>{result.groups.map(group=><details key={group.key}><summary>{group.key || "(빈 값)"} 근거 보기</summary><p className="mono review-preview">{(excel ? group.value_cells?.length ? group.value_cells : group.group_cells : group.record_numbers)?.slice(0,200).join(", ") || "없음"} · 전체 {group.matched_rows}행</p></details>)}</div>}
+            <dl className="kv"><dt>계산 결과</dt><dd className="mono" style={{overflowWrap:"anywhere"}}>{result.value ?? (mixedTotal ? "—" : "해당하는 레코드 없음")}</dd><dt>일치 레코드</dt><dd>{result.matched_rows.toLocaleString("ko-KR")}개</dd><dt>원문 지문</dt><dd className="mono">{result.sha256.slice(0,16)}…</dd></dl>
+            <ResultNotes layout={result.layout} measure={result.measure} mixed={mixedTotal} />
+            {result.groups && <div className="stack"><p className="muted">{result.group_by} 기준 {result.groups.length}개 그룹</p><table className="table"><thead><tr><th>그룹</th><th>계산값</th><th>행 수</th></tr></thead><tbody>{result.groups.map(group=><tr key={group.key}><td>{group.key || "(빈 값)"}</td><td className="mono">{group.value ?? "없음"}{group.currency ? ` ${group.currency}` : ""}</td><td>{group.matched_rows}</td></tr>)}</tbody></table>{result.groups.map(group=><details key={group.key}><summary>{group.key || "(빈 값)"} 근거 보기</summary><p className="mono review-preview">{(excel ? group.value_cells?.length ? group.value_cells : group.group_cells : group.record_numbers)?.slice(0,200).join(", ") || "없음"} · 전체 {group.matched_rows}행</p></details>)}</div>}
             {result.operation === "avg" && <p className="muted">평균은 Decimal 120자리 정밀도로 계산돼요.</p>}
             <Button size="sm" onClick={() => setExpanded(v => !v)}>{expanded ? "레코드 번호 닫기" : "근거 레코드 번호 보기"}</Button>
             {expanded && <div className="mono review-preview" style={{overflowWrap:"anywhere"}}>{result.record_numbers.slice(0,200).join(", ") || "없음"}{result.record_numbers.length > 200 && ` … (전체 ${result.record_numbers.length}개 중 200개 표시)`}</div>}
@@ -398,7 +406,8 @@ function StructuredTable({ pid, docId, revisionId, kind }: { pid: string; docId:
         </>
       )}
     </Card>
-    {excel && sheet && validHeader && schema.data && <ExcelJoin key={`${sheet}:${headerRow}`} endpoint={endpoint} leftSheet={sheet} leftHeader={headerRow} leftColumns={schema.data.columns} sheets={sheets.data?.sheets ?? []} />}
+    {excel && sheet && validOptions && schema.data && <ExcelSql key={`sql:${sheet}`} endpoint={endpoint} sheet={sheet} options={options} sheets={sheets.data?.sheets ?? []} available={schema.data.sql_available ?? false} />}
+    {excel && sheet && validOptions && schema.data && <ExcelJoin key={`${sheet}:${JSON.stringify(options)}`} endpoint={endpoint} leftSheet={sheet} leftOptions={options} leftColumns={schema.data.columns} sheets={sheets.data?.sheets ?? []} />}
     </>
   );
 }
@@ -407,12 +416,13 @@ type JoinCell = { sheet: string; cell: string };
 type JoinResult = {
   value: string | null; matched_rows: number; joined_rows: number; unmatched_left_rows: number;
   left_rows: number; right_rows: number; sha256: string; value_cells: JoinCell[];
-  groups?: { key: string; value: string | null; matched_rows: number }[];
+  groups?: { key: string; value: string | null; matched_rows: number; currency?: string | null; currency_missing?: boolean }[];
+  layouts?: SheetNotes[];
   join_pairs: { left_row: number; right_row: number; left_key_cell: JoinCell; right_key_cell: JoinCell }[];
 };
 
-function ExcelJoin({endpoint,leftSheet,leftHeader,leftColumns,sheets}: {
-  endpoint:string; leftSheet:string; leftHeader:number; leftColumns:string[]; sheets:string[];
+function ExcelJoin({endpoint,leftSheet,leftOptions,leftColumns,sheets}: {
+  endpoint:string; leftSheet:string; leftOptions:ExcelOptions; leftColumns:string[]; sheets:string[];
 }) {
   const [right,setRight]=useState("");
   const [rightHeader,setRightHeader]=useState(1);
@@ -427,7 +437,7 @@ function ExcelJoin({endpoint,leftSheet,leftHeader,leftColumns,sheets}: {
   const schema=useQuery({queryKey:["xlsx-join-schema",endpoint,right,rightHeader],enabled:!!right&&validHeader,
     queryFn:()=>api.get<TableSchema>(endpoint+`?sheet=${encodeURIComponent(right)}&header_row=${rightHeader}`)});
   const run=useMutation({mutationFn:()=>api.post<JoinResult>(endpoint+":join",{
-    left_sheet:leftSheet,right_sheet:right,left_header_row:leftHeader,right_header_row:rightHeader,
+    left_sheet:leftSheet,right_sheet:right,left_header_row:leftOptions.header_row,left_options:leftOptions,right_header_row:rightHeader,
     left_key:leftKey,right_key:rightKey,query:{operation,column:operation==="count"?null:column,group_by:groupBy||null,filters:joinFilters},
   }),onSuccess:()=>setShowEvidence(false)});
   const options=(values:string[])=>[{value:"",label:"선택"},...values.map(v=>({value:v,label:v}))];
@@ -436,6 +446,8 @@ function ExcelJoin({endpoint,leftSheet,leftHeader,leftColumns,sheets}: {
     ...(schema.data?.columns??[]).map(v=>({value:"right."+v,label:right+" · "+v}))];
   const resetRight=()=>{setRightKey("");setColumn("");setGroupBy("");setJoinFilters([]);run.reset();};
   const result=run.data;
+  const {t}=useI18n();
+  const joinMixed=!!result?.groups&&result.value===null&&result.groups.some(g=>g.value!==null);
   return <Card title="두 시트 연결 계산" actions={<Badge tone="neutral">읽기 전용</Badge>}>
     <p className="muted">기준 시트 {leftSheet}의 각 행을 다른 시트의 고유 키와 연결해 계산해요. 빈 키와 일치하지 않는 행은 제외하고, 연결 시트에 중복 키가 있으면 계산하지 않아요.</p>
     <SelectField id="join-right-sheet" label="연결할 시트" value={right} options={options(sheets.filter(v=>v!==leftSheet))} disabled={run.isPending} onChange={e=>{setRight(e.target.value);setRightHeader(1);resetRight();}}/>
@@ -466,8 +478,11 @@ function ExcelJoin({endpoint,leftSheet,leftHeader,leftColumns,sheets}: {
     </>}
     {run.isError&&<Notice tone="err">{errorMessage(run.error)}</Notice>}
     {result&&<div className="stack" aria-live="polite">
-      <dl className="kv"><dt>계산 결과</dt><dd className="mono" style={{overflowWrap:"anywhere"}}>{result.value??"일치하는 행 없음"}</dd><dt>연결된 행</dt><dd>{result.joined_rows} / {result.left_rows}</dd><dt>연결되지 않은 행</dt><dd>{result.unmatched_left_rows}</dd><dt>계산 행</dt><dd>{result.matched_rows}</dd><dt>원문 지문</dt><dd className="mono">{result.sha256.slice(0,16)}…</dd></dl>
-      {result.groups&&<table className="table"><thead><tr><th>그룹</th><th>계산값</th><th>행 수</th></tr></thead><tbody>{result.groups.map(g=><tr key={g.key}><td>{g.key||"(빈 값)"}</td><td>{g.value??"없음"}</td><td>{g.matched_rows}</td></tr>)}</tbody></table>}
+      <dl className="kv"><dt>계산 결과</dt><dd className="mono" style={{overflowWrap:"anywhere"}}>{result.value??(joinMixed?"—":"일치하는 행 없음")}</dd><dt>연결된 행</dt><dd>{result.joined_rows} / {result.left_rows}</dd><dt>연결되지 않은 행</dt><dd>{result.unmatched_left_rows}</dd><dt>계산 행</dt><dd>{result.matched_rows}</dd><dt>원문 지문</dt><dd className="mono">{result.sha256.slice(0,16)}…</dd></dl>
+      {joinMixed&&<ResultNotes mixed/>}
+      {result.groups?.some(g=>g.currency_missing)&&<Notice tone="warn">{t("excel.joinCurrencyMissing")}</Notice>}
+      {result.layouts?.map(l=><ResultNotes key={l.sheet} sheet={l.sheet} layout={l} mixed={false}/>)}
+      {result.groups&&<table className="table"><thead><tr><th>그룹</th><th>계산값</th><th>행 수</th></tr></thead><tbody>{result.groups.map(g=><tr key={g.key}><td>{g.key||"(빈 값)"}</td><td>{g.value??"없음"}{g.currency?` ${g.currency}${g.currency_missing?"?":""}`:""}</td><td>{g.matched_rows}</td></tr>)}</tbody></table>}
       <Button size="sm" onClick={()=>setShowEvidence(v=>!v)}>{showEvidence?"연결 근거 닫기":"연결 근거 보기"}</Button>
       {showEvidence&&<div className="stack"><p className="muted">양쪽 시트의 실제 키 셀 · 처음 200건 표시</p><table className="table"><thead><tr><th>기준 시트 셀</th><th>연결 시트 셀</th></tr></thead><tbody>{result.join_pairs.slice(0,200).map(p=><tr key={p.left_row}><td>{p.left_key_cell.sheet}!{p.left_key_cell.cell}</td><td>{p.right_key_cell.sheet}!{p.right_key_cell.cell}</td></tr>)}</tbody></table><p className="mono review-preview">계산 셀: {result.value_cells.slice(0,200).map(c=>c.sheet+"!"+c.cell).join(", ")||"행 개수 집계"}</p></div>}
     </div>}

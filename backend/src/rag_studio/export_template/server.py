@@ -47,11 +47,11 @@ def _embedder(name: str) -> Embedder:
 
 
 @lru_cache(maxsize=1)
-def _cross() -> CrossEncoder:
+def _cross(model: str = CrossEncoder.MODEL) -> CrossEncoder:
     _, _, manifest = _load()
-    if installed_cross(ROOT / "models") != manifest.get("cross_model"):
+    if installed_cross(ROOT / "models", model=model) != manifest.get("cross_model"):
         raise ValueError("Cross-Encoder model does not match export manifest")
-    return load_cross(ROOT / "models")
+    return load_cross(ROOT / "models", model)
 
 
 def search(question: str, history: list[str] | None = None) -> list[dict[str, Any]]:

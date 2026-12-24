@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, errorMessage, type Block, type ChunkItem, type Revision, type SnapshotInfo } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, Spinner } from "../components/ui";
+import { useI18n } from "../i18n";
 
 // pdfjs는 원본 보기를 열 때만 불러온다(번들 분리)
 const PdfPage = lazy(() => import("../components/PdfPage").then((m) => ({ default: m.PdfPage })));
@@ -204,6 +205,7 @@ export function ReviewPage() {
 
 /** 원문 블록. 선택 청크와 겹치는 부분을 근거 하이라이트로 표시하고, 클릭 위치의 청크를 고른다. */
 function SourceBlock({ block, hl, onPick }: { block: Block; hl: { char_start: number; char_end: number } | null; onPick: (pos: number) => void }) {
+  const { t } = useI18n();
   const s = block.locator.char_start;
   const e = block.locator.char_end;
   const a = hl ? Math.max(hl.char_start, s) : 0;
@@ -232,6 +234,7 @@ function SourceBlock({ block, hl, onPick }: { block: Block; hl: { char_start: nu
       ) : (
         block.text
       )}
+      {Array.isArray(block.meta.bbox) && <span className="muted"> · {t("review.position", { box: block.meta.bbox.map((v: number) => Math.round(v)).join(", ") })}</span>}
       {block.meta.source === "native-tesseract" && Array.isArray(block.meta.bbox_px) && <span className="muted"> · 픽셀 범위 {block.meta.bbox_px.join(", ")}</span>}
     </p>
   );

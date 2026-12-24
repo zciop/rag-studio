@@ -189,3 +189,52 @@ test("Excel 두 시트 연결 계산과 양쪽 원문 셀 추적", async ({ page
   await expect(page.getByText("계산 셀: Sales!B2, Sales!B3", { exact: true })).toBeVisible();
   await axeCritical(page, "Excel join");
 });
+
+test("병합·여러 줄 머리글 Excel을 설정대로 읽어 계산하고 SQL로 조회한다", async ({ page }) => {
+  const created = await page.request.post("/api/v1/projects", { data: { name: "Merged Excel" } });
+  const id = (await created.json()).data.id as string;
+  await page.goto(`/projects/${id}/sources`);
+  await page.getByLabel("자료 파일 선택").setInputFiles(fileURLToPath(new URL("./fixtures/merged-report.xlsx", import.meta.url)));
+  await page.getByRole("cell", { name: "merged-report.xlsx" }).getByRole("button", { name: "merged-report.xlsx", exact: true }).click();
+  await page.getByLabel("계산할 시트", { exact: true }).selectOption("Report");
+  // 설정을 고르기 전에는 병합 칸이 있는 시트를 계산하지 않는다.
+  await expect(page.getByText(/병합 셀이 있는 시트는 직접 계산하지 않아요/)).toBeVisible();
+  await page.getByText("표 읽기 설정", { exact: true }).click();
+  await page.getByLabel("병합 칸을 첫 칸의 값으로 채워 읽기").check();
+  await expect(page.getByText(/제안: 2행부터 2줄/)).toBeVisible();
+  await page.getByLabel("머리글 행 번호 (1~100)").fill("2");
+  await page.getByLabel("머리글 줄 수 (1~5)").fill("2");
+  await page.getByLabel("마지막 자료 행 (비우면 끝까지)").fill("6");
+  await page.locator("#table-operation").selectOption("sum");
+  await page.locator("#table-column").selectOption("Staff");
+  await page.getByRole("button", { name: "직접 계산", exact: true }).click();
+  // 병합된 인원 7은 두 행에 걸쳐 있어도 한 번만 더한다.
+  await expect(page.locator("dd").filter({ hasText: /^10$/ })).toBeVisible();
+  await page.getByRole("button", { name: "근거 레코드 번호 보기" }).click();
+  await expect(page.getByText(/계산 셀: D4, D6/)).toBeVisible();
+  await page.getByLabel("SQL 문").fill('SELECT Region, sum("Sales / H1") AS total FROM Report GROUP BY Region ORDER BY Region');
+  await page.getByRole("button", { name: "SQL 실행" }).click();
+  await expect(page.getByRole("cell", { name: "40", exact: true })).toBeVisible();
+  await page.getByText("근거 행", { exact: true }).click();
+  await expect(page.getByText("Report 3행: 4, 5, 6")).toBeVisible();
+  await page.getByLabel("SQL 문").fill("DROP TABLE Report");
+  await page.getByRole("button", { name: "SQL 실행" }).click();
+  await expect(page.getByText("조회(SELECT) 문만 실행할 수 있어요")).toBeVisible();
+  await axeCritical(page, "Excel options and SQL");
+  await page.getByLabel("SQL 문").fill('SELECT Region, sum("Sales / H1") AS total FROM Report GROUP BY Region ORDER BY Region');
+  await page.getByRole("button", { name: "SQL 실행" }).click();
+  await expect(page.getByRole("cell", { name: "40", exact: true })).toBeVisible();
+  await shots(page, "P02-excel");
+});
+
+test("PDF를 표·좌표 보존 방식으로 다시 읽으면 검수 화면에 위치가 보인다", async ({ page }) => {
+  const created = await page.request.post("/api/v1/projects", { data: { name: "PDF layout" } });
+  const id = (await created.json()).data.id as string;
+  await page.goto(`/projects/${id}/sources`);
+  await page.getByLabel("자료 파일 선택").setInputFiles({ name: "layout.pdf", mimeType: "application/pdf", buffer: makePdf(["Vacation policy grants fifteen days of paid leave."]) });
+  await page.getByRole("cell", { name: "layout.pdf" }).getByRole("button", { name: "layout.pdf", exact: true }).click();
+  await page.getByRole("button", { name: "표·좌표 보존하여 다시 읽기" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "표 0개를 행·열로 읽었어요" })).toBeVisible({ timeout: 20000 });
+  await page.getByRole("button", { name: "원문과 나란히 검수" }).click();
+  await expect(page.getByText(/쪽 안 위치\(pt\) 72,/)).toBeVisible();
+});

@@ -251,7 +251,7 @@ def preflight(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
         spec = parse_spec(v.spec)
         target, config_hash = v.id, spec.config_hash()
         if any(n.type == "rerank.cross" for n in spec.nodes) and (
-            s.info.get("remote") or not pipelines.cross_available()
+            s.info.get("remote") or not pipelines.cross_ready(spec)
         ):
             blockers.append(_block("CROSS_ENCODER_UNAVAILABLE", "로컬 모델 라이브러리에서 Cross-Encoder를 설치하세요"))
         try:
@@ -737,7 +737,7 @@ def _run(ctx: jobs.JobContext) -> None:
         try:
             runtime = Path(__file__).resolve().parents[1] / "runtime"
             digest = hashlib.sha256(sys.version.encode())
-            for package in ("numpy", "onnxruntime", "tokenizers", "kiwipiepy", "kiwipiepy_model"):
+            for package in ("numpy", "onnxruntime", "tokenizers", "kiwipiepy", "kiwipiepy_model", "snowballstemmer"):
                 try:
                     digest.update(f"{package}:{version(package)}".encode())
                 except PackageNotFoundError:

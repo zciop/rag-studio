@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from rag_studio.adapters import docling_parser
 from rag_studio.adapters.parsers import parse
@@ -14,6 +15,7 @@ from rag_studio.app import create_app
 from rag_studio.application import jobs, similarity
 from rag_studio.runtime.chunking import BlockSpan, ChunkConfig, chunk
 from rag_studio.settings import Settings
+from rag_studio.storage.models_data import DocumentRevision
 from tests.backend import fixtures_gen as fx
 
 LONG = ("직원은 매년 15일의 연차 유급휴가를 받는다. " * 40).strip()
@@ -233,6 +235,31 @@ def test_ocr_reparse_without_docling_reports_not_installed(client: TestClient, a
     assert d["status"] == "error" and d["current_revision"]["parse_error"]["code"] == "OCR_NOT_INSTALLED"
     assert "uv sync --extra ocr" in d["current_revision"]["parse_error"]["message"]
     assert client.get(f"/api/v1/jobs/{jid}").json()["data"]["status"] == "failed"
+
+
+def test_reading_pdf_by_layout_and_by_ocr_replace_each_other(client: TestClient, app):
+    pid = setup_project(client, app, ("p.pdf", fx.pdf_two_pages()))
+    doc = client.get(f"/api/v1/projects/{pid}/sources").json()["data"][0]
+
+    def options(body: dict) -> dict:
+        assert client.post(f"/api/v1/projects/{pid}/sources/{doc['id']}:reparse", json=body).is_success
+        jobs.run_pending(app.state.db, app.state.files)
+        with app.state.db.session() as s:
+            rows = s.scalars(select(DocumentRevision).where(DocumentRevision.document_id == doc["id"]))
+            return dict(max(rows, key=lambda r: r.seq).parse_options or {})
+
+    assert options({"ocr": True}).get("ocr") is True
+    layout = options({"pdf_layout": True})
+    assert layout.get("pdf_layout") is True and not layout.get("ocr") and not layout.get("ocr_profile")
+    current = client.get(f"/api/v1/projects/{pid}/sources").json()["data"][0]
+    assert current["status"] == "parsed"
+    ocr = options({"ocr": True})
+    assert ocr.get("ocr") is True and not ocr.get("pdf_layout")
+    with app.state.db.session() as s:
+        for row in s.scalars(select(DocumentRevision).where(DocumentRevision.document_id == doc["id"])):
+            row.parse_options = {"ocr_profile": "nemotron-3-nano-omni", "provider_id": "nebius", "pages": [1]}
+        s.commit()
+    assert options({"pdf_layout": False, "ocr": False}) == {"pdf_layout": False, "ocr": False}
 
 
 def test_snapshot_provenance_detects_changed_page_without_text_change(client: TestClient, app):

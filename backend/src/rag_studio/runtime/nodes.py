@@ -27,16 +27,20 @@ class SourceSnapshotP(_P):
 
 
 class IndexBM25P(_P):
-    tokenizer: Literal["kiwi", "char_bigram"] = Field(
-        "kiwi", title="토크나이저", description="한국어는 Kiwi, 설치가 어려우면 문자 bigram"
+    tokenizer: Literal["kiwi", "char_bigram", "multilingual"] = Field(
+        "kiwi",
+        title="토크나이저",
+        description="한국어는 Kiwi, 영어·여러 언어는 multilingual, 설치가 어려우면 문자 bigram",
     )
     k1: float = Field(1.2, ge=0.1, le=3.0, title="k1", description="단어 반복의 효과 상한")
     b: float = Field(0.75, ge=0.0, le=1.0, title="b", description="문서 길이 보정 정도")
 
 
 class IndexDenseP(_P):
-    embedder: Literal["onnx.e5_small_q8", "hash"] = Field(
-        "onnx.e5_small_q8", title="임베딩 모델", description="hash는 테스트용(의미 이해 없음)"
+    embedder: Literal["onnx.e5_small_q8", "onnx.bge_m3_q8", "hash"] = Field(
+        "onnx.e5_small_q8",
+        title="임베딩 모델",
+        description="BGE-M3는 모델 라이브러리에서 따로 설치. hash는 테스트용(의미 이해 없음)",
     )
 
 
@@ -60,7 +64,7 @@ class IndexSparseP(_P):
     method: Literal["tfidf"] = Field(
         "tfidf", title="방식", description="TF-IDF(모델 불필요). 학습형 sparse(BGE-M3)는 선택 설치"
     )
-    tokenizer: Literal["kiwi", "char_bigram"] = Field("kiwi", title="토크나이저")
+    tokenizer: Literal["kiwi", "char_bigram", "multilingual"] = Field("kiwi", title="토크나이저")
 
 
 class QueryExpandP(_P):
@@ -70,7 +74,7 @@ class QueryExpandP(_P):
 
 class RerankLexicalP(_P):
     top: int = Field(10, ge=1, le=100, title="남길 수")
-    tokenizer: Literal["kiwi", "char_bigram"] = Field("kiwi", title="토크나이저")
+    tokenizer: Literal["kiwi", "char_bigram", "multilingual"] = Field("kiwi", title="토크나이저")
     strategy: Literal["coverage", "rank_blend"] = Field(
         "coverage", title="재순위 방식", description="기존 포함률 또는 원래 검색 순위를 보존하는 순위 결합"
     )
@@ -78,6 +82,9 @@ class RerankLexicalP(_P):
 
 
 class RerankCrossP(_P):
+    model: Literal["onnx.minilm_cross_q8", "onnx.bge_reranker_v2_m3_q8"] = Field(
+        "onnx.minilm_cross_q8", title="재순위 모델", description="MiniLM은 영어, BGE는 한국어·영어 등 여러 언어"
+    )
     prefix: int = Field(20, ge=1, le=50, title="모델 평가 후보 수")
     weight: float = Field(0.25, ge=0, le=1, title="신경망 순위 비중")
 
@@ -385,8 +392,8 @@ REGISTRY: dict[str, NodeType] = {
         NodeType(
             "rerank.cross",
             "online",
-            "Cross-Encoder (영어 실험)",
-            "설치된 MiniLM으로 상위 후보를 재순위, 나머지 순위 보존",
+            "Cross-Encoder (실험)",
+            "설치된 모델로 상위 후보를 재순위, 나머지 순위 보존",
             RerankCrossP,
             ("query", "candidates"),
             "candidates",

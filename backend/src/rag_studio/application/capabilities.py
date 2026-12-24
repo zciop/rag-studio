@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..domain.providers import ProvidersSettings
 from ..runtime.cross_encoder import CrossEncoder, installed_cross
 from ..runtime.nodes import REGISTRY
-from . import model_library
+from . import model_library, optional_models
 from .settings_service import get_section
 
 
@@ -29,6 +29,7 @@ def _installed(root: Path | None) -> dict[str, dict[str, Any] | None]:
     return {
         model_library.MODEL: model_library.installed(root),
         CrossEncoder.MODEL: installed_cross(root, verify=False),
+        **{mid: optional_models.installed(root, mid) for mid in optional_models.MODELS},
     }
 
 

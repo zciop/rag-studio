@@ -44,8 +44,8 @@ export const nodeEn: Record<string, string> = {
   "node.retrieve.sparse.desc": "Find candidates by sparse-vector cosine similarity",
   "node.rerank.lexical.label": "Rerank (keywords)",
   "node.rerank.lexical.desc": "Moves candidates that contain more question keywords up",
-  "node.rerank.cross.label": "Cross-Encoder (English, experimental)",
-  "node.rerank.cross.desc": "Reranks top candidates with the installed MiniLM and keeps the rest in order",
+  "node.rerank.cross.label": "Cross-Encoder (experimental)",
+  "node.rerank.cross.desc": "Reranks top candidates with the installed model and keeps the rest in order",
   "node.expand.parent.label": "Parent context expansion",
   "node.expand.parent.desc": "Wraps found chunks with their neighbors and merges overlapping candidates",
   "node.answer.extractive.label": "Extractive answer",
@@ -59,7 +59,7 @@ export const nodeEn: Record<string, string> = {
   "param.source.snapshot.snapshot_id.desc": "Leave empty for the latest snapshot",
 
   "param.index.bm25.tokenizer.title": "Tokenizer",
-  "param.index.bm25.tokenizer.desc": "Use Kiwi for Korean; char bigram if Kiwi is hard to install",
+  "param.index.bm25.tokenizer.desc": "Kiwi for Korean, multilingual for English or mixed languages, char bigram if Kiwi is hard to install",
   "param.index.bm25.k1.title": "k1",
   "param.index.bm25.k1.desc": "Cap on the effect of repeated terms",
   "param.index.bm25.b.title": "b",
@@ -68,7 +68,7 @@ export const nodeEn: Record<string, string> = {
   "param.index.graph.metadata_titles.title": "Link references by file name",
 
   "param.index.dense.embedder.title": "Embedding model",
-  "param.index.dense.embedder.desc": "hash is for tests only (no semantic understanding)",
+  "param.index.dense.embedder.desc": "Install BGE-M3 from the model library first; hash is for tests only (no semantic understanding)",
 
   "param.query.context.max_turns.title": "Previous questions",
   "param.query.decompose.max_queries.title": "Max sub-queries",
@@ -140,6 +140,8 @@ export const nodeEn: Record<string, string> = {
   "param.rerank.lexical.strategy.desc": "Existing coverage, or a rank blend that preserves the original retrieval order",
   "param.rerank.lexical.lexical_weight.title": "Keyword rank weight in the blend",
 
+  "param.rerank.cross.model.title": "Reranking model",
+  "param.rerank.cross.model.desc": "MiniLM is for English; BGE covers Korean, English and more",
   "param.rerank.cross.prefix.title": "Candidates scored by the model",
   "param.rerank.cross.weight.title": "Neural rank weight",
 

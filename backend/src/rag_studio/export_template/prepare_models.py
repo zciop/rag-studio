@@ -10,7 +10,7 @@ from pathlib import Path
 
 from huggingface_hub import hf_hub_download
 
-from rag_studio.runtime.cross_encoder import CrossEncoder, installed_cross
+from rag_studio.runtime.cross_encoder import CROSS_ENCODERS, CrossEncoder, installed_cross
 
 ROOT = Path(__file__).resolve().parent
 
@@ -19,21 +19,24 @@ def main() -> None:
     expected = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8")).get("cross_model")
     if expected is None:
         return
-    if expected["revision"] != CrossEncoder.REVISION or set(expected["files"]) != set(CrossEncoder.FILES):
+    spec = json.loads((ROOT / "spec.json").read_text(encoding="utf-8"))
+    node = next(n for n in spec["nodes"] if n["type"] == "rerank.cross")
+    encoder = CROSS_ENCODERS[node.get("params", {}).get("model", CrossEncoder.MODEL)]
+    if expected["revision"] != encoder.REVISION or set(expected["files"]) != set(encoder.FILES):
         raise ValueError("model manifest mismatch")
     model_root = ROOT / "models"
     model_root.mkdir(exist_ok=True)
-    current = installed_cross(model_root)
+    current = installed_cross(model_root, model=encoder.MODEL)
     if current == expected:
         return
-    destination = model_root / CrossEncoder.MODEL
+    destination = model_root / encoder.MODEL
     if destination.exists():
         raise ValueError("existing model differs; move it aside and retry")
     with tempfile.TemporaryDirectory(dir=model_root) as temp:
         stage = Path(temp) / "artifact"
         stage.mkdir()
-        for name in CrossEncoder.FILES:
-            source = Path(hf_hub_download(CrossEncoder.REPO, name, revision=CrossEncoder.REVISION, token=False))
+        for name in encoder.FILES:
+            source = Path(hf_hub_download(encoder.REPO, name, revision=encoder.REVISION, token=False))
             item = expected["files"][name]
             with source.open("rb") as stream:
                 if (
@@ -46,7 +49,7 @@ def main() -> None:
             shutil.copyfile(source, target)
         (stage / "manifest.json").write_text(json.dumps(expected), encoding="utf-8")
         stage.rename(destination)
-    if installed_cross(model_root) != expected:
+    if installed_cross(model_root, model=encoder.MODEL) != expected:
         raise ValueError("model verification failed")
 
 

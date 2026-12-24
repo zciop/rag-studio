@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 import shutil
 import subprocess
 import tempfile
@@ -28,6 +29,8 @@ def _recognize(path: Path, psm: int) -> str:
             encoding="utf-8",
             timeout=90,
             check=True,
+            # 여러 작업이 함께 돌 때 스레드끼리 다퉈 시간 초과가 나는 것을 막는다. 한 장의 속도는 같다.
+            env={"OMP_THREAD_LIMIT": "1", **os.environ},
         )
     except (OSError, UnicodeError, subprocess.SubprocessError) as exc:
         raise ParseError("OCR_FAILED", "Tesseract 인식 실패 — 설치 및 언어팩을 확인하세요", retryable=True) from exc

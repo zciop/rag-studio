@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from ..application import model_library as models
 from ..application import operations as svc
-from ..application import pipelines
+from ..application import optional_models, pipelines
 from ..application import project_archive as archive
 from ..errors import DomainError
 from ..runtime.cross_encoder import CrossEncoder, installed_cross
@@ -25,6 +25,11 @@ from .deps import db_session
 router = APIRouter(prefix="/api/v1", tags=["operations"])
 DB = Annotated[Session, Depends(db_session, scope="function")]
 model_lock = Lock()
+
+
+ModelId = Literal["onnx.e5_small_q8", "onnx.minilm_cross_q8", "onnx.bge_m3_q8", "onnx.bge_reranker_v2_m3_q8"]
+
+OptionalModelId = Literal["onnx.bge_m3_q8", "onnx.bge_reranker_v2_m3_q8"]
 
 
 class Confirm(BaseModel):
@@ -38,6 +43,11 @@ class BackupRequest(BaseModel):
 class RegressionRequest(BaseModel):
     baseline_id: str
     candidate_id: str
+
+
+def _forget_models() -> None:
+    pipelines._embedder.cache_clear()
+    pipelines._cross_encoder.cache_clear()
 
 
 def local(request: Request) -> LocalFileStore:
@@ -65,38 +75,52 @@ def cross_status(s: DB, request: Request) -> dict[str, Any]:
     return {"data": models.cross_info(s, model_root(request))}
 
 
+@router.get("/models/optional/{mid}")
+def optional_status(mid: OptionalModelId, s: DB, request: Request) -> dict[str, Any]:
+    if s.info.get("remote"):
+        return {"data": {**optional_models.info(s, models.bundled_root(), mid), "read_only": True}}
+    return {"data": optional_models.info(s, model_root(request), mid)}
+
+
 @router.post("/models/{mid}:download")
-def download(
-    mid: Literal["onnx.e5_small_q8", "onnx.minilm_cross_q8"], body: Confirm, s: DB, request: Request
-) -> dict[str, Any]:
+def download(mid: ModelId, body: Confirm, s: DB, request: Request) -> dict[str, Any]:
     with model_lock:
         models.ensure_idle(s)
+        if mid in optional_models.MODELS:
+            optional_models.download(model_root(request), mid)
+            _forget_models()
+            optional_models.refresh_indexes(s, model_root(request))
+            return {"data": optional_models.info(s, model_root(request), mid)}
         if mid == CrossEncoder.MODEL:
             models.download_cross(model_root(request))
             pipelines._cross_encoder.cache_clear()
             return {"data": models.cross_info(s, model_root(request))}
-        result = models.download(model_root(request))
+        models.download(model_root(request))
         pipelines._embedder.cache_clear()
-        models.mark_available(s, result["revision"])
+        optional_models.refresh_indexes(s, model_root(request))
         return {"data": models.info(s, model_root(request))}
 
 
 @router.post("/models/{mid}:verify")
-def verify(mid: Literal["onnx.e5_small_q8", "onnx.minilm_cross_q8"], s: DB, request: Request) -> dict[str, Any]:
+def verify(mid: ModelId, s: DB, request: Request) -> dict[str, Any]:
     with model_lock:
         root = models.bundled_root() if s.info.get("remote") else model_root(request)
+        if mid in optional_models.MODELS:
+            return {"data": {"valid": optional_models.installed(root, mid, verify=True) is not None}}
         if mid == CrossEncoder.MODEL:
             return {"data": {"valid": installed_cross(root) is not None}}
         return {"data": {"valid": models.installed(root, verify=True) is not None}}
 
 
 @router.delete("/models/{mid}")
-def delete(
-    mid: Literal["onnx.e5_small_q8", "onnx.minilm_cross_q8"], confirm: bool, s: DB, request: Request
-) -> dict[str, Any]:
+def delete(mid: ModelId, confirm: bool, s: DB, request: Request) -> dict[str, Any]:
     if not confirm:
         raise DomainError("CONFIRM_REQUIRED", "영향받는 프로젝트를 확인해 주세요", status_code=422)
     with model_lock:
+        if mid in optional_models.MODELS:
+            _forget_models()
+            optional_models.remove(s, model_root(request), mid)
+            return {"data": optional_models.info(s, model_root(request), mid)}
         if mid == CrossEncoder.MODEL:
             models.ensure_idle(s)
             root = model_root(request)

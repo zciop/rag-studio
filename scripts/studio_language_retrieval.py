@@ -146,11 +146,11 @@ def run_set(
 
         searches[f"hybrid:{name}"] = hybrid
 
-        def by_language(q: str, dense: Search = dense, hybrid: Search = hybrid) -> list[str]:
+        def by_language(q: str, dense: Search = dense, lexical: Search = searches[best]) -> list[str]:
             # 제품의 fuse.rrf cross_language="dense"와 같은 판정 함수를 쓴다.
             found = dense(q)
             other = engine._other_language(q, [(d, 0.0) for d in found], corpus)  # type: ignore[arg-type]
-            return found if other else hybrid(q)
+            return found if other else [d for d, _ in rrf([lexical(q), found])]
 
         searches[f"hybrid_language:{name}"] = by_language
         if not isinstance(reranker, str):

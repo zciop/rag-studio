@@ -335,7 +335,9 @@ def _build(
     while columns and not columns[-1]:
         columns.pop()
     if not columns or not all(columns) or len(set(columns)) != len(columns):
-        raise ValueError("선택한 머리글 행의 비어 있거나 중복된 열 이름을 검토하세요")
+        row, lines = table.suggestion
+        hint = f" (제안: {row}행부터 {lines}줄)" if (row, lines) != (first, options.header_rows) else ""
+        raise ValueError("선택한 머리글 행의 비어 있거나 중복된 열 이름을 검토하세요" + hint)
     letters = [get_column_letter(i + 1) for i in range(len(columns))]
     table.columns, table.letters = columns, dict(zip(columns, letters, strict=True))
     table.units = {name: unit for name in columns if (unit := header_unit(name))}

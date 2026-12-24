@@ -2,6 +2,7 @@
 // en이 비면 translate()가 ko로 폴백한다. DESIGN: PLAN PART 07 "문구는 i18n 키로 관리(ko 기본, en 준비)".
 
 import { builderEn, builderKo } from "./catalog.builder";
+import { excelEn, excelKo } from "./catalog.excel";
 import { nodeEn } from "./catalog.nodes";
 import { ownerEn, ownerKo } from "./catalog.owner";
 import { playgroundEn, playgroundKo } from "./catalog.playground";
@@ -342,7 +343,7 @@ const baseEn: Record<keyof typeof baseKo, string> = {
 };
 
 // 화면별 카탈로그(소유자 확인·Builder·Playground)와 백엔드 노드 영문 라벨을 한 카탈로그로 합친다.
-export const ko = { ...baseKo, ...ownerKo, ...builderKo, ...playgroundKo, ...productKo } as const;
+export const ko = { ...baseKo, ...ownerKo, ...builderKo, ...playgroundKo, ...productKo, ...excelKo } as const;
 
 export type MessageKey = keyof typeof ko;
 
@@ -351,7 +352,7 @@ export const en: Record<MessageKey, string> = {
   ...ownerEn,
   ...builderEn,
   ...playgroundEn,
-  ...productEn,
+  ...productEn, ...excelEn,
   ...nodeEn,
 };
 

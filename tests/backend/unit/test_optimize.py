@@ -698,6 +698,7 @@ def test_one_broken_candidate_does_not_discard_earlier_gains(client: TestClient,
     assert run["status"] == "awaiting_approval", run["reason"]
     last = run["rounds"][1]["candidates"]
     assert [c["outcome"] for c in last] == ["baseline", "incomplete", "unchanged"]
+    assert last[1]["reasons"][0].startswith("색인을 만들지 못했어요")
 
 
 def test_final_questions_that_cannot_be_scored_are_reported_first(client: TestClient, app):
@@ -740,3 +741,40 @@ def test_restored_project_keeps_the_order_of_tied_chunks(client: TestClient, app
             for p in (pid, new_pid)
         ]
     assert orders[0] == orders[1] and len(orders[0]) == 40
+
+
+def test_sources_added_after_the_final_need_a_separate_yes(client: TestClient, app, monkeypatch):
+    """승인을 기다리는 동안 자료가 늘었으면, 적용할 때 새 자료가 빠진다는 것을 따로 확인받는다."""
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    run = optimize(client, app, x, stages=["search"])
+    url = f"{x['base']}/research/{run['id']}"
+    config = {"method": "paragraph", "max_chars": 50, "overlap_chars": 0}
+    data(client.post(f"{x['base']}/snapshots", json={"chunk_config": config}))
+    drain(app)
+    assert data(client.get(url))["sources_changed"] is False  # 같은 내용의 스냅샷을 다시 만들었을 뿐이다
+    client.post(
+        f"{x['base']}/sources", files={"files": ("new.md", "제주 수달 정원은 9마리다.".encode())}
+    ).raise_for_status()
+    drain(app)
+    data(client.post(f"{x['base']}/snapshots", json={"chunk_config": config}))
+    drain(app)
+    assert data(client.get(url))["sources_changed"] is True
+    assert code(client.post(f"{url}:approve", json={"confirmed": True})) == "SOURCES_CHANGED_CONFIRM_REQUIRED"
+    assert active(client, x) == x["vid"]
+    yes = {"confirmed": True, "accept_changed_sources": True}
+    assert data(client.post(f"{url}:approve", json=yes))["status"] == "approved"
+
+
+def test_read_characters_include_neighbours_and_evidence_limit(client: TestClient, app, monkeypatch):
+    """화면의 '읽은 글자'는 답변에 실제로 넘긴 근거의 길이다."""
+    x = setup(client, app, k=5, answer=True)
+
+    def offers(raw: dict[str, Any], stage: str, k: int, **_: Any) -> list[dict[str, Any]]:
+        wide = next(v for v in optimize_plan.improvement_graph.variants(raw, k) if v["technique"] == "expand.parent")
+        return [wide, {"label": "근거 1개", "spec": optimize_plan._set(raw, "ans", evidence_k=1)}]
+
+    monkeypatch.setattr(optimize_plan, "candidates", offers)
+    run = optimize(client, app, x, mode="answer", stages=["generation"])
+    base, wide, one = [c["context_chars"] for c in run["rounds"][0]["candidates"]]
+    assert wide > base * 1.5 and one < base * 0.5

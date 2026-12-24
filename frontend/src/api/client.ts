@@ -967,6 +967,7 @@ export interface ResearchRun extends ResearchListItem {
   review: ResearchReview | null;
   pareto?: string[] | null;
   pins_snapshot?: boolean;
+  sources_changed?: boolean;
   adoption: { status: "active" | "rolled_back"; previous_version_id: string | null; active_version_id: string } | null;
   deadline_at: string | null;
   usage: { model_calls: number; external_calls: number; tokens_in: number | null; tokens_out: number | null; cost: number | null };

@@ -509,6 +509,7 @@ def run_case(
     except Exception as e:  # noqa: BLE001 — 문항 하나의 실패는 0점으로 남기고 계속
         sys_err = f"INTERNAL:{type(e).__name__}"
     stages: list[diagnose.StageView] = []
+    gen: list[dict[str, Any]] = []
     final: list[dict[str, Any]] = []
     evidence: list[Locator] = []
     citations: list[Locator] = []
@@ -592,6 +593,9 @@ def run_case(
         evidence=evidence,
     )
     dg = diagnose.classify(trace)
+    # 답변은 실제로 넘긴 근거(앞뒤 조각 포함), 검색은 상위 k개의 글자 수를 센다.
+    read = {**(out or {}).get("texts", {}), **(out or {}).get("evidence_context", {})}
+    used = [c["chunk_id"] for c in gen[0]["candidates"]] if gen else [f["chunk_id"] for f in final[: ev.k]]
     cand_locs = [Locator.model_validate(f["locator"]) for f in final]
     ci = M.CaseInput(
         case.id, case.answerable, gold, None if sys_err else cand_locs, failed=bool(sys_err), failure_reason=sys_err
@@ -655,6 +659,7 @@ def run_case(
             "evaluated_input": case_input_snapshot(case),
             "tokens": (out or {}).get("run", {}).get("tokens"),
             "rss_mib": memory.current_rss_mib(),
+            "context_chars": None if sys_err else sum(len(read.get(x, "")) for x in used),
         },
         latency_ms=round(latency, 3),
     )
@@ -854,12 +859,14 @@ def resources(rows: list[CaseResultRow]) -> dict[str, Any]:
     """문항이 끝날 때마다 잰 메모리와 모델 토큰. 재지 못한 값은 0이 아니라 None이다."""
     rss = [x for x in (r.diagnosis.get("rss_mib") for r in rows) if isinstance(x, int | float)]
     tokens = [x for x in (r.diagnosis.get("tokens") for r in rows) if isinstance(x, dict)]
+    read = [x for x in (r.diagnosis.get("context_chars") for r in rows) if isinstance(x, int)]
     return {
         "peak_rss_mib": max(rss) if rss else None,
         "rss_samples": len(rss),
         "tokens_in": sum(int(x.get("tokens_in") or 0) for x in tokens) if tokens else None,
         "tokens_out": sum(int(x.get("tokens_out") or 0) for x in tokens) if tokens else None,
         "token_cases": len(tokens),
+        "context_chars": round(sum(read) / len(read), 1) if read else None,
     }
 
 

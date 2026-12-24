@@ -450,7 +450,7 @@ def compare_job(ctx: jobs.JobContext) -> None:
     with ctx.db.session() as s:
         for jid in ctx.params.get("index_job_ids", []):
             dependency = s.get(Job, jid)
-            fine = ("succeeded", "failed") if ctx.params.get("skip_failed") else ("succeeded",)
+            fine = ("succeeded", "failed", "cancelled") if ctx.params.get("skip_failed") else ("succeeded",)
             if dependency is None or dependency.project_id != ctx.project_id or dependency.status not in fine:
                 raise DomainError("INDEX_PREPARATION_FAILED", "선행 색인 작업에 실패했어요 — 새 비교 실험을 시작하세요")
     revision = ctx.params.get("embedding_revision")

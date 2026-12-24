@@ -33,6 +33,7 @@ from ..storage.models_data import (
     PipelineVersion,
     ResearchRunRow,
     ResearchStepRow,
+    Snapshot,
 )
 from . import budget, datasets, evaluations, experiments, final_test, improvement_cycle, jobs, learning, pipelines
 from . import research_models as models
@@ -286,6 +287,20 @@ def _follows_latest(spec: dict[str, Any] | None) -> bool:
     return any(n["type"] == "source.snapshot" and not n.get("params", {}).get("snapshot_id") for n in nodes)
 
 
+def sources_changed(s: Session, pid: str, cfg: dict[str, Any]) -> bool:
+    """기준 구성이 지금 쓰는 자료가 연구를 시작할 때와 다른지. 내용이 같은 스냅샷을 다시 만든 것은 바뀐 것이 아니다."""
+    if not cfg.get("baseline_spec"):
+        return False
+    before = s.get(Snapshot, cfg["snapshot_id"])
+    now = pipelines.resolve_snapshot(s, pid, pipelines.parse_spec(cfg["baseline_spec"]), None)
+    if before is None:
+        return True
+    return now.id != before.id and (now.content_hash, now.chunk_config_hash) != (
+        before.content_hash,
+        before.chunk_config_hash,
+    )
+
+
 def out(s: Session, run: ResearchRunRow, *, detail: bool = True) -> dict[str, Any]:
     state = run.state
     status, reason = run.status, state.get("reason")
@@ -325,6 +340,7 @@ def out(s: Session, run: ResearchRunRow, *, detail: bool = True) -> dict[str, An
         **{k: state.get(k) for k in keys},
         "adoption": state.get("adoption"),
         "pins_snapshot": _follows_latest(cfg.get("baseline_spec")),
+        "sources_changed": status == "awaiting_approval" and sources_changed(s, run.project_id, cfg),
         "deadline_at": state.get("deadline_at"),
         "usage": _usage(run),
         "steps": [
@@ -552,6 +568,12 @@ def approve(s: Session, pid: str, rid: str, body: R.ApproveInput) -> dict[str, A
     if not state.get("review") and not body.accept_unreviewed:
         raise DomainError(
             "UNREVIEWED_CONFIRM_REQUIRED", "별도 문항으로 검토하지 않은 결과라는 점을 확인하세요", status_code=409
+        )
+    if sources_changed(s, pid, run.config) and not body.accept_changed_sources:
+        raise DomainError(
+            "SOURCES_CHANGED_CONFIRM_REQUIRED",
+            "평가한 뒤에 자료가 바뀌었어요. 적용하면 새 자료가 검색에서 빠진다는 점을 확인하세요",
+            status_code=409,
         )
     target = state["recommended_version_id"]
     version = s.get(PipelineVersion, target)

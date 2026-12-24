@@ -14,14 +14,14 @@ import io
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..domain import research as R
 from ..errors import DomainError
 from ..runtime import answer_metrics, stats
 from ..runtime.cross_encoder import CrossEncoder
-from ..storage.models_data import CaseResultRow, Chunk, EvaluationRow, PipelineVersion, ResearchRunRow, Snapshot
+from ..storage.models_data import CaseResultRow, EvaluationRow, IndexRow, Job, PipelineVersion, ResearchRunRow, Snapshot
 from . import datasets, evaluations, experiments, final_test, improvement_cycle, jobs, learning, pipelines, snapshots
 from . import optimize_plan as plan
 from . import research as core
@@ -385,17 +385,6 @@ def _paired(s: Session, a: EvaluationRow, b: EvaluationRow, metric: str, seed: i
     }
 
 
-def _context_chars(s: Session, ev: EvaluationRow) -> float | None:
-    """문항마다 읽은 조각의 글자 수 평균. 조각이 크면 점수가 오르기 쉬우므로 대가를 함께 보여 준다."""
-    shown = [[c["chunk_id"] for c in r.candidates[: ev.k]] for r in evaluations.results_of(s, ev.id) if not r.failed]
-    ids = sorted({x for row in shown for x in row})
-    sizes: dict[str, int] = {}
-    for i in range(0, len(ids), 400):
-        found = s.execute(select(Chunk.id, func.length(Chunk.text)).where(Chunk.id.in_(ids[i : i + 400])))
-        sizes.update({cid: n for cid, n in found})
-    return round(sum(sizes.get(x, 0) for row in shown for x in row) / len(shown), 1) if shown else None
-
-
 def _measured(s: Session, ev: EvaluationRow) -> dict[str, Any]:
     summary = evaluations.summary(s, ev)
     return {
@@ -410,8 +399,27 @@ def _measured(s: Session, ev: EvaluationRow) -> dict[str, Any]:
         "cache": summary["execution"]["cache"],
         "executed": summary["executed"],
         "total": summary["total"],
-        "context_chars": _context_chars(s, ev),
+        "context_chars": summary["resources"]["context_chars"],
     }
+
+
+def _why_missing(s: Session, r: core._Run, version: PipelineVersion) -> str:
+    """후보를 재지 못한 이유. 색인을 만들다 실패했으면 그 오류를 그대로 전한다."""
+    snap = pipelines.resolve_snapshot(s, r.pid, pipelines.parse_spec(version.spec), None)
+    row = s.scalars(
+        select(IndexRow)
+        .where(
+            IndexRow.project_id == r.pid,
+            IndexRow.snapshot_id == snap.id,
+            IndexRow.offline_hash == version.offline_hash,
+        )
+        .order_by(IndexRow.created_at.desc())
+    ).first()
+    job = s.get(Job, row.job_id) if row is not None and row.job_id else None
+    detail = (job.error or {}).get("message") if job is not None and job.status != "succeeded" else None
+    if job is not None and job.status != "succeeded":
+        return f"색인을 만들지 못했어요: {detail or '작업이 취소됐어요'}"
+    return "평가를 접수하지 못했어요"
 
 
 def _chunk_diff(before: dict[str, Any], after: dict[str, Any]) -> list[dict[str, Any]]:
@@ -471,7 +479,7 @@ def _measure(r: core._Run) -> None:
             )
             report: dict[str, Any] = {**item, "diff": changes, "evaluation_id": ev.id if ev else None, "reasons": []}
             if ev is None:
-                reports.append({**report, "outcome": "incomplete", "reasons": ["평가를 접수하지 못했어요"]})
+                reports.append({**report, "outcome": "incomplete", "reasons": [_why_missing(s, r, version)]})
                 continue
             report.update(_measured(s, ev))
             if i == 0:
@@ -554,8 +562,7 @@ def _moved(s: Session, r: core._Run) -> str | None:
     """탐색하는 동안 활성 구성이나 자료가 바뀌었으면 그 이유. 바뀌었으면 비교한 기준이 더는 지금 구성이 아니다."""
     if pipelines.get_pipeline(s, r.pid).active_version_id != r.cfg["source_version_id"]:
         return "탐색하는 동안 활성 구성이 바뀌었어요"
-    now = pipelines.resolve_snapshot(s, r.pid, pipelines.parse_spec(r.cfg["baseline_spec"]), None)
-    return None if now.id == r.cfg["snapshot_id"] else "탐색하는 동안 자료가 바뀌었어요"
+    return "탐색하는 동안 자료가 바뀌었어요" if core.sources_changed(s, r.pid, r.cfg) else None
 
 
 def _final(s: Session, r: core._Run, run: ResearchRunRow, state: dict[str, Any]) -> None:
@@ -631,7 +638,8 @@ def _judge(r: core._Run) -> None:
             return core._finish(s, run, state, "completed", reason)
         conditions = [improvement_cycle._condition(x) for x in (left, right)]
         used = [x.pop("snapshot") for x in conditions]
-        if conditions[0] != conditions[1] or used != [r.cfg["snapshot_id"], state["snapshot_id"]]:
+        rules = {evaluations.answer_rules(left), evaluations.answer_rules(right)}
+        if len(rules) > 1 or conditions[0] != conditions[1] or used != [r.cfg["snapshot_id"], state["snapshot_id"]]:
             raise DomainError("CONDITION_MISMATCH", "최종 평가의 두 조건이 달라 비교할 수 없어요", status_code=409)
         paired = _paired(s, left, right, primary(r.input["mode"]), r.input["seed"])
         before, after = evaluations.results_of(s, left.id), evaluations.results_of(s, right.id)

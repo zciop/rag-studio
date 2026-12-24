@@ -389,6 +389,7 @@ function Approval({ run, pending, act }: { run: ResearchRun; pending: boolean; a
   const { t } = useI18n();
   const [confirm, setConfirm] = useState(false);
   const [unreviewed, setUnreviewed] = useState(false);
+  const [changed, setChanged] = useState(false);
   const applied = run.status === "approved";
   return (
     <Card emphasis title={t("research.approval")}>
@@ -397,10 +398,11 @@ function Approval({ run, pending, act }: { run: ResearchRun; pending: boolean; a
       <Changes rows={run.recommended_diff ?? []} />
       {!applied && run.pins_snapshot && <p className="muted">{t("research.pinsSnapshot")}</p>}
       {!applied && !run.review && <><Notice tone="warn">{t("research.unreviewed")}</Notice><Checkbox id="research-unreviewed" label={t("research.acceptUnreviewed")} checked={unreviewed} onChange={(e) => setUnreviewed(e.target.checked)} /></>}
+      {!applied && run.sources_changed && <><Notice tone="warn">{t("research.sourcesChanged")}</Notice><Checkbox id="research-changed" label={t("research.acceptChanged")} checked={changed} onChange={(e) => setChanged(e.target.checked)} /></>}
       <Checkbox id="research-approve" label={t(applied ? "research.confirmRollback" : "research.confirmApprove")} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
       <div className="row">
-        <Button variant={applied ? "secondary" : "primary"} disabled={!confirm || pending || (!applied && !run.review && !unreviewed)}
-          onClick={() => { setConfirm(false); act(applied ? "rollback" : "approve", applied ? { confirmed: true } : { confirmed: true, accept_unreviewed: unreviewed }); }}>
+        <Button variant={applied ? "secondary" : "primary"} disabled={!confirm || pending || (!applied && ((!run.review && !unreviewed) || (!!run.sources_changed && !changed)))}
+          onClick={() => { setConfirm(false); act(applied ? "rollback" : "approve", applied ? { confirmed: true } : { confirmed: true, accept_unreviewed: unreviewed, accept_changed_sources: changed }); }}>
           {t(applied ? "research.rollback" : "research.approve")}
         </Button>
       </div>

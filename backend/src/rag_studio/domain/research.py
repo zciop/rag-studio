@@ -114,6 +114,7 @@ class DiagnoseInput(_Strict):
 class ApproveInput(_Strict):
     confirmed: bool = False
     accept_unreviewed: bool = Field(default=False, description="별도 검토 평가 없이 적용하는 것을 받아들임")
+    accept_changed_sources: bool = Field(default=False, description="평가 뒤에 바뀐 자료를 쓰지 않는 것을 받아들임")
 
 
 class ConfirmInput(_Strict):

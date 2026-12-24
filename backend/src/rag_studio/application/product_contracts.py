@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from ..domain.product_contract import LATENCY_P95, ProductContractInput
 from ..errors import DomainError, NotFoundError
 from ..runtime import metrics as M
+from ..runtime.generate import ANSWER_RULES_VERSION
 from ..secret_patterns import PATTERNS
 from ..storage.models_data import (
     Dataset,
@@ -206,7 +207,7 @@ def _pins(s: Session, row: ProductContractRow) -> dict[str, Any]:
 
 
 def _matching_evaluation(s: Session, row: ProductContractRow) -> tuple[EvaluationRow, dict[str, Any]] | None:
-    """계약의 규격 그대로 끝까지 실행한 가장 최근 평가. 조건이 하나라도 다르면 쓰지 않는다."""
+    """계약 규격 그대로 끝까지 실행한 최신 평가. 조건이 다르면 쓰지 않고, 필요한 지표를 모두 잰 평가를 먼저 쓴다."""
     spec, snapshot = row.content["evaluation"], row.content["snapshot"]
     if not spec or not snapshot:
         return None
@@ -223,13 +224,24 @@ def _matching_evaluation(s: Session, row: ProductContractRow) -> tuple[Evaluatio
         )
         .order_by(EvaluationRow.created_at.desc(), EvaluationRow.id.desc())
     )
+    metrics = {c["metric"] for c in row.content["criteria"]} - {LATENCY_P95}
+    timed = any(c["metric"] == LATENCY_P95 for c in row.content["criteria"])
+    fallback = None
     for ev in rows:
-        if ev.split != spec["split"] or (ev.preflight.get("conditions") or {}).get("external"):
+        conditions = ev.preflight.get("conditions") or {}
+        if ev.split != spec["split"] or conditions.get("external"):
             continue
+        if spec["mode"] == "answer" and conditions.get("answer_rules_version") != ANSWER_RULES_VERSION:
+            continue  # 이전 답변 규칙으로 잰 값은 지금 제품의 값이 아니다
+        if timed and conditions.get("execution_cache"):
+            continue  # 캐시로 줄어든 시간을 실제 지연으로 판정하지 않는다
         report = evaluations.summary(s, ev)
-        if not report["partial"]:
+        if report["partial"]:
+            continue
+        if metrics <= report["metrics"].keys():
             return ev, report
-    return None
+        fallback = fallback or (ev, report)
+    return fallback
 
 
 def _judge(s: Session, row: ProductContractRow, valid: bool) -> dict[str, Any]:

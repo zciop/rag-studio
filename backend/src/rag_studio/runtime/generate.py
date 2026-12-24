@@ -25,12 +25,14 @@ from .tokenize import get_tokenizer
 # 답변 규칙 버전. 구성 해시가 같아도 규칙이 다르면 결과가 달라지므로 Run에 함께 기록한다.
 ANSWER_RULES_VERSION = "2"
 
-# 'a.m.'·'p.m.' 뒤에서 문장을 자르지 않고, 다음 줄이 영문 소문자로 이어지면 같은 문장으로 본다.
-SENT_SPLIT = re.compile(r"(?<=[.!?。])(?<!\b[apAP]\.[mM]\.)\s+|\n+(?![a-z])")
+# 'a.m.'·'p.m.' 뒤에서는 문장을 자르지 않는다.
+SENT_SPLIT = re.compile(r"(?<=[.!?。])(?<!\b[apAP]\.[mM]\.)\s+|\n+")
+_WRAP_MIN = 30  # 이보다 짧은 줄은 목록·설정·표로 보고 다음 줄과 잇지 않는다
+_LIST_LINE = re.compile(r"[^\s:=|]+(?:\s[^\s:=|]+){0,4}\s*[:=|]")
 CITE = re.compile(r"\[(\d+)\]")
 # 모델이 [1] 대신 쓰는 같은 뜻의 표기. 괄호 안에 번호와 구분자만 있을 때만 인용으로 읽는다.
 _CITE_GROUP = re.compile(
-    r"[\[［【]\s*(?:(?:근거|문서|출처|documents?|docs?|sources?)\s*)?"
+    r"[\[［【]\s*(근거|문서|출처|documents?|docs?|sources?)?\s*"
     r"([0-9０-９]+(?:\s*(?:[,、，;·]|[-–~∼])\s*[0-9０-９]+)*)\s*[\]］】]",
     re.I,
 )
@@ -83,6 +85,28 @@ def suspicious(evidence: Sequence[EvidenceItem]) -> list[str]:
 
 # ---------------------------------------------------------------- 추출형
 
+
+def split_sentences(text: str) -> list[str]:
+    """문장 단위로 나눈다. PDF처럼 긴 줄이 영문 소문자로 이어질 때만 다음 줄을 같은 문장으로 잇는다."""
+    out: list[str] = []
+    start = 0
+    for m in SENT_SPLIT.finditer(text):
+        before, after = text[start : m.start()], text[m.end() :].split("\n", 1)[0]
+        line = text[text.rfind("\n", 0, m.start()) + 1 : m.start()]
+        wrapped = (
+            m.group() == "\n"
+            and re.match(r"[a-z]", after)
+            and len(line) >= _WRAP_MIN
+            and before[-1:] not in ".!?。:;|"
+            and not _LIST_LINE.match(after)
+            and not INJECTION.search(after)
+        )
+        if not wrapped:
+            out.append(before)
+            start = m.end()
+    return [x for x in (p.strip() for p in [*out, text[start:]]) if x]
+
+
 # 질문의 형식을 만드는 말과 단위·보조 용언. 근거 문장에 나올 수 없거나 어느 문장에나 나와 겹침 비율을 왜곡한다.
 _FORM_WORDS = (
     "무엇 무어 뭐 누구 언제 어디 어느 어떤 어떻 어떠 어찌 왜 얼마 얼마나 며칠 몇 하 되 있 이 그 저 것 거 수"
@@ -102,7 +126,9 @@ def content_terms(terms: set[str]) -> set[str]:
 def _same_word(a: str, b: str) -> bool:
     """영어 어미(-s, -ed 등 2자 이하)만 다른 같은 단어."""
     short, long = sorted((a, b), key=len)
-    return len(short) >= 4 and long.startswith(short) and len(long) - len(short) <= 2 and long.isascii()
+    return (
+        len(short) >= 4 and long.startswith(short) and len(long) - len(short) <= 2 and long.isascii() and long.isalpha()
+    )
 
 
 def matched_terms(question: set[str], sentence: str, terms: set[str]) -> set[str]:
@@ -134,8 +160,6 @@ def extractive(
     flagged = set(suspicious(evidence))
     if not q:
         return GenResult(None, [], "abstained", notes={"reason": "질문에서 핵심어를 찾지 못했어요"})
-    # 내용어가 둘뿐이면 한 단어만 같은 문장이 기본 기준(0.34)을 넘지 않게 분모를 3으로 둔다.
-    size = 3 if len(q) == 2 else len(q)
     scored: list[tuple[float, int, int, str, str]] = []
     term_sets: dict[tuple[int, int], set[str]] = {}
     owner: dict[tuple[int, int], str] = {}
@@ -143,12 +167,14 @@ def extractive(
         si = -1
         # 청크 경계를 넘는 문장은 만들지 않는다. 문장마다 실제로 들어 있던 청크를 알아야 위치를 인용할 수 있다.
         for member_id, member_text in e.members or ((e.chunk_id, e.text),):
-            for sent in (s.strip() for s in SENT_SPLIT.split(member_text)):
+            for sent in split_sentences(member_text):
                 si += 1
-                if not sent or INJECTION.search(sent):
+                if INJECTION.search(sent):
                     continue
                 found = matched_terms(q, sent, set(tok(sent)))
-                scored.append((len(found) / size, ei, si, sent, e.chunk_id))
+                # 내용어가 둘뿐일 때 한 단어만 같은 문장은 기본 기준(0.34)을 넘지 않게 1/3로 본다.
+                share = 1 / 3 if len(q) == 2 and len(found) == 1 else len(found) / len(q)
+                scored.append((share, ei, si, sent, e.chunk_id))
                 owner[ei, si] = member_id
                 if rare_terms:
                     term_sets[ei, si] = found
@@ -224,25 +250,43 @@ def recovery_messages(question: str, evidence: Sequence[EvidenceItem]) -> list[d
     return messages
 
 
-def _expand_marker(match: re.Match[str]) -> str:
+def _group_numbers(body: str) -> list[int]:
     nums: list[int] = []
-    for part in re.split(r"\s*[,、，;·]\s*", unicodedata.normalize("NFKC", match.group(1))):
+    for part in re.split(r"\s*[,、，;·]\s*", unicodedata.normalize("NFKC", body)):
         ends = [int(n) if len(n) <= 9 else -1 for n in re.split(r"\s*[-–~∼]\s*", part)]
-        if len(ends) == 2 and 0 < ends[0] <= ends[1] <= ends[0] + _MAX_RANGE:
-            nums.extend(range(ends[0], ends[1] + 1))
-        else:  # 뒤집히거나 지나치게 넓은 범위는 끝 번호를 그대로 두어 아래 위조 검사에서 걸리게 한다
-            nums.extend(ends)
-    return "".join(f"[{n}]" for n in dict.fromkeys(nums))
+        if len(ends) == 1:
+            nums += ends
+        elif len(ends) == 2 and 0 < ends[0] <= ends[1] <= ends[0] + _MAX_RANGE:
+            nums += range(ends[0], ends[1] + 1)
+        else:  # 뒤집히거나 지나치게 넓은 범위는 인용으로 읽지 않는다
+            nums.append(-1)
+    return list(dict.fromkeys(nums))
 
 
-def normalize_markers(text: str) -> str:
-    """[1, 3]·【1】·[문서 1]·[1-2]를 [1][3] 형식으로 바꾼다. 번호 자체는 만들거나 고치지 않는다."""
-    return _CITE_GROUP.sub(_expand_marker, text)
+def normalize_markers(text: str, count: int) -> tuple[str, list[str]]:
+    """[1, 3]·【1】·[문서 1]·[1-2]를 [1][3] 형식으로 바꾼다. 번호 자체는 만들거나 고치지 않는다.
+
+    [0, 1]·[2020-2024]처럼 제공한 근거 번호로 읽을 수 없는 묶음은 본문의 숫자일 수 있어 그대로 두고 따로 돌려준다.
+    """
+    unread: list[str] = []
+
+    def expand(m: re.Match[str]) -> str:
+        nums = _group_numbers(m.group(2))
+        single = re.fullmatch(r"[0-9０-９]+", m.group(2)) is not None
+        if not single and not m.group(1) and not all(1 <= n <= count for n in nums):
+            unread.append(m.group())
+            return m.group()
+        return "".join(f"[{n}]" if n >= 0 else "[0]" for n in nums)
+
+    return _CITE_GROUP.sub(expand, text), unread
 
 
 def is_abstention(text: str) -> bool:
-    core = text.strip(_WRAP)
-    return not text.strip() or core.startswith(ABSTAIN_TOKEN) or _ABSTAIN_ONLY.fullmatch(core) is not None
+    plain, core = text.strip(), text.strip(_WRAP)
+    if not plain or plain.startswith(ABSTAIN_TOKEN) or _ABSTAIN_ONLY.fullmatch(core):
+        return True
+    # 따옴표·굵은 글씨로 감싼 문구 뒤에 인용이 있으면 그 문구를 다루는 답변일 수 있다.
+    return core.startswith(ABSTAIN_TOKEN) and not CITE.search(core)
 
 
 def parse_llm_answer(text: str, evidence: Sequence[EvidenceItem]) -> GenResult:
@@ -252,12 +296,16 @@ def parse_llm_answer(text: str, evidence: Sequence[EvidenceItem]) -> GenResult:
     notes: dict[str, Any] = {"injection_suspected": flagged} if flagged else {}
     if is_abstention(raw):
         return GenResult(None, [], "abstained", notes={**notes, "reason": "모델이 근거 부족으로 보류했어요"})
-    t = normalize_markers(raw)
+    t, unread = normalize_markers(raw, len(evidence))
     if t != raw:
         notes["citation_markers_normalized"] = True
     # Treat overlong numeric markers as invalid rather than silently ignoring them.
-    nums = [int(n) if len(n) <= 9 else -1 for n in re.findall(r"\[(-?\d+)\]", t)]
-    forged = sorted({n for n in nums if n < 1 or n > len(evidence)})
+    nums = [int(n) if len(n) <= 9 else -1 for n in CITE.findall(t)]
+    forged: list[int | str] = [*sorted({n for n in nums if n < 1 or n > len(evidence)})]
+    if unread and not nums:  # 읽을 수 있는 인용이 하나도 없으면 묶음을 틀린 인용으로 본다
+        forged = [*unread]
+    elif unread:
+        notes["unread_brackets"] = unread
     if forged:
         return GenResult(
             None,

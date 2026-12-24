@@ -16,7 +16,7 @@ from rag_studio.application import capabilities, jobs, pipelines, project_archiv
 from rag_studio.runtime.nodes import REGISTRY
 from rag_studio.settings import Settings
 from rag_studio.storage.migrate import downgrade, upgrade
-from rag_studio.storage.models_data import EvalCaseRow, ProductContractRow
+from rag_studio.storage.models_data import CaseResultRow, EvalCaseRow, EvaluationRow, Job, ProductContractRow
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -122,6 +122,39 @@ def test_contract_versions_pins_and_measured_judgement(client: TestClient, app):
     assert data(client.get(f"{url}/versions/{first['id']}"))["content"] == first["content"]
     stale = client.post(url, json=body(sid, did, base_seq=1, users="다른 창"))
     assert (stale.status_code, stale.json()["error"]["code"]) == (409, "CONTRACT_CHANGED")
+
+
+def test_judgement_ignores_old_rules_cached_latency_and_metric_subsets(client: TestClient, app):
+    pid, sid, did = setup(client, app)
+    url = f"/api/v1/projects/{pid}/contract"
+    data(client.post(url, json=body(sid, did)))
+    old = run_eval(client, app, pid, did)
+    with app.state.db.session() as s:
+        ev = s.get(EvaluationRow, old)
+        conditions = {k: v for k, v in ev.preflight["conditions"].items() if k != "answer_rules_version"}
+        ev.preflight = {**ev.preflight, "conditions": conditions}
+    assert data(client.get(url))["judgement"]["evaluation_id"] is None
+    full = run_eval(client, app, pid, did)
+    run_eval(client, app, pid, did, metrics=["recall"])
+    run_eval(client, app, pid, did, execution_cache=True)
+    judged = data(client.get(url))["judgement"]
+    assert judged["evaluation_id"] == full and judged["counts"]["unmeasured"] == 0
+
+
+def test_interrupted_evaluation_does_not_mix_answer_rules(client: TestClient, app):
+    pid, _, did = setup(client, app)
+    eid = run_eval(client, app, pid, did)
+    with app.state.db.session() as s:
+        ev = s.get(EvaluationRow, eid)
+        ev.preflight = {**ev.preflight, "conditions": {**ev.preflight["conditions"], "answer_rules_version": "1"}}
+        s.delete(s.scalars(select(CaseResultRow).where(CaseResultRow.evaluation_id == eid)).first())
+        job = s.get(Job, ev.job_id)
+        job.status = "failed"
+        jid = job.id
+    assert client.post(f"/api/v1/jobs/{jid}:retry").is_success
+    drain(app)
+    with app.state.db.session() as s:
+        assert "답변 규칙" in str(s.get(Job, s.get(EvaluationRow, eid).job_id).error)
 
 
 def test_contract_detects_changed_official_cases(client: TestClient, app):

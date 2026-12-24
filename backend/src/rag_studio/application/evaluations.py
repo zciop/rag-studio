@@ -701,6 +701,23 @@ def _run(ctx: jobs.JobContext) -> None:
         ev.ended_at = None
         done = set(s.scalars(select(CaseResultRow.case_id).where(CaseResultRow.evaluation_id == eid)))
         todo = [c for c in ev.case_ids if c not in done]
+        conditions = ev.preflight.get("conditions", {})
+        if (
+            ev.mode == "answer"
+            and not conditions.get("external")
+            and conditions.get("answer_rules_version") != ANSWER_RULES_VERSION
+        ):
+            if done and todo:
+                raise DomainError(
+                    "EVAL_RULES_CHANGED",
+                    "중단된 뒤 답변 규칙이 바뀌어 이어서 실행하면 결과가 섞여요. 새 평가로 다시 실행하세요",
+                    status_code=409,
+                )
+            if not done:
+                ev.preflight = {
+                    **ev.preflight,
+                    "conditions": {**conditions, "answer_rules_version": ANSWER_RULES_VERSION},
+                }
         persistent = bool(ev.preflight.get("conditions", {}).get("execution_cache_persistent"))
         cache = (
             ExecutionCache()

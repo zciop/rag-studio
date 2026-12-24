@@ -15,7 +15,7 @@ import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectFie
 import { parseTableQuestion } from "../features/tables/questionPlan";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
-import { DEFAULT_OPTIONS, ExcelOptionsPanel, ExcelSql, optionsProblem, optionsQuery, ResultNotes, type ExcelLayout, type ExcelOptions, type Measure, type ResultLayout } from "./ExcelTools";
+import { DEFAULT_OPTIONS, ExcelOptionsPanel, ExcelSql, optionsProblem, optionsQuery, ResultNotes, type ExcelLayout, type ExcelOptions, type Measure, type ResultLayout, type SheetNotes } from "./ExcelTools";
 import { formatBytes, PARSE_STATUS } from "../components/status";
 
 type Filter = "all" | "attention" | "pending" | "error";
@@ -416,7 +416,8 @@ type JoinCell = { sheet: string; cell: string };
 type JoinResult = {
   value: string | null; matched_rows: number; joined_rows: number; unmatched_left_rows: number;
   left_rows: number; right_rows: number; sha256: string; value_cells: JoinCell[];
-  groups?: { key: string; value: string | null; matched_rows: number }[];
+  groups?: { key: string; value: string | null; matched_rows: number; currency?: string | null }[];
+  layouts?: SheetNotes[];
   join_pairs: { left_row: number; right_row: number; left_key_cell: JoinCell; right_key_cell: JoinCell }[];
 };
 
@@ -445,6 +446,7 @@ function ExcelJoin({endpoint,leftSheet,leftOptions,leftColumns,sheets}: {
     ...(schema.data?.columns??[]).map(v=>({value:"right."+v,label:right+" · "+v}))];
   const resetRight=()=>{setRightKey("");setColumn("");setGroupBy("");setJoinFilters([]);run.reset();};
   const result=run.data;
+  const joinMixed=!!result?.groups&&result.value===null&&result.groups.some(g=>g.value!==null);
   return <Card title="두 시트 연결 계산" actions={<Badge tone="neutral">읽기 전용</Badge>}>
     <p className="muted">기준 시트 {leftSheet}의 각 행을 다른 시트의 고유 키와 연결해 계산해요. 빈 키와 일치하지 않는 행은 제외하고, 연결 시트에 중복 키가 있으면 계산하지 않아요.</p>
     <SelectField id="join-right-sheet" label="연결할 시트" value={right} options={options(sheets.filter(v=>v!==leftSheet))} disabled={run.isPending} onChange={e=>{setRight(e.target.value);setRightHeader(1);resetRight();}}/>
@@ -475,8 +477,10 @@ function ExcelJoin({endpoint,leftSheet,leftOptions,leftColumns,sheets}: {
     </>}
     {run.isError&&<Notice tone="err">{errorMessage(run.error)}</Notice>}
     {result&&<div className="stack" aria-live="polite">
-      <dl className="kv"><dt>계산 결과</dt><dd className="mono" style={{overflowWrap:"anywhere"}}>{result.value??"일치하는 행 없음"}</dd><dt>연결된 행</dt><dd>{result.joined_rows} / {result.left_rows}</dd><dt>연결되지 않은 행</dt><dd>{result.unmatched_left_rows}</dd><dt>계산 행</dt><dd>{result.matched_rows}</dd><dt>원문 지문</dt><dd className="mono">{result.sha256.slice(0,16)}…</dd></dl>
-      {result.groups&&<table className="table"><thead><tr><th>그룹</th><th>계산값</th><th>행 수</th></tr></thead><tbody>{result.groups.map(g=><tr key={g.key}><td>{g.key||"(빈 값)"}</td><td>{g.value??"없음"}</td><td>{g.matched_rows}</td></tr>)}</tbody></table>}
+      <dl className="kv"><dt>계산 결과</dt><dd className="mono" style={{overflowWrap:"anywhere"}}>{result.value??(joinMixed?"—":"일치하는 행 없음")}</dd><dt>연결된 행</dt><dd>{result.joined_rows} / {result.left_rows}</dd><dt>연결되지 않은 행</dt><dd>{result.unmatched_left_rows}</dd><dt>계산 행</dt><dd>{result.matched_rows}</dd><dt>원문 지문</dt><dd className="mono">{result.sha256.slice(0,16)}…</dd></dl>
+      {joinMixed&&<ResultNotes mixed/>}
+      {result.layouts?.map(l=><ResultNotes key={l.sheet} sheet={l.sheet} layout={l} mixed={false}/>)}
+      {result.groups&&<table className="table"><thead><tr><th>그룹</th><th>계산값</th><th>행 수</th></tr></thead><tbody>{result.groups.map(g=><tr key={g.key}><td>{g.key||"(빈 값)"}</td><td>{g.value??"없음"}{g.currency?` ${g.currency}`:""}</td><td>{g.matched_rows}</td></tr>)}</tbody></table>}
       <Button size="sm" onClick={()=>setShowEvidence(v=>!v)}>{showEvidence?"연결 근거 닫기":"연결 근거 보기"}</Button>
       {showEvidence&&<div className="stack"><p className="muted">양쪽 시트의 실제 키 셀 · 처음 200건 표시</p><table className="table"><thead><tr><th>기준 시트 셀</th><th>연결 시트 셀</th></tr></thead><tbody>{result.join_pairs.slice(0,200).map(p=><tr key={p.left_row}><td>{p.left_key_cell.sheet}!{p.left_key_cell.cell}</td><td>{p.right_key_cell.sheet}!{p.right_key_cell.cell}</td></tr>)}</tbody></table><p className="mono review-preview">계산 셀: {result.value_cells.slice(0,200).map(c=>c.sheet+"!"+c.cell).join(", ")||"행 개수 집계"}</p></div>}
     </div>}

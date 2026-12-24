@@ -114,7 +114,8 @@ def parse_xlsx(data: bytes) -> ParseResult:
             hidden_rows += sum(
                 1 for r in layout.hidden_rows if r <= len(grid) and any(v[0] is not None for v in grid[r - 1])
             )
-            anchors = layout.anchors() if layout.merges else {}
+            width = max((len(row) for row in grid), default=0)
+            anchors = layout.anchors(len(grid), width) if layout.merges else {}
             head = [[v if kind != "f" else None for v, kind, _ in row] for row in grid[:30]]
             first, lines = suggest_header(head, layout)
             detected = detected or (first, lines) != (1, 1)
@@ -124,7 +125,6 @@ def parse_xlsx(data: bytes) -> ParseResult:
                 value = head[r - 1][c - 1] if r <= len(head) and c <= len(head[r - 1]) else None
                 return cell_text(value) if value is not None else ""
 
-            width = max((len(row) for row in grid), default=0)
             names = header_names([[label_text(r, c) for c in range(1, width + 1)] for r in range(first, first + lines)])
             by_row: dict[int, list[tuple[int, tuple[int, int]]]] = {}
             for (r, c), anchor in anchors.items():

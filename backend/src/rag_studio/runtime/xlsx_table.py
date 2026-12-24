@@ -126,8 +126,8 @@ _NUMBER = re.compile(
 )
 
 
-def text_number(raw: str) -> tuple[str, str | None] | None:
-    """'₩1,200', '(300)', '△50', '12.5%'처럼 글자로 저장된 수를 (수, 통화)로 바꾼다. 애매하면 None."""
+def text_number(raw: str) -> tuple[str, str | None, bool] | None:
+    """'₩1,200', '(300)', '△50', '12.5%'처럼 글자로 저장된 수를 (수, 통화, 비율인지)로 바꾼다. 애매하면 None."""
     match = _NUMBER.fullmatch(raw.strip())
     if not match or bool(match["open"]) != bool(match["close"]):
         return None
@@ -140,7 +140,7 @@ def text_number(raw: str) -> tuple[str, str | None] | None:
     if negatives:
         number = -number
     currency = currency_of(match["cur"]) or (currency_of(match["post"]) if match["post"] != "%" else None)
-    return format(number, "f"), currency
+    return format(number, "f"), currency, match["post"] == "%"
 
 
 _DATE = re.compile(r"(\d{4})([-./])(\d{1,2})\2(\d{1,2})\.?(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?")
@@ -313,7 +313,7 @@ def _build(
     problems: dict[tuple[int, int], str],
 ) -> None:
     options = table.options
-    anchors = layout.anchors() if layout.merges else {}
+    anchors = layout.anchors(len(grid), MAX_COLUMNS) if layout.merges else {}
     by_row: dict[int, dict[int, tuple[int, int]]] = {}
     for (r, c), anchor in anchors.items():
         by_row.setdefault(r, {})[c] = anchor
@@ -388,7 +388,7 @@ def _build(
 
 def _convert_text(table: Table, typed: list[list[Any]]) -> None:
     for i, name in enumerate(table.columns):
-        found: dict[int, tuple[str, str | None]] = {}
+        found: dict[int, tuple[str, str | None, bool]] = {}
         for at, row in enumerate(typed):
             value = row[i]
             if isinstance(value, str) and value.strip():
@@ -399,9 +399,14 @@ def _convert_text(table: Table, typed: list[list[Any]]) -> None:
             elif value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
                 break
         else:
+            plain = any(isinstance(row[i], (int, float)) for row in typed) and name not in table.percents
+            if {percent for _, _, percent in found.values()} | ({False} if plain else set()) == {True, False}:
+                continue  # '12.5%'와 '30'이 섞이면 30이 비율인지 알 수 없다
             # 열 전체가 수로 읽힐 때만 바꾼다. 일부만 바꾸면 같은 열에 뜻이 다른 값이 섞인다.
-            for at, (number, currency) in found.items():
+            for at, (number, currency, percent) in found.items():
                 table.rows[at][1][i] = number
+                if percent:
+                    table.percents.add(name)
                 if currency:
                     table.currencies[table.rows[at][0], table.letters[name]] = currency
             if found:

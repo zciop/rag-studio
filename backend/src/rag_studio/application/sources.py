@@ -127,6 +127,11 @@ def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
     }
     # confirm_cost는 한 번의 유료 재파싱 승인이다 — 이전 개정본에서 새 개정본으로 이어받지 않는다.
     carried = {k: v for k, v in (rev.parse_options or {}).items() if k != "confirm_cost"}
+    # PDF 읽기 방식은 하나만 쓴다. 새로 고른 방식이 앞서 쓰던 방식을 대신한다.
+    if options.get("pdf_layout"):
+        carried = {k: v for k, v in carried.items() if k not in ("ocr", "ocr_profile")}
+    elif options.get("ocr"):
+        carried.pop("pdf_layout", None)
     merged = {**carried, **{k: v for k, v in options.items() if k in allowed}}
     if not vision_parse.requested(merged):
         # Nemotron VL을 쓰지 않는 개정본에는 남은 VL 옵션을 끌고 가지 않는다.

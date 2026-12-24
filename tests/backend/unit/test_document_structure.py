@@ -168,3 +168,28 @@ def test_excel_search_text_uses_joined_headers_and_merged_labels():
     assert "D4 (기준일): 2025-06-30" in result.text
     assert "XLSX_HIDDEN_ROWS" in {w["code"] for w in result.warnings}
     assert all(result.text[b.char_start : b.char_end] == b.text for b in result.blocks)
+
+
+def test_pdf_layout_keeps_text_beside_a_partly_drawn_table():
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=11)
+    for x in range(4):
+        pdf.set_xy(20 + x * 40, 20)
+        pdf.cell(40, 10, f"H{x}", border=1)
+    for y in range(2):
+        for x in range(2):
+            pdf.set_xy(20 + x * 40, 30 + y * 10)
+            pdf.cell(40, 10, f"v{y}{x}", border=1)
+    pdf.set_xy(105, 35)
+    pdf.cell(60, 10, "Important note beside")
+    text = parse("pdf", bytes(pdf.output()), {"pdf_layout": True}).text
+    assert "Important note beside" in text and text.count("v11") == 1
+
+
+def test_pdf_layout_failure_is_a_source_error():
+    raw = pdf_two_columns().replace(b"/MediaBox", b"/MediaBax")
+    assert LEFT[:11] in parse("pdf", raw).text
+    with pytest.raises(ParseError) as error:
+        parse("pdf", raw, {"pdf_layout": True})
+    assert error.value.code == "PDF_LAYOUT_FAILED"

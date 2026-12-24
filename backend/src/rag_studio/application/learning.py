@@ -259,9 +259,13 @@ def recommend(
 
 def _local_only(raw: dict[str, Any]) -> bool:
     models = {n["params"].get("embedder", "onnx.e5_small_q8") for n in raw["nodes"] if n["type"] == "index.dense"}
-    return models <= {"hash"} or (
-        models <= {"hash", "onnx.e5_small_q8"} and pipelines.local_embedding_revision() is not None
-    )
+    # 설치·해시 검증이 끝난 모델만 다운로드 없이 쓸 수 있다.
+    ready = {
+        "hash": lambda: True,
+        "onnx.e5_small_q8": lambda: pipelines.local_embedding_revision() is not None,
+        "onnx.bge_m3_q8": pipelines.bge_m3_available,
+    }
+    return all(m in ready and ready[m]() for m in models)
 
 
 def parameter_variants(
@@ -562,7 +566,7 @@ def improvement_preview(
                 raw = copy.deepcopy(v.spec)
                 changed = next(n for n in raw["nodes"] if n["id"] == node["id"])
                 current = node["params"].get("embedder", "onnx.e5_small_q8")
-                changed["params"]["embedder"] = "onnx.e5_small_q8" if current == "hash" else "hash"
+                changed["params"]["embedder"] = "hash" if current == "onnx.e5_small_q8" else "onnx.e5_small_q8"
                 candidates.append({"label": f"{node['id']} → {changed['params']['embedder']}", "spec": raw})
                 break
         else:

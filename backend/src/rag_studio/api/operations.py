@@ -89,16 +89,15 @@ def download(mid: ModelId, body: Confirm, s: DB, request: Request) -> dict[str, 
         if mid in optional_models.MODELS:
             optional_models.download(model_root(request), mid)
             _forget_models()
-            if mid == optional_models.BGE_M3.id:
-                optional_models.set_index_status(s, True)
+            optional_models.refresh_indexes(s, model_root(request))
             return {"data": optional_models.info(s, model_root(request), mid)}
         if mid == CrossEncoder.MODEL:
             models.download_cross(model_root(request))
             pipelines._cross_encoder.cache_clear()
             return {"data": models.cross_info(s, model_root(request))}
-        result = models.download(model_root(request))
+        models.download(model_root(request))
         pipelines._embedder.cache_clear()
-        models.mark_available(s, result["revision"])
+        optional_models.refresh_indexes(s, model_root(request))
         return {"data": models.info(s, model_root(request))}
 
 

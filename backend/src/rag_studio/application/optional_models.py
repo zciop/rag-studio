@@ -161,12 +161,17 @@ def info(s: Session, root: Path, mid: str) -> dict[str, Any]:
     }
 
 
-def set_index_status(s: Session, available: bool) -> None:
-    """BGE-M3를 설치·삭제하면 그 모델로 만든 색인의 사용 가능 상태를 맞춘다."""
+def refresh_indexes(s: Session, root: Path) -> None:
+    """모델을 설치·삭제한 뒤, 색인이 쓰는 임베딩 모델이 모두 있을 때만 사용 가능으로 표시한다."""
+    revisions = {
+        model_library.MODEL_ID: (model_library.installed(root) or {}).get("revision"),
+        OnnxBgeM3Embedder.MODEL_ID: (installed(root, BGE_M3.id) or {}).get("revision"),
+    }
+    known = {*revisions, model_library.LEGACY_MODEL_ID}
     for idx in s.scalars(select(IndexRow).where(IndexRow.status.in_(("ready", "model_missing")))):
-        revisions = [m.get("revision") for m in idx.models if m.get("model_id") == OnnxBgeM3Embedder.MODEL_ID]
-        if revisions:
-            usable = available and all(r == OnnxBgeM3Embedder.REVISION for r in revisions)
+        used = [m for m in idx.models if m.get("model_id") in known]
+        if used:
+            usable = all((r := revisions.get(m["model_id"])) is not None and m.get("revision") == r for m in used)
             idx.status = "ready" if usable else "model_missing"
 
 
@@ -175,8 +180,7 @@ def remove(s: Session, root: Path, mid: str) -> None:
     dest = root / MODELS[mid].id
     if dest.exists():
         shutil.rmtree(dest)
-    if mid == BGE_M3.id:
-        set_index_status(s, False)
+    refresh_indexes(s, root)
 
 
 def embedding_status(root: Path, models: list[dict[str, Any]]) -> bool | None:

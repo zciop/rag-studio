@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..adapters.xlsx_layout import cell_text
 from . import structured_csv
 from .xlsx_table import MAX_BYTES as MAX_BYTES
 from .xlsx_table import MAX_CELLS as MAX_CELLS
@@ -31,18 +33,19 @@ def _usable(table: Table, column: str, rows: Iterable[int] | None = None) -> Non
             raise ValueError(f"{letter}{row} 셀을 계산에 쓸 수 없어요 — {reason}")
 
 
-def _plain_date(query: structured_csv.Query) -> structured_csv.Query:
-    """예전 화면이 보내던 '2025-01-01 00:00:00' 조건을 날짜만 쓰는 지금 표기에 맞춘다."""
-    return query.model_copy(
-        update={
-            "filters": [
-                f.model_copy(update={"value": f.value.strip().replace("T", " ").removesuffix(" 00:00:00")})
-                if structured_csv.is_day(f.value.strip())
-                else f
-                for f in query.filters
-            ]
-        }
-    )
+def _plain_date(query: structured_csv.Query, columns: list[str], rows: list[tuple[int, list[str]]]) -> Any:
+    """날짜 셀은 '2025-01-01 09:00:00'으로 읽는다. 같은 때를 다르게 적은 조건을 이 표기에 맞춘다."""
+
+    def fixed(f: structured_csv.Where) -> structured_csv.Where:
+        value = f.value.strip()
+        if f.op not in ("eq", "ne") or f.column not in columns or not structured_csv.is_day(value):
+            return f
+        index = columns.index(f.column)
+        if any(v[index] == value for _, v in rows):
+            return f  # 글자로 적힌 날짜는 적힌 그대로 비교한다
+        return f.model_copy(update={"value": cell_text(datetime.fromisoformat(value))})
+
+    return query.model_copy(update={"filters": [fixed(f) for f in query.filters]})
 
 
 def _currency(table: Table, column: str, rows: Iterable[int]) -> list[str | None]:
@@ -62,8 +65,8 @@ def execute(
 
 
 def execute_table(table: Table, query: structured_csv.Query) -> dict[str, Any]:
-    query = _plain_date(query)
     columns, rows, letters = table.columns, table.rows, table.letters
+    query = _plain_date(query, columns, rows)
     for name in [f.column for f in query.filters] + ([query.group_by] if query.group_by is not None else []):
         if name in letters:
             _usable(table, name)
@@ -120,8 +123,6 @@ def execute_table(table: Table, query: structured_csv.Query) -> dict[str, Any]:
         group["value_cells"] = cells(group["record_numbers"])
     used = {letters[n] for n in (measure, group_by, *(f.column for f in query.filters)) if n is not None}
     numbers = result["record_numbers"]
-    formula_cells = [(row, letter) for row in numbers for letter in sorted(used) if (row, letter) in table.formulas]
-    unverified = [f"{letter}{row}" for row, letter in formula_cells if not table.formulas[row, letter]]
     return {
         **result,
         "sheet": table.sheet,
@@ -131,13 +132,22 @@ def execute_table(table: Table, query: structured_csv.Query) -> dict[str, Any]:
         "numeric_scope": "decimal of openpyxl-decoded cell value; "
         + ("stored formula results, never executed" if table.formulas else "no formula evaluation"),
         **({"measure": unit} if unit else {}),
-        "layout": {
-            "hidden_rows_used": len(set(table.hidden_rows) & set(numbers)),
-            "merged_cells_used": sum((row, letter) in table.filled for row in numbers for letter in used),
-            "total_rows_used": sorted(set(table.total_rows) & set(numbers))[:50],
-            "formula_cells_used": len(formula_cells),
-            "formula_unverified": unverified[:200],
-        },
+        "layout": used_cells(table, numbers, used),
+    }
+
+
+def used_cells(table: Table, rows: Iterable[int], letters: set[str]) -> dict[str, Any]:
+    """답에 들어간 숨긴 행·합계 행·병합 칸·수식 결과. 화면이 결과 옆에 알린다."""
+    numbers = set(rows)
+    formulas = [
+        (row, letter) for row in sorted(numbers) for letter in sorted(letters) if (row, letter) in table.formulas
+    ]
+    return {
+        "hidden_rows_used": len(set(table.hidden_rows) & numbers),
+        "merged_cells_used": sum((row, letter) in table.filled for row in numbers for letter in letters),
+        "total_rows_used": sorted(set(table.total_rows) & numbers)[:50],
+        "formula_cells_used": len(formulas),
+        "formula_unverified": [f"{letter}{row}" for row, letter in formulas if not table.formulas[row, letter]][:200],
     }
 
 
@@ -185,6 +195,9 @@ def _check_join(
             raise ValueError("병합된 수치 열은 시트를 연결해 계산할 수 없어요")
         if len([c for c in _currency(table, column, rows) if c]) > 1:
             raise ValueError("서로 다른 통화가 섞여 있어요 — 통화별로 조건이나 그룹을 나눠 주세요")
+    for group in result.get("groups", []):
+        table, column, rows = locate(query.column, group["record_numbers"])
+        group["currency"] = next((c for c in _currency(table, column, rows) if c), None)
     table, column, rows = locate(query.column, result["record_numbers"])
     if len([c for c in _currency(table, column, rows) if c]) > 1:
         result["value"] = None
@@ -223,7 +236,7 @@ def execute_join(data: bytes, request: JoinQuery) -> dict[str, Any]:
             right_no, right_values = lookup[key]
             pairs[row_no] = right_no
             rows.append((row_no, [*values, *right_values]))
-    query = _plain_date(request.query)
+    query = _plain_date(request.query, columns, rows)
     result = structured_csv.execute(columns, rows, query)
     _check_join(left, right, query, [n for n, _ in rows], result, pairs)
 
@@ -243,8 +256,19 @@ def execute_join(data: bytes, request: JoinQuery) -> dict[str, Any]:
         group["value_cells"] = value_cells(group["record_numbers"])
         if request.query.group_by is not None:
             group["group_cells"] = [cell_for(request.query.group_by, n) for n in group["record_numbers"]]
+    named = [n for n in (request.query.column, query.group_by, *(f.column for f in query.filters)) if n is not None]
+    numbers = result["record_numbers"]
+
+    def notes(table: Table, side: str, key: str, used_rows: list[int]) -> dict[str, Any]:
+        used = {table.letters[key]} | {table.letters[n[len(side) :]] for n in named if n.startswith(side)}
+        return {"sheet": table.sheet, **used_cells(table, used_rows, used)}
+
     return {
         **result,
+        "layouts": [
+            notes(left, "left.", request.left_key, numbers),
+            notes(right, "right.", request.right_key, [pairs[n] for n in numbers]),
+        ],
         "left_sheet": request.left_sheet,
         "right_sheet": request.right_sheet,
         "left_rows": len(left_rows),
@@ -261,5 +285,6 @@ def execute_join(data: bytes, request: JoinQuery) -> dict[str, Any]:
             }
             for n in result["record_numbers"]
         ],
-        "join_scope": "inner; exact nonempty key; unique right key; no formula evaluation",
+        "join_scope": "inner; exact nonempty key; unique right key; "
+        + ("stored formula results, never executed" if left.formulas or right.formulas else "no formula evaluation"),
     }

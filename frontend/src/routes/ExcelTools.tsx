@@ -37,6 +37,7 @@ export type ExcelLayout = {
 };
 
 export type ResultLayout = { hidden_rows_used: number; total_rows_used: number[]; formula_unverified: string[] };
+export type SheetNotes = ResultLayout & { sheet: string };
 export type Measure = { currency: string | null; currency_missing: boolean; unit: string | null; scale: number; percent: boolean; sheet_unit: string | null };
 
 const whole = (n: number, low: number, high: number) => Number.isInteger(n) && n >= low && n <= high;
@@ -109,7 +110,7 @@ export function ExcelOptionsPanel({ value, columns, layout, disabled, onChange }
 }
 
 /** 답에 영향을 준 표의 사정(숨긴 행, 합계 행, 확인 못 한 수식, 단위)을 결과 옆에 알린다. */
-export function ResultNotes({ layout, measure, mixed }: { layout?: ResultLayout; measure?: Measure; mixed: boolean }) {
+export function ResultNotes({ layout, measure, mixed, sheet }: { layout?: ResultLayout; measure?: Measure; mixed: boolean; sheet?: string }) {
   const { t, lang } = useI18n();
   const notes = [
     mixed && t("excel.mixedTotal"),
@@ -120,7 +121,7 @@ export function ResultNotes({ layout, measure, mixed }: { layout?: ResultLayout;
   ].filter(Boolean) as string[];
   const unit = [measure?.currency, measure?.unit].filter((v, i, all) => v && all.indexOf(v) === i).join(" · ");
   return <>
-    {notes.map((note) => <Notice key={note} tone="warn">{note}</Notice>)}
+    {notes.map((note) => <Notice key={note} tone="warn">{sheet ? `${sheet}: ` : ""}{note}</Notice>)}
     {unit && <p className="muted">{t("excel.unit")}: {unit}</p>}
     {measure && measure.scale > 1 && <p className="muted">{t("excel.scaleNote", { unit: measure.unit ?? "", scale: measure.scale.toLocaleString(lang) })}</p>}
     {measure?.sheet_unit && !measure.unit && <p className="muted">{t("excel.sheetUnit", { unit: measure.sheet_unit })}</p>}
@@ -130,6 +131,7 @@ export function ResultNotes({ layout, measure, mixed }: { layout?: ResultLayout;
 
 type SqlResult = {
   columns: { name: string; type: string }[]; rows: (string | null)[][]; truncated: boolean; approximate: boolean;
+  layouts?: SheetNotes[];
   source_rows: Record<string, { sheet: string; rows: number[]; total: number }> | null; sha256: string;
 };
 
@@ -139,8 +141,11 @@ export function ExcelSql({ endpoint, sheet, options, sheets, available }: {
   const { t } = useI18n();
   const [sql, setSql] = useState(`SELECT * FROM "${sheet.replaceAll('"', '""')}" LIMIT 20`);
   const [extra, setExtra] = useState<string[]>([]);
-  const run = useMutation({ mutationFn: () => api.post<SqlResult>(`${endpoint}:sql`, { sheets: [{ sheet, options }, ...extra.map((name) => ({ sheet: name }))], sql }) });
-  const result = run.data;
+  const body = { sheets: [{ sheet, options }, ...extra.map((name) => ({ sheet: name }))], sql };
+  const run = useMutation({ mutationFn: (request: typeof body) => api.post<SqlResult>(`${endpoint}:sql`, request) });
+  // 표 읽기 설정을 바꾸면 앞선 결과는 지금 화면의 설정과 맞지 않으므로 숨긴다.
+  const current = JSON.stringify(run.variables) === JSON.stringify(body);
+  const result = current ? run.data : undefined;
   const others = sheets.filter((name) => name !== sheet);
   return (
     <Card title={t("sql.title")} actions={<Badge tone="neutral">{t("sql.readonly")}</Badge>}>
@@ -154,14 +159,15 @@ export function ExcelSql({ endpoint, sheet, options, sheets, available }: {
           <label htmlFor="sheet-sql">{t("sql.text")}</label>
           <textarea id="sheet-sql" className="input mono" rows={4} maxLength={4000} value={sql} disabled={run.isPending} spellCheck={false} onChange={(e) => { setSql(e.target.value); run.reset(); }} />
         </div>
-        <div className="row"><Button variant="primary" disabled={run.isPending || !sql.trim()} onClick={() => run.mutate()}>{run.isPending ? t("sql.running") : t("sql.run")}</Button></div>
-        {run.isError && <Notice tone="err">{errorMessage(run.error)}</Notice>}
+        <div className="row"><Button variant="primary" disabled={run.isPending || !sql.trim()} onClick={() => run.mutate(body)}>{run.isPending ? t("sql.running") : t("sql.run")}</Button></div>
+        {current && run.isError && <Notice tone="err">{errorMessage(run.error)}</Notice>}
         {result && <div className="stack" aria-live="polite">
           <p className="muted">{result.truncated ? t("sql.truncated", { n: result.rows.length }) : t("sql.rows", { n: result.rows.length })}</p>
           {result.rows.length === 0 ? <p>{t("sql.empty")}</p> : <div className="review-preview" role="region" aria-label={t("sql.title")} tabIndex={0}>
             <table className="table"><thead><tr>{result.columns.map((c, i) => <th key={i}>{c.name}</th>)}</tr></thead>
               <tbody>{result.rows.map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j}>{v ?? <span className="muted">{t("sql.null")}</span>}</td>)}</tr>)}</tbody></table>
           </div>}
+          {result.layouts?.map((l) => <ResultNotes key={l.sheet} sheet={l.sheet} layout={l} mixed={false} />)}
           {result.approximate && <Notice>{t("sql.approximate")}</Notice>}
           {result.source_rows ? <details><summary>{t("sql.evidence")}</summary>{Object.entries(result.source_rows).map(([name, s]) =>
             <p key={name} className="mono">{t("sql.evidenceOf", { sheet: s.sheet, n: s.total, rows: s.rows.slice(0, 200).join(", ") + (s.total > 200 ? " …" : "") })}</p>)}</details>

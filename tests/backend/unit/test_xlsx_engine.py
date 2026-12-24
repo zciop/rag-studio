@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from openpyxl import Workbook
 from openpyxl.utils.datetime import MAC_EPOCH
 
+from rag_studio.adapters.parsers import parse
 from rag_studio.adapters.xlsx_layout import currency_of, header_unit, sheet_unit
 from rag_studio.app import create_app
 from rag_studio.runtime import sheet_sql, structured_xlsx
@@ -55,6 +56,18 @@ def with_cache(raw: bytes, cells: dict[str, str]) -> bytes:
                     )
                     assert count == 1, ref
                 body = text.encode()
+            target.writestr(item, body)
+    return output.getvalue()
+
+
+def add_merge(raw: bytes, ref: str) -> bytes:
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(raw)) as source, zipfile.ZipFile(output, "w") as target:
+        for item in source.infolist():
+            body = source.read(item)
+            if item.filename == "xl/worksheets/sheet1.xml":
+                merges = f'</sheetData><mergeCells count="1"><mergeCell ref="{ref}"/></mergeCells>'
+                body = body.replace(b"</sheetData>", merges.encode())
             target.writestr(item, body)
     return output.getvalue()
 
@@ -221,12 +234,12 @@ def test_units_and_number_formats():
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
-        ("₩1,200", ("1200", "KRW")),
-        ("(300)", ("-300", None)),
-        ("△50.5", ("-50.5", None)),
-        ("12.5%", ("0.125", None)),
-        ("$1,234.50", ("1234.50", "USD")),
-        ("1,200원", ("1200", "KRW")),
+        ("₩1,200", ("1200", "KRW", False)),
+        ("(300)", ("-300", None, False)),
+        ("△50.5", ("-50.5", None, False)),
+        ("12.5%", ("0.125", None, True)),
+        ("$1,234.50", ("1234.50", "USD", False)),
+        ("1,200원", ("1200", "KRW", False)),
         ("0012", None),
         ("1,2,3", None),
         ("약 300", None),
@@ -353,6 +366,98 @@ def test_sql_refuses_values_that_would_mislead():
     ):
         with pytest.raises(ValueError):
             run(sql, mixed)
+
+
+def test_text_percentages_are_marked_and_never_mixed():
+    book, _ = sheet_of([["비율", "섞임"], ["12.5%", "12.5%"], ["30%", "30"]])
+    raw = save(book)
+    options = {"text_numbers": True}
+    result = ask(raw, "sum", "비율", options=options)
+    assert result["value"] == "0.425" and result["measure"]["percent"] is True
+    with pytest.raises(ValueError, match="수치"):
+        ask(raw, "sum", "섞임", options=options)
+
+
+def test_ordinary_words_are_not_currencies():
+    assert currency_of('0"인원"') is None and currency_of('#,##0"천원"') == "KRW"
+    assert (
+        header_unit("매출(회원)") is None and header_unit("신청(직원)") is None and header_unit("(Neurology)") is None
+    )
+    book, sheet = sheet_of([["매출(회원)"], [3]])
+    sheet["A2"].number_format = '"$"0'
+    assert ask(save(book), "sum", "매출(회원)")["measure"]["currency"] == "USD"
+
+
+def test_date_filters_treat_equal_moments_alike():
+    book, sheet = sheet_of(
+        [["날짜", "글자"], [datetime(2025, 1, 1), "2025-01-01T09:00"], [datetime(2025, 1, 1, 9), "x"]]
+    )
+    raw = save(book)
+
+    def count(column: str, op: str, value: str) -> str:
+        return ask(raw, "count", filters=[{"column": column, "op": op, "value": value}])["value"]
+
+    assert count("날짜", "gte", "2025-01-01 00:00") == "2" and count("날짜", "gt", "2025-01-01 00:00") == "1"
+    assert count("날짜", "gt", "2025-01-01") == "0" and count("날짜", "lte", "2025-01-01") == "2"
+    assert count("글자", "eq", "2025-01-01T09:00") == "1" and count("글자", "ne", "2025-01-01T09:00") == "1"
+    assert count("날짜", "eq", "2025-01-01T09:00") == "1"
+
+
+def test_whole_column_merge_does_not_block_reading():
+    book, sheet = sheet_of([["지역", "금액"], ["서울", 1]])
+    # openpyxl로 병합하면 빈 칸까지 전부 기록된다. Excel처럼 병합 범위만 적는다.
+    raw = add_merge(save(book), "E1:E1048576")
+    assert "서울" in parse("xlsx", raw).text
+    assert ask(raw, "sum", "금액", options=FILL)["value"] == "1"
+
+
+def test_sql_evidence_names_only_rows_behind_the_result():
+    top = run("SELECT * FROM 매출 ORDER BY 금액 DESC LIMIT 1")
+    assert top["rows"][0][0] == "11" and top["source_rows"]["매출"]["rows"] == [11]
+    assert [c["name"] for c in top["columns"]] == ["_row", "지역", "금액", "날짜"]
+    assert run("SELECT 금액 * 2 AS x FROM 매출 WHERE x > 1.9")["source_rows"]["매출"]["rows"] == [11]
+    assert run("SELECT 지역, sum(금액) FROM 매출 GROUP BY 1 HAVING sum(금액) > 2.7")["source_rows"] is None
+    assert run("SELECT DISTINCT 지역 FROM 매출")["source_rows"]["매출"]["total"] == 10
+
+
+def test_sql_cannot_reach_columns_through_the_whole_row():
+    book, sheet = sheet_of([["V", "W"], [7, 1], [None, 1], [3, 1]], "S")
+    sheet.merge_cells("A2:A3")
+    raw = save(book)
+    for sql in (
+        "SELECT sum(V) FROM S",
+        "SELECT sum((S).V) FROM S",
+        "SELECT sum(S['V']) FROM S",
+        "SELECT sum((t).V) FROM S AS t",
+        "SELECT S FROM S",
+        "SELECT sum(x) FROM (SELECT * RENAME (V AS x) FROM S)",
+        "SELECT count(*) FROM S NATURAL JOIN S AS t",
+    ):
+        request = {"sheets": [{"sheet": "S", "options": FILL}], "sql": sql}
+        with pytest.raises(ValueError):
+            sheet_sql.execute(raw, sheet_sql.SqlRequest.model_validate(request))
+
+
+def test_join_and_sql_disclose_totals_formulas_and_currencies():
+    book, sheet = sheet_of([["국가", "금액", "반올림"], ["한국", 5, "=ROUND(1.26,1)"], ["미국", 3, "=ROUND(2.26,1)"]])
+    sheet["B2"].number_format, sheet["B3"].number_format = '"₩"0', '"$"0'
+    sheet.append(["합계", 8, 1])
+    names = book.create_sheet("이름")
+    for row in (["국가", "표시"], ["한국", "KR"], ["미국", "US"], ["합계", "ALL"]):
+        names.append(row)
+    raw = with_cache(save(book), {"C2": "1.3", "C3": "2.3"})
+    base: dict[str, Any] = {"left_sheet": "매출", "right_sheet": "이름", "left_key": "국가", "right_key": "국가"}
+    base["left_options"] = {"formulas": "cached"}
+    query = {"operation": "sum", "column": "left.반올림"}
+    joined = structured_xlsx.execute_join(raw, structured_xlsx.JoinQuery.model_validate({**base, "query": query}))
+    assert joined["value"] == "4.6" and joined["layouts"][0]["total_rows_used"] == [4]
+    assert joined["layouts"][0]["formula_unverified"] == ["C2", "C3"]
+    query = {"operation": "sum", "column": "left.금액", "group_by": "right.표시"}
+    grouped = structured_xlsx.execute_join(raw, structured_xlsx.JoinQuery.model_validate({**base, "query": query}))
+    assert grouped["value"] is None
+    assert {g["key"]: g["currency"] for g in grouped["groups"]} == {"KR": "KRW", "US": "USD", "ALL": None}
+    notes = run("SELECT sum(반올림) FROM 매출", raw, formulas="cached")["layouts"][0]
+    assert notes["total_rows_used"] == [4] and notes["formula_unverified"] == ["C2", "C3"]
 
 
 def test_engine_api_options_sql_and_isolation(tmp_path: Path, migrated_url: str):

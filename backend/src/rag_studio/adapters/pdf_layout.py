@@ -217,11 +217,15 @@ def parse_pdf_layout(data: bytes) -> ParseResult:
     needs_ocr: list[int] = []
     failed: list[int] = []
     tables = 0
-    with pdfplumber.open(io.BytesIO(data)) as pdf:
+    try:
+        pdf = pdfplumber.open(io.BytesIO(data))
         count = len(pdf.pages)
+    except Exception as exc:  # noqa: BLE001 — pdfminer의 여러 오류를 자료 오류 하나로 알린다
+        raise ParseError("PDF_LAYOUT_FAILED", "표·좌표 보존 방식으로 읽지 못했어요 — 기본 방식을 쓰세요") from exc
+    with pdf:
         for page_no, page in enumerate(pdf.pages, start=1):
-            size = [round(float(page.width), 1), round(float(page.height), 1)]
             try:
+                size = [round(float(page.width), 1), round(float(page.height), 1)]
                 words: list[Word] = page.extract_words(x_tolerance=2, y_tolerance=2)
                 found = [t for t in page.find_tables() if _is_table(t)] if page.rects or page.lines else []
             except Exception:  # noqa: BLE001 — 쪽 하나의 실패로 문서 전체를 버리지 않는다
@@ -234,7 +238,8 @@ def parse_pdf_layout(data: bytes) -> ParseResult:
             for table in found:
                 tables += 1
                 items.append((table.bbox[1], _table_rows(table, tables, page_no, size)))
-            boxes = [t.bbox for t in found]
+            # 표 테두리 안이라도 그려진 칸에 들지 않는 글은 본문으로 남긴다.
+            boxes = [c for t in found for row in t.rows for c in row.cells if c]
             outside = [w for w in words if not any(_inside(w, b) for b in boxes)]
             body = median(w["bottom"] - w["top"] for w in outside) if outside else 0.0
             # 표가 글의 흐름을 끊는 자리에 들어가도록 표 위·아래의 글을 따로 읽는다.
@@ -254,6 +259,8 @@ def parse_pdf_layout(data: bytes) -> ParseResult:
         }
     ]
     if failed:
+        if len(failed) == count:
+            raise ParseError("PDF_LAYOUT_FAILED", "표·좌표 보존 방식으로 읽지 못했어요 — 기본 방식을 쓰세요")
         warnings.append({"code": "PDF_PAGE_FAILED", "message": f"읽지 못한 쪽이 있어요: {failed[:20]}"})
     for order, block in enumerate(blocks, start=1):
         block.meta["order"] = order

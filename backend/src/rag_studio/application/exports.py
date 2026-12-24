@@ -27,7 +27,7 @@ from .. import secret_patterns
 from ..domain.schemas import PipelineSpec
 from ..errors import DomainError, NotFoundError
 from ..runtime import answer_evidence, artifacts, engine, generate, portable_external, portable_llm
-from ..runtime.cross_encoder import cross_model_of
+from ..runtime.cross_encoder import cross_model_of, cross_models_of
 from ..runtime.nodes import params_of
 from ..storage.files import FileStore, LocalFileStore
 from ..storage.models_data import Chunk, EvalCaseRow, ExportRow, IndexRow, PipelineVersion, Snapshot
@@ -139,6 +139,10 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
     if cross and cross_meta is None:
         blockers.append(
             {"code": "CROSS_ENCODER_UNAVAILABLE", "message": "Cross-Encoder 모델 설치 및 해시 검증이 필요해요"}
+        )
+    if len(cross_models_of(online)) > 1:
+        blockers.append(
+            {"code": "CROSS_ENCODER_MULTIPLE", "message": "서로 다른 재순위 모델 두 개를 쓰는 구성은 내보낼 수 없어요"}
         )
     if cross_meta is not None:
         checks.append(

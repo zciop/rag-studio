@@ -19,6 +19,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import structured_csv
+from .structured_xlsx import used_cells
 from .xlsx_table import Table, TableOptions, read_table
 
 MAX_RESULT = 1000
@@ -50,6 +51,7 @@ NODES = frozenset(
     ("SELECT_NODE", "SET_OPERATION_NODE", "CTE_NODE", "BASE_TABLE", "JOIN", "SUBQUERY", "EMPTY", "ORDER_MODIFIER")
     + ("LIMIT_MODIFIER", "DISTINCT_MODIFIER")
 )
+_FROM = ("BASE_TABLE", "SUBQUERY")
 CASTS = frozenset(("DECIMAL", "DOUBLE", "INTEGER", "BIGINT", "VARCHAR", "DATE", "TIMESTAMP", "BOOLEAN"))
 
 
@@ -127,14 +129,16 @@ def _validate(tree: dict[str, Any], tables: dict[str, Table]) -> tuple[set[str],
                 raise ValueError(f"지원하지 않는 SQL 구문이에요: {str(cls)[:40]}")
             if cls == "STAR":
                 star = True
-                if node.get("columns") or node.get("expr"):
-                    raise ValueError("COLUMNS 식은 지원하지 않아요")
+                if node.get("columns") or node.get("expr") or node.get("rename_list"):
+                    raise ValueError("COLUMNS·RENAME 식은 지원하지 않아요")
             elif cls == "COLUMN_REF":
                 columns.update(str(part).casefold() for part in node["column_names"])
             elif cls in ("FUNCTION", "WINDOW"):
                 name = str(node.get("function_name", "")).casefold()
                 if name not in FUNCTIONS or node.get("schema") or node.get("catalog"):
                     raise ValueError(f"허용하지 않는 함수예요: {name[:40]}")
+            elif cls == "OPERATOR" and any(word in str(kind) for word in ("EXTRACT", "ARRAY", "ARROW", "SLICE")):
+                raise ValueError("행 전체에서 값을 꺼내는 식은 지원하지 않아요 — 열 이름을 적어 주세요")
             elif cls == "CAST" and node["cast_type"]["id"] not in CASTS:
                 raise ValueError("허용하지 않는 형 변환이에요")
         elif (
@@ -155,8 +159,18 @@ def _validate(tree: dict[str, Any], tables: dict[str, Table]) -> tuple[set[str],
                 names.add(name)
         if node.get("column_name_alias"):
             raise ValueError("FROM에서 열 이름을 바꿀 수 없어요")
+        if node.get("ref_type") not in (None, "REGULAR", "CROSS", "DEPENDENT"):
+            raise ValueError("NATURAL·ASOF 같은 조인은 지원하지 않아요 — ON에 열을 적어 주세요")
         if entries := node.get("using_columns"):
             columns.update(str(entry).casefold() for entry in entries)
+    # 표 이름을 값처럼 쓰면 행 전체가 되어 열마다 하는 확인을 비켜 간다.
+    refs = {str(n["alias"] or n.get("table_name", "")).casefold() for n in nodes if n.get("type") in _FROM} - {""}
+    known = {c.casefold() for name in names for c in tables[name].columns}
+    for node in nodes:
+        if node.get("class") == "COLUMN_REF" and len(node["column_names"]) == 1:
+            name = str(node["column_names"][0]).casefold()
+            if name in refs | ctes and name not in known:
+                raise ValueError("표 이름은 값으로 쓸 수 없어요 — 열 이름을 적어 주세요")
     if star and any(node.get("type") == "SET_OPERATION_NODE" for node in nodes):
         raise ValueError("UNION에서는 *대신 열 이름을 적어 주세요")
     if not names:
@@ -256,35 +270,52 @@ def _check_cells(name: str, table: Table, columns: set[str], star: bool, kinds: 
             raise ValueError(f"'{column}' 열에 병합된 수치가 있어요 — 되풀이해 더하지 않도록 직접 계산을 쓰세요")
 
 
-def _evidence(conn: Any, tree: dict[str, Any], tables: dict[str, Table]) -> dict[str, Any] | None:
-    """FROM·WHERE에 쓰인 원본 행. 하위 조회나 집합 연산이 있으면 추측하지 않고 None."""
-    node = json.loads(json.dumps(tree["statements"][0]["node"]))
+def _sources(tree: dict[str, Any]) -> list[tuple[str, str]] | None:
+    """FROM에 쓰인 (별칭, 시트 이름). 하위 조회·집합 연산·외부 조인이 있으면 추측하지 않고 None."""
+    node = tree["statements"][0]["node"]
     if node["type"] != "SELECT_NODE" or node["cte_map"]["map"]:
         return None
     if any(n.get("class") == "SUBQUERY" or n.get("type") == "SUBQUERY" for n in _walk(node)):
         return None
-    bases = [n for n in _walk(node["from_table"]) if n.get("type") == "BASE_TABLE"]
     if any(n.get("join_type") not in (None, "INNER") for n in _walk(node["from_table"])):
         return None
-    refs = [str(b["alias"] or b["table_name"]) for b in bases]
-    node.update(select_list=[], group_expressions=[], group_sets=[], having=None, qualify=None, modifiers=[])
+    bases = [n for n in _walk(node["from_table"]) if n.get("type") == "BASE_TABLE"]
+    return [(str(b["alias"] or b["table_name"]), str(b["table_name"]).casefold()) for b in bases]
+
+
+def _aggregated(node: dict[str, Any]) -> bool:
+    calls = (n for n in _walk(node) if n.get("class") == "FUNCTION")
+    return bool(node["group_expressions"]) or any(str(n["function_name"]).casefold() in AGGREGATES for n in calls)
+
+
+def _row_refs(refs: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    blank = {"class": "COLUMN_REF", "type": "COLUMN_REF", "query_location": 0}
+    return [{**blank, "alias": f"__row_{i}", "column_names": [ref, ROW]} for i, (ref, _) in enumerate(refs)]
+
+
+def _used_rows(conn: Any, tree: dict[str, Any], refs: list[tuple[str, str]]) -> list[list[int]] | None:
+    """집계나 DISTINCT에 들어간 원본 행: FROM·WHERE만 남겨 다시 조회한다.
+
+    HAVING·QUALIFY·LIMIT은 결과 일부만 남기므로 어느 행이 남은 결과를 만들었는지 이 방법으로는 알 수 없다.
+    """
+    node = json.loads(json.dumps(tree["statements"][0]["node"]))
+    if node.get("having") or node.get("qualify") or any(m["type"] == "LIMIT_MODIFIER" for m in node["modifiers"]):
+        return None
+    node.update(select_list=_row_refs(refs), group_expressions=[], group_sets=[], modifiers=[])
     node["aggregate_handling"] = "STANDARD_HANDLING"
-    for ref in refs:
-        node["select_list"].append(
-            {"class": "COLUMN_REF", "type": "COLUMN_REF", "alias": "", "query_location": 0, "column_names": [ref, ROW]}
-        )
-    sql = _render(conn, {"error": False, "statements": [{"node": node, "named_param_map": []}]})
-    out: dict[str, Any] = {}
-    for i, (ref, base) in enumerate(zip(refs, bases, strict=True)):
-        query = f"SELECT DISTINCT r{i} FROM ({sql}) AS e({', '.join(f'r{j}' for j in range(len(refs)))}) ORDER BY 1"
-        rows = [r[0] for r in conn.execute(query).fetchall()]
-        sheet = tables[str(base["table_name"]).casefold()].sheet
-        out[ref] = {"sheet": sheet, "rows": rows[:MAX_EVIDENCE], "total": len(rows)}
-    return out
+    rows = conn.execute(
+        _render(conn, {"error": False, "statements": [{"node": node, "named_param_map": []}]})
+    ).fetchall()
+    return [sorted({row[i] for row in rows}) for i in range(len(refs))]
 
 
 def _render(conn: Any, tree: dict[str, Any]) -> str:
     return str(conn.execute("SELECT json_deserialize_sql(?::JSON)", [json.dumps(tree)]).fetchone()[0])
+
+
+def _notes(table: Table, columns: set[str], star: bool, rows: list[int]) -> dict[str, Any]:
+    letters = {table.letters[c] for c in table.columns if star or c.casefold() in columns}
+    return {"sheet": table.sheet, **used_cells(table, rows, letters)}
 
 
 def _shown(value: Any) -> str | None:
@@ -336,13 +367,30 @@ def execute(data: bytes, request: SqlRequest, timeout: float = TIMEOUT) -> dict[
             timer = threading.Timer(timeout, conn.interrupt)
             timer.start()
             sql = _render(conn, tree)
-            cursor = conn.execute(sql)
+            refs = _sources(tree)
+            node = tree["statements"][0]["node"]
+            # 결과 한 줄이 원본 한 줄(조인이면 한 쌍)이면 행 번호를 같은 조회에서 함께 받는다. LIMIT·정렬에도 정확하다.
+            direct = (
+                bool(refs)
+                and not _aggregated(node)
+                and all(m["type"] != "DISTINCT_MODIFIER" for m in node["modifiers"])
+            )
+            run = json.loads(json.dumps(tree))
+            if refs and direct:
+                run["statements"][0]["node"]["select_list"] += _row_refs(refs)
+            cursor = conn.execute(_render(conn, run))
             head = [(str(d[0]), str(d[1])) for d in cursor.description or []]
             rows = cursor.fetchmany(MAX_RESULT + 1)
-            try:
-                evidence = _evidence(conn, tree, tables)
-            except duckdb.BinderException:
-                evidence = None  # WHERE가 SELECT 별칭을 쓰면 원본 행만 따로 뽑을 수 없다
+            used: list[list[int]] | None = None
+            if refs and direct:
+                width = len(head) - len(refs)
+                used = [sorted({row[width + i] for row in rows[:MAX_RESULT]}) for i in range(len(refs))]
+                head, rows = head[:width], [row[:width] for row in rows]
+            elif refs:
+                try:
+                    used = _used_rows(conn, tree, refs)
+                except duckdb.BinderException:
+                    used = None  # WHERE가 SELECT 별칭을 쓰면 원본 행만 따로 뽑을 수 없다
         except duckdb.InterruptException as exc:
             raise ValueError(f"조회가 {timeout:g}초를 넘어 멈췄어요 — 조건을 좁혀 주세요") from exc
         except duckdb.Error as exc:
@@ -351,7 +399,12 @@ def execute(data: bytes, request: SqlRequest, timeout: float = TIMEOUT) -> dict[
             if timer:
                 timer.cancel()
     functions = {str(n.get("function_name", "")).casefold() for n in _walk(tree) if n.get("class") == "FUNCTION"}
-    used = [tables[name] for name in sorted(names)]
+    evidence = None
+    if refs and used is not None:
+        evidence = {
+            ref: {"sheet": tables[name].sheet, "rows": found[:MAX_EVIDENCE], "total": len(found)}
+            for (ref, name), found in zip(refs, used, strict=True)
+        }
     return {
         "sql": sql,
         "columns": [{"name": name, "type": kind} for name, kind in head],
@@ -368,12 +421,17 @@ def execute(data: bytes, request: SqlRequest, timeout: float = TIMEOUT) -> dict[
             }
             for name in sorted(names)
         ],
-        "layout": {
-            "hidden_rows": sum(len(t.hidden_rows) for t in used if t.options.hidden_rows == "include"),
-            "total_rows": sum(len(t.total_rows) for t in used),
-            "formula_cells": sum(len(t.formulas) for t in used),
-            "formula_unverified": sum(not ok for t in used for ok in t.formulas.values()),
-        },
+        "layouts": [
+            _notes(
+                tables[name],
+                columns,
+                star,
+                [r for (_, n), rows in zip(refs, used, strict=True) if n == name for r in rows],
+            )
+            if refs and used is not None
+            else _notes(tables[name], columns, star, [row for row, _ in tables[name].rows])
+            for name in sorted(names)
+        ],
         "arithmetic": "decimal(38); division and averages are double precision",
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
     }

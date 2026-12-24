@@ -28,10 +28,13 @@ class SheetLayout:
     hidden_rows: set[int] = field(default_factory=set)
     hidden_columns: set[int] = field(default_factory=set)
 
-    def anchors(self) -> dict[tuple[int, int], tuple[int, int]]:
-        """병합 범위 안의 빈 칸 → 값이 있는 첫 칸."""
+    def anchors(self, rows: int, columns: int) -> dict[tuple[int, int], tuple[int, int]]:
+        """병합 범위 안의 빈 칸 → 값이 있는 첫 칸. 자료가 있는 범위(rows×columns)만 본다."""
         out: dict[tuple[int, int], tuple[int, int]] = {}
-        for r1, c1, r2, c2 in self.merges:
+        for r1, c1, last_row, last_column in self.merges:
+            r2, c2 = min(last_row, rows), min(last_column, columns)
+            if r2 < r1 or c2 < c1:
+                continue
             if len(out) + (r2 - r1 + 1) * (c2 - c1 + 1) > MAX_FILLED:
                 raise ValueError("병합 셀 처리 한도를 넘었어요")
             for r in range(r1, r2 + 1):
@@ -87,7 +90,6 @@ def cell_text(value: Any) -> str:
 _SYMBOLS = {
     "₩": "KRW",
     "￦": "KRW",
-    "원": "KRW",
     "$": "USD",
     "€": "EUR",
     "£": "GBP",
@@ -114,10 +116,17 @@ def currency_of(number_format: str | None) -> str | None:
     return _currency_text(re.sub(r"\[[^\]]*\]|[_*].", "", plain))
 
 
+# '회원'·'인원'의 원이나 'Neurology'의 EUR은 통화가 아니다. 따로 떨어진 표기만 읽는다.
+_CODE = re.compile(rf"(?<![A-Z])({'|'.join(_CODES)})(?![A-Z])")
+_WON = re.compile(r"(?<![가-힣])[십백천만억조]*원(?![가-힣])")
+
+
 def _currency_text(text: str) -> str | None:
-    upper = unicodedata.normalize("NFKC", text).upper()
-    code = next((c for c in _CODES if c in upper), None)
-    return code or next((c for s, c in _SYMBOLS.items() if s in text), None)
+    if match := _CODE.search(unicodedata.normalize("NFKC", text).upper()):
+        return match[1]
+    if _WON.search(text):
+        return "KRW"
+    return next((c for s, c in _SYMBOLS.items() if s in text), None)
 
 
 def is_percent(number_format: str | None) -> bool:
@@ -239,8 +248,8 @@ Grid = Sequence[Sequence[Any]]
 
 def suggest_header(rows: Grid, layout: SheetLayout) -> tuple[int, int]:
     """앞부분 행을 보고 (머리글 시작 행, 머리글 줄 수)를 제안한다. 확정이 아니며 사용자가 바꿀 수 있다."""
-    anchors = layout.anchors()
     full = len(rows)
+    anchors = layout.anchors(full, max((len(r) for r in rows), default=0))
 
     def value(r: int, c: int) -> Any:
         r, c = anchors.get((r, c), (r, c))

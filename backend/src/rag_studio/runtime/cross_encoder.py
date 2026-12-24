@@ -75,9 +75,15 @@ class MultilingualCrossEncoder(CrossEncoder):
 CROSS_ENCODERS: dict[str, type[CrossEncoder]] = {c.MODEL: c for c in (CrossEncoder, MultilingualCrossEncoder)}
 
 
+def cross_models_of(nodes: Sequence[Any]) -> list[str]:
+    """구성의 재순위 노드들이 쓰는 모델 ID(중복 제거, 노드 순서)."""
+    used = (str(n.params.get("model", CrossEncoder.MODEL)) for n in nodes if n.type == "rerank.cross")
+    return list(dict.fromkeys(used))
+
+
 def cross_model_of(nodes: Sequence[Any]) -> str | None:
-    """구성의 재순위 노드가 쓰는 모델 ID. 노드가 없으면 None."""
-    return next((str(n.params.get("model", CrossEncoder.MODEL)) for n in nodes if n.type == "rerank.cross"), None)
+    """구성의 재순위 노드가 쓰는 첫 모델 ID. 노드가 없으면 None."""
+    return next(iter(cross_models_of(nodes)), None)
 
 
 def rerank_prefix(ids: Sequence[str], scores: Sequence[float], weight: float = 1.0) -> list[str]:

@@ -8,7 +8,7 @@ import re
 import sqlite3
 from collections.abc import Set
 from contextlib import closing
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Literal
 
@@ -87,12 +87,12 @@ def is_day(raw: str) -> bool:
     return True
 
 
-def _ordered(raw: str) -> tuple[str, Decimal | str]:
+def _ordered(raw: str) -> tuple[str, Decimal | datetime]:
     """크기를 견줄 수 있는 값: ISO 날짜는 날짜끼리, 나머지는 수끼리 비교한다."""
-    return ("day", raw.replace("T", " ")) if is_day(raw) else ("number", _numeric(raw))
+    return ("day", datetime.fromisoformat(raw)) if is_day(raw) else ("number", _numeric(raw))
 
 
-def _match(raw: str, rule: Where, threshold: tuple[str, Decimal | str] | None) -> bool:
+def _match(raw: str, rule: Where, threshold: tuple[str, Decimal | datetime] | None) -> bool:
     if rule.op == "empty":
         return not raw
     if rule.op == "not_empty":
@@ -110,8 +110,9 @@ def _match(raw: str, rule: Where, threshold: tuple[str, Decimal | str] | None) -
     if found != kind:
         raise ValueError("날짜와 수를 서로 비교할 수 없어요")
     # 날짜만 적은 기준은 그날 하루 전체를 뜻한다.
-    if isinstance(value, str) and isinstance(limit, str):
-        value = value[: len(limit)]
+    if isinstance(value, datetime) and isinstance(limit, datetime):
+        if len(rule.value.strip()) == 10:
+            value = datetime.combine(value.date(), limit.time())
         return {"gt": value > limit, "gte": value >= limit, "lt": value < limit, "lte": value <= limit}[rule.op]
     assert isinstance(value, Decimal) and isinstance(limit, Decimal)
     return {"gt": value > limit, "gte": value >= limit, "lt": value < limit, "lte": value <= limit}[rule.op]
@@ -123,8 +124,8 @@ def _aggregate(records: list[tuple[int, str]], operation: str) -> str | None:
     if not records:
         return None
     if operation in ("min", "max") and all(is_day(raw) for _, raw in records):
-        days = [raw.replace("T", " ") for _, raw in records]
-        return min(days) if operation == "min" else max(days)
+        days = [raw for _, raw in records]
+        return (min if operation == "min" else max)(days, key=datetime.fromisoformat)
     nums = [_numeric(raw) for _, raw in records]
     with localcontext() as ctx:
         ctx.prec = 160

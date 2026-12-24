@@ -23,7 +23,7 @@ from html import escape
 from typing import Any
 
 from .language import HANGUL, normalize_for_search
-from .tokenize import get_tokenizer, stem_english
+from .tokenize import NUMBER, get_tokenizer, stem_english
 
 # 답변 규칙 버전. 구성 해시가 같아도 규칙이 다르면 결과가 달라지므로 Run에 함께 기록한다.
 ANSWER_RULES_VERSION = "3"
@@ -153,7 +153,10 @@ def matched_terms(question: set[str], sentence: str, terms: set[str]) -> set[str
     }
 
 
-_ANCHOR = re.compile(r"[^\W\d_][^\W\d_'’-]+|\d[\d,]*(?:\.\d+)?")
+_ANCHOR = re.compile(r"[^\W\d_][^\W\d_'’-]+|" + NUMBER)
+_SENTENCE_END = re.compile(r"[.?!][\"'”’)]*\s*$")
+# 근거에서 찾을 대상이 아니라 답의 개수를 정하는 수 앞뒤의 말.
+_COUNT_BEFORE = re.compile(r"\b(?:top|first|last|any|least|name|list|give|me)\s+$", re.I)
 _HAS_HANGUL = re.compile(f"[{HANGUL}]")
 
 
@@ -172,13 +175,22 @@ def missing_anchors(question: str, evidence: Sequence[EvidenceItem]) -> list[str
     text = unicodedata.normalize("NFKC", question)
     if _HAS_HANGUL.search(text):
         return []
-    words = [m.group() for m in _ANCHOR.finditer(text)]
-    latin = [w for w in words if not w[0].isdigit()]
+    found = list(_ANCHOR.finditer(text))
+    words = [m.group() for m in found if not _COUNT_BEFORE.search(text[: m.start()]) or not m.group()[0].isdigit()]
     # 제목처럼 단어마다 대문자로 쓴 질문에서는 이름을 가려낼 수 없다.
-    long = [w for w in latin if len(w) > 3]
-    names = latin[1:] if any(w[0].islower() for w in long) else []
+    long = [w for w in words if not w[0].isdigit() and len(w) > 3]
+    titled = not any(w[0].islower() for w in long)
+    # 문장 첫 단어는 이름이 아니어도 대문자이고, 줄임말은 근거가 풀어 썼을 수 있다.
+    names = {
+        m.group()
+        for m in found
+        if not titled
+        and text[: m.start()].strip()
+        and not _SENTENCE_END.search(text[: m.start()])
+        and not (m.group().isupper() and len(m.group()) <= 5)
+    }
     body = _bare("\n".join(e.text for e in evidence))
-    digits = body.replace(",", "")
+    digits = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", body)
     known: list[str] | None = None
     missing: list[str] = []
     for word in dict.fromkeys(words):

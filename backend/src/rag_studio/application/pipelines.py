@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from ..domain.schemas import PipelineSpec
 from ..errors import DomainError, NotFoundError
 from ..runtime import artifacts, engine, evidence_graph
-from ..runtime.cross_encoder import CrossEncoder, cross_model_of, installed_cross, load_cross
+from ..runtime.cross_encoder import CrossEncoder, cross_models_of, installed_cross, load_cross
 from ..runtime.dense import Embedder, IndexMismatchError, get_embedder, index_from_bytes, index_to_bytes
 from ..runtime.incremental import PassageReuse
 from ..runtime.nodes import REGISTRY, SpecError, validate_spec
@@ -84,7 +84,7 @@ def _embedder(name: str) -> Embedder:
     return get_embedder(name)
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
 def _cross_encoder(root: Path, model: str = CrossEncoder.MODEL) -> CrossEncoder:
     return load_cross(root, model)
 
@@ -99,10 +99,9 @@ def cross_available(model: str = CrossEncoder.MODEL) -> bool:
 
 def cross_ready(spec: PipelineSpec) -> bool:
     """구성의 재순위 노드가 쓰는 모델이 설치돼 있는지. 재순위 노드가 없으면 True."""
-    model = cross_model_of(spec.nodes)
-    if model is None:
-        return True
-    return cross_available() if model == CrossEncoder.MODEL else cross_available(model)
+    return all(
+        cross_available() if m == CrossEncoder.MODEL else cross_available(m) for m in cross_models_of(spec.nodes)
+    )
 
 
 def cross_factory(model: str = CrossEncoder.MODEL) -> CrossEncoder:
@@ -123,6 +122,12 @@ def local_embedding_revision() -> str | None:
     # 자동 비교에서는 설치·해시 검증이 끝난 모델만 사용한다.
     meta = model_library.installed(_model_root, verify=True) if _model_root is not None else None
     return str(meta["revision"]) if meta else None
+
+
+def bge_m3_available() -> bool:
+    from . import optional_models
+
+    return _model_root is not None and optional_models.installed(_model_root, "onnx.bge_m3_q8", verify=True) is not None
 
 
 def embedder_factory(name: str) -> Embedder:

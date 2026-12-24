@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import threading
 import unicodedata
 from functools import lru_cache
 from importlib.metadata import version
@@ -95,7 +96,9 @@ class CjkBigramSegmenter:
 CJK_SEGMENTER: Segmenter = CjkBigramSegmenter()
 _CJK_RUN = re.compile(f"[{KANA}ー]+|[{HAN}]+")
 _HANGUL = re.compile(f"[{HANGUL}]")
-_WORD_OR_NUMBER = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*|\d+(?:[.,]\d+)*")
+# 쉼표는 세 자리마다 찍은 것만 수의 일부로 본다. "2019,2020"은 수 두 개다.
+NUMBER = r"(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)*"
+_WORD_OR_NUMBER = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*|" + NUMBER)
 # 어간 추출기가 다루지 않는 영어 불규칙형. 자주 쓰는 것만 원형으로 모은다.
 _IRREGULAR = {
     form: base
@@ -150,11 +153,16 @@ _IRREGULAR = {
 }
 
 
-@lru_cache(maxsize=1)
+_stemmers = threading.local()
+
+
 def _english():  # type: ignore[no-untyped-def]
+    """어간 추출기는 처리 중인 단어를 자기 안에 들고 있어 스레드마다 하나씩 쓴다."""
     import snowballstemmer
 
-    return snowballstemmer.stemmer("english")
+    if not hasattr(_stemmers, "english"):
+        _stemmers.english = snowballstemmer.stemmer("english")
+    return _stemmers.english
 
 
 @lru_cache(maxsize=65536)
@@ -183,7 +191,7 @@ class MultilingualTokenizer:
         import kiwipiepy
 
         self.version = (
-            f"1;kiwi={kiwipiepy.__version__}:{','.join(KEEP_TAGS)};snowball={version('snowballstemmer')}"
+            f"2;kiwi={kiwipiepy.__version__}:{','.join(KEEP_TAGS)};snowball={version('snowballstemmer')}"
             f";{CJK_SEGMENTER.name}={CJK_SEGMENTER.version}"
         )
 

@@ -79,6 +79,22 @@ describe("SQL 조회", () => {
     expect(bodies).toEqual([{ sql: 'SELECT * FROM "매출" LIMIT 20', sheets: [{ sheet: "매출", options: { ...DEFAULT_OPTIONS, merged: "fill" } }, { sheet: "담당" }] }]);
   });
 
+  it("표 읽기 설정을 바꾸면 앞선 결과를 숨기고, 숨긴 행과 합계 행을 알린다", async () => {
+    window.localStorage.setItem(LANG_STORAGE_KEY, "ko");
+    const data = { columns: [{ name: "합", type: "INTEGER" }], rows: [["7"]], truncated: false, approximate: false, sha256: "a", source_rows: null, layouts: [{ sheet: "매출", hidden_rows_used: 1, total_rows_used: [9], formula_unverified: [] }] };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    function Host() {
+      const [options, setOptions] = useState(DEFAULT_OPTIONS);
+      return <><button onClick={() => setOptions({ ...options, merged: "fill" })}>바꾸기</button><ExcelSql endpoint="/x" sheet="매출" options={options} sheets={["매출"]} available /></>;
+    }
+    wrap(<Host />);
+    await userEvent.click(screen.getByRole("button", { name: "SQL 실행" }));
+    expect(await screen.findByRole("cell", { name: "7" })).toBeInTheDocument();
+    expect(screen.getByText(/매출: .*숨긴 행 1개/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "바꾸기" }));
+    expect(screen.queryByRole("cell", { name: "7" })).toBeNull();
+  });
+
   it("엔진이 없는 환경에서는 실행 버튼을 보이지 않는다", () => {
     window.localStorage.setItem(LANG_STORAGE_KEY, "ko");
     wrap(<ExcelSql endpoint="/x" sheet="매출" options={DEFAULT_OPTIONS} sheets={["매출"]} available={false} />);

@@ -2,6 +2,8 @@
 
 시안: design/screens/<ID>.png (1440×900, A 토큰). 모든 데이터는 가상 예시.
 
+**모든 화면 공통 (v4.0 P1-03)**: 한국어와 영어를 바로 바꿀 수 있다. 사용자가 쓴 글과 원문은 번역하지 않는다. 목록 하나만 불러오지 못하면 빈 목록처럼 두지 않고 알리고 그 자료만 다시 부른다.
+
 ## A01 소유자 확인 (Vercel 배포 시)
 *STEP 14 · v3.1 개정 · 시안 design/screens/A01.png (v3.0 패스키 시안 — 구버전, 카드 배치만 참고)*
 
@@ -119,6 +121,7 @@
 - **예외 상태**: 평가 없음 → 변화 요약 대신 ‘기준 평가를 실행하면 이후 변화를 여기서 보여줘요’. 활성 버전 없음 → ‘파이프라인 구성’이 다음 할 일.
 - **API**: GET /api/v1/projects/{id}/overview (next_action, last_comparable_runs, stage_status, active_version, recent_jobs)
 - **데이터**: 읽기: Project, PipelineVersion(active/draft), Snapshot, Index, Dataset, EvaluationRun, Job
+- **P1-03 추가**: `목표와 성공 조건` 카드. 제품 계약의 목적과 판정을 읽기만 한다. 조건이 같은 평가가 없으면 미측정이다. GET /api/v1/projects/{id}/contract
 - **완료 기준**: 표시 수치가 실행 기록과 일치하고, 비교 문장은 같은 평가셋·스냅샷·지표 버전일 때만 생성된다.
 - **QA**: 조건이 다른 두 평가 → 비교 문장 미생성 / 단계 상태가 실제 데이터 삭제 시 되돌아감 / 숫자 18·20 등 분모 표시 확인
 
@@ -421,6 +424,7 @@
 - **예외 상태**: 스냅샷 원문 삭제 → P18-E. 의존성 설치 실패(네트워크) → 오프라인 wheel 캐시 안내.
 - **API**: POST …/exports:preview / POST …/exports (Job) / GET …/exports/{x} / GET …/exports/{x}/download
 - **데이터**: Export(version_id, snapshot_id, options, manifest{files[], hashes, licenses[], models[]}, verification{status, steps[]})
+- **P1-03 추가**: 파이썬·명령줄 사용법 카드. 검증 단계에 `명령줄·파이썬으로 같은 결과 확인`(순위·근거 위치·답변·인용)이 더해졌다.
 - **완료 기준**: 별도 경로·새 가상환경에서 README 명령만으로 /query가 동작하고, Studio의 같은 질문 결과(검색 순위)와 일치한다.
 - **QA**: 비밀값 패턴 스캔 / 원문 미포함 확인 / 경로에 한글·공백 / Python 미설치 PC 안내
 

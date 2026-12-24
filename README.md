@@ -168,7 +168,8 @@ Most documents are written in Korean; the Korean README is [README.ko.md](README
 - Local mode is the only supported run mode today; the Vercel path is prepared but not deployed or verified.
 - Several retrieval and reasoning features are experimental and labeled as such in the app.
 - Dense embeddings, reranking models, OCR, and LLM answers depend on optional models or providers; results depend on what is installed. This README makes no performance claims.
-- Documentation is Korean-first; English documentation is being added incrementally.
+- The app is available in Korean and English. Documentation is Korean-first; English documentation is being added incrementally.
+- Exported packages run without RAG Studio from Python, the command line, HTTP and MCP. See [docs/P1_03_PRODUCT_STANDALONE.md](docs/P1_03_PRODUCT_STANDALONE.md).
 - Remote and paid API calls are blocked by default and must pass budget and confirmation gates.
 
 ## License

@@ -52,6 +52,7 @@ test("서버 설명은 가장 자세한 꼴로 맞추고, 사용자가 쓴 글�
   expect(sx("우리 회사 규정 안내")).toBe("우리 회사 규정 안내");
   expect(sx("파일을 못 읽음 · 완료")).toBe("파일을 못 읽음 · done"); // 아는 조각만 바꾼다
   expect(sx("Run B(`e2`) 우세 — 정확도: B 우세 (1/8), 동률 7")).toBe("Run B (`e2`) better — Accuracy: B better (1/8), tie 7");
+  expect(sx("| 정확도 | F1 | 동률 |\n| 속도 | p95 | A |")).toBe("| Accuracy | F1 | Tie |\n| Speed | p95 | A |");
   expect(Object.values(SERVER).filter((text) => /[가-힣]/.test(text))).toEqual([]);
 });
 

@@ -69,6 +69,7 @@ export function sx(text: string | null | undefined): string | null | undefined {
     const found = re.exec(text);
     if (found) return en.replace(/\{(\d+)\}/g, (_, digits: string) => sx(found[Number(digits) + 1] ?? ""));
   }
+  if (text.startsWith("| ") && text.endsWith(" |") && !text.includes("\n") && text.length > 3) return `| ${sx(text.slice(2, -2))} |`;
   // 여러 설명을 이어 붙인 글은 이음표마다 나눠, 아는 조각만 바꾼다.
   for (const joint of JOINTS) {
     if (!text.includes(joint)) continue;

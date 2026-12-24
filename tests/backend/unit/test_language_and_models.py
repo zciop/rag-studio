@@ -49,6 +49,15 @@ def test_missing_names_ignore_sentence_starts_abbreviations_and_counts():
     assert missing_anchors("What revenue did IBM report?", text) == ["IBM"]
     assert missing_anchors("What did Mr. Smith report about revenue?", text) == ["Smith"]
     assert missing_anchors("What did J. Smith report about revenue?", text) == ["Smith"]
+    for question in (
+        "The team works in the U.S. Describe the revenue reported.",
+        "Which revenue did the team NOT report?",
+        "List the top 1,000 revenue items reported",
+        "List the top 1000 revenue items reported",
+    ):
+        assert missing_anchors(question, evidence("The U.S. team reported revenue.")) == []
+    product = evidence("France had a gross domestic product of 3 trillion.")
+    assert missing_anchors("What was the GDP of France in total?", product) == []
     assert missing_anchors("List 2023 revenue items reported", text) == ["2023"]
 
 

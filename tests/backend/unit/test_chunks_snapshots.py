@@ -255,6 +255,11 @@ def test_reading_pdf_by_layout_and_by_ocr_replace_each_other(client: TestClient,
     assert current["status"] == "parsed"
     ocr = options({"ocr": True})
     assert ocr.get("ocr") is True and not ocr.get("pdf_layout")
+    with app.state.db.session() as s:
+        for row in s.scalars(select(DocumentRevision).where(DocumentRevision.document_id == doc["id"])):
+            row.parse_options = {"ocr_profile": "nemotron-3-nano-omni", "provider_id": "nebius", "pages": [1]}
+        s.commit()
+    assert options({"pdf_layout": False, "ocr": False}) == {"pdf_layout": False, "ocr": False}
 
 
 def test_snapshot_provenance_detects_changed_page_without_text_change(client: TestClient, app):

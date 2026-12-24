@@ -119,7 +119,7 @@ def currency_of(number_format: str | None) -> str | None:
 # '회원'·'인원'의 원이나 'Neurology'의 EUR은 통화가 아니다. 따로 떨어진 표기만 읽는다.
 _CODE = re.compile(rf"(?<![A-Z])({'|'.join(_CODES)})(?![A-Z])")
 _EURO = re.compile(r"(?<![A-Z])EUROS?(?![A-Z])")
-_WON = re.compile(r"(?<![가-힣])[십백천만억조]*원(?:화|정)?(?![가-힣])")
+_WON = re.compile(r"(?<![가-힣])(?:[십백천만억조]*원화?|[십백천만억조]+원정)(?![가-힣])")
 
 
 def _currency_text(text: str) -> str | None:

@@ -130,6 +130,9 @@ def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
     # PDF 읽기 방식은 하나만 쓴다. 새로 고른 방식이 앞서 쓰던 방식을 대신한다.
     if options.get("pdf_layout"):
         carried = {k: v for k, v in carried.items() if k not in ("ocr", "ocr_profile")}
+    elif options.get("pdf_layout") is False and options.get("ocr") is False:
+        # 기본 방식으로 되돌리면 외부 파서 설정도 이어받지 않는다. 남기면 유료 경로로 다시 갈 수 있다.
+        carried = {k: v for k, v in carried.items() if k not in ("ocr", "ocr_profile", "provider_id", "pages")}
     elif options.get("ocr"):
         carried.pop("pdf_layout", None)
     merged = {**carried, **{k: v for k, v in options.items() if k in allowed}}

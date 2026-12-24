@@ -379,11 +379,14 @@ def test_text_percentages_are_marked_and_never_mixed():
 
 
 def test_ordinary_words_are_not_currencies():
-    for text in ("원화", "원정", "Euro", "Euros"):
+    for text in ("원화", "만원정", "Euro", "Euros"):
         assert currency_of(f'#,##0"{text}"') == ("KRW" if "원" in text else "EUR")
     assert currency_of('0"인원"') is None and currency_of('#,##0"천원"') == "KRW"
     assert (
-        header_unit("매출(회원)") is None and header_unit("신청(직원)") is None and header_unit("(Neurology)") is None
+        header_unit("매출(회원)") is None
+        and header_unit("신청(직원)") is None
+        and header_unit("(Neurology)") is None
+        and header_unit("관중(원정)") is None
     )
     book, sheet = sheet_of([["매출(회원)"], [3]])
     sheet["A2"].number_format = '"$"0'

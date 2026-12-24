@@ -52,7 +52,7 @@ it("폴더 연결은 외부 동의를 묻지 않고, 사라진 자료와 오류�
   await userEvent.setup().click(row.getByRole("button", { name: "자료 보기" }));
   expect(await row.findByRole("link", { name: "a.md" })).toHaveAttribute("href", "/projects/p1/sources/d1/review");
   expect(row.getByText("읽지 못했어요")).toBeVisible();
-  expect(row.getByText(/문서는 지우지 않았어요/)).toBeVisible();
+  expect(row.getByText(/문서와 기록은 그대로 남겨요/)).toBeVisible();
 });
 
 it("질문을 담도록 바꾸면 이전 미리보기와 동의는 쓸 수 없다", async () => {

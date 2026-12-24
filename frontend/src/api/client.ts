@@ -533,6 +533,7 @@ export interface EvaluationSummary {
     metric_def_version: string;
     revision_label?: string;
     repeat_of?: string | null;
+    candidate_level?: "document";
   } | null;
   preflight_counts: PreflightInfo["eligible_counts"] | null;
   job_id: string | null;

@@ -155,6 +155,7 @@ def matched_terms(question: set[str], sentence: str, terms: set[str]) -> set[str
 
 _ANCHOR = re.compile(r"[^\W\d_][^\W\d_'’-]+|" + NUMBER)
 _SENTENCE_END = re.compile(r"[.?!][\"'”’)]*\s*$")
+_TITLE = re.compile(r"\b(?:Mr|Mrs|Ms|Dr|St|Prof|Sr|Jr|Gen|Lt|Col|Sgt|Capt|Gov|Sen|Rep|Rev|Mt|Ft|No|vs|[A-Z])\.\s*$")
 # 근거에서 찾을 대상이 아니라 답의 개수를 정하는 수 앞뒤의 말.
 _COUNT_BEFORE = re.compile(r"\b(?:top|first|last|any|least|name|list|give|me)\s+$", re.I)
 _HAS_HANGUL = re.compile(f"[{HANGUL}]")
@@ -164,6 +165,12 @@ def _bare(text: str) -> str:
     """발음 기호를 뗀 검색용 글자(Möngke → mongke)."""
     split = unicodedata.normalize("NFD", normalize_for_search(text))
     return "".join(c for c in split if not unicodedata.combining(c))
+
+
+def _spelled_out(short: str, text: str) -> bool:
+    """줄임말을 근거가 풀어 썼는지: 이어진 대문자 단어의 첫 글자가 줄임말과 같다(WHO, World Health Organization)."""
+    minor = r"(?:(?:of|the|and|for|in|on|de)\s+)*"
+    return re.search(rf"\b{(rf'[\w’-]*\s+{minor}').join(re.escape(c) for c in short)}\w", text) is not None
 
 
 def missing_anchors(question: str, evidence: Sequence[EvidenceItem]) -> list[str]:
@@ -176,20 +183,24 @@ def missing_anchors(question: str, evidence: Sequence[EvidenceItem]) -> list[str
     if _HAS_HANGUL.search(text):
         return []
     found = list(_ANCHOR.finditer(text))
-    words = [m.group() for m in found if not _COUNT_BEFORE.search(text[: m.start()]) or not m.group()[0].isdigit()]
+    # 'top 10'의 10은 찾을 수가 아니다. 네 자리부터는 연도일 수 있어 확인한다.
+    counts = {
+        m.start() for m in found if re.fullmatch(r"\d{1,3}", m.group()) and _COUNT_BEFORE.search(text[: m.start()])
+    }
+    words = [m.group() for m in found if m.start() not in counts]
     # 제목처럼 단어마다 대문자로 쓴 질문에서는 이름을 가려낼 수 없다.
     long = [w for w in words if not w[0].isdigit() and len(w) > 3]
     titled = not any(w[0].islower() for w in long)
-    # 문장 첫 단어는 이름이 아니어도 대문자이고, 줄임말은 근거가 풀어 썼을 수 있다.
+    # 문장 첫 단어는 이름이 아니어도 대문자다.
     names = {
         m.group()
         for m in found
         if not titled
         and text[: m.start()].strip()
-        and not _SENTENCE_END.search(text[: m.start()])
-        and not (m.group().isupper() and len(m.group()) <= 5)
+        and (_TITLE.search(text[: m.start()]) or not _SENTENCE_END.search(text[: m.start()]))
     }
-    body = _bare("\n".join(e.text for e in evidence))
+    source = "\n".join(e.text for e in evidence)
+    body = _bare(source)
     digits = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", body)
     known: list[str] | None = None
     missing: list[str] = []
@@ -200,7 +211,7 @@ def missing_anchors(question: str, evidence: Sequence[EvidenceItem]) -> list[str
                 missing.append(word)
         elif word in names and word[0].isupper() and len(word) > 2:
             plain = _bare(word).removesuffix("'s")
-            if plain in body or plain in QUESTION_FORM:
+            if plain in body or plain in QUESTION_FORM or (word.isupper() and _spelled_out(word, source)):
                 continue
             if known is None:
                 known = sorted(set(re.findall(r"[^\W\d_]+", body)))

@@ -197,7 +197,9 @@ def _check_join(
             raise ValueError("서로 다른 통화가 섞여 있어요 — 통화별로 조건이나 그룹을 나눠 주세요")
     for group in result.get("groups", []):
         table, column, rows = locate(query.column, group["record_numbers"])
-        group["currency"] = next((c for c in _currency(table, column, rows) if c), None)
+        found = _currency(table, column, rows)
+        group["currency"] = next((c for c in found if c), None)
+        group["currency_missing"] = len(found) > 1  # 통화가 둘이면 위에서 멈췄으므로 남는 것은 표시 없는 칸이다
     table, column, rows = locate(query.column, result["record_numbers"])
     if len([c for c in _currency(table, column, rows) if c]) > 1:
         result["value"] = None

@@ -106,6 +106,20 @@ def _tree(conn: Any, sql: str) -> dict[str, Any]:
     return tree
 
 
+def _sheet_refs(nodes: list[dict[str, Any]]) -> set[str]:
+    return {str(n["alias"]).casefold() for n in nodes if n.get("type") == "BASE_TABLE" and n["alias"]}
+
+
+def _sorted_by_alias(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """ORDER BY에 홀로 적혀 SELECT의 별칭을 가리키는 이름."""
+    aliases = {str(item["alias"]).casefold() for item in node.get("select_list", []) if item.get("alias")}
+    for modifier in node.get("modifiers", []) if aliases else []:
+        for order in modifier.get("orders", []):
+            ref = order["expression"]
+            if ref.get("class") == "COLUMN_REF" and str(ref["column_names"][-1]).casefold() in aliases:
+                yield ref
+
+
 def _validate(tree: dict[str, Any], tables: dict[str, Table]) -> tuple[set[str], set[str], bool]:
     """허용한 구문만 있는지 본다. (쓰인 표, 쓰인 열, 별표 사용 여부)를 돌려준다."""
     ctes: set[str] = set()
@@ -166,10 +180,15 @@ def _validate(tree: dict[str, Any], tables: dict[str, Table]) -> tuple[set[str],
     # 표 이름을 값처럼 쓰면 행 전체가 되어 열마다 하는 확인을 비켜 간다.
     refs = {str(n["alias"] or n.get("table_name", "")).casefold() for n in nodes if n.get("type") in _FROM} - {""}
     known = {c.casefold() for name in names for c in tables[name].columns}
+    # 하위 조회가 만든 열 이름은 그 조회의 이름과 같아도 된다. 시트 이름은 정렬에서 결과 열을 가리킬 때만 된다.
+    known |= (
+        {str(n["alias"]).casefold() for n in nodes if n.get("class") and n.get("alias")} - names - _sheet_refs(nodes)
+    )
+    sorting = {id(ref) for node in nodes for ref in _sorted_by_alias(node)}
     for node in nodes:
         if node.get("class") == "COLUMN_REF" and len(node["column_names"]) == 1:
             name = str(node["column_names"][0]).casefold()
-            if name in refs | ctes and name not in known:
+            if name in refs | ctes and name not in known and id(node) not in sorting:
                 raise ValueError("표 이름은 값으로 쓸 수 없어요 — 열 이름을 적어 주세요")
     if star and any(node.get("type") == "SET_OPERATION_NODE" for node in nodes):
         raise ValueError("UNION에서는 *대신 열 이름을 적어 주세요")
@@ -284,8 +303,13 @@ def _sources(tree: dict[str, Any]) -> list[tuple[str, str]] | None:
 
 
 def _aggregated(node: dict[str, Any]) -> bool:
+    """결과 한 줄이 원본 여러 줄에서 나오는지. 창 함수도 자기 줄 밖의 값을 쓴다."""
+    if node["group_expressions"] or node["group_sets"] or node["aggregate_handling"] != "STANDARD_HANDLING":
+        return True
+    if any(n.get("class") == "WINDOW" for n in _walk(node)):
+        return True
     calls = (n for n in _walk(node) if n.get("class") == "FUNCTION")
-    return bool(node["group_expressions"]) or any(str(n["function_name"]).casefold() in AGGREGATES for n in calls)
+    return any(str(n["function_name"]).casefold() in AGGREGATES for n in calls)
 
 
 def _row_refs(refs: list[tuple[str, str]]) -> list[dict[str, Any]]:
@@ -301,12 +325,15 @@ def _used_rows(conn: Any, tree: dict[str, Any], refs: list[tuple[str, str]]) -> 
     node = json.loads(json.dumps(tree["statements"][0]["node"]))
     if node.get("having") or node.get("qualify") or any(m["type"] == "LIMIT_MODIFIER" for m in node["modifiers"]):
         return None
-    node.update(select_list=_row_refs(refs), group_expressions=[], group_sets=[], modifiers=[])
-    node["aggregate_handling"] = "STANDARD_HANDLING"
-    rows = conn.execute(
-        _render(conn, {"error": False, "statements": [{"node": node, "named_param_map": []}]})
-    ).fetchall()
-    return [sorted({row[i] for row in rows}) for i in range(len(refs))]
+    node.update(group_expressions=[], group_sets=[], aggregate_handling="STANDARD_HANDLING")
+    # 조인이 만든 쌍을 모두 꺼내지 않도록 중복은 엔진 안에서 없앤다.
+    node["modifiers"] = [{"type": "DISTINCT_MODIFIER", "distinct_on_targets": []}]
+    found: list[list[int]] = []
+    for ref in _row_refs(refs):
+        node["select_list"] = [ref]
+        sql = _render(conn, {"error": False, "statements": [{"node": node, "named_param_map": []}]})
+        found.append(sorted(row[0] for row in conn.execute(sql).fetchall()))
+    return found
 
 
 def _render(conn: Any, tree: dict[str, Any]) -> str:
@@ -389,8 +416,9 @@ def execute(data: bytes, request: SqlRequest, timeout: float = TIMEOUT) -> dict[
             elif refs:
                 try:
                     used = _used_rows(conn, tree, refs)
-                except duckdb.BinderException:
-                    used = None  # WHERE가 SELECT 별칭을 쓰면 원본 행만 따로 뽑을 수 없다
+                except (duckdb.BinderException, duckdb.InterruptException):
+                    # WHERE가 SELECT 별칭을 쓰거나 시간이 모자라면, 이미 구한 답만 보이고 근거 행은 비운다.
+                    used = None
         except duckdb.InterruptException as exc:
             raise ValueError(f"조회가 {timeout:g}초를 넘어 멈췄어요 — 조건을 좁혀 주세요") from exc
         except duckdb.Error as exc:

@@ -32,6 +32,7 @@ export const excelKo = {
   "excel.usedTotals": "합계로 보이는 행({rows})이 계산에 들어갔어요. 두 번 더했을 수 있으니 확인하세요.",
   "excel.usedFormulas": "다시 계산해 확인하지 못한 수식 결과를 썼어요: {cells}",
   "excel.currencyMissing": "통화 표시가 없는 셀이 섞여 있어요.",
+  "excel.joinCurrencyMissing": "?가 붙은 그룹에는 통화 표시가 없는 셀도 더해졌어요. 원본에서 통화를 확인하세요.",
   "excel.mixedTotal": "그룹마다 통화가 달라 전체 합은 내지 않아요.",
   "excel.unit": "단위",
   "excel.scaleNote": "{unit} 단위로 적힌 값이에요. 실제 금액은 {scale}을 곱하세요.",
@@ -52,6 +53,7 @@ export const excelKo = {
   "sql.noEvidence": "하위 조회·외부 조인이 있거나 집계한 결과의 일부만 골라 근거 행을 자동으로 찾지 못했어요. _row를 함께 조회하세요.",
   "sql.empty": "해당하는 행이 없어요.",
   "sql.null": "(빈 값)",
+  "pdf.plain": "기본 방식으로 다시 읽기",
   "pdf.layout": "표·좌표 보존하여 다시 읽기",
   "review.position": "쪽 안 위치(pt) {box}",
 };
@@ -89,6 +91,7 @@ export const excelEn: Record<keyof typeof excelKo, string> = {
   "excel.usedTotals": "Rows that look like totals ({rows}) are included. Check that nothing is counted twice.",
   "excel.usedFormulas": "This uses formula results that could not be rechecked: {cells}",
   "excel.currencyMissing": "Some cells have no currency format.",
+  "excel.joinCurrencyMissing": "Groups marked with ? also include cells without a currency. Check the original file.",
   "excel.mixedTotal": "Groups use different currencies, so there is no overall total.",
   "excel.unit": "Unit",
   "excel.scaleNote": "Values are written in {unit}. Multiply by {scale} for the actual amount.",
@@ -109,6 +112,7 @@ export const excelEn: Record<keyof typeof excelKo, string> = {
   "sql.noEvidence": "Source rows could not be traced: the query uses a subquery or outer join, or keeps only part of an aggregated result. Select _row as well.",
   "sql.empty": "No matching rows.",
   "sql.null": "(blank)",
+  "pdf.plain": "Read again with the default method",
   "pdf.layout": "Read again, keeping tables and positions",
   "review.position": "position on page (pt) {box}",
 };

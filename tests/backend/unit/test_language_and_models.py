@@ -46,6 +46,10 @@ def test_missing_names_ignore_sentence_starts_abbreviations_and_counts():
     assert missing_anchors("What did the WHO hear about revenue?", text) == []
     assert missing_anchors("List the top 10 revenue items reported", text) == []
     assert missing_anchors("What revenue did Contoso report?", text) == ["Contoso"]
+    assert missing_anchors("What revenue did IBM report?", text) == ["IBM"]
+    assert missing_anchors("What did Mr. Smith report about revenue?", text) == ["Smith"]
+    assert missing_anchors("What did J. Smith report about revenue?", text) == ["Smith"]
+    assert missing_anchors("List 2023 revenue items reported", text) == ["2023"]
 
 
 def spec(*models: str) -> PipelineSpec:

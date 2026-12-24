@@ -8,7 +8,7 @@ import re
 import sqlite3
 from collections.abc import Set
 from contextlib import closing
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Literal
 
@@ -81,7 +81,7 @@ def is_day(raw: str) -> bool:
     if match is None:
         return False
     try:
-        date.fromisoformat(match[1])
+        datetime.fromisoformat(raw)
     except ValueError:
         return False
     return True

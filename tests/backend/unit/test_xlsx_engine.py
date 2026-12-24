@@ -379,6 +379,8 @@ def test_text_percentages_are_marked_and_never_mixed():
 
 
 def test_ordinary_words_are_not_currencies():
+    for text in ("원화", "원정", "Euro", "Euros"):
+        assert currency_of(f'#,##0"{text}"') == ("KRW" if "원" in text else "EUR")
     assert currency_of('0"인원"') is None and currency_of('#,##0"천원"') == "KRW"
     assert (
         header_unit("매출(회원)") is None and header_unit("신청(직원)") is None and header_unit("(Neurology)") is None
@@ -401,6 +403,7 @@ def test_date_filters_treat_equal_moments_alike():
     assert count("날짜", "gt", "2025-01-01") == "0" and count("날짜", "lte", "2025-01-01") == "2"
     assert count("글자", "eq", "2025-01-01T09:00") == "1" and count("글자", "ne", "2025-01-01T09:00") == "1"
     assert count("날짜", "eq", "2025-01-01T09:00") == "1"
+    assert count("날짜", "eq", "2025-01-01 25:00") == "0"
 
 
 def test_whole_column_merge_does_not_block_reading():
@@ -418,6 +421,27 @@ def test_sql_evidence_names_only_rows_behind_the_result():
     assert run("SELECT 금액 * 2 AS x FROM 매출 WHERE x > 1.9")["source_rows"]["매출"]["rows"] == [11]
     assert run("SELECT 지역, sum(금액) FROM 매출 GROUP BY 1 HAVING sum(금액) > 2.7")["source_rows"] is None
     assert run("SELECT DISTINCT 지역 FROM 매출")["source_rows"]["매출"]["total"] == 10
+    grouped = run("SELECT 지역 FROM 매출 GROUP BY 지역")["rows"]
+    assert sorted(run("SELECT 지역 FROM 매출 GROUP BY ALL")["rows"]) == sorted(grouped)
+    assert run("SELECT 지역 FROM 매출 GROUP BY GROUPING SETS ((지역))")["source_rows"]["매출"]["total"] == 10
+    assert run("SELECT sum(금액) OVER () FROM 매출 LIMIT 1")["source_rows"] is None
+    assert run("SELECT sum(금액) OVER () FROM 매출")["source_rows"]["매출"]["total"] == 10
+
+
+def test_sql_result_names_may_repeat_the_sheet_name():
+    by_alias = run("SELECT 지역, sum(금액) AS 매출 FROM 매출 GROUP BY 지역 ORDER BY 매출 DESC")["rows"]
+    assert by_alias == run("SELECT 지역, sum(금액) AS 합 FROM 매출 GROUP BY 지역 ORDER BY 합 DESC")["rows"]
+    assert run("WITH 합계 AS (SELECT sum(금액) AS 합계 FROM 매출) SELECT 합계 FROM 합계")["rows"]
+    for sql in ("SELECT 매출 AS 매출 FROM 매출", "SELECT 1 AS 매출, 매출 FROM 매출", "SELECT t, 1 AS t FROM 매출 AS t"):
+        with pytest.raises(ValueError, match="표 이름"):
+            run(sql)
+
+
+def test_sql_evidence_of_a_large_join_stays_inside_the_engine():
+    book, _ = sheet_of([["V"], *([n] for n in range(3000))], "S")
+    request = sheet_sql.SqlRequest.model_validate({"sheets": [{"sheet": "S"}], "sql": "SELECT count(*) FROM S a, S b"})
+    result = sheet_sql.execute(save(book), request)
+    assert result["rows"] == [["9000000"]] and result["source_rows"]["b"]["total"] == 3000
 
 
 def test_sql_cannot_reach_columns_through_the_whole_row():
@@ -456,6 +480,16 @@ def test_join_and_sql_disclose_totals_formulas_and_currencies():
     grouped = structured_xlsx.execute_join(raw, structured_xlsx.JoinQuery.model_validate({**base, "query": query}))
     assert grouped["value"] is None
     assert {g["key"]: g["currency"] for g in grouped["groups"]} == {"KR": "KRW", "US": "USD", "ALL": None}
+    base["right_key"], query["group_by"] = "표시", "right.국가"
+    book2, left = sheet_of([["국가", "금액"], ["KR", 5], ["US", 7]])
+    left["B2"].number_format = '"$"0'
+    right = book2.create_sheet("이름")
+    for row in (["표시", "국가"], ["KR", "g1"], ["US", "g1"]):
+        right.append(row)
+    mixed = structured_xlsx.execute_join(
+        save(book2), structured_xlsx.JoinQuery.model_validate({**base, "query": query})
+    )
+    assert mixed["groups"][0]["value"] == "12" and mixed["groups"][0]["currency_missing"] is True
     notes = run("SELECT sum(반올림) FROM 매출", raw, formulas="cached")["layouts"][0]
     assert notes["total_rows_used"] == [4] and notes["formula_unverified"] == ["C2", "C3"]
 

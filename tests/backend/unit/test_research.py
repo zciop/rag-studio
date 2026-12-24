@@ -5,6 +5,8 @@ from __future__ import annotations
 import copy
 import json
 import socket
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 from importlib import resources
 from pathlib import Path
@@ -22,7 +24,15 @@ from rag_studio.runtime import llm
 from rag_studio.settings import Settings
 from rag_studio.storage.db import AppSetting, BudgetReservation
 from rag_studio.storage.migrate import downgrade, upgrade
-from rag_studio.storage.models_data import EvalCaseRow, EvaluationRow, Job, Pipeline, ResearchRunRow, ResearchStepRow
+from rag_studio.storage.models_data import (
+    EvalCaseRow,
+    EvaluationRow,
+    ExperimentRow,
+    Job,
+    Pipeline,
+    ResearchRunRow,
+    ResearchStepRow,
+)
 
 QUESTIONS = json.loads(resources.files("rag_studio.samples").joinpath("questions.json").read_text(encoding="utf-8"))[
     "questions"
@@ -346,6 +356,122 @@ def test_stop_during_review_is_not_a_failed_review(client: TestClient, app):
     assert after["status"] == "awaiting_approval" and after["review"]["passed"]
 
 
+def restart_after(app, rid: str, hours: float, *, was_running: bool) -> None:
+    """작업이 대기 중일 때 앱이 꺼지고 hours 뒤에 다시 켜진 상태. 시각을 모두 앞으로 당긴다."""
+    away = timedelta(hours=hours)
+
+    def earlier(value: str) -> str:
+        return (datetime.fromisoformat(value) - away).isoformat()
+
+    with app.state.db.session() as s:
+        run = s.get(ResearchRunRow, rid)
+        run.state = {**run.state, "deadline_at": earlier(run.state["deadline_at"])}
+        for e in s.scalars(select(ExperimentRow)):
+            if e.limits.get("deadline_at"):
+                e.limits = {**e.limits, "deadline_at": earlier(e.limits["deadline_at"])}
+        for ev in s.scalars(select(EvaluationRow)):
+            if ev.preflight.get("deadline_at"):
+                ev.preflight = {**ev.preflight, "deadline_at": earlier(ev.preflight["deadline_at"])}
+        for job in s.scalars(select(Job)):
+            for name in ("created_at", "started_at", "heartbeat_at", "ended_at"):
+                if getattr(job, name) is not None:
+                    setattr(job, name, getattr(job, name) - away)
+        if was_running:
+            first = s.scalars(
+                select(Job).where(Job.status == "queued", Job.kind == "evaluation.run").order_by(Job.created_at, Job.id)
+            ).first()
+            first.status, first.started_at, first.heartbeat_at = "running", first.created_at, first.created_at
+    research.recover(app.state.db)
+    jobs.mark_interrupted(app.state.db)
+
+
+@pytest.mark.parametrize("was_running", [True, False])
+@pytest.mark.parametrize("phase", ["measure", "verify"])
+def test_queued_evaluations_survive_a_night_off(client: TestClient, app, phase: str, was_running: bool):
+    """대기하던 평가는 앱을 켜자마자 실행된다. 꺼져 있던 시간 때문에 한도에 걸려 후보가 탈락하면 안 된다."""
+    x = setup(client, app)
+    review = dataset(client, x["base"], "검토", x["rows"][12:])  # type: ignore[arg-type]
+    run = data(client.post(f"{x['base']}/research", json=body(x, review_dataset_id=review)))
+    url = f"{x['base']}/research/{run['id']}"
+    if phase == "measure":
+        run_until(app, "evaluation.run")
+    else:
+        for _ in range(60):
+            if data(client.get(url))["phase"] == "verify":
+                break
+            jobs.run_one(app.state.db, app.state.files)
+    restart_after(app, run["id"], 5, was_running=was_running)
+    drain(app)
+    if was_running:
+        assert data(client.get(url))["status"] == "interrupted"
+        data(client.post(f"{url}:resume"))
+        drain(app)
+    after = data(client.get(url))
+    assert after["status"] == "awaiting_approval" and after["review"]["passed"], after["reason"]
+    assert all(c["executed"] == c["total"] == 12 for r in after["rounds"] for c in r["candidates"])
+
+
+def test_time_off_is_subtracted_once(client: TestClient, app):
+    x = setup(client, app)
+    run = data(client.post(f"{x['base']}/research", json=body(x)))
+    run_until(app, "evaluation.run")
+
+    def left() -> float:
+        with app.state.db.session() as s:
+            row = s.get(ResearchRunRow, run["id"])
+            return (datetime.fromisoformat(row.state["deadline_at"]) - datetime.now(UTC)).total_seconds()
+
+    before = left()
+    restart_after(app, run["id"], 5, was_running=True)
+    data_url = f"{x['base']}/research/{run['id']}"
+    drain(app)
+    data(client.post(f"{data_url}:resume"))
+    assert left() == pytest.approx(before, abs=5)
+
+
+def test_unexecuted_review_is_not_a_failed_review(client: TestClient, app):
+    """한도가 남아 있어도 다 실행하지 못한 검토는 탈락이 아니라 '검토하지 못함'이다."""
+    x = setup(client, app)
+    review = dataset(client, x["base"], "검토", x["rows"][12:])  # type: ignore[arg-type]
+    run = data(client.post(f"{x['base']}/research", json=body(x, review_dataset_id=review)))
+    url = f"{x['base']}/research/{run['id']}"
+    for _ in range(60):
+        if data(client.get(url))["phase"] == "verify":
+            break
+        jobs.run_one(app.state.db, app.state.files)
+    past = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
+    with app.state.db.session() as s:
+        row = s.get(ResearchRunRow, run["id"])
+        ev = s.get(EvaluationRow, row.state["review_evaluations"]["candidate"])
+        ev.preflight = {**ev.preflight, "deadline_at": past}
+    drain(app)
+    after = data(client.get(url))
+    assert after["status"] == "awaiting_approval" and after["review"] is None
+    assert code(client.post(f"{url}:approve", json={"confirmed": True})) == "UNREVIEWED_CONFIRM_REQUIRED"
+
+
+def test_stalled_stream_ends_at_the_total_deadline():
+    """조각 하나를 보낸 뒤 멈춘 서버. 읽기 제한이 조각마다 새로 시작해도 전체 마감에 끝난다."""
+    server = socket.create_server(("127.0.0.1", 0))
+
+    def serve() -> None:
+        conn, _ = server.accept()
+        conn.recv(65536)
+        conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nConnection: close\r\n\r\n")
+        time.sleep(0.8)
+        conn.sendall(json.dumps({"message": {"content": "a"}, "done": False}).encode() + b"\n")
+        time.sleep(5)
+        conn.close()
+
+    threading.Thread(target=serve, daemon=True).start()
+    cfg = llm.ProviderConfig("ollama", f"http://127.0.0.1:{server.getsockname()[1]}", "m", timeout=1.0)
+    began = time.monotonic()
+    with pytest.raises(llm.LLMError) as caught:
+        llm.stream(cfg, [{"role": "user", "content": "q"}], trust_env=False)
+    server.close()
+    assert caught.value.code == "LLM_TIMEOUT" and time.monotonic() - began < 1.6
+
+
 def test_time_limit_covers_review_and_leaves_it_unreviewed(client: TestClient, app):
     x = setup(client, app)
     review = dataset(client, x["base"], "검토", x["rows"][12:])  # type: ignore[arg-type]
@@ -489,7 +615,13 @@ def test_model_choice_is_tested_but_measurement_decides(client: TestClient, app,
 
 @pytest.mark.parametrize(
     ("option", "value", "problem"),
-    [("k", 9999, "범위"), ("k", True, "숫자"), ("k", "rm -rf", "숫자"), ("k", float("inf"), "숫자")],
+    [
+        ("k", 9999, "범위"),
+        ("k", True, "숫자"),
+        ("k", "rm -rf", "숫자"),
+        ("k", float("inf"), "숫자"),
+        ("k", 10**400, "범위"),
+    ],
 )
 def test_out_of_range_change_is_not_run(client: TestClient, app, monkeypatch, option, value, problem):
     x = setup(client, app)

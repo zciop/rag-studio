@@ -199,14 +199,16 @@ def apply(raw: dict[str, Any], hypothesis: HypothesisOut, menu: list[dict[str, A
             if not any(type(value) is type(c) and value == c for c in option["choices"]):
                 raise ValueError(f"{name}: {option['choices']} 중에서 골라야 해요")
         else:
-            if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+            number = isinstance(value, int | float) and not isinstance(value, bool)
+            if not number or (isinstance(value, float) and not math.isfinite(value)):
                 raise ValueError(f"{name}: 숫자가 필요해요")
+            # 아주 큰 정수는 실수로 바꿀 수 없으므로 변환보다 범위를 먼저 본다.
+            if not option["min"] <= value <= option["max"]:
+                raise ValueError(f"{name}: {option['min']}~{option['max']} 범위를 벗어났어요")
             if option["integer"]:
                 if float(value) != int(value):
                     raise ValueError(f"{name}: 정수가 필요해요")
                 value = int(value)
-            if not option["min"] <= value <= option["max"]:
-                raise ValueError(f"{name}: {option['min']}~{option['max']} 범위를 벗어났어요")
         if value == option["current"]:
             raise ValueError(f"{name}: 지금 값과 같아요")
         node = next((n for n in spec["nodes"] if n["id"] == option["node"]), None)

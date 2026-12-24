@@ -25,6 +25,7 @@ from ..errors import DomainError, NotFoundError
 from ..runtime import design_advisor, improvement_guard, llm
 from ..runtime.nodes import validate_spec
 from ..secret_patterns import PATTERNS
+from ..storage.db import Database
 from ..storage.models_data import (
     EvaluationRow,
     Job,
@@ -40,7 +41,7 @@ from .projects import get_project
 from .settings_service import get_section
 
 STEP_JOB = "research.step"
-UNREVIEWED = "시간 한도에 닿아 별도 문항 검토를 끝내지 못했어요"
+UNREVIEWED = "시간 한도나 중단 때문에 별도 문항 검토를 끝내지 못했어요"
 # 사용자가 외부 제공자를 고를 때 화면에 그대로 보여 주는 전송 범위. 여기 없는 것은 보내지 않는다.
 SENT_FIELDS = (
     "purpose",
@@ -427,22 +428,50 @@ def cancel(s: Session, pid: str, rid: str) -> dict[str, Any]:
     return out(s, run)
 
 
-def _extend_deadline(s: Session, state: dict[str, Any], wait: dict[str, Any], stopped: list[Job]) -> None:
-    """앱이 꺼져 있던 시간은 연구 시간 한도에서 뺀다."""
-    alive = [j.heartbeat_at or j.started_at or j.created_at for j in stopped]
+def _aware(x: datetime) -> datetime:
+    return x if x.tzinfo else x.replace(tzinfo=UTC)
+
+
+def _extend_deadline(s: Session, run: ResearchRunRow, state: dict[str, Any], alive: list[datetime]) -> None:
+    """앱이 꺼져 있던 시간은 연구 시간 한도에서 뺀다. 이미 뺀 시각(clock_at)보다 앞은 다시 세지 않는다."""
+    now = jobs.now()
+    if state.get("clock_at"):
+        alive = [*alive, datetime.fromisoformat(state["clock_at"])]
+    state["clock_at"] = _iso(now)
     if not alive:
         return
-    last = max(x if x.tzinfo else x.replace(tzinfo=UTC) for x in alive)
-    deadline = _iso(datetime.fromisoformat(state["deadline_at"]) + max(jobs.now() - last, timedelta(0)))
+    away = max(now - max(_aware(x) for x in alive), timedelta(0))
+    deadline = _iso(datetime.fromisoformat(state["deadline_at"]) + away)
     state["deadline_at"] = deadline
     rows = [s.get(EvaluationRow, x) for x in (state.get("review_evaluations") or {}).values()]
-    if wait.get("experiment_id"):
-        e = experiments.get(s, stopped[0].project_id, wait["experiment_id"])
+    experiment_id = (state.get("wait") or {}).get("experiment_id")
+    if experiment_id:
+        e = experiments.get(s, run.project_id, experiment_id)
         e.limits = {**e.limits, "deadline_at": deadline}
         rows += [s.get(EvaluationRow, c.evaluation_id) for c in experiments.candidates_of(s, e.id)]
     for ev in rows:
         if ev is not None and not ev.ended_at:
             ev.preflight = {**ev.preflight, "deadline_at": deadline}
+
+
+def recover(db: Database) -> None:
+    """앱 시작 시 작업자를 켜기 전에 호출한다.
+
+    대기 중이던 평가는 사용자가 '이어서 하기'를 누르기 전에 곧바로 실행되므로, 꺼져 있던 시간을 여기서 먼저 뺀다.
+    """
+    with db.session() as s:
+        runs = list(s.scalars(select(ResearchRunRow).where(ResearchRunRow.status == "running")))
+        if not runs:
+            return
+        seen = s.execute(
+            select(
+                func.max(Job.created_at), func.max(Job.started_at), func.max(Job.heartbeat_at), func.max(Job.ended_at)
+            )
+        ).one()
+        for run in runs:
+            state = copy.deepcopy(run.state)
+            _extend_deadline(s, run, state, [x for x in seen if x is not None])
+            run.state = state
 
 
 def resume(s: Session, pid: str, rid: str) -> dict[str, Any]:
@@ -456,7 +485,8 @@ def resume(s: Session, pid: str, rid: str) -> dict[str, Any]:
     waited = _waited(s, pid, wait)
     stopped = [j for j in waited if j.status == "interrupted"]
     step = s.get(Job, state.get("pending_step") or "")
-    _extend_deadline(s, state, wait, stopped or ([step] if step else []))
+    away = [j.ended_at or j.heartbeat_at or j.started_at or j.created_at for j in stopped or ([step] if step else [])]
+    _extend_deadline(s, run, state, away)
     renewed = {j.id: jobs.retry(s, j.id).id for j in stopped if j.kind != "learning.compare"}
     compare = next((j for j in waited if j.id == wait.get("compare_job_id")), None)
     if compare is not None and compare.status in jobs.TERMINAL and compare.status != "succeeded":
@@ -1158,8 +1188,8 @@ def _verify(r: _Run) -> None:
             evaluations.get_evaluation(s, r.pid, state["review_evaluations"][x]) for x in ("baseline", "candidate")
         )
         reports = {x: evaluations.summary(s, ev) for x, ev in (("baseline", left), ("candidate", right))}
-        if r.expired and any(rep["executed"] < rep["total"] for rep in reports.values()):
-            # 다 재지 못한 검토는 통과도 탈락도 아니다. 검토하지 않은 추천과 같은 확인을 받는다.
+        if any(rep["executed"] < rep["total"] for rep in reports.values()):
+            # 실행하지 못한 문항이 있는 검토는 통과도 탈락도 아니다. 검토하지 않은 추천과 같은 확인을 받는다.
             _finish(s, run, state, "awaiting_approval", f"{state['stop_reason']}. {UNREVIEWED}")
             return
         try:

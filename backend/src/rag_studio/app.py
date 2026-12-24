@@ -46,9 +46,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):  # type: ignore[no-untyped-def]
-        from .application import jobs
+        from .application import jobs, research
 
         if settings.mode == Mode.LOCAL:
+            research.recover(db)
             jobs.mark_interrupted(db)
         worker = jobs.LocalWorker(db, files) if settings.run_worker and settings.mode == Mode.LOCAL else None
         if worker:

@@ -8,10 +8,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import socket
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from threading import Timer
 from time import monotonic
 from typing import Any
 from urllib.parse import urlsplit
@@ -271,6 +274,7 @@ def stream(
     tin = tout = None
     finish: str | None = None
     done = False
+    guard: Timer | None = None
     try:
         with (
             httpx.Client(timeout=cfg.timeout, transport=transport, follow_redirects=False, trust_env=trust_env) as c,
@@ -280,6 +284,10 @@ def stream(
                 r.read()
                 _ok(r)
                 raise LLMError("LLM_HTTP", f"제공자가 예상하지 못한 응답을 보냈어요({r.status_code})", retryable=False)
+            # httpx의 읽기 제한은 조각마다 새로 시작하므로, 조각 뒤에 멈춘 응답은 전체 마감에 연결을 끊는다.
+            guard = Timer(max(deadline - monotonic(), 0.0), _hang_up, (r,))
+            guard.daemon = True
+            guard.start()
             for event in _events(r, cfg.kind):
                 if cancel is not None and cancel():
                     raise LLMError("LLM_CANCELLED", "사용자가 호출을 취소했어요", retryable=False)
@@ -313,12 +321,26 @@ def stream(
     except httpx.ConnectError as e:
         raise LLMError("LLM_UNREACHABLE", f"{base}에 연결하지 못했어요", rejected=True) from e
     except httpx.TransportError as e:
+        check_deadline(deadline)
         raise LLMError("LLM_STREAM_INTERRUPTED", "응답을 받는 도중 연결이 끊겼어요") from e
     except (ValueError, AttributeError, IndexError, TypeError, KeyError) as e:
         raise LLMError("LLM_RESPONSE_INVALID", "제공자 응답 형식이 올바르지 않아요", retryable=False) from e
+    finally:
+        if guard is not None:
+            guard.cancel()
     if not done:
+        check_deadline(deadline)
         raise LLMError("LLM_STREAM_INTERRUPTED", "응답이 끝나기 전에 연결이 닫혔어요")
     return LLMReply("".join(parts), tin, tout, finish)
+
+
+def _hang_up(r: httpx.Response) -> None:
+    """다른 스레드에서 읽기를 기다리는 연결을 끊는다. 이미 닫혔으면 할 일이 없다."""
+    network = r.extensions.get("network_stream")
+    sock = network.get_extra_info("socket") if network is not None else None
+    if sock is not None:
+        with contextlib.suppress(OSError):
+            sock.shutdown(socket.SHUT_RDWR)
 
 
 def _events(r: httpx.Response, kind: str) -> Iterator[dict[str, Any] | None]:

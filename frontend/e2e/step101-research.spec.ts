@@ -99,7 +99,10 @@ test("P0-03: 연구 에이전트 전체 흐름", async ({ page }, info) => {
   expect(await activeVersion()).toBe(version);
 
   // 4. 진단은 가설만 남기고 구성을 바꾸지 않는다. 영어 화면도 같은 기능을 쓴다
+  //    실패가 있던 기준선 평가를 고른다. 기본값인 최근 평가는 추천안을 잰 것이라 실패가 없을 수 있다
   await page.getByRole("radio", { name: "평가 진단만" }).click();
+  const baseline = detail.rounds[0].candidates.find((c: { outcome: string }) => c.outcome === "baseline");
+  await page.getByLabel("진단할 평가").selectOption(baseline.evaluation_id);
   await page.getByRole("button", { name: "진단 시작" }).click();
   await expect(page.getByText("구성은 바꾸지 않았어요", { exact: false })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("region", { name: "가설" }).getByText("미검증").first()).toBeVisible();

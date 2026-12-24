@@ -18,7 +18,7 @@ from rag_studio.application import export_verify, jobs
 from rag_studio.application import exports as xsvc
 from rag_studio.application import pipelines as plsvc
 from rag_studio.runtime import artifacts
-from rag_studio.runtime.dense import OnnxE5Embedder, VectorIndex
+from rag_studio.runtime.dense import OnnxE5Embedder, VectorIndex, hub_file
 from rag_studio.runtime.engine import Artifacts
 from rag_studio.settings import Settings
 from rag_studio.storage.models_data import ExportRow
@@ -154,6 +154,31 @@ def test_package_without_rag_py_is_not_reported_as_checked(client: TestClient, a
         x = s.scalars(select(ExportRow)).one()
         out = export_verify.run_verification(app.state.files, x, lambda _v: None)
     assert {st["key"]: st["status"] for st in out["steps"]}["contract"] == "skipped"
+
+
+def test_http_question_is_trimmed_like_studio(client: TestClient, app):
+    root = package(client, app, text=False)
+    code = r"""
+import json, server
+from fastapi.testclient import TestClient
+asked = []
+server.search = lambda question, history=None: asked.append([question, history]) or []
+web = TestClient(server.app)
+codes = [web.post("/query", json=body).status_code for body in (
+    {"question": " 연차는? ", "history": ["앞 질문 "]}, {"question": "   "}, {"question": "x", "history": [" "]})]
+print(json.dumps([asked, codes]))
+"""
+    assert run_in_package(root, code) == [[["연차는?", ["앞 질문"]]], [200, 422, 422]]
+
+
+def test_cached_model_file_is_read_without_the_network(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    revision, name = "a" * 40, "onnx/model_quantized.onnx"
+    folder = tmp_path / "models--Xenova--multilingual-e5-small" / "snapshots" / revision / "onnx"
+    folder.mkdir(parents=True)
+    (folder / "model_quantized.onnx").write_bytes(b"x")
+    monkeypatch.setattr("socket.getaddrinfo", lambda *a, **k: pytest.fail("외부로 나가면 안 된다"))
+    found = hub_file(OnnxE5Embedder.REPO, name, revision, str(tmp_path))
+    assert Path(found).read_bytes() == b"x"
 
 
 def test_package_uses_the_model_revision_that_built_the_index(monkeypatch: pytest.MonkeyPatch):

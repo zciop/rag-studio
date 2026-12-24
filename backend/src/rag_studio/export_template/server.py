@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import FastAPI, Header, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from rag_studio.domain.schemas import PipelineSpec
 from rag_studio.runtime import (
@@ -84,9 +84,13 @@ def langgraph_search() -> Any:
 app = FastAPI(title="RAG Studio 내보내기 — 검색 서버")
 
 
+# Studio처럼 앞뒤 공백을 뺀다. 남겨 두면 의미 검색의 순위가 Studio와 달라진다.
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
 class Query(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
-    history: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(default_factory=list, max_length=5)
+    question: Text
+    history: list[Text] = Field(default_factory=list, max_length=5)
     confirm_paid: bool = False
     include_citation_details: bool = False  # true면 인용 번호·원문 위치를 함께 준다(기본 응답 형식은 그대로)
 

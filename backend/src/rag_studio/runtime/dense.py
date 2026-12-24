@@ -51,6 +51,20 @@ class HashEmbedder:
         return _l2(m)
 
 
+def hub_file(repo: str, name: str, revision: str | None, cache_dir: str | None = None) -> str:
+    """받아 둔 파일이 있으면 그것을 쓰고, 없을 때만 내려받는다.
+
+    huggingface_hub는 받아 둔 파일을 찾을 때도 먼저 인터넷에 접속하므로, 리비전을 알면 디스크부터 본다.
+    """
+    from huggingface_hub import hf_hub_download, try_to_load_from_cache
+
+    if revision is not None:
+        found = try_to_load_from_cache(repo, name, cache_dir=cache_dir, revision=revision)
+        if isinstance(found, str):
+            return found
+    return hf_hub_download(repo, name, revision=revision, cache_dir=cache_dir, token=False)
+
+
 class OnnxE5Embedder:
     """multilingual-e5-small 양자화 ONNX(ADR 0009). PyTorch 없이 Vercel·로컬 공통."""
 
@@ -67,7 +81,6 @@ class OnnxE5Embedder:
         batch_size: int = 32,
     ) -> None:
         import onnxruntime as ort
-        from huggingface_hub import hf_hub_download
         from tokenizers import Tokenizer
 
         if local_dir is not None:
@@ -75,8 +88,8 @@ class OnnxE5Embedder:
             if revision is None:
                 raise ValueError("로컬 모델 revision이 필요해요")
         else:
-            model = hf_hub_download(self.REPO, self.FILE, revision=revision, cache_dir=cache_dir)
-            tok = hf_hub_download(self.REPO, "tokenizer.json", revision=revision, cache_dir=cache_dir)
+            model = hub_file(self.REPO, self.FILE, revision, cache_dir)
+            tok = hub_file(self.REPO, "tokenizer.json", revision, cache_dir)
         # 기존 batch_size 입력은 호환용. 동적 양자화의 배치 의존성을 제거하기 위해 단일 문장으로 추론한다.
         if batch_size < 1:
             raise ValueError("batch_size는 1 이상이어야 해요")
@@ -118,7 +131,6 @@ class OnnxBgeM3Embedder:
 
     def __init__(self, revision: str | None = None, local_dir: Path | None = None, batch_size: int = 1) -> None:
         import onnxruntime as ort
-        from huggingface_hub import hf_hub_download
         from tokenizers import Tokenizer
 
         if revision not in (None, self.REVISION):
@@ -126,8 +138,8 @@ class OnnxBgeM3Embedder:
         if local_dir is not None:
             model, tok = str(local_dir / self.FILE), str(local_dir / "tokenizer.json")
         else:
-            model = hf_hub_download(self.REPO, self.FILE, revision=self.REVISION, token=False)
-            tok = hf_hub_download(self.REPO, "tokenizer.json", revision=self.REVISION, token=False)
+            model = hub_file(self.REPO, self.FILE, self.REVISION)
+            tok = hub_file(self.REPO, "tokenizer.json", self.REVISION)
         self.model_id, self.revision, self.dim = self.MODEL_ID, self.REVISION, 1024
         self._tok = Tokenizer.from_file(tok)
         self._tok.enable_truncation(self.MAX_TOKENS)

@@ -651,6 +651,34 @@
    }
   },
   {
+   "id": "onnx.bge_m3_q8",
+   "name": "BGE-M3 (ONNX Q8)",
+   "role": "embedding",
+   "support": "optional",
+   "source": {
+    "title": "huggingface.co/Xenova/bge-m3",
+    "url": "https://huggingface.co/Xenova/bge-m3"
+   },
+   "license": "MIT",
+   "license_source": "https://huggingface.co/BAAI/bge-m3",
+   "commercial_use": true,
+   "languages": [
+    "ko",
+    "en",
+    "multi"
+   ],
+   "resources": {
+    "cpu": true,
+    "gpu": "none",
+    "download_mb": 590
+   },
+   "paid": false,
+   "limits": {
+    "ko": "모델 라이브러리에서 따로 설치해요. 문장 벡터만 쓰고 sparse·multi-vector 출력은 쓰지 않아요. 로컬 전용이에요",
+    "en": "Install separately; dense vectors only, not the sparse or multi-vector outputs. Local only"
+   }
+  },
+  {
    "id": "onnx.minilm_cross_q8",
    "name": "MS MARCO MiniLM L6 v2 (ONNX Q8)",
    "role": "reranker",
@@ -674,6 +702,34 @@
    "limits": {
     "ko": "ONNX 변환 저장소에는 라이선스 표기가 없어요. 한국어 성능은 검증하지 않았어요",
     "en": "The ONNX conversion repository shows no license; Korean quality is unverified"
+   }
+  },
+  {
+   "id": "onnx.bge_reranker_v2_m3_q8",
+   "name": "BGE Reranker v2 M3 (ONNX Q8)",
+   "role": "reranker",
+   "support": "optional",
+   "source": {
+    "title": "huggingface.co/onnx-community/bge-reranker-v2-m3-ONNX",
+    "url": "https://huggingface.co/onnx-community/bge-reranker-v2-m3-ONNX"
+   },
+   "license": "Apache-2.0 (원 모델) · 변환본 표기 없음",
+   "license_source": "https://huggingface.co/BAAI/bge-reranker-v2-m3",
+   "commercial_use": null,
+   "languages": [
+    "ko",
+    "en",
+    "multi"
+   ],
+   "resources": {
+    "cpu": true,
+    "gpu": "none",
+    "download_mb": 590
+   },
+   "paid": false,
+   "limits": {
+    "ko": "모델 라이브러리에서 따로 설치해요. CPU에서는 질문당 몇 초가 걸릴 수 있어요. 로컬 전용이에요",
+    "en": "Install separately; can take seconds per question on CPU. Local only"
    }
   },
   {

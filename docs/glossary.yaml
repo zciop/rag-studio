@@ -886,6 +886,18 @@
       "param.retrieve.adaptive.focus_codes"
     ]
   },
+  "cross_model": {
+    "term": "재순위 모델",
+    "short": "후보와 질문을 함께 읽고 순서를 다시 정하는 모델. MiniLM은 영어, BGE Reranker v2 M3는 여러 언어용이에요.",
+    "analogy": "같은 이력서를 읽는 면접관을 고르는 일",
+    "when_to_change": "한국어나 여러 언어 자료에서 상위 순서가 자주 틀릴 때. BGE는 따로 설치하고 지연을 함께 비교하세요",
+    "related": [
+      "rerank"
+    ],
+    "aliases": [
+      "param.rerank.cross.model"
+    ]
+  },
   "cross_prefix": {
     "term": "신경망 평가 후보 수",
     "short": "상위 후보 중 모델로 점수를 매길 개수. 나머지 순서는 유지해요.",

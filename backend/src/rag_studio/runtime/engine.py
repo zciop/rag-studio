@@ -131,7 +131,7 @@ def run_online(
     checkpoint: Callable[[], None] | None = None,
     history: list[str] | None = None,
     cache: ExecutionCache | None = None,
-    cross_encoder: Callable[[], CrossEncoder] | None = None,
+    cross_encoder: Callable[..., CrossEncoder] | None = None,
 ) -> tuple[list[Candidate], list[Stage], list[dict[str, Any]]]:
     """질문 하나를 실행. 반환: (최종 후보, 단계 Trace, 기록[필터 탈락·확장 질의·부모 문맥 묶음])."""
     _check(spec)
@@ -458,7 +458,8 @@ def run_online(
             ids = [cid for cid, _ in results[src]]
             if cross_encoder is None:
                 raise ValueError("Cross-Encoder requires an explicitly installed model")
-            model = cross_encoder()
+            # 기본 모델은 인자 없이 부른다(기존 호출자와의 계약).
+            model = cross_encoder() if p.model == CrossEncoder.MODEL else cross_encoder(p.model)
             prefix = ids[: p.prefix]
             scores = model.scores(qs[0], [art.corpus[cid].text for cid in prefix])
             if len(scores) != len(prefix):

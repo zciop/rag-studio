@@ -56,7 +56,7 @@ def prepare(s: Session, pid: str, body: OptimizationInput) -> dict[str, Any]:
     if v is None or v.project_id != pid:
         raise NotFoundError("구성 버전")
     spec = pipelines.parse_spec(v.spec)
-    if any(n.type == "rerank.cross" for n in spec.nodes) and (s.info.get("remote") or not pipelines.cross_available()):
+    if any(n.type == "rerank.cross" for n in spec.nodes) and (s.info.get("remote") or not pipelines.cross_ready(spec)):
         raise _blocked("로컬 모델 라이브러리에서 Cross-Encoder를 설치하세요", "CROSS_ENCODER_UNAVAILABLE")
     snap = pipelines.resolve_snapshot(s, pid, spec, None)
     index = pipelines.find_index(s, pid, snap.id, spec.config_hash("offline"))

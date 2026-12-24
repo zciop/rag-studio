@@ -60,6 +60,26 @@ class CrossEncoder:
         return out
 
 
+class MultilingualCrossEncoder(CrossEncoder):
+    """한국어·영어를 포함한 다국어 재순위(선택 설치). 약 590 MB라 기본 구성에는 쓰지 않는다."""
+
+    REPO = "onnx-community/bge-reranker-v2-m3-ONNX"
+    REVISION = "90213ffc6a8e6f051a6331269a0f5526cdd896f6"
+    MODEL = "onnx.bge_reranker_v2_m3_q8"
+
+    def __init__(self, model: Path, tokenizer: Path, *, batch_size: int = 1, max_length: int = 512) -> None:
+        # 동적 양자화는 배치 구성에 따라 점수가 달라져 한 쌍씩 추론한다.
+        super().__init__(model, tokenizer, batch_size=batch_size, max_length=max_length)
+
+
+CROSS_ENCODERS: dict[str, type[CrossEncoder]] = {c.MODEL: c for c in (CrossEncoder, MultilingualCrossEncoder)}
+
+
+def cross_model_of(nodes: Sequence[Any]) -> str | None:
+    """구성의 재순위 노드가 쓰는 모델 ID. 노드가 없으면 None."""
+    return next((str(n.params.get("model", CrossEncoder.MODEL)) for n in nodes if n.type == "rerank.cross"), None)
+
+
 def rerank_prefix(ids: Sequence[str], scores: Sequence[float], weight: float = 1.0) -> list[str]:
     """Reorder only the scored prefix; preserve all unscored candidates and tie order."""
     import math
@@ -77,13 +97,14 @@ def rerank_prefix(ids: Sequence[str], scores: Sequence[float], weight: float = 1
     return [ids[i] for i in order] + list(ids[len(scores) :])
 
 
-def installed_cross(root: Path, *, verify: bool = True) -> dict[str, Any] | None:
-    folder = root / CrossEncoder.MODEL
+def installed_cross(root: Path, *, verify: bool = True, model: str = CrossEncoder.MODEL) -> dict[str, Any] | None:
+    cls = CROSS_ENCODERS[model]
+    folder = root / model
     try:
         data = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-        if data["revision"] != CrossEncoder.REVISION or set(data["files"]) != set(CrossEncoder.FILES):
+        if data["revision"] != cls.REVISION or set(data["files"]) != set(cls.FILES):
             return None
-        for name in CrossEncoder.FILES:
+        for name in cls.FILES:
             path = folder / name
             item = data["files"][name]
             if not path.is_file() or path.stat().st_size != item["size"]:
@@ -97,8 +118,8 @@ def installed_cross(root: Path, *, verify: bool = True) -> dict[str, Any] | None
         return None
 
 
-def load_cross(root: Path) -> CrossEncoder:
-    if installed_cross(root) is None:
+def load_cross(root: Path, model: str = CrossEncoder.MODEL) -> CrossEncoder:
+    if installed_cross(root, model=model) is None:
         raise ValueError("Cross-Encoder model missing or invalid")
-    folder = root / CrossEncoder.MODEL
-    return CrossEncoder(folder / CrossEncoder.FILE, folder / "tokenizer.json")
+    cls, folder = CROSS_ENCODERS[model], root / model
+    return cls(folder / cls.FILE, folder / "tokenizer.json")

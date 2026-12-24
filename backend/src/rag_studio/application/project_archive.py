@@ -25,7 +25,7 @@ from ..runtime.dense import index_from_bytes, index_to_bytes
 from ..secret_patterns import PATTERNS
 from ..storage.db import Base, Database
 from ..storage.files import BlobFileStore, FileStore, LocalFileStore, StorageError, project_key
-from . import jobs, model_library, projects, snapshots
+from . import jobs, model_library, optional_models, projects, snapshots
 
 MAX_ARCHIVE = 256 * 1024 * 1024
 MAX_EXPANDED = 512 * 1024 * 1024
@@ -384,6 +384,11 @@ def import_project(db: Database, store: FileStore, raw: bytes, session: Session 
         model_root = store.root / "models" if isinstance(store, LocalFileStore) else model_library.bundled_root()
         local_model = model_library.installed(model_root, verify=True)
         for idx in rewritten["indexes"]:
+            usable = optional_models.embedding_status(model_root, idx["models"])
+            if usable is not None and idx["status"] in ("ready", "model_missing"):
+                idx["status"] = "ready" if usable else "model_missing"
+                if not usable:
+                    continue
             models = [x for x in idx["models"] if x.get("model_id") == model_library.MODEL_ID]
             legacy = any(x.get("model_id") == model_library.LEGACY_MODEL_ID for x in idx["models"])
             if legacy and idx["status"] in ("ready", "model_missing"):

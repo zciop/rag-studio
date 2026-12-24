@@ -17,13 +17,16 @@ import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from difflib import get_close_matches
+from functools import lru_cache
 from html import escape
 from typing import Any
 
-from .tokenize import get_tokenizer
+from .language import HANGUL, normalize_for_search
+from .tokenize import get_tokenizer, stem_english
 
 # 답변 규칙 버전. 구성 해시가 같아도 규칙이 다르면 결과가 달라지므로 Run에 함께 기록한다.
-ANSWER_RULES_VERSION = "2"
+ANSWER_RULES_VERSION = "3"
 
 # 'a.m.'·'p.m.' 뒤에서는 문장을 자르지 않는다.
 SENT_SPLIT = re.compile(r"(?<=[.!?。])(?<!\b[apAP]\.[mM]\.)\s+|\n+")
@@ -119,9 +122,15 @@ _FORM_WORDS = (
 QUESTION_FORM = frozenset(_FORM_WORDS.split())
 
 
+@lru_cache(maxsize=1)
+def _form_terms() -> frozenset[str]:
+    """어간까지 넣은 형식 단어. 어간 추출기는 추출형 답변에만 필요해 처음 쓸 때 부른다."""
+    return QUESTION_FORM | {stem_english(w) for w in QUESTION_FORM}
+
+
 def content_terms(terms: set[str]) -> set[str]:
     """질문에서 내용어만 남긴다. 내용어가 하나도 없으면 원래 토큰을 그대로 쓴다."""
-    return terms - QUESTION_FORM or terms
+    return terms - _form_terms() or terms
 
 
 def _same_word(a: str, b: str) -> bool:
@@ -144,12 +153,59 @@ def matched_terms(question: set[str], sentence: str, terms: set[str]) -> set[str
     }
 
 
+_ANCHOR = re.compile(r"[^\W\d_][^\W\d_'’-]+|\d[\d,]*(?:\.\d+)?")
+_HAS_HANGUL = re.compile(f"[{HANGUL}]")
+
+
+def _bare(text: str) -> str:
+    """발음 기호를 뗀 검색용 글자(Möngke → mongke)."""
+    split = unicodedata.normalize("NFD", normalize_for_search(text))
+    return "".join(c for c in split if not unicodedata.combining(c))
+
+
+def missing_anchors(question: str, evidence: Sequence[EvidenceItem]) -> list[str]:
+    """영어 질문이 콕 집은 이름·숫자 가운데 근거 어디에도 없는 것. 다른 대상의 설명을 답으로 내지 않기 위한 확인이다.
+
+    첫 단어가 아닌데 대문자로 시작하는 단어와 두 자리 이상 숫자만 본다. 철자가 조금 다른 이름은 같은 이름으로 본다.
+    한국어 질문은 보지 않는다. 형태소 분석의 고유명사 판정이 자주 틀려 멀쩡한 답까지 막는다.
+    """
+    text = unicodedata.normalize("NFKC", question)
+    if _HAS_HANGUL.search(text):
+        return []
+    words = [m.group() for m in _ANCHOR.finditer(text)]
+    latin = [w for w in words if not w[0].isdigit()]
+    # 제목처럼 단어마다 대문자로 쓴 질문에서는 이름을 가려낼 수 없다.
+    long = [w for w in latin if len(w) > 3]
+    names = latin[1:] if any(w[0].islower() for w in long) else []
+    body = _bare("\n".join(e.text for e in evidence))
+    digits = body.replace(",", "")
+    known: list[str] | None = None
+    missing: list[str] = []
+    for word in dict.fromkeys(words):
+        if word[0].isdigit():
+            number = word.replace(",", "")
+            if len(number) >= 2 and not re.search(rf"(?<!\d){re.escape(number)}(?!\d)", digits):
+                missing.append(word)
+        elif word in names and word[0].isupper() and len(word) > 2:
+            plain = _bare(word).removesuffix("'s")
+            if plain in body or plain in QUESTION_FORM:
+                continue
+            if known is None:
+                known = sorted(set(re.findall(r"[^\W\d_]+", body)))
+            stems = {stem_english(w) for w in known}
+            for part in plain.split("-"):
+                if part and stem_english(part) not in stems and not get_close_matches(part, known, 1, 0.8):
+                    missing.append(word)
+                    break
+    return missing
+
+
 def extractive(
     question: str,
     evidence: Sequence[EvidenceItem],
     max_sentences: int = 3,
     min_overlap: float = 0.34,
-    tokenizer: str = "kiwi",
+    tokenizer: str = "multilingual",
     *,
     deduplicate: bool = False,
     rare_terms: bool = False,
@@ -161,6 +217,10 @@ def extractive(
     flagged = set(suspicious(evidence))
     if not q:
         return GenResult(None, [], "abstained", notes={"reason": "질문에서 핵심어를 찾지 못했어요"})
+    notes: dict[str, Any] = {"injection_suspected": sorted(flagged)} if flagged else {}
+    if evidence and (absent := missing_anchors(question, evidence)):
+        reason = f"질문에 나온 이름이나 숫자가 근거에 없어요: {', '.join(absent[:5])}"
+        return GenResult(None, [], "abstained", notes={**notes, "reason": reason, "missing_anchors": absent})
     scored: list[tuple[float, int, int, str, str]] = []
     term_sets: dict[tuple[int, int], set[str]] = {}
     owner: dict[tuple[int, int], str] = {}
@@ -196,7 +256,6 @@ def extractive(
         # Keep the original overlap eligibility threshold; only change ranking among eligible sentences.
         eligible.sort(key=lambda x: (-sum(weights[t] for t in sorted(term_sets[x[1], x[2]])), -x[0], x[1], x[2]))
     chosen = eligible[:max_sentences]
-    notes = {"injection_suspected": sorted(flagged)} if flagged else {}
     if not chosen:
         return GenResult(None, [], "abstained", notes={**notes, "reason": "질문과 충분히 겹치는 근거 문장이 없어요"})
     chosen.sort(key=lambda x: (x[1], x[2]))  # 원문 순서로

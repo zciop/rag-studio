@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from ..errors import DomainError, NotFoundError
 from ..runtime import design_advisor, diagnostic_planner, improvement_graph
 from ..runtime.chunking import ChunkConfig
+from ..runtime.language import summarize
 from ..runtime.nodes import REGISTRY, validate_spec
 from ..storage.models_data import Chunk, DocumentRevision, EvaluationRow, Job, PipelineVersion, Snapshot
 from . import budget, datasets, evaluations, experiments, final_test, jobs, pipelines, similarity, snapshots
@@ -117,6 +118,7 @@ def stats_of(s: Session, pid: str, snapshot_id: str | None) -> dict[str, Any]:
     en = sum(len(re.findall(r"[A-Za-z]", text)) for text in sample)
     ratio = ko / (ko + en) if ko + en else None
     language = "unknown" if ratio is None else "ko" if ratio >= 0.8 else "en" if ratio <= 0.2 else "mixed"
+    profile = summarize(sample)
     return {
         "snapshot_id": snap.id,
         "documents": len({r.document_id for r in revisions}),
@@ -125,6 +127,8 @@ def stats_of(s: Session, pid: str, snapshot_id: str | None) -> dict[str, Any]:
         "chunks": snap.chunk_count,
         "sampled_chunks": len(sample),
         "language": language,
+        "text_language": profile.language,
+        "language_shares": profile.shares,
         "dense_ready": pipelines.local_embedding_revision() is not None,
         "reference_signal_chunks": sum(
             bool(re.search(r"참조\s*:|see also\s*:|cross-reference|관련 문서", text, re.I)) for text in sample
@@ -138,6 +142,8 @@ def candidates_for(stats: dict[str, Any], profile: str) -> dict[str, Any]:
     """동일 통계·자원 선택·규칙 버전 → 동일 추천. 성능 측정이 아닌 출발점."""
     sid = stats["snapshot_id"]
     tokenizer = "kiwi" if stats["language"] in ("ko", "mixed") else "char_bigram"
+    if stats.get("text_language") in ("en", "ja", "zh", "latin", "mixed"):
+        tokenizer = "multilingual"
     wide = 30 if stats["table_signal"] else 20
     if profile == "low" or stats["chunks"] > 5000:
         wide = 15

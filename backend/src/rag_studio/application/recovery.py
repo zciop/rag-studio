@@ -14,11 +14,14 @@ from typing import Any
 
 from sqlalchemy import DateTime
 
+from ..runtime.dense import OnnxBgeM3Embedder
 from ..secret_patterns import PATTERNS
 from ..storage.db import Base, Database
 from ..storage.files import FileStore, LocalFileStore, project_key
 from ..storage.migrate import upgrade
 from . import deployment, jobs, model_library, project_archive
+
+EMBEDDING_IDS = (model_library.MODEL_ID, OnnxBgeM3Embedder.MODEL_ID)
 
 MAX_METADATA = 128 * 1024 * 1024
 MAX_FILES = 2 * 1024 * 1024 * 1024
@@ -68,7 +71,7 @@ def recover_local(store: FileStore, target: Path) -> dict[str, Any]:
     for row in rows["indexes"]:
         if row["status"] == "building":
             row["status"] = "failed"
-        if row["status"] == "ready" and any(m.get("model_id") == model_library.MODEL_ID for m in row["models"]):
+        if row["status"] == "ready" and any(m.get("model_id") in EMBEDDING_IDS for m in row["models"]):
             row["status"] = "model_missing"
 
     target.parent.mkdir(parents=True, exist_ok=True)

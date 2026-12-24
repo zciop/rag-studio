@@ -978,7 +978,7 @@ export interface ResearchRun extends ResearchListItem {
   steps: ResearchStep[];
 }
 
-// ---------------------------------------------------------------- P1-02 외부 자료 · 여러 사람 평가 · 실행 기록
+// ---------------------------------------------------------------- P1-02 외부 자료 · 여러 명의 평가 · 실행 기록
 
 export type FeedProvider = "folder" | "web" | "tavily" | "composio";
 export type FeedItemState = "pending" | "current" | "missing" | "removed" | "error";
@@ -1015,7 +1015,7 @@ export interface CrowdPreview {
   tasks: number;
   skipped: number;
   hidden: Record<string, number>;
-  sample: Record<string, string>[];
+  rows: Record<string, string>[];
   sha256: string;
 }
 

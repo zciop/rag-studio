@@ -95,7 +95,7 @@ export function EvalReportPage() {
         </div>
       </header>
 
-      {s.external && <Notice tone="neutral">외부 RAG 평가 · 제공되지 않은 값은 N/A이며, 내부 단계의 실패 원인은 확정할 수 없어요. 문자열 일치·문자 F1은 표현 비교이며 사실 정확성·의미 동등성 검증은 아니에요.</Notice>}
+      {s.external && <Notice tone="neutral">외부 RAG 평가 · 제공되지 않은 값은 N/A이며, 내부 단계의 실패 원인은 확정할 수 없어요. 문자열 일치·문자 F1은 표현 비교이며 사실 정확성·의미 동등성 검증은 아니에요.{s.conditions?.candidate_level === "document" && " 문서 이름만 받은 평가라 검색 지표는 문서 단위예요. 원문 위치를 맞혔는지는 알 수 없어요."}</Notice>}
       {!!s.metrics.answer_exact_match && !s.external && <Notice tone="neutral">정답 문자열 지표는 표현 비교이며 의미·사실 정확성은 별도 검증이 필요해요.</Notice>}
       {s.final && <Notice tone="neutral">최종 평가 · test 사용 이력이 접수 시점에 고정되며 재실행할 수 없어요.</Notice>}
 

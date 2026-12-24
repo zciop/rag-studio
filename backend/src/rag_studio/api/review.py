@@ -1,4 +1,4 @@
-"""평가 기록 내보내기(LangSmith)와 여러 사람 평가(Toloka 형식)."""
+"""평가 기록 내보내기(LangSmith)와 여러 명의 평가(Toloka 형식)."""
 
 from __future__ import annotations
 

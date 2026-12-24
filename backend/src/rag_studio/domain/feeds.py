@@ -8,13 +8,25 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-# 이름만으로 읽기 도구임을 확인할 수 있는 것만 받는다. 모르는 이름은 거절한다.
+# 이름만으로 읽기 도구임을 확인할 수 있는 것만 받는다: 앱 이름 + 읽는 동작 하나 + 아래 낱말들.
+# 막을 동작을 나열하지 않는다. 모르는 낱말(MARK, JOIN, LABEL…)이 하나라도 있으면 거절한다.
 READ_VERBS = {"LIST", "FIND", "SEARCH", "GET", "FETCH", "READ", "DOWNLOAD", "EXPORT", "QUERY", "RETRIEVE"}
-WRITE_VERBS = {
-    *("CREATE", "UPDATE", "DELETE", "REMOVE", "SEND", "ADD", "INSERT", "EDIT", "UPLOAD", "MOVE", "SHARE", "WRITE"),
-    *("POST", "PUT", "PATCH", "COPY", "RENAME", "TRASH", "ARCHIVE", "APPEND", "REPLACE", "SET", "MODIFY", "REPLY"),
-    *("PUBLISH", "INVITE", "GRANT", "REVOKE", "EXECUTE", "RUN", "UPSERT", "EMPTY", "CLEAR", "DUPLICATE", "SYNC"),
+TWO_WORD_APPS = {
+    ("GOOGLE", "DRIVE"),
+    ("GOOGLE", "DOCS"),
+    ("GOOGLE", "SHEETS"),
+    ("ONE", "DRIVE"),
+    ("MICROSOFT", "TEAMS"),
 }
+_NOUNS = (
+    "FILE FILES FOLDER FOLDERS DOCUMENT DOCUMENTS DOC DOCS PAGE PAGES CONTENT CONTENTS TEXT PLAINTEXT MARKDOWN PDF "
+    "BLOCK BLOCKS CHILDREN DATABASE DATABASES ITEM ITEMS SHEET SHEETS SPREADSHEET SPREADSHEETS VALUES ROW ROWS TABLE "
+    "TABLES RECORD RECORDS MESSAGE MESSAGES EMAIL EMAILS THREAD THREADS CHANNEL CHANNELS HISTORY ISSUE ISSUES "
+    "COMMENTS REPOSITORY REPOSITORIES WIKI SPACE SPACES ARTICLE ARTICLES NOTE NOTES ATTACHMENT ATTACHMENTS EVENT "
+    "EVENTS TASKS PROJECTS METADATA DATA INFO DETAILS SHARED DRIVE DRIVES ID NAME ALL BY IN FROM OF AS "
+    "THE A WITH"
+)
+READ_NOUNS = set(_NOUNS.split())
 
 
 class _Strict(BaseModel):
@@ -56,9 +68,10 @@ class ToolSpec(_Strict):
     @field_validator("slug")
     @classmethod
     def _read_only(cls, v: str) -> str:
-        words = v.split("_")[1:]
-        if any(w in WRITE_VERBS for w in words) or not any(w in READ_VERBS for w in words):
-            raise ValueError(f"읽기 도구만 연결할 수 있어요: {v}")
+        words = v.split("_")
+        rest = words[2 if tuple(words[:2]) in TWO_WORD_APPS else 1 :]
+        if not rest or rest[0] not in READ_VERBS or any(w not in READ_NOUNS for w in rest[1:]):
+            raise ValueError(f"이름으로 읽기 도구임을 확인할 수 있는 것만 연결해요: {v}")
         return v
 
 

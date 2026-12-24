@@ -54,7 +54,7 @@ class SecuritySettings(_Section):
         out = []
         for f in v:
             path = Path(f.strip())
-            if not path.is_absolute() or path == Path(path.anchor):
+            if not path.is_absolute() or ".." in path.parts or path == Path(path.anchor):
                 raise ValueError(f"드라이브 전체가 아닌 폴더의 전체 경로를 적으세요: {f!r}")
             out.append(str(path))
         return sorted(set(out))

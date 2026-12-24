@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 from typing import Any
 
 from pydantic import TypeAdapter
@@ -22,6 +23,7 @@ from ..storage.models_data import Document, DocumentRevision, Job, SourceChange,
 from . import final_test, jobs, settings_service, sources
 from .projects import get_project
 
+log = logging.getLogger(__name__)
 _FEED: TypeAdapter[Any] = TypeAdapter(FeedInput)
 EXTERNAL = ("web", "tavily", "composio")  # 내 PC 밖으로 요청이 나가는 것
 CREDITS = ("tavily", "composio")  # 크레딧이나 사용량을 쓸 수 있는 것
@@ -224,6 +226,7 @@ def _item(s: Session, feed: SourceFeed, entry: Entry) -> SourceItem:
             feed_id=feed.id,
             key=key,
             origin=entry.origin[:2000],
+            shared=False,
             state="error",
         )
         s.add(row)
@@ -237,9 +240,6 @@ def _document(s: Session, item: SourceItem) -> Document | None:
 
 def _free_name(s: Session, pid: str, item: SourceItem, name: str) -> str:
     """이 항목의 문서가 아닌 같은 이름의 문서를 덮어쓰지 않는다."""
-    doc = _document(s, item)
-    if doc is not None:
-        return doc.name
     taken = s.scalar(
         select(Document.id).where(Document.project_id == pid, Document.name == name, Document.deleted_at.is_(None))
     )
@@ -249,37 +249,67 @@ def _free_name(s: Session, pid: str, item: SourceItem, name: str) -> str:
     return f"{stem}-{item.key[:8]}.{ending}"
 
 
+def _current_sha(s: Session, doc: Document | None) -> str | None:
+    if doc is None or doc.deleted_at is not None:
+        return None
+    rev = s.get(DocumentRevision, doc.current_revision_id or "")
+    return rev.sha256 if rev else None
+
+
+def _same_content(s: Session, pid: str, sha: str) -> Document | None:
+    """지금 이 내용을 담고 있는 문서. 예전 리비전에만 있는 내용은 치지 않는다."""
+    return s.scalars(
+        select(Document)
+        .join(DocumentRevision, Document.current_revision_id == DocumentRevision.id)
+        .where(Document.project_id == pid, Document.deleted_at.is_(None), DocumentRevision.sha256 == sha)
+        .order_by(Document.created_at, Document.id)
+    ).first()
+
+
 def _store(s: Session, files: Any, pid: str, item: SourceItem, content: Content) -> str:
-    """결과: new·changed·reverted·returned·unchanged·duplicate."""
-    sha, before = hashlib.sha256(content.data).hexdigest(), item.sha256
+    """결과: new·changed·reverted·returned·unchanged·duplicate.
+
+    항목은 자기 문서에만 새 리비전을 올린다. 내용이 같아 남의 문서를 가리키던 항목은 달라지는 순간 자기 문서를 만든다.
+    """
+    sha, before, was = hashlib.sha256(content.data).hexdigest(), item.sha256, item.state
     doc = _document(s, item)
-    was = item.state
-    if doc is not None and before == sha:
+    if doc is not None and doc.deleted_at is not None:
+        item.state = "removed"  # 읽는 동안 지워졌다
+        return "removed"
+    if doc is not None and before == sha and (not item.shared or _current_sha(s, doc) == sha):
         item.state = "current"
         if was == "missing":
             _change(s, item, "returned", before)
             return "returned"
         return "unchanged"
-    result = sources.upload(s, files, pid, _free_name(s, pid, item, sources.safe_name(content.name)), content.data)
-    if result["status"] == "rejected":
-        raise _error(result["error"]["code"], result["error"]["message"])
-    item.sha256, item.document_id, item.state = sha, result["document_id"], "current"
+    try:
+        kind = parsers.detect_kind(sources.safe_name(content.name), content.data)
+    except parsers.ParseError as exc:
+        raise _error(exc.code, exc.message) from exc
+    own = doc if doc is not None and not item.shared else None
     item.changed_at = jobs.now()
-    if result["status"] == "accepted":
-        kind = "new" if before is None else "changed"
-        _change(s, item, kind, before, {"revision_id": result["revision_id"]})
-        return kind
-    owner = s.get(Document, result["document_id"])
-    if owner is not None and owner.deleted_at is not None:
-        item.state = "removed"  # 사용자가 지운 문서와 같은 내용이다
-        return "removed"
-    if doc is not None and owner is not None and owner.id == doc.id:
-        # 예전 내용으로 되돌아왔다. 이미 읽어 둔 그 리비전을 다시 현재로 쓴다.
-        owner.current_revision_id = result["revision_id"]
-        _change(s, item, "reverted", before, {"revision_id": result["revision_id"]})
-        return "reverted"
-    _change(s, item, "new" if before is None else "changed", before, {"same_as": result["document_id"]})
-    return "duplicate"
+    if own is None and (owner := _same_content(s, pid, sha)) is not None:
+        item.sha256, item.document_id, item.shared, item.state = sha, owner.id, True, "current"
+        _change(s, item, "new" if before is None else "changed", before, {"same_as": owner.id})
+        return "duplicate"
+    if own is not None:
+        old = s.scalars(
+            select(DocumentRevision)
+            .where(DocumentRevision.document_id == own.id, DocumentRevision.sha256 == sha)
+            .order_by(DocumentRevision.seq.desc())
+        ).first()
+        if old is not None:
+            # 예전 내용으로 되돌아왔다. 이미 읽어 둔 그 리비전을 다시 현재로 쓴다.
+            own.current_revision_id = old.id
+            item.sha256, item.state = sha, "current"
+            _change(s, item, "reverted", before, {"revision_id": old.id})
+            return "reverted"
+    name = own.name if own is not None else _free_name(s, pid, item, sources.safe_name(content.name))
+    saved = sources.store(s, files, pid, name, kind, content.data, own)
+    item.sha256, item.document_id, item.shared, item.state = sha, saved["document_id"], False, "current"
+    outcome = "new" if before is None else "changed"
+    _change(s, item, outcome, before, {"revision_id": saved["revision_id"]})
+    return outcome
 
 
 @jobs.handler("feed.sync")
@@ -316,6 +346,9 @@ def run(ctx: jobs.JobContext) -> None:
     except DomainError as exc:
         _finish(ctx, fid, started, counts, {"code": exc.code, "message": exc.message})
         raise jobs.PolicyStopped(exc, completed=bool(counts)) from exc
+    except Exception:
+        _finish(ctx, fid, started, counts, {"code": "INTERNAL", "message": "동기화 중 문제가 생겨 멈췄어요"})
+        raise
 
 
 def _one(ctx: jobs.JobContext, fid: str, source: Connector, entry: Entry) -> str:
@@ -331,6 +364,8 @@ def _one(ctx: jobs.JobContext, fid: str, source: Connector, entry: Entry) -> str
             item.state = "removed"  # 사용자가 지운 문서를 동기화가 되살리지 않는다
             return "removed"
         fresh = doc is not None and item.state == "current" and entry.version and item.version == entry.version
+        if fresh and item.shared:
+            fresh = _current_sha(s, doc) == item.sha256  # 가리키던 문서가 그 사이 바뀌었으면 다시 읽어 따로 담는다
         if fresh:
             item.fetched_at = jobs.now()
             return "unchanged"
@@ -345,6 +380,9 @@ def _one(ctx: jobs.JobContext, fid: str, source: Connector, entry: Entry) -> str
         if exc.code in STOP:
             raise
         problem = exc
+    except Exception as exc:  # 자료 하나 때문에 나머지 동기화가 멈추지 않게 한다
+        log.warning("feed.read_failed type=%s", type(exc).__name__)
+        problem = _error("ITEM_UNREADABLE", "이 자료를 읽는 중 문제가 생겼어요")
     with ctx.db.session() as s:
         final_test.lock(s)
         item = _item(s, get(s, pid, fid), entry)
@@ -352,7 +390,7 @@ def _one(ctx: jobs.JobContext, fid: str, source: Connector, entry: Entry) -> str
             try:
                 outcome = _store(s, ctx.files, pid, item, content)
                 item.version, item.error, item.fetched_at = entry.version, None, jobs.now()
-                item.title = content.title or item.title or entry.name[:300]
+                item.title = (content.title or item.title or entry.name)[:300]
                 return outcome
             except DomainError as exc:
                 problem = exc

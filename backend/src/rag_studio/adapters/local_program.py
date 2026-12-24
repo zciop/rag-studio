@@ -40,6 +40,7 @@ class LocalProgram:
         self._process: subprocess.Popen[bytes] | None = None
         self._lines: queue.Queue[bytes | None] = queue.Queue(maxsize=4)
         self._errors = bytearray()
+        self._job: int | None = None  # Windows에서 자식까지 묶어 두는 작업 개체
 
     def __enter__(self) -> LocalProgram:
         self._folder = tempfile.TemporaryDirectory(prefix="rs-ext-", ignore_cleanup_errors=True)
@@ -87,11 +88,39 @@ class LocalProgram:
         ):
             threading.Thread(target=target, args=args, daemon=True).start()
         self._process = process
+        self._job = _windows_job(process) if os.name == "nt" else None
         return process
 
     def ask(self, question: str) -> dict[str, Any]:
         if self._process is not None and (self._process.poll() is not None or not self._lines.empty()):
             self.stop()  # 끝났거나 앞 질문에 뒤늦게 덧붙인 줄이 있으면 새로 켠다
+        reused = self._process is not None
+        try:
+            line = self._exchange(question)
+        except DomainError as exc:
+            # 질문 하나에 답하고 끝나는 프로그램은 끝나는 중에 다음 질문을 받을 수 있다. 그때만 새로 켜서 다시 묻는다.
+            if not reused or exc.code != "PROGRAM_EXIT":
+                raise
+            line = self._exchange(question)
+        if len(line) > MAX_LINE:
+            self.stop()
+            raise _error("EXTERNAL_SIZE", "답 한 줄이 64KB를 넘었어요")
+        try:
+            result = json.loads(line)
+        except (ValueError, UnicodeError, RecursionError) as exc:
+            self.stop()  # 줄이 어긋났을 수 있어 다음 질문의 답으로 잘못 읽지 않게 새로 켠다
+            raise _error("EXTERNAL_JSON", "답은 JSON 객체 한 줄이어야 해요") from exc
+        if not isinstance(result, dict):
+            self.stop()
+            raise _error("EXTERNAL_JSON", "답은 JSON 객체 한 줄이어야 해요")
+        with contextlib.suppress(queue.Empty):
+            extra = self._lines.get_nowait()
+            self.stop()
+            if extra is not None:  # None은 답하고 끝났다는 표시다
+                raise _error("EXTERNAL_JSON", "질문 하나에 답을 두 줄 이상 보냈어요")
+        return result
+
+    def _exchange(self, question: str) -> bytes:
         process = self._process or self._start()
         assert process.stdin is not None
         try:
@@ -108,21 +137,7 @@ class LocalProgram:
         if line is None:
             self.stop()
             raise _error("PROGRAM_EXIT", f"프로그램이 답하지 않고 끝났어요{self._detail()}")
-        if len(line) > MAX_LINE:
-            self.stop()
-            raise _error("EXTERNAL_SIZE", "답 한 줄이 64KB를 넘었어요")
-        try:
-            result = json.loads(line)
-        except (ValueError, UnicodeError) as exc:
-            self.stop()  # 줄이 어긋났을 수 있어 다음 질문의 답으로 잘못 읽지 않게 새로 켠다
-            raise _error("EXTERNAL_JSON", "답은 JSON 객체 한 줄이어야 해요") from exc
-        if not isinstance(result, dict):
-            self.stop()
-            raise _error("EXTERNAL_JSON", "답은 JSON 객체 한 줄이어야 해요")
-        if not self._lines.empty():
-            self.stop()
-            raise _error("EXTERNAL_JSON", "질문 하나에 답을 두 줄 이상 보냈어요")
-        return result
+        return line
 
     def _detail(self) -> str:
         text = redact(bytes(self._errors).decode("utf-8", errors="replace").strip())[0]
@@ -138,8 +153,43 @@ class LocalProgram:
         with contextlib.suppress(subprocess.TimeoutExpired):
             process.wait(timeout=1)
         _kill_tree(process)
+        if self._job is not None:  # 닫으면 본 프로세스가 이미 끝났어도 남은 자식이 모두 끝난다
+            _kernel32().CloseHandle(self._job)
+            self._job = None
         with contextlib.suppress(subprocess.TimeoutExpired):
             process.wait(timeout=5)
+
+
+def _kernel32() -> Any:
+    import ctypes
+    from ctypes import wintypes
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+    k.CreateJobObjectW.restype = wintypes.HANDLE
+    k.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    k.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    k.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    return k
+
+
+def _windows_job(process: subprocess.Popen[bytes]) -> int | None:
+    """핸들을 닫으면 안의 프로세스가 모두 끝나는 작업 개체에 넣는다. 만들지 못하면 taskkill만 쓴다."""
+    import ctypes
+
+    k = _kernel32()
+    job = k.CreateJobObjectW(None, None)
+    if not job:
+        return None
+    # JOBOBJECT_EXTENDED_LIMIT_INFORMATION. LimitFlags는 앞의 LARGE_INTEGER 둘 다음에 있다.
+    size = 144 if ctypes.sizeof(ctypes.c_void_p) == 8 else 112
+    info = ctypes.create_string_buffer(size)
+    ctypes.memmove(ctypes.addressof(info) + 16, (0x2000).to_bytes(4, "little"), 4)  # KILL_ON_JOB_CLOSE
+    handle = int(process._handle)  # type: ignore[attr-defined]
+    if not k.SetInformationJobObject(job, 9, info, size) or not k.AssignProcessToJobObject(job, handle):
+        k.CloseHandle(job)
+        return None
+    return int(job)
 
 
 def _kill_tree(process: subprocess.Popen[bytes]) -> None:

@@ -33,6 +33,7 @@ def upgrade() -> None:
         sa.Column("version", sa.String(200), nullable=True),
         sa.Column("sha256", sa.String(64), nullable=True),
         sa.Column("document_id", sa.String(40), sa.ForeignKey("documents.id"), nullable=True),
+        sa.Column("shared", sa.Boolean(), nullable=False),
         sa.Column("state", sa.String(16), nullable=False),
         sa.Column("error", sa.JSON(), nullable=True),
         sa.Column("fetched_at", sa.DateTime(timezone=True), nullable=True),

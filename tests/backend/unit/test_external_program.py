@@ -139,7 +139,6 @@ def test_broken_programs_are_reported_not_scored(client, app, base, tmp_path, sc
         assert "모델 파일이 없음" in message and "hong@example.com" not in message
 
 
-@pytest.mark.skipif(os.name == "nt", reason="자식 프로세스 확인은 POSIX에서만 한다")
 def test_child_processes_do_not_survive(client, base, tmp_path):  # noqa: F811
     marker = tmp_path / "alive"
     child = f"import time, pathlib\nfor i in range(100):\n    pathlib.Path({str(marker)!r}).write_text(str(i)); time.sleep(0.1)"
@@ -171,6 +170,22 @@ for line in sys.stdin:
     assert result["metrics"]["recall"]["unsupported"] == 2 and result["metrics"]["recall"]["failed"] == 1
 
 
+@pytest.mark.skipif(os.name == "nt", reason="/bin/sh")
+def test_programs_that_answer_once_and_exit_lose_nothing(client, app, base, tmp_path):  # noqa: F811
+    """질문 하나에 답하고 끝나는 프로그램. 끝나는 순간과 다음 질문이 겹쳐도 답을 잃지 않는다."""
+    from rag_studio.adapters.local_program import LocalProgram
+
+    with LocalProgram(["/bin/sh", "-c", 'read x; echo \'{"answer": "답"}\''], [], 10) as p:
+        assert [p.ask(str(i)) for i in range(60)] == [{"answer": "답"}] * 60
+    with LocalProgram(["/bin/sh", "-c", "read x; echo '{}'; echo '{}'; sleep 5"], [], 10) as p:
+        time.sleep(0)
+        for _ in range(3):
+            try:
+                assert p.ask("q") == {}
+            except Exception as exc:
+                assert getattr(exc, "code", None) == "EXTERNAL_JSON"
+
+
 def test_programs_are_off_by_default_and_need_consent(client, base, tmp_path):  # noqa: F811
     cid = connect(client, base, "print('{}')", tmp_path)
     url = f"{base}/connections/{cid}:test"
@@ -180,6 +195,8 @@ def test_programs_are_off_by_default_and_need_consent(client, base, tmp_path):  
     bad = {"kind": "program", "name": "x"}
     for more in ({}, {"command": ["a"], "url": "https://a.com/x"}, {"command": ["a"], "env_names": ["PATH"]}):
         assert client.post(f"{base}/connections", json={**bad, **more}).status_code == 422
+    key = {**bad, "command": ["a", "--key=sk-proj-" + "a1" * 15]}
+    assert client.post(f"{base}/connections", json=key).status_code == 422
     cid = connect(client, base, "print('{}')", tmp_path, env_names=["RS_EXT_RAG_TOKEN"])
     data(client.patch("/api/v1/settings/security", json={"local_programs": "ask"}))
     assert code(client.post(f"{base}/connections/{cid}:test", json={"question": "q", **OK})) == "EXTERNAL_KEY"
@@ -228,7 +245,45 @@ def test_quotes_must_match_one_place_exactly(client, app, base):  # noqa: F811
         {"doc": "휴가.md", "quote": "다."},  # 여러 곳에 있는 글자
     ):
         r = jsonl(client, base, did, [hit], mapping)
-        assert code(r) == "EXTERNAL_ID_UNMAPPED", r.text
+        assert code(r) == "EXTERNAL_QUOTE_UNMAPPED", r.text
+
+
+def test_one_wrong_quote_fails_one_question_only(client, app, base, tmp_path):  # noqa: F811
+    script = """
+import json, sys
+QUOTES = {"연차": ("휴가.md", "연차는 매년 15일을 준다."), "숙박": ("출장.md", "숙박비는 9만원이다."), "교통": ("출장.md", "교통비는 실비로 준다.")}
+for line in sys.stdin:
+    doc, quote = next(v for k, v in QUOTES.items() if k in json.loads(line)["question"])
+    print(json.dumps({"hits": [{"doc": doc, "quote": quote}]}), flush=True)
+"""
+    mapping = {"answer_path": None, "candidates_path": "hits", "candidate_document_path": "doc"}
+    cid = connect(client, base, script, tmp_path, mapping={**mapping, "candidate_quote_path": "quote"})
+    data(client.post(f"{base}/connections/{cid}:test", json={"question": "연차", **OK}))
+    did = dataset(client, base)
+    # 평가셋을 잠근 뒤 문서가 바뀌어도, 잠근 때의 원문에 있는 문장이면 같은 근거로 본다.
+    client.post(f"{base}/sources", files={"files": ("휴가.md", (DOCS["휴가.md"] + "\n\n덧붙임").encode())})
+    drain(app)
+    body = {"dataset_id": did, **OK}
+    eid = data(client.post(f"{base}/connections/{cid}:evaluate", json=body))["evaluation_id"]
+    drain(app)
+    recall = data(client.get(f"{base}/evaluations/{eid}"))["metrics"]["recall"]
+    assert recall["value"] == pytest.approx(2 / 3) and recall["failed"] == 1 and recall["eligible"] == 3
+
+
+def test_two_evidences_in_one_document_count_as_that_document(client, app, base):  # noqa: F811
+    did = data(client.post(f"{base}/datasets", json={"name": "두 근거"}))["id"]
+    quotes = [{"doc": "출장.md", "quote": CASES[1][2]}, {"doc": "출장.md", "quote": CASES[2][2]}]
+    rows = [{"external_id": "q", "question": "출장비 규정은?", "gold_quotes": quotes}]
+    data(client.post(f"{base}/datasets/{did}:commit-questions", json={"rows": rows, "official_split": "dev"}))
+    case = data(client.get(f"{base}/datasets/{did}/cases"))[0]["id"]
+    data(client.patch(f"{base}/cases/{case}", json={"review_status": "reviewed"}))
+    did = data(client.post(f"{base}/datasets/{did}:freeze"))["frozen"]["id"]
+    mapping = {"candidates_path": "hits", "candidate_document_path": "doc"}
+    hits = [{"doc": "휴가.md"}, {"doc": "휴가.md"}, {"doc": "출장.md"}]
+    eid = data(jsonl(client, base, did, hits, mapping))["evaluation_id"]
+    out = data(client.get(f"{base}/evaluations/{eid}"))
+    assert out["conditions"]["candidate_level"] == "document"
+    assert out["metrics"]["recall"]["value"] == 1 and out["metrics"]["mrr"]["value"] == 0.5
 
 
 def test_document_only_answers_are_scored_as_documents(client, base, tmp_path):  # noqa: F811
@@ -347,12 +402,27 @@ def test_crowd_review_is_anonymous_and_kept_apart(client, app, base):  # noqa: F
     out = data(client.post(f"{url}/crowd:import", json={"text": "\ufeff" + crowd_file(tasks, votes)}))
     assert out["tasks"] == 2 and out["rejected"] == 1 and out["single_rater"] == 1
     after = data(client.get(url))
+    assert after["crowd"]["agreement"] == pytest.approx(2 / 3)  # 한 사람만 본 답은 일치율에서 뺀다
     assert after["crowd"]["rated"] == 2 and after["crowd"]["mean"] == pytest.approx((2 / 3 + 0.5) / 2)
     assert after["metrics"] == before["metrics"] and after["human"] == before["human"]
     with app.state.db.session() as s:
         assert '"w1"' not in json.dumps([r.diagnosis for r in s.scalars(select(CaseResultRow))])
     # 같은 파일을 다시 읽어도 표가 두 배가 되지 않는다.
     assert data(client.post(f"{url}/crowd:import", json={"text": crowd_file(tasks, votes)}))["mean"] == out["mean"]
+
+
+def test_crowd_cells_are_not_formulas_and_hidden_before_cutting():
+    from rag_studio.application.crowd_review import _cell
+
+    assert [_cell(x) for x in ("=1+1", "+1", "-1", "@a", "답")] == ["'=1+1", "'+1", "'-1", "'@a", "답"]
+
+
+def test_restored_program_connections_must_be_tested_again(client, base, tmp_path):  # noqa: F811
+    cid = connect(client, base, 'import sys\nfor _ in sys.stdin: print(\'{"answer": "a"}\', flush=True)', tmp_path)
+    data(client.post(f"{base}/connections/{cid}:test", json={"question": "q", **OK}))
+    raw = client.post(f"{base}:export-project").content
+    new = data(client.post("/api/v1/projects:import", files={"file": ("p.rsproj", raw)}))["project_id"]
+    assert data(client.get(f"/api/v1/projects/{new}/connections"))[0]["capability"] is None
 
 
 def test_bad_crowd_results_change_nothing(client, app, base):  # noqa: F811

@@ -1,4 +1,4 @@
-// 내보내기와 여러 사람 평가(P1-02). 내용을 먼저 보고, 같은 내용(지문)에만 동의가 유효하다.
+// 내보내기와 여러 명의 평가(P1-02). 내용을 먼저 보고, 같은 내용(지문)에만 동의가 유효하다.
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, errorMessage, type CrowdPreview, type CrowdScores, type TracePreview } from "../api/client";
@@ -63,7 +63,7 @@ function Crowd({ base, eid, scores }: { base: string; eid: string; scores?: Crow
       {p && <>
         <p>{t("share.tasks", { n: p.tasks })}{p.skipped > 0 && ` · ${t("share.skipped", { n: p.skipped })}`}</p>
         <Hidden hidden={p.hidden} />
-        {!!p.sample.length && <details><summary>{t("share.sample")}</summary>{p.sample.map((row, i) => <dl key={i} className="kv">{Object.entries(row).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>)}</details>}
+        {!!p.rows.length && <details><summary>{t("share.all", { n: p.rows.length })}</summary>{p.rows.map((row, i) => <dl key={i} className="kv">{Object.entries(row).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>)}</details>}
         <Checkbox id="crowd-ok" label={t("share.approveCrowd")} checked={ok} onChange={(e) => setOk(e.target.checked)} />
         <div className="row"><Button variant="primary" disabled={!ok || !p.tasks || save.isPending} onClick={() => save.mutate()}>{t("share.download")}</Button></div>
       </>}
@@ -97,6 +97,7 @@ function Trace({ base, eid }: { base: string; eid: string }) {
         <p>{t("share.runs", { questions: p.questions, runs: p.runs })}</p>
         <Hidden hidden={p.hidden} />
         <details><summary>{t("share.sample")}</summary><pre className="mono review-preview">{JSON.stringify(p.sample[0], null, 2)}</pre></details>
+        <p className="field__hint">{t("share.traceAll")}</p>
         <div className="row"><a className="btn btn--secondary" href={`/api/v1${base}/trace.jsonl?include_text=${text}`} download={`${eid}-trace.jsonl`}>{t("share.file")}</a></div>
         <SelectField id="trace-region" label={t("share.region")} value={region} onChange={(e) => { setRegion(e.target.value); setOk(false); }} options={[{ value: "us", label: "LangSmith US" }, { value: "eu", label: "LangSmith EU" }]} />
         <Checkbox id="trace-ok" label={t("share.approveTrace")} checked={ok} onChange={(e) => setOk(e.target.checked)} />

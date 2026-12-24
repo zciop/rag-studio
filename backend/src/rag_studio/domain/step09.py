@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ..secret_patterns import PATTERNS
 from .schemas import Locator
 
 
@@ -84,6 +85,8 @@ class ConnectionInput(_Input):
             raise ValueError("HTTP 연결에는 주소만 필요해요")
         if self.kind == "program" and (not self.command or self.url or self.api_key_env):
             raise ValueError("프로그램 연결에는 실행할 명령만 필요해요")
+        if any(p.search(arg) for arg in self.command for p in PATTERNS.values()):
+            raise ValueError("명령에 키를 넣지 마세요. 환경 변수로 넘기고 이름만 적으세요")
         if self.kind == "http" and self.timeout_s > 30:
             raise ValueError("HTTP 제한 시간은 30초까지예요")
         return self

@@ -58,6 +58,13 @@ def upload(s: Session, files: FileStore, pid: str, filename: str, data: bytes) -
     doc = s.scalars(
         select(Document).where(Document.project_id == pid, Document.name == name, Document.deleted_at.is_(None))
     ).first()
+    return store(s, files, pid, name, kind, data, doc)
+
+
+def store(
+    s: Session, files: FileStore, pid: str, name: str, kind: str, data: bytes, doc: Document | None
+) -> dict[str, Any]:
+    """검사를 마친 내용을 새 리비전으로 저장한다. doc이 없으면 새 문서를 만든다."""
     is_new_doc = doc is None
     if doc is None:
         doc = Document(id=jobs.new_id("doc"), project_id=pid, name=name)
@@ -69,7 +76,7 @@ def upload(s: Session, files: FileStore, pid: str, filename: str, data: bytes) -
         project_id=pid,
         document_id=doc.id,
         seq=seq,
-        sha256=sha,
+        sha256=hashlib.sha256(data).hexdigest(),
         size=len(data),
         kind=kind,
         storage_key="",

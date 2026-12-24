@@ -879,11 +879,12 @@ def human_scores(rows: list[CaseResultRow]) -> dict[str, Any]:
 def crowd_scores(rows: list[CaseResultRow]) -> dict[str, Any]:
     """여러 사람이 매긴 점수(crowd_review에서 읽은 것). 내가 매긴 점수와도 섞지 않는다."""
     found = [r.diagnosis["crowd"] for r in rows if r.diagnosis.get("crowd")]
+    several = [x for x in found if x["raters"] > 1]  # 한 사람만 본 답은 일치한다고 볼 수 없다
     return {
         "rated": len(found),
         "total": len(rows),
         "mean": sum(x["mean"] for x in found) / len(found) if found else None,
-        "agreement": sum(x["agreement"] for x in found) / len(found) if found else None,
+        "agreement": sum(x["agreement"] for x in several) / len(several) if several else None,
         "single_rater": sum(x["raters"] == 1 for x in found),
     }
 

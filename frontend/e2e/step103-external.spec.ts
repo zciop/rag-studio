@@ -4,7 +4,7 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// P1-02: 폴더 자료 동기화 → 바뀐 것만 다시 읽기 → 내 PC의 외부 RAG 실행·평가 → 실행 기록과 여러 사람 평가. 외부 요청 0회.
+// P1-02: 폴더 자료 동기화 → 바뀐 것만 다시 읽기 → 내 PC의 외부 RAG 실행·평가 → 실행 기록과 여러 명의 평가. 외부 요청 0회.
 async function audit(page: Page, label: string) {
   await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
   for (const width of [1280, 1440, 1920]) {
@@ -133,7 +133,7 @@ test("P1-02: 폴더 동기화, 내 PC의 외부 RAG 평가, 내보내기", async
 
   // 4. 내보낼 내용을 먼저 보고, 동의한 파일만 받고, 전송은 기본으로 막혀 있다
   await page.reload();
-  const crowd = page.getByRole("region", { name: "여러 사람 평가" });
+  const crowd = page.getByRole("region", { name: "여러 명의 평가" });
   await crowd.getByRole("button", { name: "내보낼 내용 보기" }).click();
   await expect(crowd.getByText(/평가할 답 \d개/)).toBeVisible();
   const save = crowd.getByRole("button", { name: "평가 작업 파일 받기 (TSV)" });
@@ -151,7 +151,7 @@ test("P1-02: 폴더 동기화, 내 PC의 외부 RAG 평가, 내보내기", async
     const votes = ["INPUT:task_id\tOUTPUT:verdict\tASSIGNMENT:worker_id", ...tasks.flatMap(([id]) => [`${id}\t맞음\tw1`, `${id}\t맞음\tw2`])].join("\n");
     await crowd.getByLabel("결과 파일 가져오기 (TSV)").setInputFiles({ name: "votes.tsv", mimeType: "text/tab-separated-values", buffer: Buffer.from(votes) });
     await expect(crowd.getByText(/개 답의 평가를 반영했어요/)).toBeVisible();
-    await expect(crowd.getByText(/여러 사람 평가 1\.00/)).toBeVisible();
+    await expect(crowd.getByText(/여러 명의 평가 1\.00/)).toBeVisible();
     expect((await get(`${base}/evaluations/${eid}`)).metrics).toEqual(result.metrics);
   }
   await trace.getByLabel("내용을 확인했고 LangSmith로 보내는 데 동의해요").check();

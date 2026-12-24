@@ -312,7 +312,7 @@
 - **인터랙션**: 해석 문장은 규칙 기반 템플릿(최저 유형, 최대 실패 원인)으로 생성하며 LLM을 쓰지 않는다. 실패 분류 숫자 클릭 → 해당 케이스 필터.
 - **이전·다음**: 이전: P12, P18 / 다음: P14, P15
 - **예외 상태**: 평가 가능 문항 0 → 검색 지표 ‘—’과 이유. 부분 성공 Job → 상단 ‘44문항 중 30문항만 실행됨’ 배너.
-- **P1-02 추가**: `내보내기와 여러 사람 평가` 카드. 내보낼 내용 보기 → 동의 → TSV·JSONL 받기 또는 LangSmith로 보내기. 여러 사람 점수는 따로 표시한다. POST …/trace:preview·send · GET …/trace.jsonl · POST …/crowd:preview·export·import
+- **P1-02 추가**: `내보내기와 여러 명의 평가` 카드. 내보낼 내용 보기 → 동의 → TSV·JSONL 받기 또는 LangSmith로 보내기. 여러 사람 점수는 따로 표시한다. POST …/trace:preview·send · GET …/trace.jsonl · POST …/crowd:preview·export·import
 - **API**: GET …/evaluations/{run} (metrics with eligible/scored/failed/unsupported/excluded) / GET …/evaluations/{run}/breakdown?by=type / GET …/evaluations/{run}/report.md
 - **데이터**: EvaluationRun, MetricResult(metric, value, eligible, scored, failed, unsupported, excluded), CaseResult
 - **완료 기준**: 모든 지표에 분모가 붙어 있고, 수기 계산한 3문항 fixture와 값이 일치한다.

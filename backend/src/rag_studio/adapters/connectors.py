@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import unquote, urlsplit
+from urllib.robotparser import RobotFileParser
 
 from ..domain.feeds import ComposioFeed, FolderFeed, WebFeed, file_name
 from ..errors import DomainError
@@ -23,6 +24,7 @@ from .html_text import to_markdown
 from .parsers import KINDS
 
 MAX_ITEMS = 500
+PARTIAL = ("incompleteSearch", "incomplete_results")  # 드라이브·GitHub가 부분 결과를 알리는 표시
 FILE_BYTES = 20 * 1024 * 1024
 TAVILY = "https://api.tavily.com/extract"
 COMPOSIO = "https://backend.composio.dev/api/v3.1"
@@ -57,7 +59,7 @@ class Connector(Protocol):
 
 
 def api_key(name: str | None) -> str:
-    key = os.environ.get(name or "")
+    key = (os.environ.get(name or "") or "").strip()
     if not key:
         raise _error("EXTERNAL_KEY", f"환경 변수 {name or '이름'}에 키가 없어요")
     return key
@@ -75,17 +77,22 @@ def web_name(url: str) -> str:
 class Web:
     def __init__(self, cfg: WebFeed, hosts: list[str]) -> None:
         self.cfg, self.hosts = cfg, hosts
-        self._robots: dict[str, bool] = {}
+        self._robots: dict[str, RobotFileParser | bool] = {}
 
     def entries(self) -> list[Entry]:
         for url in self.cfg.urls:
             external.page_address(url, self.hosts)
         return [Entry(u, web_name(u)) for u in self.cfg.urls]
 
+    def _allowed(self, url: str) -> bool:
+        host, _ = external.page_address(url, self.hosts)
+        if host not in self._robots:
+            self._robots[host] = external.robots(host, self.hosts)
+        rules = self._robots[host]
+        return rules if isinstance(rules, bool) else rules.can_fetch(external.AGENT, url)
+
     def read(self, entry: Entry) -> Content:
-        if not external.robots_allow(entry.origin, self.hosts):
-            raise _error("PAGE_ROBOTS", "이 사이트가 자동 읽기를 허용하지 않는 페이지예요(robots.txt)")
-        page = external.read_page(entry.origin, self.hosts)
+        page = external.read_page(entry.origin, self.hosts, allow=self._allowed)
         title, text = to_markdown(page["content_type"], page["data"])
         if not text.strip():
             raise _error("PAGE_EMPTY", "본문을 찾지 못했어요. 스크립트로만 그려지는 페이지일 수 있어요")
@@ -261,7 +268,11 @@ class Composio:
                 out[str(key)] = Entry(str(key), name, str(version) if version is not None else None)
             if len(out) > MAX_ITEMS:
                 raise _error("FEED_SIZE", f"항목이 {MAX_ITEMS}개를 넘어요. 목록 조건을 좁히세요")
-            token = _at(data, self.cfg.next_page_path) if self.cfg.next_page_path and self.cfg.page_argument else None
+            if isinstance(data, dict) and any(data.get(k) is True for k in PARTIAL):
+                raise _error("CONNECTOR_PARTIAL", "원본이 목록의 일부만 보냈어요. 잠시 뒤 다시 하세요")
+            token = _at(data, self.cfg.next_page_path) if self.cfg.next_page_path else None
+            if token and not self.cfg.page_argument:
+                raise _error("CONNECTOR_PARTIAL", "다음 쪽이 있지만 넘기는 인자가 없어 목록을 끝까지 읽지 못했어요")
             if not token:
                 return [out[k] for k in sorted(out)]
             if str(token) in seen:

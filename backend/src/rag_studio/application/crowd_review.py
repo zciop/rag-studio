@@ -75,10 +75,16 @@ def _rows(s: Session, pid: str, eid: str) -> tuple[list[list[str]], dict[str, in
             if ":answer." in st["name"]
             for c in st["candidates"]
         ]
-        evidence = " ".join(texts.get(c, "") for c in dict.fromkeys(used))[:EVIDENCE_CHARS]
-        rows.append([_token(ev, r.case_id), clean(run.question), clean(answer), clean(evidence)])
+        # 먼저 가리고 자른다. 거꾸로 하면 경계에 걸린 번호를 알아보지 못한다.
+        evidence = clean(" ".join(texts.get(c, "") for c in dict.fromkeys(used)))[:EVIDENCE_CHARS]
+        rows.append([_token(ev, r.case_id), *map(_cell, (clean(run.question), clean(answer), evidence))])
     # 번호 순서로 섞어 원래 문항 순서를 드러내지 않는다.
     return sorted(rows), hidden, skipped
+
+
+def _cell(text: str) -> str:
+    """표 프로그램이 수식으로 실행하지 않게 한다."""
+    return f"'{text}" if text[:1] in ("=", "+", "-", "@") else text
 
 
 def _tsv(rows: list[list[str]]) -> str:
@@ -96,7 +102,7 @@ def preview(s: Session, pid: str, eid: str) -> dict[str, Any]:
         "tasks": len(rows),
         "skipped": skipped,
         "hidden": hidden,
-        "sample": [dict(zip(COLUMNS, r, strict=True)) for r in rows[:3]],
+        "rows": [dict(zip(COLUMNS, r, strict=True)) for r in rows],
         "sha256": hashlib.sha256(text.encode()).hexdigest(),
     }
 

@@ -19,7 +19,7 @@ from sqlalchemy import select
 from rag_studio.adapters import connectors, html_text
 from rag_studio.adapters.redact import redact
 from rag_studio.app import create_app
-from rag_studio.application import jobs
+from rag_studio.application import jobs, sources
 from rag_studio.domain.feeds import ToolSpec
 from rag_studio.errors import DomainError
 from rag_studio.runtime import external
@@ -148,13 +148,11 @@ def sync(client: TestClient, app, base: str, fid: str, **over: Any) -> dict[str,
     return data(client.get(f"{base}/feeds/{fid}"))
 
 
-def texts(client: TestClient, base: str) -> dict[str, str]:
-    out = {}
-    for d in data(client.get(f"{base}/sources")):
-        rev = d["current_revision"]
-        body = data(client.get(f"{base}/sources/{d['id']}/revisions/{rev['id']}"))
-        out[d["name"]] = json.dumps(body, ensure_ascii=False)
-    return out
+def texts(app, base: str) -> dict[str, str]:
+    """문서 이름 → 지금 리비전을 읽은 글."""
+    with app.state.db.session() as s:
+        docs = s.scalars(select(Document).where(Document.project_id == base.rsplit("/", 1)[1])).all()
+        return {d.name: sources.read_text(app.state.files, d.project_id, d.current_revision_id or "") for d in docs}
 
 
 # ---------------------------------------------------------------- 웹
@@ -226,7 +224,9 @@ def test_missing_page_keeps_the_document_and_says_so(client: TestClient, app, si
     ("page", "expected"),
     [
         ((500, "text/html", "x"), "EXTERNAL_HTTP"),
-        ((403, "text/html", "x"), None),
+        ((403, "text/html", "x"), "PAGE_FORBIDDEN"),
+        ((429, "text/html", "x"), "PAGE_RATE_LIMIT"),
+        ((302, "text/html", "", {"Location": "https://[x"}), "EXTERNAL_URL"),
         ((200, "application/zip", b"PK"), "PAGE_TYPE"),
         (html("<script>render()</script>"), "PAGE_EMPTY"),
         ((200, "text/plain", b"x" * (external.PAGE_BYTES + 1)), "EXTERNAL_SIZE"),
@@ -240,9 +240,6 @@ def test_bad_pages_fail_alone_and_unsafe_redirects_are_refused(client: TestClien
     site.pages |= {"/a": page, "/ok": html("<p>정상</p>")}
     fid = web(client, base, "/a", "/ok")
     out = sync(client, app, base, fid)
-    if expected is None:  # 로그인이 필요한 사이트는 동기화를 멈추고 권한 문제로 표시한다
-        assert out["status"] == "permission" and out["last_sync"]["error"]["code"] == "EXTERNAL_AUTH"
-        return
     states = {e["origin"].rsplit("/", 1)[1]: e for e in out["entries"]}
     assert states["a"]["error"]["code"] == expected and states["ok"]["state"] == "current"
     assert out["last_sync"]["counts"] == {"error": 1, "new": 1}
@@ -357,6 +354,122 @@ def test_same_name_does_not_overwrite_an_uploaded_file(client: TestClient, app, 
     assert len(names) == 2 and names[name] == 1
 
 
+def test_items_with_the_same_content_never_overwrite_each_other(client: TestClient, app, tmp_path: Path):
+    """내용이 같으면 문서 하나를 함께 가리키고, 달라지면 각자의 문서를 갖는다. 어느 내용도 사라지지 않는다."""
+    root = tmp_path / "docs"
+    root.mkdir()
+    base = project(client, folder_roots=[str(root)])
+    client.post(f"{base}/sources", files={"files": ("직접.txt", "처음 내용".encode())}).raise_for_status()
+    drain(app)
+    (root / "a.txt").write_text("처음 내용", encoding="utf-8")
+    (root / "b.txt").write_text("처음 내용", encoding="utf-8")
+    fid = data(client.post(f"{base}/feeds", json={"provider": "folder", "name": "폴더", "folder": str(root)}))["id"]
+    assert sync(client, app, base, fid)["last_sync"]["counts"] == {"duplicate": 2}
+    assert len(texts(app, base)) == 1
+
+    (root / "a.txt").write_text("에이의 새 내용", encoding="utf-8")
+    sync(client, app, base, fid)
+    now = texts(app, base)
+    assert "처음 내용" in now["직접.txt"] and "에이의 새 내용" in now["a.txt"] and len(now) == 2
+    (root / "b.txt").write_text("비의 새 내용", encoding="utf-8")
+    sync(client, app, base, fid)
+    now = texts(app, base)
+    assert "처음 내용" in now["직접.txt"] and "에이의" in now["a.txt"] and "비의" in now["b.txt"]
+
+    # 가리키던 문서가 바뀌면, 바뀌지 않은 쪽의 내용이 사라지지 않게 따로 담는다.
+    (root / "c.txt").write_text("에이의 새 내용", encoding="utf-8")
+    assert sync(client, app, base, fid)["last_sync"]["counts"] == {"duplicate": 1, "unchanged": 2}
+    (root / "a.txt").write_text("에이의 세 번째 내용", encoding="utf-8")
+    sync(client, app, base, fid)
+    sync(client, app, base, fid)
+    now = texts(app, base)
+    assert "세 번째" in now["a.txt"] and "에이의 새 내용" in now["c.txt"]
+    # 예전 리비전에만 있는 내용은 '이미 있다'고 하지 않는다.
+    (root / "d.txt").write_text("에이의 새 내용 ", encoding="utf-8")
+    (root / "e.txt").write_text("에이의 세 번째 내용", encoding="utf-8")
+    (root / "a.txt").write_text("에이의 네 번째 내용", encoding="utf-8")
+    sync(client, app, base, fid)
+    sync(client, app, base, fid)
+    now = "".join(texts(app, base).values())
+    assert all(x in now for x in ("처음 내용", "비의 새 내용", "에이의 새 내용", "세 번째", "네 번째"))
+
+
+def test_cut_off_responses_are_not_stored(client: TestClient, app, site: Site):
+    base = project(client)
+    site.pages["/a"] = html("<p>1조</p><p>2조</p>")
+    fid = web(client, base, "/a")
+    sync(client, app, base, fid)
+    site.pages["/a"] = (200, "text/html", "<p>1조</p>", {"Content-Length": "500"})
+    out = sync(client, app, base, fid)
+    assert out["last_sync"]["counts"] == {"error": 1} and out["entries"][0]["error"]["code"] == "EXTERNAL_CONNECT"
+    assert "2조" in "".join(texts(app, base).values())
+
+
+@pytest.mark.parametrize("name", ["undefined", "idna", "punycode", "base64", "rot13", "x-unknown"])
+def test_strange_character_sets_do_not_stop_the_sync(client: TestClient, app, site: Site, name: str):
+    base = project(client)
+    site.pages |= {"/a": (200, f"text/html; charset={name}", "<p>첫 문서</p>"), "/b": html("<p>둘째 문서</p>")}
+    out = sync(client, app, base, web(client, base, "/a", "/b"))
+    assert out["last_sync"]["counts"] == {"new": 2} and out["last_sync"]["error"] is None
+
+
+def test_unexpected_reader_failure_is_kept_to_one_item(client: TestClient, app, site: Site, monkeypatch):
+    base = project(client)
+    site.pages |= {"/a": html("<p>하나</p>" + "제목" * 10, "긴 제목" * 200), "/b": html("<p>둘</p>")}
+    real = html_text.to_markdown
+
+    def broken(kind: str, body: bytes) -> tuple[str, str]:
+        if "둘".encode() in body:
+            raise RuntimeError("비밀 내용")
+        return real(kind, body)
+
+    monkeypatch.setattr(connectors, "to_markdown", broken)
+    out = sync(client, app, base, web(client, base, "/a", "/b"))
+    states = {e["origin"][-1]: e for e in out["entries"]}
+    assert states["b"]["error"]["code"] == "ITEM_UNREADABLE" and "비밀" not in json.dumps(out, ensure_ascii=False)
+    assert states["a"]["state"] == "current" and len(states["a"]["title"]) == 300
+
+
+@pytest.mark.parametrize(
+    ("page", "expected"),
+    [
+        (
+            "<p>앞</p><table><tr><td>가<td>1<tr><td>나<td>2</table><p>뒤</p>",
+            "앞\n\n| 가 | 1 |\n| --- | --- |\n| 나 | 2 |\n\n뒤\n",
+        ),
+        (
+            "<table><tr><td>바깥</td><td><table><tr><td>안1</td><td>안2</td></tr></table></td></tr></table><p>뒤</p>",
+            "| 바깥 | 안1 안2 |\n| --- | --- |\n\n뒤\n",
+        ),
+        ("<table><tr><td>닫지 않은 표", "| 닫지 않은 표 |\n| --- |\n"),
+        ("<ul><li>하나<li hidden>숨김<li>둘</ul><p>뒤</p>", "- 하나\n\n- 둘\n\n뒤\n"),
+        ("<ul><li hidden>숨김</ul><p>뒤</p>", "뒤\n"),
+        ("<p hidden>숨김<div>보임</div>", "보임\n"),
+        ("<div hidden><ul><li>숨김</ul><p>숨김</div>보임", "보임\n"),
+        ("<form><p>서식 안의 본문</p></form>", "서식 안의 본문\n"),
+        ("<nav>메뉴<p>본문이 여기 있다</p>", "메뉴\n\n본문이 여기 있다\n"),
+        ("<p>a &lt; b</p><p>c", "a < b\n\nc\n"),
+    ],
+)
+def test_text_is_not_lost_when_tags_are_left_open(page: str, expected: str):
+    assert html_text.to_markdown("text/html; charset=utf-8", page.encode())[1] == expected
+
+
+def test_robots_rules_apply_after_redirects(client: TestClient, app, site: Site):
+    base = project(client)
+    site.pages |= {
+        "/old": (301, "text/html", "", {"Location": "/private/x"}),
+        "/private/x": html("<p>비공개</p>"),
+        "/ok": html("<p>공개</p>"),
+        "/robots.txt": (301, "text/plain", "", {"Location": "/rules.txt"}),
+        "/rules.txt": (200, "text/plain", "\ufeffUser-agent: *\nDisallow: /private/\n"),
+    }
+    out = sync(client, app, base, web(client, base, "/old", "/ok"))
+    states = {e["origin"].split(HOST)[1]: e for e in out["entries"]}
+    assert states["/old"]["error"]["code"] == "PAGE_ROBOTS" and states["/ok"]["state"] == "current"
+    assert site.paths("/private") == [] and [r["path"] for r in site.requests].count("/robots.txt") == 1
+
+
 # ---------------------------------------------------------------- 내 PC 폴더
 
 
@@ -392,6 +505,7 @@ def test_folder_reads_only_allowed_places_and_skips_unchanged_files(client: Test
     assert code(client.post(f"{base}/feeds/{fid}:sync", json={})) == "FOLDER_BLOCKED"
     assert client.patch("/api/v1/settings/security", json={"folder_roots": ["/"]}).status_code == 422
     assert client.patch("/api/v1/settings/security", json={"folder_roots": ["relative"]}).status_code == 422
+    assert client.patch("/api/v1/settings/security", json={"folder_roots": [f"{root}/.."]}).status_code == 422
 
 
 # ---------------------------------------------------------------- Tavily 계약(시험 서버)
@@ -480,7 +594,7 @@ class Drive:
         return self.json({"successful": True, "data": {"content": self.files[fid][2]}})
 
 
-def composio(client: TestClient, base: str) -> str:
+def composio(client: TestClient, base: str, **over: Any) -> str:
     body = {
         "provider": "composio",
         "name": "드라이브",
@@ -490,6 +604,7 @@ def composio(client: TestClient, base: str) -> str:
         "list_tool": {"slug": "GOOGLEDRIVE_FIND_FILE"},
         "read_tool": {"slug": "GOOGLEDRIVE_DOWNLOAD_FILE"},
         "read_id_argument": "file_id",
+        **over,
     }
     return data(client.post(f"{base}/feeds", json=body))["id"]
 
@@ -536,16 +651,51 @@ def test_composio_partial_listing_and_tool_failure_change_nothing(client: TestCl
     assert {e["state"] for e in out["entries"]} == {"current"}
     site.pages[path] = lambda _: drive.json({"successful": True, "data": {"files": [], "nextPageToken": "same"}})
     assert sync(client, app, base, fid)["last_sync"]["error"]["code"] == "CONNECTOR_MAPPING"
+    # 원본이 일부만 보냈다고 알리면 나머지를 '사라짐'으로 보지 않는다.
+    for value in ("incompleteSearch", "incomplete_results"):
+        site.pages[path] = lambda _, v=value: drive.json({"successful": True, "data": {"files": [], v: True}})
+        out = sync(client, app, base, fid)
+        assert out["last_sync"]["error"]["code"] == "CONNECTOR_PARTIAL"
+        assert {e["state"] for e in out["entries"]} == {"current"}
     site.pages[path] = (403, "application/json", "{}")
     assert sync(client, app, base, fid)["status"] == "permission"
 
 
+def test_a_next_page_that_cannot_be_asked_for_is_an_error(client: TestClient, app, site: Site, monkeypatch):
+    monkeypatch.setenv("RS_COMPOSIO_KEY", "ck-test\n")
+    base = project(client)
+    Drive(site)
+    fid = composio(client, base, page_argument=None)
+    assert sync(client, app, base, fid)["last_sync"]["error"]["code"] == "CONNECTOR_PARTIAL"
+    assert data(client.get(f"{base}/sources")) == [] and site.requests[0]["headers"]["x-api-key"] == "ck-test"
+
+
+def test_broken_key_is_not_written_to_logs(client: TestClient, app, site: Site, monkeypatch, caplog):
+    monkeypatch.setenv("RS_COMPOSIO_KEY", "ck-SECRET\nVALUE")
+    base = project(client)
+    out = sync(client, app, base, composio(client, base))
+    assert out["last_sync"]["error"]["code"] == "EXTERNAL_KEY" and "SECRET" not in caplog.text + json.dumps(out)
+
+
 @pytest.mark.parametrize(
-    "slug", ["GMAIL_SEND_EMAIL", "GOOGLEDRIVE_DELETE_FILE", "NOTION_GET_AND_UPDATE_PAGE", "DRIVE_X"]
+    "slug",
+    [
+        *("GMAIL_SEND_EMAIL", "GOOGLEDRIVE_DELETE_FILE", "NOTION_GET_AND_UPDATE_PAGE", "DRIVE_X"),
+        *("GMAIL_MARK_AS_READ", "SLACK_FIND_AND_JOIN_CHANNEL", "TRELLO_CLOSE_LIST", "GMAIL_GET_AND_LABEL_EMAIL"),
+        *("TODOIST_COMPLETE_LIST", "ONE_DRIVE_EMPTY_FOLDER"),
+    ],
 )
 def test_only_read_tools_are_accepted(slug: str):
     with pytest.raises(ValidationError):
         ToolSpec(slug=slug)
+
+
+@pytest.mark.parametrize(
+    "slug",
+    ["GOOGLEDRIVE_FIND_FILE", "GOOGLEDOCS_GET_DOCUMENT_BY_ID", "NOTION_FETCH_BLOCK_CONTENTS", "ONE_DRIVE_GET_ITEM"],
+)
+def test_read_tools_are_accepted(slug: str):
+    assert ToolSpec(slug=slug).slug == slug
 
 
 # ---------------------------------------------------------------- 백업·가리기
@@ -582,6 +732,13 @@ def test_feeds_of_another_project_are_not_found(client: TestClient, app, site: S
         ("카드 4111 1111 1111 1111", "카드 번호"),
         ("https://user:secret@example.com/x", "주소 속 인증정보"),
         ("ghp_" + "a" * 36, "GitHub 토큰"),
+        ("카드 4111 1111 1111 1111 12/27", "카드 번호"),
+        ("4111-1111-1111-1111 123", "카드 번호"),
+        ("tvly-" + "a1" * 10, "Tavily 키"),
+        ("lsv2_pt_" + "a1" * 16, "LangSmith 키"),
+        ("ak_" + "a1" * 10, "Composio 키"),
+        ("Authorization: Bearer abcdef123456789", "인증 토큰"),
+        ("password=hunter22", "비밀 설정값"),
     ],
 )
 def test_personal_information_is_hidden(text: str, hidden: str):
@@ -592,6 +749,12 @@ def test_personal_information_is_hidden(text: str, hidden: str):
 @pytest.mark.parametrize("text", ["2025-12-24", "1,234,567원", "버전 1.2.3", "문항 1234567890123", "연차 15일"])
 def test_ordinary_numbers_are_kept(text: str):
     assert redact(text) == (text, {})
+
+
+def test_private_key_body_is_hidden():
+    key = "-----BEGIN RSA PRIVATE " + "KEY-----\nMIIEow1234\nabcd\n-----END RSA PRIVATE KEY-----"
+    assert redact(f"앞 {key} 뒤") == ("앞 [개인 키] 뒤", {"개인 키": 1})
+    assert "MIIE" not in redact(key[:60])[0]
 
 
 def test_send_refuses_unlisted_hosts():

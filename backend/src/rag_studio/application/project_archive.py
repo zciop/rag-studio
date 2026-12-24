@@ -369,6 +369,9 @@ def _rewrite(rows: dict[str, list[dict[str, Any]]], mapping: dict[str, str]) -> 
             row["state"] = {**row["state"], "reason": "가져온 이력이에요. 새 연구를 시작하세요", "pending_step": None}
     for row in rewritten["evaluations"]:
         row["preflight"]["budget_scope_version"] = None
+    for row in rewritten["external_connections"]:
+        if row["config"].get("kind") == "program":  # 다른 컴퓨터의 명령이다. 다시 확인해야 평가할 수 있다
+            row["capability"], row["tested_at"] = None, None
     for row in rewritten["source_feeds"]:
         row["status"] = "disconnected"  # 가져온 컴퓨터에서 사용자가 다시 연결해야 밖의 자료를 읽는다
     return rewritten

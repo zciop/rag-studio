@@ -8,6 +8,7 @@ import json
 import socket
 import ssl
 import time
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urljoin, urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
@@ -92,6 +93,9 @@ def _exchange(
     max_bytes: int,
 ) -> tuple[int, dict[str, str], bytes]:
     """검사한 공개 IP로 요청 한 번. 리디렉션은 따라가지 않고 상태를 그대로 돌려준다."""
+    if any(not v.isascii() or any(ord(c) < 32 for c in v) for v in headers.values()):
+        # http.client의 오류에는 값이 그대로 담긴다. 키가 기록에 남지 않게 먼저 거른다.
+        raise _error("EXTERNAL_KEY", "키에 줄바꿈이나 한글이 섞여 있어요. 환경 변수 값을 확인하세요")
     deadline = time.monotonic() + timeout
     ip = resolve_public(host)
     remaining = deadline - time.monotonic()
@@ -118,6 +122,8 @@ def _exchange(
                 raise _error("EXTERNAL_SIZE", f"응답이 {max_bytes // 1024}KB를 넘었어요")
         if time.monotonic() > deadline:
             raise _error("EXTERNAL_TIMEOUT", "응답 시간 제한을 넘었어요")
+        if response.length:  # 알려 준 길이보다 덜 왔다. 잘린 내용을 정상으로 다루지 않는다
+            raise _error("EXTERNAL_CONNECT", "응답이 중간에 끊겼어요")
         names = ("Content-Type", "Location", "Retry-After")
         found = {n.lower(): response.getheader(n) for n in names}
         return response.status, {k: v for k, v in found.items() if v is not None}, bytes(data)
@@ -152,7 +158,7 @@ def send(
 def json_object(data: bytes) -> dict[str, Any]:
     try:
         result = json.loads(data)
-    except (ValueError, UnicodeError) as exc:
+    except (ValueError, UnicodeError, RecursionError) as exc:
         raise _error("EXTERNAL_JSON", "JSON 객체 응답이 필요해요") from exc
     if not isinstance(result, dict):
         raise _error("EXTERNAL_JSON", "JSON 객체 응답이 필요해요")
@@ -183,19 +189,33 @@ AGENT = "RAG-Studio"
 
 def page_address(url: str, hosts: list[str]) -> tuple[str, str]:
     """웹 페이지는 쿼리를 쓸 수 있다. 나머지 규칙(HTTPS·443·허용 호스트·인증정보 금지)은 API와 같다."""
-    p = urlsplit(url)
+    try:
+        p = urlsplit(url)
+    except ValueError as exc:
+        raise _error("EXTERNAL_URL", "올바른 HTTPS 주소가 아니에요") from exc
     host, path = endpoint(urlunsplit((p.scheme, p.netloc, p.path, "", p.fragment)), hosts)
     if not url.isascii() or " " in url:
         raise _error("EXTERNAL_URL", "주소의 한글과 공백은 %로 바꾼 형태로 넣으세요")
     return host, path + (f"?{p.query}" if p.query else "")
 
 
-def read_page(url: str, hosts: list[str], timeout: float = 20) -> dict[str, Any]:
-    """GET 한 번. 리디렉션은 3번까지, 옮겨 간 주소도 매번 같은 검사를 통과해야 한다."""
+def moved(current: str, location: str) -> str:
+    try:
+        return urljoin(current, location)
+    except ValueError as exc:
+        raise _error("EXTERNAL_URL", "옮겨 간 주소가 올바르지 않아요") from exc
+
+
+def read_page(
+    url: str, hosts: list[str], timeout: float = 20, allow: Callable[[str], bool] | None = None
+) -> dict[str, Any]:
+    """GET 한 번. 리디렉션은 3번까지, 옮겨 간 주소도 매번 같은 검사와 robots.txt 확인(allow)을 통과해야 한다."""
     deadline = time.monotonic() + timeout
     current = url
     for _ in range(4):
         host, target = page_address(current, hosts)
+        if allow is not None and not allow(current):
+            raise _error("PAGE_ROBOTS", "이 사이트가 자동 읽기를 허용하지 않는 페이지예요(robots.txt)")
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise _error("EXTERNAL_TIMEOUT", "응답 시간 제한을 넘었어요")
@@ -204,14 +224,14 @@ def read_page(url: str, hosts: list[str], timeout: float = 20) -> dict[str, Any]
             "GET", host, target, body=None, headers=headers, timeout=remaining, max_bytes=PAGE_BYTES
         )
         if status in (301, 302, 303, 307, 308) and found.get("location"):
-            current = urljoin(current, found["location"])
+            current = moved(current, found["location"])
             continue
         if status in (404, 410):
             raise _error("PAGE_MISSING", "페이지가 없어졌어요")
         if status in (401, 403):
-            raise _error("EXTERNAL_AUTH", "로그인이 필요하거나 읽기가 거부된 페이지예요")
+            raise _error("PAGE_FORBIDDEN", "로그인이 필요하거나 읽기가 거부된 페이지예요")
         if status == 429:
-            raise _error("EXTERNAL_RATE_LIMIT", "요청이 많아 거절됐어요. 잠시 뒤 다시 하세요")
+            raise _error("PAGE_RATE_LIMIT", "요청이 많아 거절됐어요. 잠시 뒤 다시 하세요")
         if not 200 <= status < 300:
             raise _error("EXTERNAL_HTTP", f"외부 서버 응답 오류({status})")
         kind = (found.get("content-type") or "").split(";")[0].strip().lower()
@@ -221,16 +241,22 @@ def read_page(url: str, hosts: list[str], timeout: float = 20) -> dict[str, Any]
     raise _error("SSRF_REDIRECT", "리디렉션이 너무 많아요")
 
 
-def robots_allow(url: str, hosts: list[str], timeout: float = 10) -> bool:
-    """robots.txt가 이 주소를 읽지 말라고 하면 False. 파일이 없으면(4xx) 허용, 서버 오류면 읽지 않는다."""
-    host, target = page_address(url, hosts)
-    status, _, data = _exchange(
-        "GET", host, "/robots.txt", body=None, headers={"User-Agent": AGENT}, timeout=timeout, max_bytes=PAGE_BYTES
-    )
-    if 400 <= status < 500 or 300 <= status < 400:
-        return True
-    if not 200 <= status < 300:
-        return False
-    rules = RobotFileParser()
-    rules.parse(data.decode("utf-8", errors="replace").splitlines())
-    return rules.can_fetch(AGENT, f"https://{host}{target}")
+def robots(host: str, hosts: list[str], timeout: float = 10) -> RobotFileParser | bool:
+    """robots.txt 규칙. 파일이 없으면(4xx) 모두 허용, 서버 오류거나 옮겨 간 곳을 확인하지 못하면 읽지 않는다."""
+    current = f"https://{host}/robots.txt"
+    for _ in range(4):
+        at, target = page_address(current, hosts)
+        status, found, data = _exchange(
+            "GET", at, target, body=None, headers={"User-Agent": AGENT}, timeout=timeout, max_bytes=PAGE_BYTES
+        )
+        if status in (301, 302, 303, 307, 308) and found.get("location"):
+            current = moved(current, found["location"])
+            continue
+        if 400 <= status < 500:
+            return True
+        if not 200 <= status < 300:
+            return False
+        rules = RobotFileParser()
+        rules.parse(data.decode("utf-8-sig", errors="replace").splitlines())
+        return rules
+    return False

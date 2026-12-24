@@ -196,12 +196,13 @@ def load_qa(path: Path, docs: int, cases: int, unanswerable: int) -> dict[str, A
     articles = order(json.loads(path.read_text(encoding="utf-8"))["data"], lambda x: x["title"])
     cut = max(1, len(articles) // 5)
     held, used = articles[:cut], articles[cut:]
-    rows, traps, contexts = [], [], []
+    rows, traps = [], []
+    seen_at: dict[str, int] = {}  # 같은 문단이 두 번 나오면 Studio가 하나로 합치므로 번호도 하나로 쓴다
     for x in used:
         for p in x["paragraphs"]:
-            contexts.append(p["context"])
+            at = seen_at.setdefault(p["context"], len(seen_at))
             for q in p["qas"]:
-                item = {"id": q["id"], "question": q["question"], "context": len(contexts) - 1}
+                item = {"id": q["id"], "question": q["question"], "context": at}
                 if q.get("is_impossible", False):
                     traps.append(item)
                 else:
@@ -213,6 +214,8 @@ def load_qa(path: Path, docs: int, cases: int, unanswerable: int) -> dict[str, A
         for q in p["qas"]
         if not q.get("is_impossible", False)
     ]
+
+    contexts = list(seen_at)
 
     def unique(items: list[dict[str, Any]], count: int) -> list[dict[str, Any]]:
         seen: dict[str, dict[str, Any]] = {}
@@ -410,10 +413,12 @@ def track_cross(a: argparse.Namespace) -> dict[str, Any]:
 
 def track_conversation(a: argparse.Namespace) -> dict[str, Any]:
     pool: dict[str, str] = {}
+    same: dict[str, str] = {}  # 글이 같은 조각은 Studio가 하나로 합친다
     for x in json.loads((a.file / "conversations.json").read_text(encoding="utf-8")):
         for m in x["messages"]:
             for c in m.get("contexts") or []:
                 pool[c["document_id"]] = c["text"]
+                same.setdefault(c["text"], c["document_id"])
     cases = []
     for domain in ("clapnq", "cloud", "fiqa", "govt"):
         gold: dict[str, list[str]] = {}
@@ -431,12 +436,12 @@ def track_conversation(a: argparse.Namespace) -> dict[str, Any]:
             if len(turns.get(q, [])) > 1 and q in last and q in rewrite and all(d in pool for d in docs):
                 cases.append(
                     {"id": q, "domain": domain, "turns": turns[q], "last": last[q][0], "rewrite": rewrite[q][0]}
-                    | {"gold": docs}
+                    | {"gold": list(dict.fromkeys(same[pool[d]] for d in docs))}
                 )
     eligible = len(cases)
     cases = order(cases, lambda c: c["id"])[: a.cases]
     keep = dict.fromkeys(d for c in cases for d in c["gold"])
-    for d in order(list(pool), str):
+    for d in order(list(same.values()), str):
         if len(keep) >= a.docs:
             break
         keep[d] = None
@@ -647,6 +652,9 @@ def track_table(a: argparse.Namespace) -> dict[str, Any]:
     cases, unreadable = load_tables(a.file, a.cases * 3 // 5, a.cases - a.cases * 3 // 5)
     docs = {d: i for i, d in enumerate(dict.fromkeys(c["doc"] for c in cases))}
     source = {c["doc"]: c for c in cases}
+    first: dict[str, int] = {}  # 본문이 같은 문서는 Studio가 하나로 합친다
+    for d, i in docs.items():
+        first.setdefault(source[d]["text"], i)
     systems: dict[str, Any] = {}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         b = Lab(Path(tmp), [source[d]["text"] for d in docs], "en", a.models)
@@ -675,7 +683,7 @@ def track_table(a: argparse.Namespace) -> dict[str, Any]:
             for c in cases:
                 run = b.ask(c["question"])
                 i = docs[c["doc"]]
-                found += bool({f"c{i:04d}.txt", f"t{i:04d}.xlsx"} & set(b.ranked(run)[:5]))
+                found += bool({f"c{first[c['text']]:04d}.txt", f"t{i:04d}.xlsx"} & set(b.ranked(run)[:5]))
                 ms.append(run.get("latency_ms") or 0.0)
                 right = run.get("answer_status") == "answered" and says(run["answer"], c["answers"], c["percent"])
                 facts.setdefault(c["type"], []).append(int(right))
@@ -870,6 +878,9 @@ def track_improve(a: argparse.Namespace) -> dict[str, Any]:
             language = plan["language"]
             file = a.file / f"{language}.json"
             texts, sets = base.load(file, a.docs, sizes, f"{SEED}:{name}")
+            first = {t: i for i, t in reversed(list(enumerate(texts)))}
+            for r in (r for rows in sets.values() for r in rows):
+                r["context"] = first[texts[r["context"]]]  # 같은 문단이 두 번 있으면 앞의 것이 남는다
         traps = opt.load_traps(a.file / "en.json", a.test, f"{SEED}:{name}") if plan.get("traps") else []
         mode = "answer" if "answer" in plan else "retrieve"
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:

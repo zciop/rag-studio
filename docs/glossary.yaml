@@ -996,5 +996,56 @@
     "aliases": [
       "param.answer.extractive.rare_terms"
     ]
+  },
+  "answer_lang_f1": {
+    "term": "언어별 정답 F1",
+    "short": "답과 검수한 정답이 얼마나 겹치는지 언어에 맞게 재요. 영어는 단어, 한국어·일본어·중국어는 글자로 비교해요. 의미를 판정하지 않아요.",
+    "analogy": "언어마다 다른 자로 같은 길이를 재기",
+    "when_to_change": "짧은 정답이 있는 문항에서 구성끼리 비교할 때",
+    "related": [
+      "answer_char_f1",
+      "answer_exact_match"
+    ],
+    "aliases": [
+      "metric.answer_lang_f1"
+    ]
+  },
+  "answer_overall_f1": {
+    "term": "답변·보류 통합 F1",
+    "short": "답이 있는 문항은 언어별 F1로, 답이 없는 문항은 보류했는지로 점수를 매겨 함께 평균 내요.",
+    "analogy": "맞힌 문제와 모른다고 해야 할 문제를 한 성적표에 적기",
+    "when_to_change": "답이 없는 질문이 섞인 평가셋에서 보류 기준을 정할 때",
+    "related": [
+      "answer_lang_f1",
+      "abstention_accuracy"
+    ],
+    "aliases": [
+      "metric.answer_overall_f1"
+    ]
+  },
+  "key_fact_recall": {
+    "term": "핵심 사실 포함률",
+    "short": "평가셋에 적어 둔 핵심 사실이 답에 글자 그대로 들어 있는 비율이에요. 표현이 다르면 빠진 것으로 세요.",
+    "analogy": "빠뜨리면 안 되는 항목을 체크리스트로 확인",
+    "when_to_change": "날짜·금액·이름처럼 꼭 들어가야 할 내용이 있을 때",
+    "related": [
+      "answer_lang_f1"
+    ],
+    "aliases": [
+      "metric.key_fact_recall"
+    ]
+  },
+  "cross_language": {
+    "term": "질문과 자료의 언어가 다를 때",
+    "short": "질문과 찾은 자료의 언어가 다르면 단어 검색 결과를 섞을지, 의미 검색만 쓸지 정해요. 기본은 지금처럼 섞기예요.",
+    "analogy": "외국어 책에서 찾을 때 글자 모양 대신 뜻으로 찾기",
+    "when_to_change": "영어로 묻고 한국어 자료에서 찾는 경우가 많을 때",
+    "related": [
+      "rrf",
+      "dense_weight"
+    ],
+    "aliases": [
+      "param.fuse.rrf.cross_language"
+    ]
   }
 }

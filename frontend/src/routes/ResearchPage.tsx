@@ -302,7 +302,7 @@ function Rounds({ pid, rounds, pareto }: { pid: string; rounds: ResearchRound[];
       {rounds.map((x) => (
         <section key={x.experiment_id}>
           <h3 className="section-title"><Link to={`/projects/${pid}/experiments/${x.experiment_id}`}>{x.name}</Link></h3>
-          <Table label={x.name} head={[t("research.candidate"), t("research.change"), "recall", x.primary_metric, ...(staged ? [t("optimize.interval")] : []), t("research.latency"), t("research.scored"), t("research.verdict")]}>
+          <Table label={x.name} head={[t("research.candidate"), t("research.change"), "recall", x.primary_metric, ...(staged ? [t("optimize.interval"), t("optimize.read")] : []), t("research.latency"), t("research.scored"), t("research.verdict")]}>
             {x.candidates.map((c) => (
               <tr key={c.version_id}>
                 <td>{c.label}</td>
@@ -310,6 +310,7 @@ function Rounds({ pid, rounds, pareto }: { pid: string; rounds: ResearchRound[];
                 <td>{score(c.metrics?.recall?.value)}</td>
                 <td>{score(c.metrics?.[x.primary_metric]?.value)}</td>
                 {staged && <td>{c.paired ? <Interval p={c.paired} /> : "—"}</td>}
+                {staged && <td>{c.context_chars?.toFixed(0) ?? "—"}</td>}
                 <td>{c.p95_ms?.toFixed(1) ?? "—"}</td>
                 <td>{c.executed ?? 0}/{c.total ?? 0}</td>
                 <td>
@@ -370,13 +371,13 @@ function Review({ review }: { review: ResearchReview }) {
       <Notice tone={review.passed ? "ok" : review.paired ? "warn" : "err"}>{t(`${review.paired ? "optimize.final" : "research.review"}${review.passed ? "Passed" : "Failed"}`, { n: review.cases })} {review.reasons.join(" · ")}</Notice>
       {review.paired && <p>{review.paired.metric}: {score(review.paired.before)} → {score(review.paired.after)} · <Interval p={review.paired} /></p>}
       {!!review.answers?.before && <p>{t("optimize.answers", { before: review.answers.before, after: review.answers.after, lost: review.answers.lost.length })}</p>}
-      <Table label={title} head={[t("research.candidate"), ...metrics, t("research.latency"), ...(review.paired ? [t("optimize.memory")] : [])]}>
+      <Table label={title} head={[t("research.candidate"), ...metrics, t("research.latency"), ...(review.paired ? [t("optimize.memory"), t("optimize.read")] : [])]}>
         {(["baseline", "candidate"] as const).map((role) => (
           <tr key={role}>
             <td>{t(role === "baseline" ? "research.outcome.baseline" : "research.approval")}</td>
             {metrics.map((m) => <td key={m}>{score(review[role].metrics[m]?.value)}</td>)}
             <td>{review[role].p95_ms?.toFixed(1) ?? "—"}</td>
-            {review.paired && <td>{review[role].peak_rss_mib ?? "—"}</td>}
+            {review.paired && <><td>{review[role].peak_rss_mib ?? "—"}</td><td>{review[role].context_chars?.toFixed(0) ?? "—"}</td></>}
           </tr>
         ))}
       </Table>
@@ -394,6 +395,7 @@ function Approval({ run, pending, act }: { run: ResearchRun; pending: boolean; a
       {applied && <Notice tone="ok">{t("research.applied")}</Notice>}
       <h3 className="section-title">{t("research.approvalDiff")}</h3>
       <Changes rows={run.recommended_diff ?? []} />
+      {!applied && run.pins_snapshot && <p className="muted">{t("research.pinsSnapshot")}</p>}
       {!applied && !run.review && <><Notice tone="warn">{t("research.unreviewed")}</Notice><Checkbox id="research-unreviewed" label={t("research.acceptUnreviewed")} checked={unreviewed} onChange={(e) => setUnreviewed(e.target.checked)} /></>}
       <Checkbox id="research-approve" label={t(applied ? "research.confirmRollback" : "research.confirmApprove")} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
       <div className="row">

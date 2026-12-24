@@ -907,6 +907,7 @@ export interface ResearchCandidate {
   p95_ms?: number | null;
   executed?: number;
   total?: number;
+  context_chars?: number | null;
   paired?: ResearchPaired;
 }
 export interface ResearchRound {
@@ -929,8 +930,8 @@ export interface ResearchReview {
   passed: boolean;
   reasons: string[];
   cases: number;
-  baseline: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null; peak_rss_mib?: number | null };
-  candidate: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null; peak_rss_mib?: number | null };
+  baseline: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null; peak_rss_mib?: number | null; context_chars?: number | null };
+  candidate: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null; peak_rss_mib?: number | null; context_chars?: number | null };
   paired?: ResearchPaired;
   answers?: { before: number; after: number; lost: string[] };
 }
@@ -965,6 +966,7 @@ export interface ResearchRun extends ResearchListItem {
   recommended_diff: ResearchChange[] | null;
   review: ResearchReview | null;
   pareto?: string[] | null;
+  pins_snapshot?: boolean;
   adoption: { status: "active" | "rolled_back"; previous_version_id: string | null; active_version_id: string } | null;
   deadline_at: string | null;
   usage: { model_calls: number; external_calls: number; tokens_in: number | null; tokens_out: number | null; cost: number | null };

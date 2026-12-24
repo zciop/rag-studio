@@ -14,14 +14,14 @@ import io
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..domain import research as R
 from ..errors import DomainError
-from ..runtime import stats
+from ..runtime import answer_metrics, stats
 from ..runtime.cross_encoder import CrossEncoder
-from ..storage.models_data import CaseResultRow, EvaluationRow, PipelineVersion, ResearchRunRow, Snapshot
+from ..storage.models_data import CaseResultRow, Chunk, EvaluationRow, PipelineVersion, ResearchRunRow, Snapshot
 from . import datasets, evaluations, experiments, final_test, improvement_cycle, jobs, learning, pipelines, snapshots
 from . import optimize_plan as plan
 from . import research as core
@@ -49,6 +49,13 @@ def _final_cases(s: Session, pid: str, did: str, dev: list[Any]) -> list[Any]:
     if final_test.hashes(cases) & final_test.hashes(dev):
         raise DomainError("REVIEW_OVERLAP", "최종 평가셋에 탐색에서 볼 질문이 들어 있어요", status_code=409)
     return cases
+
+
+def _scorable(case: Any, mode: str) -> bool:
+    """이 방식의 대표 지표로 채점되는 문항인지. 검색은 근거가, 답변은 기준 답이 있거나 답이 없는 문항이어야 한다."""
+    if mode == "answer":
+        return not case.answerable or bool(answer_metrics.normalize(case.reference_answer or ""))
+    return bool(case.answerable and case.gold_locators)
 
 
 def _models() -> dict[str, list[str]]:
@@ -88,7 +95,12 @@ def prepare(s: Session, pid: str, body: R.OptimizeInput) -> dict[str, Any]:
     active, spec, snapshot_id = core._baseline(s, pid, body)
     if spec is None:
         raise DomainError("ACTIVE_VERSION_REQUIRED", "비교 기준이 될 활성 구성을 먼저 적용하세요", status_code=409)
+    if snapshot_id != pipelines.resolve_snapshot(s, pid, pipelines.parse_spec(spec), None).id:
+        raise DomainError("CONDITION_MISMATCH", "활성 구성이 지금 쓰는 자료로만 최적화할 수 있어요", status_code=409)
     snap = snapshots.get_snapshot(s, pid, snapshot_id)
+    scorable = sum(_scorable(c, body.mode) for c in final)
+    if not scorable:
+        raise DomainError("FINAL_SET_REQUIRED", "최종 평가셋에 채점할 수 있는 문항이 없어요", status_code=409)
     return {
         "input": body.model_dump(mode="json", include=set(R.OptimizeInput.model_fields)),
         "planner": {"kind": "rules"},
@@ -100,6 +112,7 @@ def prepare(s: Session, pid: str, body: R.OptimizeInput) -> dict[str, Any]:
         "models": _models(),
         "dev_cases": len(dev),
         "review_cases": len(final),
+        "scorable_cases": scorable,
         "language": project.language,
     }
 
@@ -116,8 +129,11 @@ def preflight(s: Session, pid: str, body: R.OptimizeInput) -> dict[str, Any]:
         found = _offers(cfg, cfg["baseline_spec"], stage, cfg["chunk_config"])
         planned.append({"stage": stage, "candidates": [c["label"] for c in found][: body.limits.max_candidates]})
     warnings = []
-    if cfg["review_cases"] < stats.SMALL_SAMPLE:
-        warnings.append(f"최종 문항이 {cfg['review_cases']}개예요. {stats.SMALL_SAMPLE}개보다 적으면 승인할 수 없어요")
+    if cfg["scorable_cases"] < stats.SMALL_SAMPLE:
+        warnings.append(
+            f"채점할 수 있는 최종 문항이 {cfg['scorable_cases']}개예요. "
+            f"{stats.SMALL_SAMPLE}개보다 적으면 승인할 수 없고, 쓴 문항은 다시 쓸 수 없어요"
+        )
     return {
         **out,
         "ready": True,
@@ -251,6 +267,9 @@ def _submit(
         "deadline_at": state["deadline_at"],
         "execution_cache": r.input["cache"],
     }
+    # 색인을 만들지 못한 후보만 빼고 나머지는 계속 잰다. 후보 하나 때문에 앞 단계의 결과를 버리지 않는다.
+    compare = jobs.get_job(s, result["job_id"])
+    compare.params = {**compare.params, "skip_failed": True}
     state["used_evaluations"] += len(items)
     state["pending_round"] = {
         "stage": stage,
@@ -289,6 +308,11 @@ def _chunks(r: core._Run) -> None:
         _submit(s, r, run, state, "chunking", ready, variants)
 
 
+def _broken(row: CaseResultRow) -> bool:
+    """검색이 끝났어도 답변을 만들다 오류가 났으면 실패다."""
+    return row.failed or row.answer_status == "error"
+
+
 def safety(before: list[CaseResultRow], after: list[CaseResultRow]) -> dict[str, list[str]]:
     """새로 생긴 실행 실패, 답이 없는데 답한 문항, 근거를 확인할 수 없는 인용. 하나라도 있으면 채택하지 않는다."""
     old = {x.case_id: x for x in before}
@@ -303,7 +327,7 @@ def safety(before: list[CaseResultRow], after: list[CaseResultRow]) -> dict[str,
         if was is None:
             continue
         answerable = (row.diagnosis.get("evaluated_input") or {}).get("answerable", True)
-        if row.failed and not was.failed:
+        if _broken(row) and not _broken(was):
             out["failed"].append(row.case_id)
         if not answerable and row.answer_status == "answered" and was.answer_status != "answered":
             out["unsafe_answers"].append(row.case_id)
@@ -320,11 +344,11 @@ SAFETY_LABELS = {
 
 
 def lost_answers(before: list[CaseResultRow], after: list[CaseResultRow]) -> dict[str, Any]:
-    """답할 수 있는 문항 가운데 기준은 답했는데 후보는 보류한 것. 점수가 올라도 쓸모가 줄 수 있어 따로 본다."""
+    """답할 수 있는 문항 가운데 기준은 답했는데 후보는 답하지 못한 것(보류·오류). 점수가 올라도 따로 본다."""
     old = {x.case_id: x.answer_status for x in before}
     real = [x for x in after if (x.diagnosis.get("evaluated_input") or {}).get("answerable", True)]
     answered = [x for x in real if old.get(x.case_id) == "answered"]
-    lost = [x.case_id for x in answered if x.answer_status == "abstained"]
+    lost = [x.case_id for x in answered if x.answer_status != "answered"]
     return {
         "before": len(answered),
         "after": sum(x.answer_status == "answered" for x in real),
@@ -337,7 +361,7 @@ def _lost_reason(r: core._Run, lost: dict[str, Any]) -> list[str]:
     limit = R.OptimizeLimits.model_validate(r.input["limits"]).max_lost_answers
     if lost["ratio"] <= limit:
         return []
-    return [f"답하던 질문 {lost['before']}개 중 {len(lost['lost'])}개에 새로 보류함(한도 {limit:.0%})"]
+    return [f"답하던 질문 {lost['before']}개 중 {len(lost['lost'])}개에 답하지 못함(한도 {limit:.0%})"]
 
 
 def _paired(s: Session, a: EvaluationRow, b: EvaluationRow, metric: str, seed: int) -> dict[str, Any]:
@@ -361,6 +385,17 @@ def _paired(s: Session, a: EvaluationRow, b: EvaluationRow, metric: str, seed: i
     }
 
 
+def _context_chars(s: Session, ev: EvaluationRow) -> float | None:
+    """문항마다 읽은 조각의 글자 수 평균. 조각이 크면 점수가 오르기 쉬우므로 대가를 함께 보여 준다."""
+    shown = [[c["chunk_id"] for c in r.candidates[: ev.k]] for r in evaluations.results_of(s, ev.id) if not r.failed]
+    ids = sorted({x for row in shown for x in row})
+    sizes: dict[str, int] = {}
+    for i in range(0, len(ids), 400):
+        found = s.execute(select(Chunk.id, func.length(Chunk.text)).where(Chunk.id.in_(ids[i : i + 400])))
+        sizes.update({cid: n for cid, n in found})
+    return round(sum(sizes.get(x, 0) for row in shown for x in row) / len(shown), 1) if shown else None
+
+
 def _measured(s: Session, ev: EvaluationRow) -> dict[str, Any]:
     summary = evaluations.summary(s, ev)
     return {
@@ -375,6 +410,7 @@ def _measured(s: Session, ev: EvaluationRow) -> dict[str, Any]:
         "cache": summary["execution"]["cache"],
         "executed": summary["executed"],
         "total": summary["total"],
+        "context_chars": _context_chars(s, ev),
     }
 
 
@@ -401,13 +437,19 @@ def _measure(r: core._Run) -> None:
                 raise DomainError("CYCLE_INCOMPLETE", "기준 구성을 평가하지 못했어요", status_code=409)
             improvement_cycle._values(s, base)
         except DomainError as exc:
+            if not r.expired and state["rounds"]:
+                skipped = {"stage": pending["stage"], "skipped": f"{exc.message}. 이 단계는 건너뛰었어요"}
+                core._step(s, run, "stage", "engine", skipped)
+                state["stage"] += 1
+                return _advance(s, r, run, state)
             if not r.expired:
                 raise
             core._step(s, run, "stage", "engine", {"stage": pending["stage"], "skipped": exc.message})
             state["stage"] = len(state["stages"])
             return _final(s, r, run, state)
         if "origin_evaluation_id" not in state:
-            state["origin_evaluation_id"] = base.id
+            # 탐색 때 스냅샷을 고정해 잰 기준 버전이다. 최종 평가도 같은 버전으로 재야 자료가 같다.
+            state.update(origin_evaluation_id=base.id, baseline_version_id=pending["candidates"][0]["version_id"])
         origin = evaluations.results_of(s, state["origin_evaluation_id"])
         previous = state.get("current_evaluation_id")
         repeat = None
@@ -508,10 +550,17 @@ def _pareto(state: dict[str, Any], cache: bool) -> list[str]:
     return stats.pareto_front(points, maximize=["quality"], minimize=["latency"])
 
 
+def _moved(s: Session, r: core._Run) -> str | None:
+    """탐색하는 동안 활성 구성이나 자료가 바뀌었으면 그 이유. 바뀌었으면 비교한 기준이 더는 지금 구성이 아니다."""
+    if pipelines.get_pipeline(s, r.pid).active_version_id != r.cfg["source_version_id"]:
+        return "탐색하는 동안 활성 구성이 바뀌었어요"
+    now = pipelines.resolve_snapshot(s, r.pid, pipelines.parse_spec(r.cfg["baseline_spec"]), None)
+    return None if now.id == r.cfg["snapshot_id"] else "탐색하는 동안 자료가 바뀌었어요"
+
+
 def _final(s: Session, r: core._Run, run: ResearchRunRow, state: dict[str, Any]) -> None:
     state["pareto"] = _pareto(state, r.input["cache"])
-    start_version = r.cfg["source_version_id"]
-    if state["current_spec"] == r.cfg["baseline_spec"] or state["current_version_id"] == start_version:
+    if state["current_spec"] == r.cfg["baseline_spec"] or state["current_version_id"] == r.cfg["source_version_id"]:
         return core._finish(s, run, state, "completed", f"DEV에서 나아진 후보가 없어 {KEPT}. 최종 문항은 쓰지 않았어요")
     if r.expired:
         return core._finish(s, run, state, "completed", f"시간 한도에 닿아 최종 평가를 하지 못했어요. {KEPT}")
@@ -519,23 +568,31 @@ def _final(s: Session, r: core._Run, run: ResearchRunRow, state: dict[str, Any])
     state["recommended_diff"] = _chunk_diff(r.cfg["chunk_config"], state["chunk_config"]) + diff(
         r.cfg["baseline_spec"], state["current_spec"]
     )
+    roles = {"baseline": state["baseline_version_id"], "candidate": state["current_version_id"]}
+    bodies = {
+        role: {
+            "dataset_id": r.input["final_dataset_id"],
+            "version_id": version,
+            "split": "test",
+            "confirm_final": True,
+            "mode": r.input["mode"],
+            "k": r.input["k"],
+            "metrics": metrics(r.input["mode"]),
+            "limits": {"timeout_s": 60},
+        }
+        for role, version in roles.items()
+    }
+    # 한 번뿐인 문항을 예약하기 전에, 결과를 쓸 수 있는 상태인지 먼저 본다.
+    problem = _moved(s, r) or next(
+        (b["message"] for x in bodies.values() for b in evaluations.preflight(s, r.pid, x)["blockers"]), None
+    )
+    if problem:
+        state.update(recommended_version_id=None, recommended_diff=None)
+        reason = f"{problem.rstrip('.')}. 최종 문항은 쓰지 않았고 {KEPT}"
+        return core._finish(s, run, state, "completed", reason)
     ids, waiting, pair = {}, [], None
-    for role, version in (("baseline", start_version), ("candidate", state["current_version_id"])):
-        ev, job_id = evaluations.create(
-            s,
-            r.pid,
-            {
-                "dataset_id": r.input["final_dataset_id"],
-                "version_id": version,
-                "split": "test",
-                "confirm_final": True,
-                "mode": r.input["mode"],
-                "k": r.input["k"],
-                "metrics": metrics(r.input["mode"]),
-                "limits": {"timeout_s": 60},
-            },
-            final_pair=pair,
-        )
+    for role, request in bodies.items():
+        ev, job_id = evaluations.create(s, r.pid, request, final_pair=pair)
         ev.preflight = {**ev.preflight, "deadline_at": state["deadline_at"]}
         pair = pair or ev
         ids[role] = ev.id
@@ -572,6 +629,10 @@ def _judge(r: core._Run) -> None:
             state["review"] = None
             reason = f"최종 평가를 끝까지 실행하지 못했어요. {KEPT}. 이 test 문항은 다시 쓸 수 없어요"
             return core._finish(s, run, state, "completed", reason)
+        conditions = [improvement_cycle._condition(x) for x in (left, right)]
+        used = [x.pop("snapshot") for x in conditions]
+        if conditions[0] != conditions[1] or used != [r.cfg["snapshot_id"], state["snapshot_id"]]:
+            raise DomainError("CONDITION_MISMATCH", "최종 평가의 두 조건이 달라 비교할 수 없어요", status_code=409)
         paired = _paired(s, left, right, primary(r.input["mode"]), r.input["seed"])
         before, after = evaluations.results_of(s, left.id), evaluations.results_of(s, right.id)
         found, lost = safety(before, after), lost_answers(before, after)
@@ -626,6 +687,8 @@ def report(s: Session, pid: str, rid: str) -> dict[str, Any]:
 def cases_csv(s: Session, pid: str, rid: str) -> str:
     """문항마다 한 줄. 어느 단계의 어떤 후보에서 몇 점이었는지 확인한다."""
     run = core._get(s, pid, rid)
+    if run.kind != "optimize":
+        raise DomainError("REPORT_UNSUPPORTED", "자동 최적화 결과만 내려받을 수 있어요", status_code=422)
     names = metrics(run.config["input"].get("mode", "retrieve"))
     listed = [
         (x["stage"], c["label"], c["version_id"], c["evaluation_id"])

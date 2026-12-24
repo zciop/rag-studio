@@ -280,6 +280,12 @@ def _usage(run: ResearchRunRow) -> dict[str, Any]:
     }
 
 
+def _follows_latest(spec: dict[str, Any] | None) -> bool:
+    """기준 구성이 스냅샷을 정하지 않아 늘 최신 자료를 쓰는지. 추천안은 평가한 자료에 고정돼 있어 적용하면 달라진다."""
+    nodes = (spec or {}).get("nodes", [])
+    return any(n["type"] == "source.snapshot" and not n.get("params", {}).get("snapshot_id") for n in nodes)
+
+
 def out(s: Session, run: ResearchRunRow, *, detail: bool = True) -> dict[str, Any]:
     state = run.state
     status, reason = run.status, state.get("reason")
@@ -318,6 +324,7 @@ def out(s: Session, run: ResearchRunRow, *, detail: bool = True) -> dict[str, An
         "source_version_id": cfg.get("source_version_id"),
         **{k: state.get(k) for k in keys},
         "adoption": state.get("adoption"),
+        "pins_snapshot": _follows_latest(cfg.get("baseline_spec")),
         "deadline_at": state.get("deadline_at"),
         "usage": _usage(run),
         "steps": [
@@ -429,7 +436,9 @@ def cancel(s: Session, pid: str, rid: str) -> dict[str, Any]:
     for job in [*([step] if step else []), *_waited(s, pid, state.get("wait") or {})]:
         if job.status in ("queued", "running"):
             jobs.cancel(s, job.id)
-    _finish(s, run, state, "cancelled", "사용자가 취소했어요")
+    used = state["phase"] == "opt_final"
+    note = ". 최종 평가를 시작한 뒤라 이 test 문항은 다시 쓸 수 없어요" if used else ""
+    _finish(s, run, state, "cancelled", f"사용자가 취소했어요{note}")
     return out(s, run)
 
 
@@ -496,7 +505,12 @@ def resume(s: Session, pid: str, rid: str) -> dict[str, Any]:
     step = s.get(Job, state.get("pending_step") or "")
     away = [j.ended_at or j.heartbeat_at or j.started_at or j.created_at for j in stopped or ([step] if step else [])]
     _extend_deadline(s, run, state, away)
-    renewed = {j.id: jobs.retry(s, j.id).id for j in stopped if j.kind != "learning.compare"}
+    finals = set((state.get("review_evaluations") or {}).values()) if state["phase"] == "opt_final" else set()
+    renewed = {
+        j.id: jobs.retry(s, j.id, final_of_research=j.params.get("evaluation_id") in finals).id
+        for j in stopped
+        if j.kind != "learning.compare"
+    }
     compare = next((j for j in waited if j.id == wait.get("compare_job_id")), None)
     if compare is not None and compare.status in jobs.TERMINAL and compare.status != "succeeded":
         # 이미 접수한 후보는 건너뛰므로 같은 비교를 다시 접수해도 평가가 겹치지 않는다.

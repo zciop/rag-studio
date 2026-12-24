@@ -40,8 +40,8 @@ function HumanScore({ path, saved, onSaved }: { path: string; saved: { score: nu
   const save = useMutation({ mutationFn: () => api.put(path, { score: score === "" ? null : Number(score), note }), onSuccess: onSaved });
   return (
     <Card title="사람 평가">
-      <SelectField id="human-score" label="결과가 맞나요?" hint="직접 읽고 판단한 값이에요. 자동 지표를 바꾸지 않아요." value={score} onChange={(e) => setScore(e.target.value)} options={HUMAN} />
-      <TextField id="human-note" label="판단 이유 (선택)" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      <SelectField id="human-score" label="결과가 맞나요?" hint="직접 읽고 판단한 값이에요. 자동 지표를 바꾸지 않아요." value={score} onChange={(e) => { setScore(e.target.value); save.reset(); }} options={HUMAN} />
+      <TextField id="human-note" label="판단 이유 (선택)" maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); save.reset(); }} />
       {save.isError && <Notice tone="err">{errorMessage(save.error)}</Notice>}
       <div className="row"><Button disabled={save.isPending} onClick={() => save.mutate()}>사람 평가 저장</Button>{save.isSuccess && <span role="status" className="muted">저장했어요</span>}</div>
     </Card>

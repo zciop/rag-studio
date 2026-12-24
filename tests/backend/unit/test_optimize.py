@@ -15,7 +15,7 @@ from rag_studio.app import create_app
 from rag_studio.application import auto_optimize, jobs, optimize_plan, pipelines, research
 from rag_studio.runtime import answer_metrics, engine, memory
 from rag_studio.settings import Settings
-from rag_studio.storage.models_data import Chunk, EvaluationRow, IndexRow, Job, ResearchRunRow
+from rag_studio.storage.models_data import CaseResultRow, Chunk, EvaluationRow, IndexRow, Job, ResearchRunRow
 
 ANIMALS = (
     "수달 고래 여우 사슴 늑대 참새 부엉이 거북 문어 연어 토끼 고슴도치 두루미 황새 너구리 다람쥐 표범 물개 해마 가재"
@@ -580,3 +580,163 @@ def test_real_candidate_wins_when_facts_are_split_from_their_heading(client: Tes
     data(client.post(f"{base}/research/{run['id']}:approve", json={"confirmed": True}))
     hits = data(client.get(f"{base}/pipelines/default/versions"))
     assert next(v for v in hits if v["active"])["id"] == run["recommended_version_id"]
+
+
+# ---------------------------------------------------------------- 독립 검토에서 찾은 결함
+
+
+def begin(client: TestClient, app, x: dict[str, Any], phase: str | None = None, **over: Any) -> str:
+    """실행을 접수하고 원하는 단계가 접수될 때까지만 진행한다."""
+    run = data(client.post(f"{x['base']}/research:optimize", json=body(x, **over)))
+    url = f"{x['base']}/research/{run['id']}"
+    for _ in range(80):
+        if phase is None or data(client.get(url))["phase"] == phase:
+            return url
+        jobs.run_one(app.state.db, app.state.files)
+    raise AssertionError(phase)
+
+
+@pytest.mark.parametrize("indexed", [True, False])
+def test_new_sources_during_search_stop_before_the_final_questions(client: TestClient, app, monkeypatch, indexed):
+    """활성 구성이 최신 자료를 따라가도 기준과 후보를 다른 자료로 재지 않는다. 최종 문항도 쓰지 않는다."""
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    url = begin(client, app, x, "opt_measure", stages=["search"])
+    config = {"method": "paragraph", "max_chars": 200, "overlap_chars": 0}
+    data(client.post(f"{x['base']}/snapshots", json={"chunk_config": config}))
+    if indexed:
+        while not any(s["chunk_config"]["max_chars"] == 200 for s in data(client.get(f"{x['base']}/snapshots"))):
+            jobs.run_one(app.state.db, app.state.files)
+        data(client.post(f"{x['base']}/indexes", json={}))
+    drain(app)
+    run = data(client.get(url))
+    assert run["status"] == "completed" and "자료가 바뀌었어요" in run["reason"] and len(run["rounds"]) == 1
+    assert run["review"] is None and active(client, x) == x["vid"]
+    with app.state.db.session() as s:
+        assert not s.scalars(select(EvaluationRow).where(EvaluationRow.split == "test")).all()
+
+
+def test_only_the_snapshot_in_use_can_be_optimized(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+    old = data(client.get(f"{x['base']}/snapshots"))[0]["id"]
+    config = {"method": "paragraph", "max_chars": 200, "overlap_chars": 0}
+    data(client.post(f"{x['base']}/snapshots", json={"chunk_config": config}))
+    drain(app)
+    pre = data(client.post(f"{x['base']}/research:optimize-preflight", json=plain(x, snapshot_id=old)))
+    assert not pre["ready"] and pre["blocker"]["code"] == "CONDITION_MISMATCH"
+
+
+def plain(x: dict[str, Any], **over: Any) -> dict[str, Any]:
+    return {k: v for k, v in body(x, **over).items() if k != "confirmed"}
+
+
+def test_missing_index_is_built_and_both_final_runs_use_the_same_sources(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    with app.state.db.session() as s:
+        for row in s.scalars(select(IndexRow)):
+            row.status = "failed"
+    run = optimize(client, app, x, stages=["search"])
+    assert run["status"] == "awaiting_approval" and run["pins_snapshot"] is True
+    with app.state.db.session() as s:
+        finals = s.scalars(select(EvaluationRow).where(EvaluationRow.split == "test")).all()
+        assert len(finals) == 2 and len({e.snapshot_id for e in finals}) == 1
+
+
+def test_interrupted_final_evaluation_continues_where_it_stopped(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    url = begin(client, app, x, "opt_final", stages=["search"])
+    with app.state.db.session() as s:
+        job = s.scalars(select(Job).where(Job.status == "queued", Job.kind == "evaluation.run")).first()
+        assert job is not None
+        job.status, stopped = "running", job.id
+    research.recover(app.state.db)
+    jobs.mark_interrupted(app.state.db)
+    drain(app)
+    assert data(client.get(url))["status"] == "interrupted"
+    assert code(client.post(f"/api/v1/jobs/{stopped}:retry")) == "FINAL_TEST_USED"  # 연구 밖에서는 다시 못 한다
+    data(client.post(f"{url}:resume"))
+    drain(app)
+    run = data(client.get(url))
+    assert run["status"] == "awaiting_approval" and run["review"]["cases"] == 40
+    with app.state.db.session() as s:
+        ids = s.scalars(select(EvaluationRow.id).where(EvaluationRow.split == "test")).all()
+        rows = s.scalars(select(CaseResultRow).where(CaseResultRow.evaluation_id.in_(ids))).all()
+        assert len(ids) == 2 and len(rows) == 80
+
+
+def test_answer_errors_count_as_failures_and_lost_answers():
+    before = [_case("a", "answered"), _case("b", "answered"), _case("t", "abstained", False)]
+    after = [_case("a", "error"), _case("b", "answered"), _case("t", "error", False)]
+    for row in (*before, *after):
+        row.values = {}
+    assert auto_optimize.safety(before, after)["failed"] == ["a", "t"]
+    assert auto_optimize.safety(after, after)["failed"] == []
+    assert auto_optimize.lost_answers(before, after)["lost"] == ["a"]
+
+
+def test_one_broken_candidate_does_not_discard_earlier_gains(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+
+    def offers(raw: dict[str, Any], stage: str, k: int, **_: Any) -> list[dict[str, Any]]:
+        if stage == "search":
+            return [{"label": "후보 5개", "spec": optimize_plan._set(raw, "bm", k=5)}]
+        broken = {"label": "못 만드는 색인", "spec": optimize_plan._set(raw, "ix", k1=0.9)}
+        return [broken, {"label": "후보 4개", "spec": optimize_plan._set(raw, "bm", k=4)}] if stage == "rerank" else []
+
+    monkeypatch.setattr(optimize_plan, "candidates", offers)
+    real = pipelines.engine.build_node
+
+    def build(spec: Any, *a: Any, **k: Any) -> Any:
+        if any(n.params.get("k1") == 0.9 for n in spec.nodes):
+            raise MemoryError("색인 메모리 부족")
+        return real(spec, *a, **k)
+
+    monkeypatch.setattr(pipelines.engine, "build_node", build)
+    run = optimize(client, app, x, stages=["search", "rerank"])
+    assert run["status"] == "awaiting_approval", run["reason"]
+    last = run["rounds"][1]["candidates"]
+    assert [c["outcome"] for c in last] == ["baseline", "incomplete", "unchanged"]
+
+
+def test_final_questions_that_cannot_be_scored_are_reported_first(client: TestClient, app):
+    x = setup(client, app, tests=1)
+    blank = [{"question": f"{i}번 등대는 언제 세웠나요?", "answerable": False} for i in range(30)]
+    x["test"] = dataset(client, x["base"], "섞인 문항", [*x["rows"][30:40], *blank], "test")
+    pre = data(client.post(f"{x['base']}/research:optimize-preflight", json=plain(x)))
+    assert pre["ready"] and "10개" in pre["warnings"][0]
+    x["test"] = dataset(client, x["base"], "답 없음", [{**q, "question": "또 " + q["question"]} for q in blank], "test")
+    pre = data(client.post(f"{x['base']}/research:optimize-preflight", json=plain(x)))
+    assert not pre["ready"] and pre["blocker"]["code"] == "FINAL_SET_REQUIRED"
+
+
+def test_cancel_after_final_started_says_the_questions_are_spent(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    url = begin(client, app, x, "opt_final", stages=["search"])
+    assert "다시 쓸 수 없어요" in data(client.post(f"{url}:cancel"))["reason"]
+    drain(app)
+    assert data(client.get(url))["status"] == "cancelled" and active(client, x) == x["vid"]
+
+
+def test_result_files_are_only_for_optimization_runs(client: TestClient, app):
+    x = setup(client, app, tests=1)
+    start = {"purpose": "정원 찾기", "dataset_id": x["dev"], "confirmed": True}
+    rid = data(client.post(f"{x['base']}/research", json=start))["id"]
+    drain(app)
+    for name in ("report", "cases.csv"):
+        assert code(client.get(f"{x['base']}/research/{rid}/{name}")) == "REPORT_UNSUPPORTED"
+
+
+def test_restored_project_keeps_the_order_of_tied_chunks(client: TestClient, app):
+    x = setup(client, app, tests=1)
+    pid = x["base"].rsplit("/", 1)[1]
+    raw = client.post(f"{x['base']}:export-project").content
+    new_pid = data(client.post("/api/v1/projects:import", files={"file": ("p.rsproj", raw)}))["project_id"]
+    with app.state.db.session() as s:
+        orders = [
+            [c.text for c in s.scalars(select(Chunk).where(Chunk.project_id == p).order_by(Chunk.id))]
+            for p in (pid, new_pid)
+        ]
+    assert orders[0] == orders[1] and len(orders[0]) == 40

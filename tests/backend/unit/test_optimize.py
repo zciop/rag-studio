@@ -778,3 +778,28 @@ def test_read_characters_include_neighbours_and_evidence_limit(client: TestClien
     run = optimize(client, app, x, mode="answer", stages=["generation"])
     base, wide, one = [c["context_chars"] for c in run["rounds"][0]["candidates"]]
     assert wide > base * 1.5 and one < base * 0.5
+
+
+def test_default_limit_tries_every_kind_of_change():
+    """단계마다 3개까지만 시험해도(제품 기본값) 한 종류가 자리를 다 차지하지 않는다."""
+    raw = {
+        "schema_version": 1,
+        "nodes": [
+            {"id": "src", "type": "source.snapshot", "params": {"snapshot_id": "s"}},
+            {"id": "ix", "type": "index.bm25", "params": {"tokenizer": "kiwi"}},
+            {"id": "q", "type": "query.input", "params": {}},
+            {"id": "bm", "type": "retrieve.bm25", "params": {"k": 5}},
+            {"id": "ans", "type": "answer.extractive", "params": {}},
+        ],
+        "edges": [["src", "ix"], ["ix", "bm"], ["q", "bm"], ["q", "ans"], ["bm", "ans"]],
+        "lanes": {"offline": ["src", "ix"], "online": ["q", "bm", "ans"]},
+    }
+
+    def first(spec: dict[str, Any], stage: str) -> list[str]:
+        found = optimize_plan.candidates(spec, stage, 5, embedders=["onnx.e5_small_q8"], cross_models=[])
+        return [c["label"] for c in found[:3]]
+
+    assert "의미 검색 추가 onnx.e5_small_q8" in first(raw, "embedding")
+    assert first(raw, "generation") == ["보류 기준 0.5", "답변 문장 1개", "보류 기준 0.7"]
+    hybrid = optimize_plan.with_dense(raw, 5, "onnx.e5_small_q8")
+    assert hybrid and first(hybrid, "search") == ["BM25 k1=0.9 b=0.4", "의미 검색 비중 0.7", "BM25 k1=1.6 b=0.75"]

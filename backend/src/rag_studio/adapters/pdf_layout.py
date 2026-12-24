@@ -71,6 +71,11 @@ def _crosses(line: Line, x: float) -> bool:
     return bool(left and right) and right[0]["x0"] - left[-1]["x1"] < _MIN_GUTTER
 
 
+def _one_sided(lines: list[Line], x: float) -> bool:
+    """남은 줄에 왼쪽 단과 나란한 오른쪽 단이 더 없는지."""
+    return not any(line[0]["x0"] >= x or line[-1]["x0"] >= x and not _crosses(line, x) for line in lines)
+
+
 def _ordered(words: list[Word], depth: int = 0) -> list[list[Line]]:
     """읽는 순서대로 나눈 구간. 구간 하나는 한 단 안에서 이어지는 줄 묶음이다."""
     lines = _lines(words)
@@ -86,12 +91,24 @@ def _ordered(words: list[Word], depth: int = 0) -> list[list[Line]]:
             regions.extend(_ordered([w for w in band if w["x0"] >= x], depth + 1))
             band.clear()
 
-    for line in lines:
+    widest = 0.0  # 지금 단 안에서 본 가장 넓은 줄 사이
+    for i, line in enumerate(lines):
         if _crosses(line, x):
             flush()
             regions.append([line])
+            continue
+        if band:
+            space = min(w["top"] for w in line) - max(w["bottom"] for w in band)
+            height = line[0]["bottom"] - line[0]["top"]
+            # 두 단이 끝난 뒤 넓게 띄우고 나온 짧은 줄은 왼쪽 단의 연속이 아니라 새 본문이다.
+            if space > widest + height and _one_sided(lines[i:], x):
+                flush()
+                regions.extend(_ordered([w for rest in lines[i:] for w in rest], depth + 1))
+                break
+            widest = max(widest, space)
         else:
-            band.extend(line)
+            widest = 0.0
+        band.extend(line)
     flush()
     # 연달아 나온 전체 폭 줄은 한 문단일 수 있어 다시 합친다.
     merged: list[list[Line]] = []

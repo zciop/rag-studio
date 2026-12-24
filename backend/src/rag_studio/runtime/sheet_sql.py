@@ -25,6 +25,7 @@ MAX_RESULT = 1000
 MAX_EVIDENCE = 2000
 TIMEOUT = 5.0
 ROW = "_row"
+MIXED = "MIXED_CURRENCY"
 
 AGGREGATES = frozenset(
     ("sum", "avg", "mean", "min", "max", "count", "count_star", "median", "stddev", "stddev_samp", "stddev_pop")
@@ -114,7 +115,10 @@ def _validate(tree: dict[str, Any], tables: dict[str, Table]) -> tuple[set[str],
         raise ValueError("SQL이 너무 길어요")
     for node in nodes:
         if isinstance(entries := (node.get("cte_map") or {}), dict):
-            ctes.update(str(entry["key"]).casefold() for entry in entries.get("map", []))
+            for entry in entries.get("map", []):
+                ctes.add(str(entry["key"]).casefold())
+                if entry["value"].get("aliases"):
+                    raise ValueError("WITH에서 열 이름을 바꿀 수 없어요 — SELECT에서 AS를 쓰세요")
     for node in nodes:
         kind = node.get("type")
         cls = node.get("class")
@@ -149,6 +153,12 @@ def _validate(tree: dict[str, Any], tables: dict[str, Table]) -> tuple[set[str],
                 raise ValueError("WITH 이름은 시트 이름과 달라야 해요")
             if name in tables:
                 names.add(name)
+        if node.get("column_name_alias"):
+            raise ValueError("FROM에서 열 이름을 바꿀 수 없어요")
+        if entries := node.get("using_columns"):
+            columns.update(str(entry).casefold() for entry in entries)
+    if star and any(node.get("type") == "SET_OPERATION_NODE" for node in nodes):
+        raise ValueError("UNION에서는 *대신 열 이름을 적어 주세요")
     if not names:
         raise ValueError("선택한 시트를 FROM에 적어 주세요")
     return names, columns, star
@@ -190,35 +200,58 @@ def _load(conn: Any, name: str, table: Table) -> dict[str, str]:
         raise ValueError("대소문자만 다른 열 이름이나 '_row' 열이 있어 SQL로 조회할 수 없어요")
     data: list[list[Any]] = [[row for row, _ in table.rows]]
     kinds: list[str] = ["INTEGER"]
+    extra: list[tuple[str, str, list[Any]]] = []
     for i, column in enumerate(table.columns):
         letter = table.letters[column]
         kind, values = _column_type([v[i] for _, v in table.rows])
-        codes = {table.currencies[row, letter] for row, _ in table.rows if (row, letter) in table.currencies}
+        codes = sorted({table.currencies[row, letter] for row, _ in table.rows if (row, letter) in table.currencies})
         if kind.startswith("DECIMAL") and len(codes) > 1:
-            # 통화가 섞인 열은 글자로 싣는다. 목록은 볼 수 있지만 합계는 오류가 된다.
-            kind = "VARCHAR"
+            # 통화가 섞인 열은 '1200 USD' 같은 글로만 보여 주고, 계산에는 통화별로 나눈 열을 쓰게 한다.
+            for code in codes:
+                extra.append((f"{column}.{code}", kind, _only(values, table, letter, code)))
+            kind = MIXED
             values = [
                 f"{v} {table.currencies.get((row, letter), '?')}" if v is not None else None
                 for v, (row, _) in zip(values, table.rows, strict=True)
             ]
         kinds.append(kind)
         data.append(values)
-    definitions = ", ".join(f"{_quote(c)} {k}" for c, k in zip([ROW, *table.columns], kinds, strict=True))
-    conn.execute(f"CREATE TABLE {_quote(name)} ({definitions})")
+    names = [ROW, *table.columns]
+    for column, kind, values in extra:
+        if column.casefold() in lowered:
+            raise ValueError(f"'{column}' 열 이름이 통화별 열과 겹쳐 SQL로 조회할 수 없어요")
+        names.append(column)
+        kinds.append(kind)
+        data.append(values)
+    types = ["VARCHAR" if k == MIXED else k for k in kinds]
+    conn.execute(
+        f"CREATE TABLE {_quote(name)} ({', '.join(f'{_quote(c)} {k}' for c, k in zip(names, types, strict=True))})"
+    )
     if table.rows:
-        marks = ", ".join(f"unnest(?::{k}[])" for k in kinds)
-        conn.execute(f"INSERT INTO {_quote(name)} SELECT {marks}", data)
-    return dict(zip(table.columns, kinds[1:], strict=True))
+        conn.execute(
+            f"INSERT INTO {_quote(name)} SELECT {', '.join(f'unnest(?::{k}[])' for k in types)}",
+            data,
+        )
+    return dict(zip(names[1:], kinds[1:], strict=True))
+
+
+def _only(values: list[Any], table: Table, letter: str, code: str) -> list[Any]:
+    rows = (row for row, _ in table.rows)
+    return [v if table.currencies.get((row, letter)) == code else None for v, row in zip(values, rows, strict=True)]
 
 
 def _check_cells(name: str, table: Table, columns: set[str], star: bool, kinds: dict[str, str]) -> None:
     for column in table.columns:
-        if not star and column.casefold() not in columns:
+        named = column.casefold() in columns
+        if not star and not named:
             continue
         letter = table.letters[column]
         for (row, at), reason in table.problems.items():
             if at == letter:
                 raise ValueError(f"{name}!{letter}{row} 셀을 조회에 쓸 수 없어요 — {reason}")
+        if kinds[column] == MIXED and named:
+            split = ", ".join(f'"{c}"' for c in kinds if c.startswith(f"{column}.") and c not in table.columns)
+            raise ValueError(f"'{column}' 열에 서로 다른 통화가 섞여 있어요 — {split} 열을 쓰세요")
         if kinds[column].startswith("DECIMAL") and any(at == letter for _, at in table.filled):
             raise ValueError(f"'{column}' 열에 병합된 수치가 있어요 — 되풀이해 더하지 않도록 직접 계산을 쓰세요")
 

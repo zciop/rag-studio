@@ -340,9 +340,19 @@ def test_sql_refuses_values_that_would_mislead():
     book, sheet = sheet_of([["금액"], [1], [2]])
     sheet["A2"].number_format, sheet["A3"].number_format = '"₩"0', '"$"0'
     mixed = save(book)
-    assert run("SELECT 금액 FROM 매출 ORDER BY _row", mixed)["rows"] == [["1 KRW"], ["2 USD"]]
-    with pytest.raises(ValueError, match="SQL을 실행하지"):
-        run("SELECT sum(금액) FROM 매출", mixed)
+    assert [r[1] for r in run("SELECT * FROM 매출 ORDER BY _row", mixed)["rows"]] == ["1 KRW", "2 USD"]
+    assert run('SELECT max("금액.USD"), sum("금액.KRW") FROM 매출', mixed)["rows"] == [["2", "1"]]
+    for sql in (
+        "SELECT sum(금액) FROM 매출",
+        "SELECT max(금액) FROM 매출",
+        "SELECT max(금액) FROM (SELECT * FROM 매출)",
+        "SELECT max(b) FROM 매출 AS t(a, b, c, d)",
+        "WITH t(a, b, c, d) AS (SELECT * FROM 매출) SELECT max(b) FROM t",
+        "SELECT max(a) FROM (SELECT * FROM 매출) AS t(x, a, b, c)",
+        "SELECT * FROM 매출 UNION SELECT * FROM 매출",
+    ):
+        with pytest.raises(ValueError):
+            run(sql, mixed)
 
 
 def test_engine_api_options_sql_and_isolation(tmp_path: Path, migrated_url: str):

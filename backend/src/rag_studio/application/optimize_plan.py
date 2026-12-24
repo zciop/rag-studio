@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from itertools import zip_longest
 from typing import Any
 
 from ..runtime import improvement_graph
@@ -90,8 +91,16 @@ def candidates(
         if spec is not None and spec != raw and not validate_spec(parse_spec(spec)):
             out.append({"label": label, "spec": spec})
 
+    def take_turns(*kinds: list[tuple[str, dict[str, Any] | None]]) -> None:
+        """단계마다 시험하는 수에 한도가 있다. 한 종류를 줄 세우면 뒤 종류는 한 번도 시험되지 않으므로 번갈아 낸다."""
+        for row in zip_longest(*([x for x in kind if x[1] != raw] for kind in kinds)):
+            for x in filter(None, row):
+                offer(*x)
+
     nodes = raw["nodes"]
     if stage == "embedding":
+        tokenizers: list[tuple[str, dict[str, Any] | None]] = []
+        embeddings: list[tuple[str, dict[str, Any] | None]] = []
         lexical = [n for n in nodes if n["type"] in LEXICAL]
         for tokenizer in ("multilingual", "kiwi", "char_bigram"):
             if lexical and any(_value(n, "tokenizer") != tokenizer for n in lexical):
@@ -99,26 +108,34 @@ def candidates(
                 for n in spec["nodes"]:
                     if n["type"] in LEXICAL:
                         n["params"]["tokenizer"] = tokenizer
-                offer(f"토크나이저 {tokenizer}", spec)
+                tokenizers.append((f"토크나이저 {tokenizer}", spec))
         dense = next((n for n in nodes if n["type"] == "index.dense"), None)
         for name in embedders:
             if dense is None:
-                offer(f"의미 검색 추가 {name}", with_dense(raw, k, name))
+                embeddings.append((f"의미 검색 추가 {name}", with_dense(raw, k, name)))
             elif _value(dense, "embedder") != name:
-                offer(f"임베딩 {name}", _set(raw, dense["id"], embedder=name))
+                embeddings.append((f"임베딩 {name}", _set(raw, dense["id"], embedder=name)))
+        take_turns(tokenizers, embeddings)
     elif stage == "search":
+        bm25: list[tuple[str, dict[str, Any] | None]] = [
+            (f"BM25 k1={k1} b={b}", _set(raw, n["id"], k1=k1, b=b))
+            for n in nodes
+            if n["type"] == "index.bm25"
+            for k1, b in ((0.9, 0.4), (1.6, 0.75), (1.2, 0.3))
+        ]
+        fused: list[tuple[str, dict[str, Any] | None]] = []
         for n in nodes:
-            if n["type"] == "index.bm25":
-                for k1, b in ((0.9, 0.4), (1.6, 0.75), (1.2, 0.3)):
-                    offer(f"BM25 k1={k1} b={b}", _set(raw, n["id"], k1=k1, b=b))
-            elif n["type"] == "fuse.rrf":
-                offer("언어가 다르면 의미 검색만", _set(raw, n["id"], cross_language="dense"))
+            if n["type"] == "fuse.rrf":
+                fused.append(("언어가 다르면 의미 검색만", _set(raw, n["id"], cross_language="dense")))
                 if any(x["type"] == "retrieve.dense" for x in nodes):
-                    offer("의미 검색 비중 0.7", _set(raw, n["id"], dense_weight=0.7))
-                    offer("의미 검색 비중 0.3", _set(raw, n["id"], dense_weight=0.3))
-        for v in improvement_graph.variants(raw, k):
-            if v["technique"] in ("retrieve.sparse", "query.expand"):
-                offer(v["label"], v["spec"])
+                    fused.append(("의미 검색 비중 0.7", _set(raw, n["id"], dense_weight=0.7)))
+                    fused.append(("의미 검색 비중 0.3", _set(raw, n["id"], dense_weight=0.3)))
+        more = [
+            (v["label"], v["spec"])
+            for v in improvement_graph.variants(raw, k)
+            if v["technique"] in ("retrieve.sparse", "query.expand")
+        ]
+        take_turns(bm25, fused, [*more])
     elif stage == "rerank":
         for name in cross_models:
             offer(f"교차 인코더 재순위 {name}", with_cross(raw, k, name))
@@ -128,10 +145,12 @@ def candidates(
     elif stage == "generation":
         answer = next((n for n in nodes if n["type"].startswith("answer.")), None)
         if answer is not None and answer["type"] == "answer.extractive":
-            for value in (0.5, 0.6, 0.7):
-                offer(f"보류 기준 {value}", _set(raw, answer["id"], min_overlap=value))
-            offer("답변 문장 1개", _set(raw, answer["id"], max_sentences=1))
-            offer("근거 3개", _set(raw, answer["id"], evidence_k=3))
+            limits = [(f"보류 기준 {x}", _set(raw, answer["id"], min_overlap=x)) for x in (0.5, 0.7, 0.6)]
+            shape = [
+                ("답변 문장 1개", _set(raw, answer["id"], max_sentences=1)),
+                ("근거 3개", _set(raw, answer["id"], evidence_k=3)),
+            ]
+            take_turns([*limits], [*shape])
         elif answer is not None:
             offer("근거를 엄격히 따르는 프롬프트", _set(raw, answer["id"], prompt_profile="grounded"))
             offer("근거 3개", _set(raw, answer["id"], evidence_k=3))

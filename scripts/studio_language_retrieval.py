@@ -14,7 +14,6 @@ import hashlib
 import json
 import math
 import platform
-import resource
 import subprocess
 import time
 from collections.abc import Callable
@@ -244,6 +243,8 @@ def main() -> None:
             print("==", spec)
             data = load_belebele(a.belebele, q, d)
             report["sets"][f"belebele {q}→{d}"] = run_set(data, tokenizers, models, reranker, a.rerank_count)
+    import resource
+
     report["peak_rss_mib"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

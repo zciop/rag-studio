@@ -21,7 +21,7 @@ from typing import Any
 
 import studio_research_agent as base
 
-from rag_studio.application import research_plan
+from rag_studio.application import pipelines, research_plan
 from rag_studio.runtime import stats
 
 RETRIEVE = ["chunking", "embedding", "search", "rerank"]
@@ -171,6 +171,9 @@ def main() -> None:
     p.add_argument("--seed", default="p1-01")
     p.add_argument("--repeat", action="store_true", help="캐시를 끄고 새 프로젝트에서 다시 실행해 값과 시간을 비교")
     p.add_argument("--llm", action="append", default=[], help="holdout 문항을 답하게 할 로컬 Ollama 모델")
+    p.add_argument(
+        "--models", type=Path, help="설치한 로컬 임베딩·재순위 모델 폴더. 없으면 모델이 필요한 후보는 빠진다"
+    )
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
     base.guard_network()
@@ -189,6 +192,8 @@ def main() -> None:
     for name, cache in (("cache", True), ("no_cache_new_project", False))[: 2 if a.repeat else 1]:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             b = Bench(Path(tmp), texts, a.language, a.mode == "answer")
+            if a.models:
+                pipelines.configure_models(a.models)
             ids = {
                 n: b.dataset(n, "test" if n == "test" else "dev", sets[n], groups[n])
                 for n in (sizes if name == "cache" else ("dev", "test"))

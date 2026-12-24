@@ -2,7 +2,7 @@ name: Studio language direction retrieval
 # 한→한, 영→영, 한→영, 영→한을 같은 Belebele 문항으로 비교한다. 유료 API 호출 없음.
 on:
   pull_request:
-    paths: ['scripts/studio_language_retrieval.py','backend/src/rag_studio/runtime/language.py','backend/src/rag_studio/runtime/tokenize.py','backend/src/rag_studio/runtime/dense.py','backend/src/rag_studio/runtime/cross_encoder.py','backend/src/rag_studio/application/optional_models.py','.github/workflows/studio-language-retrieval.yml']
+    paths: ['scripts/studio_language_retrieval.py','backend/src/rag_studio/runtime/language.py','backend/src/rag_studio/runtime/engine.py','backend/src/rag_studio/runtime/tokenize.py','backend/src/rag_studio/runtime/dense.py','backend/src/rag_studio/runtime/cross_encoder.py','backend/src/rag_studio/application/optional_models.py','.github/workflows/studio-language-retrieval.yml']
   workflow_dispatch:
 permissions:
   contents: read

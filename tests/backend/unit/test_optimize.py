@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import socket
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -14,7 +15,7 @@ from rag_studio.app import create_app
 from rag_studio.application import auto_optimize, jobs, optimize_plan, pipelines, research
 from rag_studio.runtime import answer_metrics, engine, memory
 from rag_studio.settings import Settings
-from rag_studio.storage.models_data import Chunk, EvaluationRow, Job, ResearchRunRow
+from rag_studio.storage.models_data import Chunk, EvaluationRow, IndexRow, Job, ResearchRunRow
 
 ANIMALS = (
     "수달 고래 여우 사슴 늑대 참새 부엉이 거북 문어 연어 토끼 고슴도치 두루미 황새 너구리 다람쥐 표범 물개 해마 가재"
@@ -248,7 +249,9 @@ def test_no_improvement_keeps_baseline_and_saves_final_questions(client: TestCli
     force(monkeypatch, {"label": "후보 1개", "node": "bm", "params": {"k": 1}})
     run = optimize(client, app, x, stages=["search"])
     assert run["status"] == "completed" and "최종 문항은 쓰지 않았어요" in run["reason"]
-    assert run["rounds"][0]["candidates"][1]["outcome"] == "unchanged" and run["review"] is None
+    worse = run["rounds"][0]["candidates"][1]
+    assert worse["paired"]["diff"] < 0 and worse["outcome"] == "rejected" and "낮아졌어요" in worse["reasons"][0]
+    assert run["review"] is None
     assert data(
         client.post(
             f"{x['base']}/research:optimize-preflight", json={k: v for k, v in body(x).items() if k != "confirmed"}
@@ -491,3 +494,89 @@ def test_cross_language_question_uses_dense_only(question: str, mixed: bool):
     assert bool(used) is not mixed
     if not mixed:
         assert [h.chunk_id for h in hits] == dense
+
+
+# ---------------------------------------------------------------- 보류 한도·색인 재사용
+
+
+def _case(cid: str, status: str, answerable: bool = True) -> Any:
+    return SimpleNamespace(
+        case_id=cid, answer_status=status, diagnosis={"evaluated_input": {"answerable": answerable}}, failed=False
+    )
+
+
+def test_newly_withheld_answers_are_counted_only_for_answerable_questions():
+    before = [_case("a", "answered"), _case("b", "answered"), _case("c", "abstained"), _case("t", "answered", False)]
+    after = [_case("a", "abstained"), _case("b", "answered"), _case("c", "answered"), _case("t", "abstained", False)]
+    assert auto_optimize.lost_answers(before, after) == {"before": 2, "after": 2, "lost": ["a"], "ratio": 0.5}
+    run: Any = SimpleNamespace(input={"limits": {}})
+    assert "2개 중 1개" in auto_optimize._lost_reason(run, {"before": 2, "lost": ["a"], "ratio": 0.5})[0]
+    assert auto_optimize._lost_reason(run, {"before": 10, "lost": ["a"], "ratio": 0.1}) == []
+
+
+def test_loaded_index_is_reused_until_a_file_changes(client: TestClient, app, monkeypatch):
+    """같은 색인은 한 번만 읽는다. 파일이 바뀌면 다시 읽고, 받은 쪽이 바꿔도 보관한 색인은 그대로다."""
+    x = setup(client, app, tests=1)
+    pid = x["base"].rsplit("/", 1)[1]
+    reads: list[int] = []
+    real = pipelines._read_artifacts
+    monkeypatch.setattr(pipelines, "_read_artifacts", lambda *a: reads.append(1) or real(*a))
+    pipelines._loaded.clear()
+    with app.state.db.session() as s:
+        row = s.scalars(select(IndexRow).where(IndexRow.project_id == pid)).first()
+        first = pipelines.load_artifacts(app.state.files, row)
+        count = len(first.corpus)
+        first.corpus.clear()
+        again = pipelines.load_artifacts(app.state.files, row)
+        assert len(reads) == 1 and len(again.corpus) == count
+        key = pipelines._key(row.id, "corpus.json")
+        content = app.state.files.get(pid, key)
+        app.state.files.put(pid, key, content.replace("수달".encode(), "사자".encode()))
+        changed = pipelines.load_artifacts(app.state.files, row)
+        assert len(reads) == 2 and any("사자" in c.text for c in changed.corpus.values())
+        app.state.files.put(pid, key, b"broken")
+        with pytest.raises(Exception):  # noqa: B017  손상된 파일을 이전 색인으로 숨기지 않는다
+            pipelines.load_artifacts(app.state.files, row)
+
+
+def test_real_candidate_wins_when_facts_are_split_from_their_heading(client: TestClient, app):
+    """후보를 고정하지 않는다. 제목과 사실이 다른 조각으로 갈라진 자료에서 실제 청킹 후보가 최종 평가까지 통과한다."""
+    pid = data(client.post("/api/v1/projects", json={"name": "갈라진 제목", "language": "ko"}))["id"]
+    base = f"/api/v1/projects/{pid}"
+    rows, animals = [], ANIMALS.split()[:10]
+    for n, city in enumerate(CITIES):
+        parts = []
+        for i, animal in enumerate(animals):
+            fact = f"{animal} 정원은 {n * 10 + i + 3}마리다. 매일 아침에 수를 센다."
+            parts += [
+                f"{city} {i + 1}호 보호소 안내문이다. 이 시설은 {city} 시청이 관리하고 주말에는 문을 닫는다.",
+                fact,
+            ]
+            question = f"{city} {i + 1}호 보호소의 {animal} 정원은 몇 마리인가요?"
+            rows.append({"question": question, "gold_quotes": [{"doc": f"doc{n}.md", "quote": fact}]})
+        text = "\n\n".join(parts)
+        client.post(f"{base}/sources", files={"files": (f"doc{n}.md", text.encode())}).raise_for_status()
+    drain(app)
+    config = {"method": "paragraph", "max_chars": 60, "overlap_chars": 0}
+    data(client.post(f"{base}/snapshots", json={"chunk_config": config}))
+    drain(app)
+    spec = data(client.post(f"{base}/recommendations", json={}))["candidates"][0]["spec"]
+    data(client.put(f"{base}/pipelines/default/draft", json=spec))
+    data(client.post(f"{base}/indexes", json={}))
+    drain(app)
+    vid = data(client.post(f"{base}/pipelines/default/versions", json={}))["id"]
+    data(client.post(f"{base}/pipelines/default/versions/{vid}:activate"))
+    dev = [r for i, r in enumerate(rows) if i % 5 == 0]
+    test = [r for i, r in enumerate(rows) if i % 5]
+    x = {
+        "base": base,
+        "dev": dataset(client, base, "탐색", dev, "dev"),
+        "test": dataset(client, base, "최종", test, "test"),
+    }
+    run = optimize(client, app, x, k=1, stages=["chunking"])
+    assert run["status"] == "awaiting_approval" and run["review"]["passed"], run["reason"]
+    assert run["review"]["paired"]["ci95"][0] > 0 and run["review"]["cases"] == 32
+    assert [(c["parameter"], c["before"], c["after"]) for c in run["recommended_diff"]][0] == ("max_chars", 60, 120)
+    data(client.post(f"{base}/research/{run['id']}:approve", json={"confirmed": True}))
+    hits = data(client.get(f"{base}/pipelines/default/versions"))
+    assert next(v for v in hits if v["active"])["id"] == run["recommended_version_id"]

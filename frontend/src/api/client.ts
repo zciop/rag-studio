@@ -551,6 +551,8 @@ export interface EvaluationSummary {
   metrics: Record<string, MetricResultInfo>;
   failures: Record<string, { count: number; confirmed: number; label: string }>;
   latency_ms: { p50: number | null; p95: number | null };
+  resources?: { peak_rss_mib: number | null; tokens_in: number | null; tokens_out: number | null; token_cases: number };
+  human?: { rated: number; total: number; mean: number | null };
   by_type: TypeBreakdown[];
   by_turn?: { turn: number; n: number; metrics: Record<string, MetricResultInfo> }[];
   interpretation: { sentences: string[]; next_actions: string[] };
@@ -589,7 +591,7 @@ export interface CaseResultInfo {
   cause: string | null;
   cause_label: string | null;
   confirmed_cause: string | null;
-  diagnosis: { verdicts: GoldVerdict[]; hypotheses: Hypothesis[]; generation_evidence?: { gold: number; retrieved: number; supplied: number; missing_input_indices: number[]; status: "retrieval_incomplete" | "generation_input_incomplete" | "complete" } | null };
+  diagnosis: { human?: { score: number; note: string | null; at: string } | null; verdicts: GoldVerdict[]; hypotheses: Hypothesis[]; generation_evidence?: { gold: number; retrieved: number; supplied: number; missing_input_indices: number[]; status: "retrieval_incomplete" | "generation_input_incomplete" | "complete" } | null };
   note: string | null;
   latency_ms: number | null;
 }

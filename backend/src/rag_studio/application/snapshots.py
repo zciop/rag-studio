@@ -201,7 +201,7 @@ def ensure_chunks(s: Session, files: FileStore, rev: DocumentRevision, cfg: Chun
     document = s.get(Document, rev.document_id)
     name = document.name if document is not None else ""
     for c in chunk(text, spans, cfg):
-        # 점수가 같은 조각은 ID 순서로 정렬될 수 있다. ID 앞을 문서 이름과 내용으로 정해 새 프로젝트에서도 순위를 지킨다.
+        # 점수가 같은 조각은 ID 순서로 정렬될 수 있다. ID 앞을 문서 이름과 내용으로 정해 순위를 지킨다.
         order = hashlib.sha256(f"{c.content_hash}:{name}".encode()).hexdigest()[:12]
         s.add(
             Chunk(

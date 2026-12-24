@@ -29,6 +29,9 @@ export const METRIC_LABEL: Record<string, string> = {
   faithfulness_judge: "근거 충실성 · LLM 판정",
   answer_exact_match: "정답 문자열 일치",
   answer_char_f1: "정답 문자 F1",
+  answer_lang_f1: "정답 F1 · 언어별",
+  answer_overall_f1: "답변·보류 통합 F1",
+  key_fact_recall: "핵심 사실 포함률",
 };
 
 function fmtTime(iso: string) {

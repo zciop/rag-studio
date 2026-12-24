@@ -378,6 +378,15 @@ def _measured(s: Session, ev: EvaluationRow) -> dict[str, Any]:
     }
 
 
+def _chunk_diff(before: dict[str, Any], after: dict[str, Any]) -> list[dict[str, Any]]:
+    """자료를 자르는 크기의 변화. 구성(spec)이 아니라 스냅샷에 있어 따로 적는다."""
+    return [
+        {"op": "set", "node": "source", "parameter": x, "before": before.get(x), "after": after[x]}
+        for x in ("max_chars", "overlap_chars")
+        if before.get(x) != after[x]
+    ]
+
+
 def _measure(r: core._Run) -> None:
     with r.session() as s:
         run = r.open(s)
@@ -413,20 +422,11 @@ def _measure(r: core._Run) -> None:
             assert version is not None
             row = rows.get(item["version_id"])
             ev = s.get(EvaluationRow, row.evaluation_id) if row else None
-            changes = diff(state["current_spec"], version.spec) if not item["chunk"] else []
-            if item["chunk"]:
-                names = ("max_chars", "overlap_chars")
-                changes = [
-                    {
-                        "op": "set",
-                        "node": "source",
-                        "parameter": x,
-                        "before": state["chunk_config"].get(x),
-                        "after": item["chunk"][x],
-                    }
-                    for x in names
-                    if state["chunk_config"].get(x) != item["chunk"][x]
-                ]
+            changes = (
+                _chunk_diff(state["chunk_config"], item["chunk"])
+                if item["chunk"]
+                else diff(state["current_spec"], version.spec)
+            )
             report: dict[str, Any] = {**item, "diff": changes, "evaluation_id": ev.id if ev else None, "reasons": []}
             if ev is None:
                 reports.append({**report, "outcome": "incomplete", "reasons": ["평가를 접수하지 못했어요"]})
@@ -452,8 +452,9 @@ def _measure(r: core._Run) -> None:
             # 캐시를 쓴 DEV 지연은 실제 속도가 아니다. 지연 한도는 캐시 없는 최종 평가에서 본다.
             if not r.input["cache"] and (report["p95_ms"] is None or report["p95_ms"] > r.limits.max_p95_ms):
                 reasons.append("p95 지연 한도를 넘었거나 재지 못했어요")
-            gain = paired["diff"] > 1e-12
-            outcome = "rejected" if reasons else "improved" if gain else "unchanged"
+            if paired["diff"] < -1e-12:
+                reasons.insert(0, "DEV 평균이 낮아졌어요")
+            outcome = "rejected" if reasons else "improved" if paired["diff"] > 1e-12 else "unchanged"
             report |= {"paired": paired, "safety": found, "answers": lost}
             reports.append({**report, "outcome": outcome, "reasons": reasons})
             if outcome == "improved":
@@ -515,7 +516,9 @@ def _final(s: Session, r: core._Run, run: ResearchRunRow, state: dict[str, Any])
     if r.expired:
         return core._finish(s, run, state, "completed", f"시간 한도에 닿아 최종 평가를 하지 못했어요. {KEPT}")
     state["recommended_version_id"] = state["current_version_id"]
-    state["recommended_diff"] = diff(r.cfg["baseline_spec"], state["current_spec"])
+    state["recommended_diff"] = _chunk_diff(r.cfg["chunk_config"], state["chunk_config"]) + diff(
+        r.cfg["baseline_spec"], state["current_spec"]
+    )
     ids, waiting, pair = {}, [], None
     for role, version in (("baseline", start_version), ("candidate", state["current_version_id"])):
         ev, job_id = evaluations.create(

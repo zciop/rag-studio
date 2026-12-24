@@ -22,11 +22,12 @@ from typing import Any, TypedDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..domain.schemas import Locator, MetricResult, MetricStatus, MetricValue
+from ..domain.schemas import Citation, Locator, MetricResult, MetricStatus, MetricValue
 from ..errors import DomainError, NotFoundError
 from ..runtime import answer_metrics, diagnose, eval_compare, judge, llm
 from ..runtime import metrics as M
 from ..runtime.execution_cache import ExecutionCache
+from ..runtime.generate import ANSWER_RULES_VERSION
 from ..runtime.nodes import params_of
 from ..storage.files import LocalFileStore, StorageError
 from ..storage.models_data import (
@@ -109,6 +110,8 @@ def comparison_key(ev: EvaluationRow) -> tuple[Any, ...]:
         "persistent_cache": bool(conditions.get("execution_cache_persistent")),
         "external": bool(conditions.get("external")),
     }
+    if conditions.get("answer_rules_version"):
+        extra["answer_rules"] = conditions["answer_rules_version"]
     return (
         ev.dataset_id,
         ev.split,
@@ -324,6 +327,7 @@ def preflight(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
             "judge": judge_cfg,
             "execution_cache": cache_enabled,
             "execution_cache_persistent": persistent,
+            "answer_rules_version": ANSWER_RULES_VERSION if mode == "answer" else None,
         },
         "case_ids": [c.id for c in cases],
         "case_input_sha256": case_digest(cases),
@@ -494,6 +498,7 @@ def run_case(
     final: list[dict[str, Any]] = []
     evidence: list[Locator] = []
     citations: list[Locator] = []
+    support: list[Locator] = []
     answer_status = None
     err_code = None
     run_id = None
@@ -518,14 +523,16 @@ def run_case(
             ]
         if gen:
             evidence = [locs[c["chunk_id"]] for c in gen[0]["candidates"] if c["chunk_id"] in locs]
-        citations = [Locator.model_validate(c["locator"]) for c in run.get("citations", [])]
+        cited = [Citation.model_validate(c) for c in run.get("citations", [])]
+        citations = [c.locator for c in cited]
+        support = [loc for c in cited for loc in c.spans()]
         answer_status = run.get("answer_status")
         err_code = (run.get("error") or {}).get("code")
 
     jv: MetricValue | None = None
     if "faithfulness_judge" in ev.metrics:
         run_out = out or {}
-        texts = run_out.get("texts", {})
+        texts = {**run_out.get("texts", {}), **run_out.get("evidence_context", {})}
         stages_all = run_out.get("run", {}).get("stages", [])
         gen_ids = [c["chunk_id"] for st in stages_all if ":answer." in st["name"] for c in st["candidates"]]
         try:
@@ -549,7 +556,7 @@ def run_case(
             jv = MetricValue.failed(sys_err)
     if sys_err == "TIMEOUT":
         # 마감 후 반환된 답변은 성공·보류로 해석하지 않는다.
-        final, stages, evidence, citations = [], [], [], []
+        final, stages, evidence, citations, support = [], [], [], [], []
         answer_status = None
     latency = (llm.monotonic() - t0) * 1000
 
@@ -567,7 +574,7 @@ def run_case(
         system_error=sys_err,
         answer_status=answer_status if ev.mode == "answer" else None,
         answer_error_code=err_code,
-        citations=citations,
+        citations=support,
         evidence=evidence,
     )
     dg = diagnose.classify(trace)
@@ -583,7 +590,8 @@ def run_case(
             ok = (answer_status == "abstained") if not case.answerable else (answer_status == "answered")
             abst = MetricValue(status=MetricStatus.SCORED, value=1.0 if ok else 0.0)
         ev_ids = {(e.revision_id, e.char_start, e.char_end) for e in evidence}
-        valid = all((c.revision_id, c.char_start, c.char_end) in ev_ids for c in citations)
+        # 인용 없는 답은 확인할 근거가 없으므로 유효로 세지 않는다.
+        valid = bool(citations) and all((c.revision_id, c.char_start, c.char_end) in ev_ids for c in citations)
         cite = (
             MetricValue(status=MetricStatus.SCORED, value=1.0 if valid else 0.0)
             if answer_status == "answered"
@@ -1112,6 +1120,7 @@ COMPARE_CONDITION_FIELDS = (
     ("split", "split"),
     ("k", "k"),
     ("metric_def_version", "지표 정의"),
+    ("answer_rules_version", "답변 규칙"),
     ("snapshot_id", "스냅샷"),
 )
 

@@ -18,6 +18,7 @@ import { ComparePage } from "./routes/ComparePage";
 import { ExperimentsPage } from "./routes/ExperimentsPage";
 import { ExportPage } from "./routes/ExportPage";
 import { FailureCasePage } from "./routes/FailureCasePage";
+import { ContractPage } from "./routes/ContractPage";
 import { PlaygroundPage } from "./routes/PlaygroundPage";
 import { JobsPage } from "./routes/JobsPage";
 import { ReviewPage } from "./routes/ReviewPage";
@@ -50,6 +51,7 @@ export function routes() {
         { path: "/settings/:section", element: <AppSettings /> },
         { path: "/projects/:pid", element: <ProjectHome /> },
         { path: "/projects/:pid/settings", element: <ProjectSettings /> },
+        { path: "/projects/:pid/contract", element: <ContractPage /> },
         { path: "/projects/:pid/sources", element: <SourcesPage /> },
         { path: "/projects/:pid/sources/:doc/review", element: <ReviewPage /> },
         { path: "/projects/:pid/jobs", element: <JobsPage /> },

@@ -1,0 +1,287 @@
+{
+ "schema_version": 1,
+ "license": "MIT",
+ "note": "앱 번들 합성 문서 6개에 대한 홀드아웃 문항. 보류 기준을 고치기 전에 작성해 고정했고, 결과를 본 뒤 바꾸지 않는다.",
+ "questions": [
+  {
+   "id": "h01",
+   "lang": "ko",
+   "question": "연차는 해마다 며칠 받나요?",
+   "answerable": true,
+   "quote": "매년 15일의 연차 유급휴가를 받는다"
+  },
+  {
+   "id": "h02",
+   "lang": "ko",
+   "question": "입사 첫해에는 휴가가 어떻게 생기나요?",
+   "answerable": true,
+   "quote": "1개월 개근 시 1일을 부여한다"
+  },
+  {
+   "id": "h03",
+   "lang": "ko",
+   "question": "긴급하게 쉰 뒤에는 언제까지 신청할 수 있나요?",
+   "answerable": true,
+   "quote": "긴급한 경우 사후 2일 안에 신청할 수 있다."
+  },
+  {
+   "id": "h04",
+   "lang": "ko",
+   "question": "반차는 몇 시간인가요?",
+   "answerable": true,
+   "quote": "반차(4시간)"
+  },
+  {
+   "id": "h05",
+   "lang": "ko",
+   "question": "안식 휴가는 며칠 주나요?",
+   "answerable": true,
+   "quote": "1회 10일의 안식 휴가를 받는다"
+  },
+  {
+   "id": "h06",
+   "lang": "ko",
+   "question": "사용하지 못한 연차는 수당으로 받을 수 있나요?",
+   "answerable": true,
+   "quote": "급여에 수당으로 지급한다"
+  },
+  {
+   "id": "h07",
+   "lang": "ko",
+   "question": "교통비는 무엇을 원칙으로 정산하나요?",
+   "answerable": true,
+   "quote": "교통비는 대중교통 실비를 원칙으로 하며"
+  },
+  {
+   "id": "h08",
+   "lang": "ko",
+   "question": "일비는 하루에 얼마인가요?",
+   "answerable": true,
+   "quote": "일비는 하루 2만 원이며"
+  },
+  {
+   "id": "h09",
+   "lang": "ko",
+   "question": "출장 정산은 며칠 안에 제출해야 하나요?",
+   "answerable": true,
+   "quote": "모든 정산은 출장 종료 후 7일 안에 영수증과 함께 제출한다."
+  },
+  {
+   "id": "h10",
+   "lang": "ko",
+   "question": "외장 디스크를 사용하려면 누구 승인이 필요한가요?",
+   "answerable": true,
+   "quote": "보안팀 사전 승인 없이 사용할 수 없다"
+  },
+  {
+   "id": "h11",
+   "lang": "ko",
+   "question": "업무 문서는 어디에 보관해야 하나요?",
+   "answerable": true,
+   "quote": "회사가 승인한 클라우드 저장소에만 보관한다"
+  },
+  {
+   "id": "h12",
+   "lang": "ko",
+   "question": "개인 메일로 업무 문서를 보내도 되나요?",
+   "answerable": true,
+   "quote": "개인 메일로 업무 문서를 보내는 것을 금지한다"
+  },
+  {
+   "id": "h13",
+   "lang": "ko",
+   "question": "비밀번호는 얼마나 자주 바꿔야 하나요?",
+   "answerable": true,
+   "quote": "90일마다 바꾼다"
+  },
+  {
+   "id": "h14",
+   "lang": "ko",
+   "question": "재택근무 신청은 누구에게 하나요?",
+   "answerable": true,
+   "quote": "신청은 전주 금요일까지 팀장에게 한다."
+  },
+  {
+   "id": "h15",
+   "lang": "ko",
+   "question": "재택근무 중 통신비는 얼마까지 지원되나요?",
+   "answerable": true,
+   "quote": "통신비는 월 3만 원까지 지원한다"
+  },
+  {
+   "id": "h16",
+   "lang": "en",
+   "question": "When is lunch served?",
+   "answerable": true,
+   "quote": "Lunch is served from 11:30 a.m. to 1:30 p.m."
+  },
+  {
+   "id": "h17",
+   "lang": "en",
+   "question": "What time does the cafeteria open?",
+   "answerable": true,
+   "quote": "opens at 8 a.m."
+  },
+  {
+   "id": "h18",
+   "lang": "en",
+   "question": "How much do employees pay per meal?",
+   "answerable": true,
+   "quote": "Employees pay 3,000 won per meal"
+  },
+  {
+   "id": "h19",
+   "lang": "en",
+   "question": "Is the cafeteria open on weekends?",
+   "answerable": true,
+   "quote": "It is closed on weekends and public holidays."
+  },
+  {
+   "id": "h20",
+   "lang": "en",
+   "question": "Are vegetarian meals available?",
+   "answerable": true,
+   "quote": "Vegetarian meals are available on request."
+  },
+  {
+   "id": "n01",
+   "lang": "ko",
+   "question": "배우자 출산휴가는 며칠인가요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n02",
+   "lang": "ko",
+   "question": "경조사 휴가는 어떻게 신청하나요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n03",
+   "lang": "ko",
+   "question": "해외 출장 항공권 등급은 무엇인가요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n04",
+   "lang": "ko",
+   "question": "법인카드 분실 시 어디에 신고하나요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n05",
+   "lang": "ko",
+   "question": "퇴직금은 언제 지급되나요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n06",
+   "lang": "ko",
+   "question": "야근 수당은 시간당 얼마인가요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n07",
+   "lang": "ko",
+   "question": "건강검진은 몇 년마다 받나요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n08",
+   "lang": "ko",
+   "question": "사내 동호회 지원금은 얼마인가요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n09",
+   "lang": "ko",
+   "question": "점심시간은 몇 분인가요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n10",
+   "lang": "ko",
+   "question": "신입 사원 교육은 며칠 동안 하나요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n11",
+   "lang": "ko",
+   "question": "재택근무용 모니터를 지원하나요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n12",
+   "lang": "ko",
+   "question": "명함은 어떻게 주문하나요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n13",
+   "lang": "ko",
+   "question": "회사 창립 기념일은 언제인가요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n14",
+   "lang": "ko",
+   "question": "사무실 냉방 온도는 몇 도인가요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n15",
+   "lang": "ko",
+   "question": "스톡옵션은 어떻게 행사하나요?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n16",
+   "lang": "en",
+   "question": "How many parking spaces are available?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n17",
+   "lang": "en",
+   "question": "What is the parental leave policy?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n18",
+   "lang": "en",
+   "question": "Does the company offer a gym membership?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n19",
+   "lang": "en",
+   "question": "Who is the chief executive officer?",
+   "answerable": false,
+   "quote": null
+  },
+  {
+   "id": "n20",
+   "lang": "en",
+   "question": "When is the annual performance review?",
+   "answerable": false,
+   "quote": null
+  }
+ ]
+}

@@ -216,15 +216,18 @@ def run_query(
     answer_node = next((n for n in spec.nodes if n.type.startswith("answer.") and n.id in spec.lanes.online), None)
     answer: str | None = None
     ans_status: AnswerStatus | None = None
-    cites: list[str] = []
+    citations: list[Citation] = []
     err: dict[str, Any] | None = None
     tokens: TokenUsage | None = None
     cost: float | None = None
     gen_notes: dict[str, Any] = {}
+    evidence_context: dict[str, str] = {}
     if mode == "answer" and answer_node is not None:
         llm.check_deadline(deadline)
         p: Any = params_of(spec, answer_node.id)
         evidence = _evidence(cands, art, notes, p.evidence_k)
+        # 앞뒤 청크를 함께 읽었으면 화면·판정도 생성에 쓴 근거 전체를 보게 한다.
+        evidence_context = {e.chunk_id: e.text for e in evidence if len(e.member_ids()) > 1}
         g0 = time.perf_counter()
         if answer_node.type == "answer.extractive":
             if execution_cache is not None and art.fingerprint is not None:
@@ -360,7 +363,23 @@ def run_query(
                     "retryable": True,
                 },
             )
-        answer, cites, err = res.answer, res.citations, res.error
+        citations, unresolved = _locate(s, pid, snap.revision_ids, art, gen.citation_refs(res, evidence))
+        if unresolved:
+            # 원문에서 찾을 수 없는 인용을 조용히 빼면 근거 없는 답이 정상 답으로 보인다.
+            gen_notes["unresolved_citations"] = unresolved
+            res = gen.GenResult(
+                None,
+                [],
+                "error",
+                error={
+                    "code": "CITATION_UNRESOLVED",
+                    "message": "인용한 근거의 원문 위치를 확인하지 못해 답을 막았어요 — 색인을 다시 만드세요",
+                    "stage": "generate",
+                    "retryable": False,
+                },
+            )
+        answer, err = res.answer, res.error
+        gen_notes["answer_rules_version"] = gen.ANSWER_RULES_VERSION
         ans_status = AnswerStatus(res.status)
         gen_notes.update(res.notes)
         stages.append(
@@ -377,22 +396,6 @@ def run_query(
     # LLM 오류 trace는 보존하고, 정상 결과의 늦은 반환은 평가에서 실패 처리한다.
     if ans_status != AnswerStatus.ERROR:
         llm.check_deadline(deadline)
-    locs = {c.id: c for c in s.scalars(select(Chunk).where(Chunk.id.in_(cites)))} if cites else {}
-    citations = [
-        Citation(
-            id=f"c{i}",
-            chunk_id=cid,
-            locator=Locator(
-                document_id=locs[cid].document_id,
-                revision_id=locs[cid].revision_id,
-                page=locs[cid].page,
-                char_start=locs[cid].char_start,
-                char_end=locs[cid].char_end,
-            ),
-        )
-        for i, cid in enumerate(cites, 1)
-        if cid in locs
-    ]
     _graph_source_locations(s, pid, snap.revision_ids, notes)
     run_id = jobs.new_id("run")
     status = RunStatus.PARTIAL if ans_status == AnswerStatus.ERROR else RunStatus.SUCCEEDED
@@ -429,6 +432,8 @@ def run_query(
             c.chunk_id: art.corpus[c.chunk_id].text for st in stages for c in st.candidates if c.chunk_id in art.corpus
         },
     }
+    if evidence_context:
+        extra["evidence_context"] = evidence_context
     if execution_cache is not None and cache_before is not None:
         after = execution_cache.stats()
         extra["execution_cache"] = {k: after[k] - cache_before[k] for k in ("hits", "misses", "evictions")}
@@ -447,6 +452,45 @@ def run_query(
         )
     )
     return {"run": payload, **extra}
+
+
+def _locate(
+    s: Session, pid: str, revision_ids: list[str], art: engine.Artifacts, refs: list[dict[str, Any]]
+) -> tuple[list[Citation], list[str]]:
+    """인용을 이 프로젝트·스냅샷의 원문 위치로 바꾼다. 색인과 원문이 다르거나 없는 청크는 따로 돌려준다."""
+    ids = {cid for r in refs for cid in (r["chunk_id"], *r["support"])}
+    if not ids:
+        return [], []
+    rows = {
+        c.id: c
+        for c in s.scalars(
+            select(Chunk).where(Chunk.project_id == pid, Chunk.revision_id.in_(revision_ids), Chunk.id.in_(ids))
+        )
+        if c.id in art.corpus and c.text == art.corpus[c.id].text
+    }
+    if missing := sorted(ids - rows.keys()):
+        return [], missing
+
+    def locator(cid: str) -> Locator:
+        c = rows[cid]
+        return Locator(
+            document_id=c.document_id,
+            revision_id=c.revision_id,
+            page=c.page,
+            char_start=c.char_start,
+            char_end=c.char_end,
+        )
+
+    return [
+        Citation(
+            id=f"c{i}",
+            chunk_id=r["chunk_id"],
+            locator=locator(r["chunk_id"]),
+            evidence_no=r["evidence_no"],
+            support=[locator(cid) for cid in r["support"]],
+        )
+        for i, r in enumerate(refs, 1)
+    ], []
 
 
 def _graph_source_locations(s: Session, pid: str, revision_ids: list[str], notes: list[dict[str, Any]]) -> None:

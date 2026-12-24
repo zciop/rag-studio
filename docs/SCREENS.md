@@ -524,3 +524,21 @@
 - **규칙·예외**: 로컬 모드에서는 ‘배포 안 함’과 Vercel 배포 가이드 링크만 표시 · Protection 상태나 사용량을 API로 확인하지 못하면 —(미측정)로 표시하고 수동 확인 체크리스트 제공
 - **API**: GET /api/v1/settings/deploy · GET /api/v1/usage/platform · GET /api/v1/auth/sessions · DELETE …/{sid}
 - **데이터**: Session, AuthEvent, AppSettings.deploy, PlatformUsage(metric, used, limit, measured_at, source)
+
+## P21 제품 계약
+*v4.0 P0-01 추가 · 시안 없음(기존 카드·입력·표·배지 구성과 토큰만 사용)*
+
+- **진입 목적**: 목적·사용자·자료·성공 조건·공식 평가 규격을 적고, 같은 규격으로 잰 값이 목표를 채웠는지 본다.
+- **정보 우선순위**: ① 실측 판정(충족·미달·미측정)과 분모 ② 목적·자료 ③ 공식 평가 규격 ④ 성공 조건 ⑤ 버전 기록
+- **버튼별 동작**: 새 버전으로 저장 → POST …/contract / 평가 결과 열기 → P13
+- **예외 상태**: 같은 규격의 완료된 평가 없음 → 미측정(0점 아님). 고정한 스냅샷·평가셋이 달라짐 → 판정 중단과 이유. 다른 창에서 먼저 저장 → 409와 새로고침 안내.
+- **API**: GET·POST /api/v1/projects/{id}/contract · GET …/contract/versions · GET …/contract/versions/{cid}
+- **데이터**: product_contracts(추가만 하고 수정하지 않는 버전)
+- **완료 기준**: 잠긴 평가셋만 고정할 수 있고, 문항 ID·순서·split·정답 근거가 바뀌면 알아챈다.
+
+## ST12 앱 설정 · 기술·모델 목록
+*v4.0 P0-01 추가 · 시안 없음*
+
+- **범위**: 지원 여부·출처·라이선스·필요 자원·한계, 아직 지원하지 않는 기술
+- **규칙·예외**: 앱이 확인하지 않는 설치 상태와 라이선스는 모른다고 적는다. 목록 원본은 backend/src/rag_studio/capabilities.json이고 노드를 추가하면 항목도 추가해야 테스트가 통과한다.
+- **API**: GET /api/v1/capabilities

@@ -187,9 +187,19 @@ class Stage(_Model):
 
 
 class Citation(_Model):
+    """답의 근거 한 건. 이전 실행 기록에는 evidence_no·support가 없다(None·빈 목록)."""
+
     id: str
     chunk_id: str
     locator: Locator
+    evidence_no: int | None = Field(default=None, ge=1, description="답 본문 [번호]와 같은 근거 번호")
+    support: list[Locator] = Field(
+        default_factory=list, description="답을 뒷받침하는 원문 위치. 앞뒤 문맥을 함께 읽었으면 여러 개"
+    )
+
+    def spans(self) -> list[Locator]:
+        """실제 근거 위치. 이전 기록은 대표 위치만 있다."""
+        return self.support or [self.locator]
 
 
 class TokenUsage(_Model):

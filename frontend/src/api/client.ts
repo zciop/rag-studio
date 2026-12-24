@@ -324,6 +324,10 @@ export interface RunCitation {
   id: string;
   chunk_id: string;
   locator: Locator;
+  /** 답 본문 [번호]와 같은 근거 번호. 이전 실행 기록에는 없다. */
+  evidence_no?: number | null;
+  /** 답을 뒷받침하는 원문 위치. 이전 실행 기록에는 없다. */
+  support?: Locator[];
 }
 
 export interface RunStage {
@@ -359,6 +363,8 @@ export interface QueryResult {
   notes: Record<string, unknown>[];
   generation: Record<string, unknown>;
   texts: Record<string, string>;
+  /** 앞뒤 청크를 함께 읽은 근거의 전체 원문(대표 청크 ID 기준) */
+  evidence_context?: Record<string, string>;
   group_id?: string | null;
 }
 
@@ -755,4 +761,72 @@ export interface ExportInfo {
   verification: { status: "not_run" | "running" | "passed" | "failed"; steps: ExportStep[]; failed_step?: string; verified_dir?: string };
   job_id: string | null;
   created_at: string;
+}
+
+export type ContractSplit = "train" | "dev" | "test";
+export interface ContractCriterion {
+  metric: string;
+  op: ">=" | "<=";
+  target: number;
+  note: string;
+}
+
+export interface ProductContract {
+  id: string;
+  seq: number;
+  content_hash: string;
+  created_at: string;
+  content: {
+    purpose: string;
+    users: string;
+    materials: string;
+    criteria: ContractCriterion[];
+    snapshot: { snapshot_id: string; seq: number; content_hash: string; documents: number; chunks: number } | null;
+    evaluation: {
+      split: ContractSplit | null;
+      mode: "retrieve" | "answer";
+      k: number;
+      metric_def_version: string;
+      dataset: { dataset_id: string; name: string; version: number; digest: string; cases: number; official_ids: number; split_policy: string; splits: Record<ContractSplit, number> };
+    } | null;
+  };
+}
+
+export interface ProductContractDetail extends ProductContract {
+  pins: { valid: boolean; problems: ("contract" | "snapshot" | "dataset" | "metric_definition")[] };
+  judgement: {
+    evaluation_id: string | null;
+    version_id: string | null;
+    is_active_version: boolean;
+    criteria: (ContractCriterion & { value: number | null; n: number | null; is_estimate: boolean; status: "met" | "unmet" | "unmeasured" })[];
+    counts: Record<"met" | "unmet" | "unmeasured", number>;
+  };
+}
+
+export type SupportLevel = "supported" | "optional" | "experimental" | "unverified" | "unsupported";
+interface CapabilityFacts {
+  id: string;
+  support: SupportLevel;
+  source: { title: string | null; url: string | null };
+  license: string | null;
+  limits: { ko: string; en: string };
+}
+export interface Technique extends CapabilityFacts {
+  label: string;
+  fidelity: "standard" | "simplified" | "own";
+  resources: ("cpu" | "model_download" | "local_llm" | "or_paid_api")[];
+}
+export interface ModelFacts extends CapabilityFacts {
+  name: string;
+  license_source: string | null;
+  commercial_use: boolean | null;
+  paid: boolean;
+  resources: { download_mb?: number | null } & Record<string, unknown>;
+  state: { installed: boolean | null; configured?: boolean; enabled?: boolean };
+}
+export interface Capabilities {
+  checked_on: string;
+  techniques: Technique[];
+  not_supported: (CapabilityFacts & { name: string })[];
+  models: ModelFacts[];
 }

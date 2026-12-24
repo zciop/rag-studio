@@ -13,6 +13,7 @@ import { PROJECT_NAV } from "./navigation";
 
 const PROJECT_ICONS: Record<string, IconName> = {
   "nav.home": "home",
+  "nav.contract": "compass",
   "nav.sources": "fileText",
   "nav.builder": "workflow",
   "nav.playground": "message",

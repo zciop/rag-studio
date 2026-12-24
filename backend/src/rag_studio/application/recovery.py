@@ -43,6 +43,8 @@ def recover_local(store: FileStore, target: Path) -> dict[str, Any]:
         raise ValueError("백업 크기 또는 비밀 패턴 검사 실패")
     record = json.loads(payload)
     rows = record["tables"]
+    for name in project_archive.ADDED_TABLES:
+        rows.setdefault(name, [])
     tables = [t for t in Base.metadata.sorted_tables if t.name not in deployment.OMIT]
     if record["format"] != 1 or set(rows) != {t.name for t in tables}:
         raise ValueError("백업 스키마 불일치")

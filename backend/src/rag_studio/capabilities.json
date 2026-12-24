@@ -1,0 +1,924 @@
+{
+ "schema_version": 1,
+ "checked_on": "2026-12-24",
+ "techniques": {
+  "source.snapshot": {
+   "support": "supported",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "own",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_advanced_nodes.py",
+    "tests/backend/unit/test_chunks_snapshots.py"
+   ],
+   "limits": {
+    "ko": "스냅샷을 만든 뒤 바뀐 자료는 새 스냅샷이 필요해요",
+    "en": "Changed sources need a new snapshot"
+   }
+  },
+  "index.bm25": {
+   "support": "supported",
+   "source": {
+    "title": "Robertson & Zaragoza, The Probabilistic Relevance Framework: BM25 and Beyond (2009)",
+    "url": "https://doi.org/10.1561/1500000019"
+   },
+   "fidelity": "standard",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_retrieval_core.py",
+    "tests/backend/unit/test_advanced_nodes.py"
+   ],
+   "limits": {
+    "ko": "동의어·교차 언어 검색에는 약해요",
+    "en": "Weak on synonyms and cross-language search"
+   }
+  },
+  "retrieve.bm25": {
+   "support": "supported",
+   "source": {
+    "title": "Robertson & Zaragoza, The Probabilistic Relevance Framework: BM25 and Beyond (2009)",
+    "url": "https://doi.org/10.1561/1500000019"
+   },
+   "fidelity": "standard",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_retrieval_core.py",
+    "tests/backend/unit/test_advanced_nodes.py"
+   ],
+   "limits": {
+    "ko": "동의어·교차 언어 검색에는 약해요",
+    "en": "Weak on synonyms and cross-language search"
+   }
+  },
+  "index.dense": {
+   "support": "optional",
+   "source": {
+    "title": "Wang et al., Multilingual E5 Text Embeddings (2024)",
+    "url": "https://arxiv.org/abs/2402.05672"
+   },
+   "fidelity": "standard",
+   "license": "MIT",
+   "resources": [
+    "cpu",
+    "model_download"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_advanced_nodes.py",
+    "tests/backend/unit/test_pipelines.py"
+   ],
+   "limits": {
+    "ko": "임베딩 모델을 따로 설치해야 해요. hash 임베딩은 시험용이에요",
+    "en": "Needs an installed embedding model; the hash embedder is for tests only"
+   }
+  },
+  "retrieve.dense": {
+   "support": "optional",
+   "source": {
+    "title": "Wang et al., Multilingual E5 Text Embeddings (2024)",
+    "url": "https://arxiv.org/abs/2402.05672"
+   },
+   "fidelity": "standard",
+   "license": "MIT",
+   "resources": [
+    "cpu",
+    "model_download"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_retrieval_core.py",
+    "tests/backend/unit/test_pipelines.py",
+    "tests/backend/unit/test_advanced_nodes.py"
+   ],
+   "limits": {
+    "ko": "색인과 같은 임베딩 모델이 필요해요",
+    "en": "Requires the same embedding model as the index"
+   }
+  },
+  "index.sparse": {
+   "support": "supported",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "simplified",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_advanced_nodes.py"
+   ],
+   "limits": {
+    "ko": "TF-IDF 방식이에요. SPLADE 같은 학습형 희소 모델이 아니에요",
+    "en": "TF-IDF weights, not a learned sparse model such as SPLADE"
+   }
+  },
+  "retrieve.sparse": {
+   "support": "supported",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "simplified",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_advanced_nodes.py"
+   ],
+   "limits": {
+    "ko": "TF-IDF 방식이에요. SPLADE 같은 학습형 희소 모델이 아니에요",
+    "en": "TF-IDF weights, not a learned sparse model such as SPLADE"
+   }
+  },
+  "fuse.rrf": {
+   "support": "supported",
+   "source": {
+    "title": "Cormack et al., Reciprocal Rank Fusion (SIGIR 2009)",
+    "url": "https://doi.org/10.1145/1571941.1572114"
+   },
+   "fidelity": "standard",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_advanced_nodes.py",
+    "tests/backend/unit/test_retrieval_core.py"
+   ],
+   "limits": {
+    "ko": "순위만 써서 점수 차이는 반영하지 않아요",
+    "en": "Uses ranks only and ignores score gaps"
+   }
+  },
+  "query.input": {
+   "support": "supported",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "own",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_advanced_nodes.py"
+   ],
+   "limits": {
+    "ko": "질문을 바꾸지 않고 그대로 전달해요",
+    "en": "Passes the question through unchanged"
+   }
+  },
+  "query.expand": {
+   "support": "supported",
+   "source": {
+    "title": "Rackauckas, RAG-Fusion (2024)",
+    "url": "https://arxiv.org/abs/2402.03367"
+   },
+   "fidelity": "simplified",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_advanced_nodes.py"
+   ],
+   "limits": {
+    "ko": "규칙으로 질문을 바꿔요. LLM이 만든 질문이 아니에요",
+    "en": "Rule-based rewrites, not LLM-generated queries"
+   }
+  },
+  "query.context": {
+   "support": "experimental",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "own",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_reasoning.py"
+   ],
+   "limits": {
+    "ko": "명시적인 후속 질문만 이전 질문과 연결해요",
+    "en": "Links only explicit follow-up questions"
+   }
+  },
+  "query.decompose": {
+   "support": "experimental",
+   "source": {
+    "title": "Zhou et al., Least-to-Most Prompting (2022)",
+    "url": "https://arxiv.org/abs/2205.10625"
+   },
+   "fidelity": "simplified",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_reasoning.py"
+   ],
+   "limits": {
+    "ko": "규칙으로 최대 4개까지 나눠요",
+    "en": "Rule-based split into at most four sub-questions"
+   }
+  },
+  "retrieve.adaptive": {
+   "support": "experimental",
+   "source": {
+    "title": "Jeong et al., Adaptive-RAG (2024)",
+    "url": "https://arxiv.org/abs/2403.14403"
+   },
+   "fidelity": "simplified",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_reasoning.py"
+   ],
+   "limits": {
+    "ko": "학습한 분류기 없이 후보 수 기준으로 한 번 더 검색해요",
+    "en": "One extra search by candidate count; no trained classifier"
+   }
+  },
+  "retrieve.corrective": {
+   "support": "experimental",
+   "source": {
+    "title": "Yan et al., Corrective RAG (2024)",
+    "url": "https://arxiv.org/abs/2401.15884"
+   },
+   "fidelity": "simplified",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_reasoning.py"
+   ],
+   "limits": {
+    "ko": "핵심어 포함률로 판단하며 웹 검색은 하지 않아요",
+    "en": "Judges by keyword coverage and never searches the web"
+   }
+  },
+  "retrieve.multihop": {
+   "support": "experimental",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "own",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_reasoning.py"
+   ],
+   "limits": {
+    "ko": "원문에 적힌 참조만 따라가요",
+    "en": "Follows only references written in the source"
+   }
+  },
+  "index.graph": {
+   "support": "experimental",
+   "source": {
+    "title": "Edge et al., From Local to Global: A GraphRAG Approach (2024)",
+    "url": "https://arxiv.org/abs/2404.16130"
+   },
+   "fidelity": "simplified",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_evidence_graph.py"
+   ],
+   "limits": {
+    "ko": "엔티티 추출·커뮤니티 요약이 아니라 원문에 나온 제목과 참조만 써요",
+    "en": "Uses titles and references found in the text, not entity extraction or community summaries"
+   }
+  },
+  "retrieve.graph": {
+   "support": "experimental",
+   "source": {
+    "title": "Edge et al., From Local to Global: A GraphRAG Approach (2024)",
+    "url": "https://arxiv.org/abs/2404.16130"
+   },
+   "fidelity": "simplified",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_evidence_graph.py"
+   ],
+   "limits": {
+    "ko": "엔티티 추출·커뮤니티 요약이 아니라 원문에 나온 제목과 참조만 써요",
+    "en": "Uses titles and references found in the text, not entity extraction or community summaries"
+   }
+  },
+  "retrieve.graph_indexed": {
+   "support": "experimental",
+   "source": {
+    "title": "Edge et al., From Local to Global: A GraphRAG Approach (2024)",
+    "url": "https://arxiv.org/abs/2404.16130"
+   },
+   "fidelity": "simplified",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_evidence_graph.py"
+   ],
+   "limits": {
+    "ko": "엔티티 추출·커뮤니티 요약이 아니라 원문에 나온 제목과 참조만 써요",
+    "en": "Uses titles and references found in the text, not entity extraction or community summaries"
+   }
+  },
+  "retrieve.temporal": {
+   "support": "experimental",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "own",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_public_temporal_history.py"
+   ],
+   "limits": {
+    "ko": "사람이 검수한 유효기간이 있어야 해요",
+    "en": "Needs validity periods reviewed by a person"
+   }
+  },
+  "filter.temporal": {
+   "support": "experimental",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "own",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_public_temporal_history.py",
+    "tests/backend/unit/test_reasoning.py"
+   ],
+   "limits": {
+    "ko": "사람이 검수한 유효기간이 있어야 해요",
+    "en": "Needs validity periods reviewed by a person"
+   }
+  },
+  "filter.meta": {
+   "support": "supported",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "own",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_parent_evidence.py",
+    "tests/backend/unit/test_pipelines.py"
+   ],
+   "limits": {
+    "ko": "자료에 해당 메타데이터가 있어야 해요",
+    "en": "Works only when sources carry the metadata"
+   }
+  },
+  "rerank.lexical": {
+   "support": "supported",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "own",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_advanced_nodes.py"
+   ],
+   "limits": {
+    "ko": "핵심어 겹침으로 순위를 바꿔요. 의미는 보지 않아요",
+    "en": "Reranks by keyword overlap, not meaning"
+   }
+  },
+  "rerank.cross": {
+   "support": "optional",
+   "source": {
+    "title": "Nogueira & Cho, Passage Re-ranking with BERT (2019)",
+    "url": "https://arxiv.org/abs/1901.04085"
+   },
+   "fidelity": "standard",
+   "license": "MIT",
+   "resources": [
+    "cpu",
+    "model_download"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_cross_encoder.py"
+   ],
+   "limits": {
+    "ko": "영어 모델이에요. 한국어 성능은 검증하지 않았어요",
+    "en": "English model; Korean quality is unverified"
+   }
+  },
+  "expand.parent": {
+   "support": "supported",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "own",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_parent_evidence.py",
+    "tests/backend/unit/test_answer_integrity.py"
+   ],
+   "limits": {
+    "ko": "같은 문서의 앞뒤 청크만 더해요",
+    "en": "Adds only neighbouring chunks of the same document"
+   }
+  },
+  "answer.extractive": {
+   "support": "supported",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "own",
+   "license": "MIT",
+   "resources": [
+    "cpu"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_generation.py",
+    "tests/backend/unit/test_answer_integrity.py"
+   ],
+   "limits": {
+    "ko": "문장을 그대로 골라요. 요약·계산·비교는 하지 못해요",
+    "en": "Copies sentences; cannot summarise, calculate, or compare"
+   }
+  },
+  "answer.llm": {
+   "support": "optional",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "fidelity": "own",
+   "license": "MIT",
+   "resources": [
+    "local_llm",
+    "or_paid_api"
+   ],
+   "evidence": [
+    "tests/backend/unit/test_generation.py",
+    "tests/backend/unit/test_answer_integrity.py"
+   ],
+   "limits": {
+    "ko": "모델 품질에 따라 달라요. 인용 번호가 맞아도 내용이 틀릴 수 있어요",
+    "en": "Depends on the model; a valid citation does not prove the claim"
+   }
+  }
+ },
+ "not_supported": {
+  "hyde": {
+   "name": "HyDE",
+   "support": "unsupported",
+   "source": {
+    "title": "Gao et al., HyDE (2022)",
+    "url": "https://arxiv.org/abs/2212.10496"
+   },
+   "fidelity": null,
+   "license": null,
+   "resources": [],
+   "evidence": [],
+   "limits": {
+    "ko": "가상 답변을 만들어 검색하는 기능은 없어요",
+    "en": "Hypothetical-document retrieval is not implemented"
+   }
+  },
+  "splade": {
+   "name": "SPLADE",
+   "support": "unsupported",
+   "source": {
+    "title": "Formal et al., SPLADE (2021)",
+    "url": "https://arxiv.org/abs/2107.05720"
+   },
+   "fidelity": null,
+   "license": null,
+   "resources": [],
+   "evidence": [],
+   "limits": {
+    "ko": "학습형 희소 검색은 없어요",
+    "en": "Learned sparse retrieval is not implemented"
+   }
+  },
+  "colbert": {
+   "name": "ColBERT",
+   "support": "unsupported",
+   "source": {
+    "title": "Khattab & Zaharia, ColBERT (2020)",
+    "url": "https://arxiv.org/abs/2004.12832"
+   },
+   "fidelity": null,
+   "license": null,
+   "resources": [],
+   "evidence": [],
+   "limits": {
+    "ko": "토큰 단위 후기 상호작용 검색은 없어요",
+    "en": "Late-interaction retrieval is not implemented"
+   }
+  },
+  "raptor": {
+   "name": "RAPTOR",
+   "support": "unsupported",
+   "source": {
+    "title": "Sarthi et al., RAPTOR (2024)",
+    "url": "https://arxiv.org/abs/2401.18059"
+   },
+   "fidelity": null,
+   "license": null,
+   "resources": [],
+   "evidence": [],
+   "limits": {
+    "ko": "재귀 요약 트리는 없어요",
+    "en": "Recursive summary trees are not implemented"
+   }
+  },
+  "agentic": {
+   "name": "Agentic RAG",
+   "support": "unsupported",
+   "source": {
+    "title": null,
+    "url": null
+   },
+   "fidelity": null,
+   "license": null,
+   "resources": [],
+   "evidence": [],
+   "limits": {
+    "ko": "스스로 계획하고 검색을 반복하는 에이전트는 아직 없어요",
+    "en": "There is no self-planning retrieval agent yet"
+   }
+  }
+ },
+ "models": [
+  {
+   "id": "hash",
+   "name": "Hash bigram",
+   "role": "embedding",
+   "support": "supported",
+   "source": {
+    "title": "RAG Studio 자체 구현",
+    "url": null
+   },
+   "license": "MIT",
+   "license_source": null,
+   "commercial_use": true,
+   "languages": [
+    "any"
+   ],
+   "resources": {
+    "cpu": true,
+    "gpu": "none",
+    "download_mb": 0
+   },
+   "paid": false,
+   "limits": {
+    "ko": "회귀 시험용이에요. 의미를 이해하지 못해요",
+    "en": "For regression tests; has no semantic understanding"
+   }
+  },
+  {
+   "id": "onnx.e5_small_q8",
+   "name": "Multilingual E5 Small (ONNX Q8)",
+   "role": "embedding",
+   "support": "optional",
+   "source": {
+    "title": "huggingface.co/Xenova/multilingual-e5-small",
+    "url": "https://huggingface.co/Xenova/multilingual-e5-small"
+   },
+   "license": "MIT (원 모델) · 변환본 표기 없음",
+   "license_source": "https://huggingface.co/intfloat/multilingual-e5-small",
+   "commercial_use": null,
+   "languages": [
+    "ko",
+    "en",
+    "multi"
+   ],
+   "resources": {
+    "cpu": true,
+    "gpu": "none",
+    "download_mb": null
+   },
+   "paid": false,
+   "limits": {
+    "ko": "ONNX 변환 저장소에는 라이선스 표기가 없어요. 원 모델 intfloat/multilingual-e5-small은 MIT예요",
+    "en": "The ONNX conversion repository shows no license; the original intfloat model is MIT"
+   }
+  },
+  {
+   "id": "onnx.minilm_cross_q8",
+   "name": "MS MARCO MiniLM L6 v2 (ONNX Q8)",
+   "role": "reranker",
+   "support": "optional",
+   "source": {
+    "title": "huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2",
+    "url": "https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2"
+   },
+   "license": "Apache-2.0 (원 모델) · 변환본 표기 없음",
+   "license_source": "https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2",
+   "commercial_use": null,
+   "languages": [
+    "en"
+   ],
+   "resources": {
+    "cpu": true,
+    "gpu": "none",
+    "download_mb": null
+   },
+   "paid": false,
+   "limits": {
+    "ko": "ONNX 변환 저장소에는 라이선스 표기가 없어요. 한국어 성능은 검증하지 않았어요",
+    "en": "The ONNX conversion repository shows no license; Korean quality is unverified"
+   }
+  },
+  {
+   "id": "qwen2.5:1.5b",
+   "name": "Qwen2.5 1.5B Instruct",
+   "role": "generator",
+   "support": "optional",
+   "source": {
+    "title": "huggingface.co/Qwen/Qwen2.5-1.5B-Instruct",
+    "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct"
+   },
+   "license": "Apache-2.0",
+   "license_source": "https://qwenlm.github.io/blog/qwen2.5-llm",
+   "commercial_use": true,
+   "languages": [
+    "ko",
+    "en",
+    "multi"
+   ],
+   "resources": {
+    "cpu": true,
+    "gpu": "optional",
+    "download_mb": null
+   },
+   "paid": false,
+   "limits": {
+    "ko": "CI가 이 모델로 실제 생성을 확인해요. 작은 모델이라 답을 꼭 원문과 비교하세요",
+    "en": "CI runs real generation with this model; it is small, so check answers against the source"
+   }
+  },
+  {
+   "id": "qwen2.5:3b",
+   "name": "Qwen2.5 3B Instruct",
+   "role": "generator",
+   "support": "optional",
+   "source": {
+    "title": "huggingface.co/Qwen/Qwen2.5-3B-Instruct",
+    "url": "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"
+   },
+   "license": "Qwen Research License",
+   "license_source": "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct",
+   "commercial_use": false,
+   "languages": [
+    "ko",
+    "en",
+    "multi"
+   ],
+   "resources": {
+    "cpu": true,
+    "gpu": "optional",
+    "download_mb": null
+   },
+   "paid": false,
+   "limits": {
+    "ko": "비상업 연구용 라이선스예요. 의미 관계 추출이 이 모델을 써요",
+    "en": "Non-commercial research license; semantic relation extraction uses this model"
+   }
+  },
+  {
+   "id": "qwen2.5:7b",
+   "name": "Qwen2.5 7B Instruct",
+   "role": "generator",
+   "support": "optional",
+   "source": {
+    "title": "huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct"
+   },
+   "license": "Apache-2.0",
+   "license_source": "https://qwenlm.github.io/blog/qwen2.5-llm",
+   "commercial_use": true,
+   "languages": [
+    "ko",
+    "en",
+    "multi"
+   ],
+   "resources": {
+    "cpu": true,
+    "gpu": "optional",
+    "download_mb": null
+   },
+   "paid": false,
+   "limits": {
+    "ko": "LLM 답변 노드의 기본값이에요. 이 저장소에서 품질을 측정하지 않았어요",
+    "en": "Default of the LLM answer node; quality is not measured in this repository"
+   }
+  },
+  {
+   "id": "qwen2.5vl:3b",
+   "name": "Qwen2.5-VL 3B Instruct",
+   "role": "vision",
+   "support": "optional",
+   "source": {
+    "title": "huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct",
+    "url": "https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct"
+   },
+   "license": "Qwen Research License",
+   "license_source": "https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct/blob/main/LICENSE",
+   "commercial_use": false,
+   "languages": [
+    "ko",
+    "en",
+    "multi"
+   ],
+   "resources": {
+    "cpu": true,
+    "gpu": "optional",
+    "download_mb": null
+   },
+   "paid": false,
+   "limits": {
+    "ko": "비상업 연구용 라이선스예요. 이미지 답변은 근거 검증을 하지 않아요",
+    "en": "Non-commercial research license; image answers are not evidence-checked"
+   }
+  },
+  {
+   "id": "ppocrv5.korean",
+   "name": "PP-OCRv5 mobile (Korean)",
+   "role": "ocr",
+   "support": "optional",
+   "source": {
+    "title": "huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec",
+    "url": "https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec"
+   },
+   "license": "Apache-2.0",
+   "license_source": "https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec",
+   "commercial_use": true,
+   "languages": [
+    "ko",
+    "en"
+   ],
+   "resources": {
+    "cpu": true,
+    "gpu": "none",
+    "download_mb": null
+   },
+   "paid": false,
+   "limits": {
+    "ko": "별도 Python 환경과 모델 폴더가 필요해요",
+    "en": "Needs a separate Python environment and model folder"
+   }
+  },
+  {
+   "id": "docling",
+   "name": "Docling layout & OCR",
+   "role": "ocr",
+   "support": "optional",
+   "source": {
+    "title": "github.com/docling-project/docling",
+    "url": "https://github.com/docling-project/docling"
+   },
+   "license": "MIT",
+   "license_source": null,
+   "commercial_use": true,
+   "languages": [
+    "ko",
+    "en"
+   ],
+   "resources": {
+    "cpu": true,
+    "gpu": "optional",
+    "download_mb": null
+   },
+   "paid": false,
+   "limits": {
+    "ko": "선택 설치(ocr extra)예요. 한국어 OCR 품질을 측정하지 않았어요",
+    "en": "Optional extra; Korean OCR quality is not measured"
+   }
+  },
+  {
+   "id": "clip.local",
+   "name": "CLIP (사용자 지정 폴더)",
+   "role": "vision",
+   "support": "optional",
+   "source": {
+    "title": null,
+    "url": null
+   },
+   "license": null,
+   "license_source": null,
+   "commercial_use": null,
+   "languages": [
+    "en"
+   ],
+   "resources": {
+    "cpu": true,
+    "gpu": "optional",
+    "download_mb": null
+   },
+   "paid": false,
+   "limits": {
+    "ko": "사용자가 고른 모델 파일을 써요. 라이선스는 그 모델에서 확인하세요",
+    "en": "Uses model files you supply; check that model's license"
+   }
+  },
+  {
+   "id": "nebius",
+   "name": "Nebius Token Factory",
+   "role": "provider",
+   "support": "unverified",
+   "source": {
+    "title": "tokenfactory.nebius.com",
+    "url": "https://tokenfactory.nebius.com"
+   },
+   "license": null,
+   "license_source": null,
+   "commercial_use": null,
+   "languages": [
+    "any"
+   ],
+   "resources": {
+    "cpu": false,
+    "gpu": "none",
+    "download_mb": 0
+   },
+   "paid": true,
+   "limits": {
+    "ko": "연결 형식만 있고 실제 호출은 한 번도 검증하지 않았어요. 기본으로 꺼져 있어요",
+    "en": "Only the connection format exists; no real call has been verified. Off by default"
+   }
+  },
+  {
+   "id": "nvidia/Nemotron-3.5-Super-VL",
+   "name": "Nemotron 3.5 Super VL",
+   "role": "vision",
+   "support": "unverified",
+   "source": {
+    "title": "tokenfactory.nebius.com",
+    "url": "https://tokenfactory.nebius.com"
+   },
+   "license": null,
+   "license_source": null,
+   "commercial_use": null,
+   "languages": [
+    "any"
+   ],
+   "resources": {
+    "cpu": false,
+    "gpu": "none",
+    "download_mb": 0
+   },
+   "paid": true,
+   "limits": {
+    "ko": "유료 외부 호출이에요. 가짜 응답으로만 시험했어요. 라이선스는 확인하지 못했어요",
+    "en": "Paid external call, tested with mock responses only; license not confirmed"
+   }
+  }
+ ]
+}

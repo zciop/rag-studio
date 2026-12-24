@@ -341,6 +341,18 @@ def test_extractive_export_matches_studio_answer_and_search_only_is_blocked(clie
         if policy == "include_text":
             assert result["manifest"]["answer_capability"] == "extractive"
             assert got == {"status": 200, "data": expected}
+            detailed = subprocess.run(
+                [sys.executable, "-c", code, json.dumps({**body, "include_citation_details": True})],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=300,
+            )
+            details = json.loads(detailed.stdout.strip().splitlines()[-1])["data"].pop("citation_details")
+            assert [(d["evidence_no"], d["chunk_id"]) for d in details] == [
+                (c["evidence_no"], c["chunk_id"]) for c in studio["citations"]
+            ]
         else:
             assert result["manifest"]["answer_capability"] == "none"
             assert got["status"] == 409

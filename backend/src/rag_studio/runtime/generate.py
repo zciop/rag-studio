@@ -28,7 +28,7 @@ ANSWER_RULES_VERSION = "2"
 # 'a.m.'·'p.m.' 뒤에서는 문장을 자르지 않는다.
 SENT_SPLIT = re.compile(r"(?<=[.!?。])(?<!\b[apAP]\.[mM]\.)\s+|\n+")
 _WRAP_MIN = 30  # 이보다 짧은 줄은 목록·설정·표로 보고 다음 줄과 잇지 않는다
-_LIST_LINE = re.compile(r"[^\s:=|]+(?:\s[^\s:=|]+){0,4}\s*[:=|]")
+_LIST_LINE = re.compile(r"[^\s:=|]+(?:\s[^\s:=|]+){0,4}\s*(?:[=|]|:(?!\d))")
 CITE = re.compile(r"\[(\d+)\]")
 # 모델이 [1] 대신 쓰는 같은 뜻의 표기. 괄호 안에 번호와 구분자만 있을 때만 인용으로 읽는다.
 _CITE_GROUP = re.compile(
@@ -97,6 +97,7 @@ def split_sentences(text: str) -> list[str]:
             m.group() == "\n"
             and re.match(r"[a-z]", after)
             and len(line) >= _WRAP_MIN
+            and not re.match(r"[a-z]", before.lstrip())  # 소문자로 시작한 줄끼리는 목록일 수 있다
             and before[-1:] not in ".!?。:;|"
             and not _LIST_LINE.match(after)
             and not INJECTION.search(after)
@@ -263,17 +264,18 @@ def _group_numbers(body: str) -> list[int]:
     return list(dict.fromkeys(nums))
 
 
-def normalize_markers(text: str, count: int) -> tuple[str, list[str]]:
+def normalize_markers(text: str) -> tuple[str, list[str]]:
     """[1, 3]·【1】·[문서 1]·[1-2]를 [1][3] 형식으로 바꾼다. 번호 자체는 만들거나 고치지 않는다.
 
-    [0, 1]·[2020-2024]처럼 제공한 근거 번호로 읽을 수 없는 묶음은 본문의 숫자일 수 있어 그대로 두고 따로 돌려준다.
+    [0, 1]·[10,000]·[2020-2024]처럼 0이나 세 자리 이상이 든 묶음은 본문의 숫자일 수 있어 그대로 두고 따로 돌려준다.
+    그 밖에 제공하지 않은 번호가 든 묶음은 바꾼 뒤에도 남아 위조 검사에서 막힌다.
     """
     unread: list[str] = []
 
     def expand(m: re.Match[str]) -> str:
         nums = _group_numbers(m.group(2))
-        single = re.fullmatch(r"[0-9０-９]+", m.group(2)) is not None
-        if not single and not m.group(1) and not all(1 <= n <= count for n in nums):
+        parts = [int(n) for n in re.findall(r"\d+", m.group(2))]
+        if len(parts) > 1 and not m.group(1) and any(n == 0 or n >= 100 for n in parts):
             unread.append(m.group())
             return m.group()
         return "".join(f"[{n}]" if n >= 0 else "[0]" for n in nums)
@@ -285,8 +287,10 @@ def is_abstention(text: str) -> bool:
     plain, core = text.strip(), text.strip(_WRAP)
     if not plain or plain.startswith(ABSTAIN_TOKEN) or _ABSTAIN_ONLY.fullmatch(core):
         return True
-    # 따옴표·굵은 글씨로 감싼 문구 뒤에 인용이 있으면 그 문구를 다루는 답변일 수 있다.
-    return core.startswith(ABSTAIN_TOKEN) and not CITE.search(core)
+    # 감싼 문구 뒤에 인용이 붙은 문장이 이어지면 그 문구를 다루는 답변이다("근거 부족" 사유로 반려되면 … [1]).
+    bare = _CITE_GROUP.sub("", plain)
+    rest = bare.strip(_WRAP).removeprefix(ABSTAIN_TOKEN).lstrip("*_`'\"”’」』>) ")
+    return core.startswith(ABSTAIN_TOKEN) and (bare == plain or not rest or rest[0] in ".:;,!—–-\n")
 
 
 def parse_llm_answer(text: str, evidence: Sequence[EvidenceItem]) -> GenResult:
@@ -296,7 +300,7 @@ def parse_llm_answer(text: str, evidence: Sequence[EvidenceItem]) -> GenResult:
     notes: dict[str, Any] = {"injection_suspected": flagged} if flagged else {}
     if is_abstention(raw):
         return GenResult(None, [], "abstained", notes={**notes, "reason": "모델이 근거 부족으로 보류했어요"})
-    t, unread = normalize_markers(raw, len(evidence))
+    t, unread = normalize_markers(raw)
     if t != raw:
         notes["citation_markers_normalized"] = True
     # Treat overlong numeric markers as invalid rather than silently ignoring them.

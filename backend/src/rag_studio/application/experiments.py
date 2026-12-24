@@ -276,6 +276,7 @@ def summary(s: Session, pid: str, eid: str) -> dict[str, Any]:
     e = get(s, pid, eid)
     rows = []
     points: dict[str, dict[str, float]] = {}
+    rules: set[str | None] = set()
     allowed = not _contains_final_cases(s, e.dataset_id, e.split)
     for c in _latest_per_label(candidates_of(s, eid)):
         ev = s.get(EvaluationRow, c.evaluation_id)
@@ -287,6 +288,7 @@ def summary(s: Session, pid: str, eid: str) -> dict[str, Any]:
         p50 = sm["latency_ms"]["p50"]
         if allowed and _complete(s, ev, job) and prim.get("value") is not None:
             points[c.label] = {"quality": prim["value"], "latency": p50}  # type: ignore[dict-item]
+            rules.add(evaluations.answer_rules(ev))
         v = s.get(PipelineVersion, c.version_id)
         rows.append(
             {
@@ -314,6 +316,8 @@ def summary(s: Session, pid: str, eid: str) -> dict[str, Any]:
             row["acceptance"] = gate
             if not gate["passed"]:
                 points.pop(row["label"], None)
+    if len(rules) > 1:
+        points.clear()  # 답변 규칙이 섞인 후보끼리는 우열을 가리지 않는다
     pareto = stats.pareto_front(points, maximize=["quality"], minimize=["latency"])
     act = pipelines.get_pipeline(s, pid).active_version_id
     approval = e.limits.get("auto_approval")
@@ -383,6 +387,12 @@ def acceptance_result(s: Session, e: ExperimentRow, evaluation_id: str) -> dict[
         or left.preflight.get("conversation", {}) != right.preflight.get("conversation", {})
     ):
         return {"passed": False, "reasons": ["기준 평가와 질문·근거·맥락이 달라요"], "baseline_id": left.id}
+    if evaluations.answer_rules(left) != evaluations.answer_rules(right):
+        return {
+            "passed": False,
+            "reasons": ["기준 평가와 답변 규칙 버전이 달라요. 새 실험으로 다시 비교하세요"],
+            "baseline_id": left.id,
+        }
     if e.limits.get("strict_improvement"):
         a = {row.case_id: row.values for row in evaluations.results_of(s, left.id)}
         b = {row.case_id: row.values for row in evaluations.results_of(s, right.id)}
@@ -430,6 +440,13 @@ def compare(s: Session, pid: str, eid: str, a_id: str, b_id: str, metric: str | 
                 f"후보 {c.label}의 전체 문항 평가가 끝나지 않았어요 — 다시 실행한 뒤 비교하세요",
                 status_code=409,
             )
+    left, right = s.get(EvaluationRow, a.evaluation_id), s.get(EvaluationRow, b.evaluation_id)
+    if left and right and evaluations.answer_rules(left) != evaluations.answer_rules(right):
+        raise DomainError(
+            "CONDITION_MISMATCH",
+            "두 후보를 서로 다른 답변 규칙으로 평가해 비교할 수 없어요. 두 후보를 새 실험에서 다시 평가하세요",
+            status_code=409,
+        )
     sa, sb = _scores(s, a.evaluation_id, metric), _scores(s, b.evaluation_id, metric)
     common = [cid for cid in sa if cid in sb]
     qs = {c.id: c for c in s.scalars(select(EvalCaseRow).where(EvalCaseRow.id.in_(common)))}

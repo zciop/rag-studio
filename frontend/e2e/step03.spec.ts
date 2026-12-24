@@ -170,7 +170,8 @@ test("Excel 두 시트 연결 계산과 양쪽 원문 셀 추적", async ({ page
   const id = (await created.json()).data.id as string;
   await page.goto(`/projects/${id}/sources`);
   await page.getByLabel("자료 파일 선택").setInputFiles(fileURLToPath(new URL("./fixtures/sheet-join.xlsx", import.meta.url)));
-  await page.getByRole("button", { name: "sheet-join.xlsx", exact: true }).click();
+  // 처리 중에는 진행 목록에도 같은 이름의 버튼이 잠깐 보이므로 자료 표의 버튼을 누른다.
+  await page.getByRole("cell", { name: "sheet-join.xlsx" }).getByRole("button", { name: "sheet-join.xlsx", exact: true }).click();
   await page.getByLabel("계산할 시트", { exact: true }).selectOption("Sales");
   await page.getByLabel("연결할 시트", { exact: true }).selectOption("Lookup");
   await page.getByLabel("Sales 연결 기준 열", { exact: true }).selectOption("Key");

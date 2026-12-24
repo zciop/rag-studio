@@ -96,6 +96,10 @@ def case_digest(cases: list[EvalCaseRow]) -> str:
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode()).hexdigest()
 
 
+def answer_rules(ev: EvaluationRow) -> str | None:
+    return (ev.preflight.get("conditions") or {}).get("answer_rules_version")
+
+
 def comparison_key(ev: EvaluationRow) -> tuple[Any, ...]:
     conditions = ev.preflight.get("conditions") or {}
     extra = {

@@ -328,14 +328,19 @@ export function EvalReportPage() {
           </Card>
           <Card title="이전 평가와 비교">
             {s.comparable_with.length ? (
-              <p>
-                같은 평가셋·split·k·지표 정의라 바로 비교할 수 있어요:{" "}
-                {s.comparable_with.map((id) => (
-                  <Link key={id} to={`/projects/${pid}/evaluations/${id}`} className="mono">
-                    {id}{" "}
-                  </Link>
-                ))}
-              </p>
+              <>
+                <p>
+                  같은 평가셋·split·k·지표 정의라 바로 비교할 수 있어요:{" "}
+                  {s.comparable_with.map((id) => (
+                    <Link key={id} to={`/projects/${pid}/evaluations/${id}`} className="mono">
+                      {id}{" "}
+                    </Link>
+                  ))}
+                </p>
+                <Link className="btn btn--secondary btn--sm" to={`/projects/${pid}/compare?a=${eid}&b=${s.comparable_with[0]}`}>
+                  A/B 비교 카드 만들기
+                </Link>
+              </>
             ) : (
               <p className="muted">조건이 같은 이전 평가가 없어요.</p>
             )}

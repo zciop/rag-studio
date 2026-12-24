@@ -39,7 +39,9 @@ def prepare(target: Path, model_dir: Path | None = None) -> None:
         stage_bundled(model_dir, target / "rag_studio" / "bundled_models")
     shutil.copy2(ROOT / "docs" / "glossary.yaml", target / "rag_studio" / "glossary.yaml")
     locked = subprocess.check_output(
-        ["uv", "export", "--locked", "--no-dev", "--no-emit-project", "--no-hashes", "--format", "requirements-txt"],
+        # DuckDB(약 60MB)는 시트 SQL에만 쓰고 없으면 그 기능만 꺼지므로 함수 크기를 위해 뺀다.
+        ["uv", "export", "--locked", "--no-dev", "--no-emit-project", "--no-hashes", "--format", "requirements-txt"]
+        + ["--no-emit-package", "duckdb"],
         cwd=ROOT,
         text=True,
     )

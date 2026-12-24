@@ -15,7 +15,6 @@ import re
 import zipfile
 from dataclasses import dataclass, field
 from typing import Any
-from xml.etree import ElementTree as ET
 
 SEP = "\n\n"
 MAX_BYTES = 200 * 1024 * 1024
@@ -205,39 +204,11 @@ def parse_json(data: bytes) -> ParseResult:
     return assemble(blocks, "json.record")
 
 
-# ---------------------------------------------------------------- DOCX (표준 라이브러리)
-
-W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-
-
-def parse_docx(data: bytes) -> ParseResult:
-    try:
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            root = ET.fromstring(z.read("word/document.xml"))
-    except (zipfile.BadZipFile, KeyError, ET.ParseError) as e:
-        raise ParseError("FILE_CORRUPT", "DOCX 파일이 손상됐어요") from e
-    body = root.find(f"{W}body")
-    blocks: list[ParsedBlock] = []
-    if body is None:
-        return assemble(blocks, "docx.xml")
-    for el in body:
-        if el.tag == f"{W}p":
-            style = el.find(f"{W}pPr/{W}pStyle")
-            sval = style.get(f"{W}val", "") if style is not None else ""
-            text = "".join(t.text or "" for t in el.iter(f"{W}t"))
-            kind = "heading" if sval.lower().startswith(("heading", "title")) else "text"
-            blocks.append(ParsedBlock(text, kind=kind))
-        elif el.tag == f"{W}tbl":
-            for ri, tr in enumerate(el.iter(f"{W}tr"), start=1):
-                cells = ["".join(t.text or "" for t in tc.iter(f"{W}t")).strip() for tc in tr.iter(f"{W}tc")]
-                blocks.append(ParsedBlock(" | ".join(c for c in cells if c), kind="table_row", meta={"row": ri}))
-    return assemble(blocks, "docx.xml")
-
-
 # ---------------------------------------------------------------- PDF (pypdf)
 
 
-def parse_pdf(data: bytes) -> ParseResult:
+def open_pdf(data: bytes) -> list[Any]:
+    """PDF 쪽 목록. 암호·손상은 형식별 오류 코드로 알린다."""
     from pypdf import PdfReader
     from pypdf.errors import PdfReadError
 
@@ -252,6 +223,11 @@ def parse_pdf(data: bytes) -> ParseResult:
         raise ParseError("PDF_CORRUPT", "PDF가 손상돼 읽을 수 없어요 — 원본을 다시 저장해 올려 주세요") from e
     if not pages:
         raise ParseError("PDF_CORRUPT", "PDF에 쪽이 없어요")
+    return pages
+
+
+def parse_pdf(data: bytes) -> ParseResult:
+    pages = open_pdf(data)
     blocks: list[ParsedBlock] = []
     needs_ocr: list[int] = []
     for n, page in enumerate(pages, start=1):
@@ -291,8 +267,14 @@ def parse(kind: str, data: bytes, options: dict[str, Any] | None = None) -> Pars
                 if not isinstance(profile, str) or profile not in ("default", "ko-tesseract"):
                     raise ParseError("OCR_PROFILE_INVALID", "지원하지 않는 OCR 설정이에요")
                 return parse_pdf_docling(data, profile=profile)
+            if options.get("pdf_layout"):
+                from .pdf_layout import parse_pdf_layout
+
+                return parse_pdf_layout(data)
             return parse_pdf(data)
         case "docx":
+            from .docx_parser import parse_docx
+
             return parse_docx(data)
         case "txt":
             return parse_txt(data)

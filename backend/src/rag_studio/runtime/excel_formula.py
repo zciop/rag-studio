@@ -11,6 +11,7 @@ from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..adapters.xlsx_layout import read_layout
 from ..adapters.xlsx_parser import MAX_ROWS, MAX_SHEETS, validate_archive
 from . import structured_csv, structured_xlsx
 
@@ -190,7 +191,8 @@ def execute(data: bytes, request: FormulaRequest) -> dict[str, Any]:
         path = getattr(sheet, "_worksheet_path", None)
         if not isinstance(path, str):
             raise ValueError("시트 구조 확인 필요")
-        structured_xlsx._reject_merged_cells(data, path)
+        if read_layout(data, path).merges:
+            raise ValueError("병합 셀이 있는 시트는 직접 계산하지 않아요")
         sheet.reset_dimensions()
         values: dict[str, Any] = {}
         formulas: set[str] = set()

@@ -2,34 +2,16 @@
 
 from __future__ import annotations
 
-import io
-import zipfile
+from collections.abc import Iterable
 from typing import Any
-from xml.etree import ElementTree as ET
 
-from openpyxl import load_workbook
-from openpyxl.utils import get_column_letter
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..adapters.xlsx_parser import MAX_ROWS, MAX_SHEETS, validate_archive
 from . import structured_csv
-
-MAX_BYTES = structured_csv.MAX_BYTES
-MAX_COLUMNS = structured_csv.MAX_COLUMNS
-MAX_CELLS = 500000
-
-
-def _reject_merged_cells(data: bytes, worksheet_path: str) -> None:
-    # openpyxl 3.1.5 read-only sheets do not expose merged_cells. Inspect the
-    # selected worksheet XML in the already validated, bounded ZIP instead.
-    try:
-        with zipfile.ZipFile(io.BytesIO(data)) as archive, archive.open(worksheet_path) as stream:
-            for _, element in ET.iterparse(stream, events=("end",)):
-                if element.tag.rsplit("}", 1)[-1] == "mergeCell":
-                    raise ValueError("병합 셀이 있는 시트는 직접 계산하지 않아요")
-                element.clear()
-    except (KeyError, ET.ParseError, zipfile.BadZipFile) as exc:
-        raise ValueError("시트 구조를 검증하지 못했어요") from exc
+from .xlsx_table import MAX_BYTES as MAX_BYTES
+from .xlsx_table import MAX_CELLS as MAX_CELLS
+from .xlsx_table import MAX_COLUMNS as MAX_COLUMNS
+from .xlsx_table import Table, TableOptions, read_table
 
 
 def read(
@@ -37,82 +19,132 @@ def read(
 ) -> tuple[list[str], list[str], list[tuple[int, list[str]]]]:
     if not 1 <= header_row <= 100:
         raise ValueError("머리글 행은 1~100 사이에서 선택하세요")
-    if len(data) > MAX_BYTES:
-        raise ValueError("Excel 직접 계산은 5MB까지 지원해요")
-    validate_archive(data)
-    book = load_workbook(io.BytesIO(data), read_only=True, data_only=False, keep_links=False)
-    try:
-        if len(book.sheetnames) > MAX_SHEETS:
-            raise ValueError("시트 수 한도를 넘었어요")
-        visible = [s.title for s in book.worksheets if s.sheet_state == "visible"]
-        if sheet_name is None:
-            return visible, [], []
-        if sheet_name not in visible:
-            raise ValueError("표시된 워크시트를 선택하세요")
-        sheet = book[sheet_name]
-        worksheet_path = getattr(sheet, "_worksheet_path", None)
-        if not isinstance(worksheet_path, str):
-            raise ValueError("시트 구조를 검증하지 못했어요")
-        _reject_merged_cells(data, worksheet_path)
-        if (sheet.max_row or 0) > MAX_ROWS or (sheet.max_column or 0) > MAX_COLUMNS:
-            raise ValueError("행 또는 열 한도를 넘었어요")
-        sheet.reset_dimensions()
-        columns: list[str] = []
-        rows: list[tuple[int, list[str]]] = []
-        seen = 0
-        for row_no, row in enumerate(sheet.iter_rows(), 1):
-            seen += len(row)
-            if row_no > MAX_ROWS or len(row) > MAX_COLUMNS or seen > MAX_CELLS:
-                raise ValueError("셀 처리 한도를 넘었어요")
-            if any(cell.data_type in ("f", "e") for cell in row if cell.value is not None):
-                raise ValueError("수식 또는 Excel 오류값이 있는 시트는 직접 계산하지 않아요")
-            values = [str(cell.value).strip() if cell.value is not None else "" for cell in row]
-            if row_no < header_row:
-                continue
-            if row_no == header_row:
-                while values and not values[-1]:
-                    values.pop()
-                if not values or not all(values) or len(set(values)) != len(values):
-                    raise ValueError("선택한 머리글 행의 비어 있거나 중복된 열 이름을 검토하세요")
-                columns = values
-                continue
-            if not any(values):
-                continue
-            if not columns or any(values[len(columns) :]):
-                raise ValueError("머리글 열 범위 밖의 데이터가 있어요")
-            rows.append((row_no, (values + [""] * len(columns))[: len(columns)]))
-        if not columns:
-            raise ValueError("읽을 수 있는 머리글 행이 없어요")
-        return visible, columns, rows
-    finally:
-        book.close()
+    table = read_table(data, sheet_name, TableOptions.model_validate({"header_row": header_row}))
+    return table.sheets, table.columns, table.rows
 
 
-def execute(data: bytes, sheet_name: str, query: structured_csv.Query, header_row: int = 1) -> dict[str, Any]:
-    _, columns, rows = read(data, sheet_name, header_row)
-    result = structured_csv.execute(columns, rows, query)
-    letters = {name: get_column_letter(i + 1) for i, name in enumerate(columns)}
-    value_cells = (
-        [f"{letters[query.column]}{row}" for row in result["record_numbers"]]
-        if query.operation != "count" and query.column
-        else []
+def _usable(table: Table, column: str, rows: Iterable[int] | None = None) -> None:
+    """이 열의 값을 계산에 써도 되는지 확인한다. 확인하지 못한 셀이 하나라도 있으면 멈춘다."""
+    letter = table.letters[column]
+    for row in rows if rows is not None else [n for n, _ in table.rows]:
+        if reason := table.problems.get((row, letter)):
+            raise ValueError(f"{letter}{row} 셀을 계산에 쓸 수 없어요 — {reason}")
+
+
+def _plain_date(query: structured_csv.Query) -> structured_csv.Query:
+    """예전 화면이 보내던 '2025-01-01 00:00:00' 조건을 날짜만 쓰는 지금 표기에 맞춘다."""
+    return query.model_copy(
+        update={
+            "filters": [
+                f.model_copy(update={"value": f.value.strip().replace("T", " ").removesuffix(" 00:00:00")})
+                if structured_csv.is_day(f.value.strip())
+                else f
+                for f in query.filters
+            ]
+        }
     )
-    if query.group_by is not None:
+
+
+def _currency(table: Table, column: str, rows: Iterable[int]) -> list[str | None]:
+    letter = table.letters[column]
+    return sorted({table.currencies.get((row, letter)) for row in rows}, key=lambda code: code or "")
+
+
+def execute(
+    data: bytes,
+    sheet_name: str,
+    query: structured_csv.Query,
+    header_row: int = 1,
+    options: TableOptions | None = None,
+) -> dict[str, Any]:
+    options = options or TableOptions.model_validate({"header_row": header_row})
+    return execute_table(read_table(data, sheet_name, options), query)
+
+
+def execute_table(table: Table, query: structured_csv.Query) -> dict[str, Any]:
+    query = _plain_date(query)
+    columns, rows, letters = table.columns, table.rows, table.letters
+    for name in [f.column for f in query.filters] + ([query.group_by] if query.group_by is not None else []):
+        if name in letters:
+            _usable(table, name)
+    measure = query.column if query.operation != "count" else None
+    selection = structured_csv.execute(columns, rows, query.model_copy(update={"operation": "count", "column": None}))
+    buckets = [g["record_numbers"] for g in selection.get("groups", [])] or [selection["record_numbers"]]
+    repeated: set[int] = set()
+    unit: dict[str, Any] = {}
+    if measure is not None and measure in letters:
+        _usable(table, measure, selection["record_numbers"])
+        letter = letters[measure]
+        for bucket in buckets:
+            inside = set(bucket)
+            for row in bucket:
+                anchor = table.filled.get((row, letter))
+                if anchor is None:
+                    continue
+                # 병합된 수치는 한 번만 센다. 첫 칸이 조건·그룹 밖이면 어느 쪽 값인지 정할 수 없다.
+                if anchor[1] != letter or anchor[0] not in inside:
+                    raise ValueError(
+                        f"{letter}{row} 셀은 {anchor[1]}{anchor[0]}과 병합된 값이라 이 조건으로 나눠 계산할 수 없어요"
+                    )
+                repeated.add(row)
+        if query.operation in ("sum", "avg", "min", "max"):
+            codes = [_currency(table, measure, set(bucket) - repeated) for bucket in buckets]
+            if any(len([c for c in found if c]) > 1 for found in codes):
+                raise ValueError("서로 다른 통화가 섞여 있어요 — 통화별로 조건이나 그룹을 나눠 주세요")
+            known = sorted({c for found in codes for c in found if c})
+            declared = table.units.get(measure)
+            unit = {
+                "currency": known[0] if len(known) == 1 else declared.currency if declared and not known else None,
+                "currency_missing": any(len(found) > 1 for found in codes),
+                "unit": declared.text if declared else None,
+                "scale": declared.scale if declared else 1,
+                "percent": measure in table.percents,
+                "sheet_unit": table.sheet_unit.text if table.sheet_unit else None,
+            }
+            if declared and declared.currency and known and known != [declared.currency]:
+                raise ValueError("열 제목의 통화와 셀 표시 형식의 통화가 달라요 — 원본을 확인하세요")
+    result = structured_csv.execute(columns, rows, query, repeated)
+    if len({c for bucket in buckets for c in _currency(table, measure, bucket) if c} if unit and measure else ()) > 1:
+        # 그룹마다 통화가 하나씩이면 그룹 값은 맞지만 전체를 더한 값은 뜻이 없다.
+        result["value"] = None
         for group in result["groups"]:
-            group["group_cells"] = [f"{letters[query.group_by]}{row}" for row in group["record_numbers"]]
-            group["value_cells"] = (
-                [f"{letters[query.column]}{row}" for row in group["record_numbers"]]
-                if query.operation != "count" and query.column
-                else []
-            )
+            found = [c for c in _currency(table, measure or "", group["record_numbers"]) if c]
+            group["currency"] = found[0] if found else None
+
+    def cells(numbers: list[int]) -> list[str]:
+        return [f"{letters[measure]}{row}" for row in numbers if row not in repeated] if measure else []
+
+    group_by = query.group_by
+    for group in result.get("groups", []) if group_by is not None else []:
+        group["group_cells"] = [_origin(table, letters[group_by or ""], row) for row in group["record_numbers"]]
+        group["value_cells"] = cells(group["record_numbers"])
+    used = {letters[n] for n in (measure, group_by, *(f.column for f in query.filters)) if n is not None}
+    numbers = result["record_numbers"]
+    formula_cells = [(row, letter) for row in numbers for letter in sorted(used) if (row, letter) in table.formulas]
+    unverified = [f"{letter}{row}" for row, letter in formula_cells if not table.formulas[row, letter]]
     return {
         **result,
-        "sheet": sheet_name,
-        "header_row": header_row,
-        "value_cells": value_cells,
+        "sheet": table.sheet,
+        "header_row": table.options.header_row,
+        "value_cells": cells(numbers),
         "filter_columns": {f.column: letters[f.column] for f in query.filters},
-        "numeric_scope": "decimal of openpyxl-decoded cell value; no formula evaluation",
+        "numeric_scope": "decimal of openpyxl-decoded cell value; "
+        + ("stored formula results, never executed" if table.formulas else "no formula evaluation"),
+        **({"measure": unit} if unit else {}),
+        "layout": {
+            "hidden_rows_used": len(set(table.hidden_rows) & set(numbers)),
+            "merged_cells_used": sum((row, letter) in table.filled for row in numbers for letter in used),
+            "total_rows_used": sorted(set(table.total_rows) & set(numbers))[:50],
+            "formula_cells_used": len(formula_cells),
+            "formula_unverified": unverified[:200],
+        },
     }
+
+
+def _origin(table: Table, letter: str, row: int) -> str:
+    """병합으로 채운 칸은 값이 실제로 적힌 첫 칸을 근거로 가리킨다."""
+    source = table.filled.get((row, letter))
+    return f"{source[1]}{source[0]}" if source else f"{letter}{row}"
 
 
 class JoinQuery(BaseModel):
@@ -125,16 +157,53 @@ class JoinQuery(BaseModel):
     right_header_row: int = Field(1, ge=1, le=100)
     left_key: str = Field(min_length=1, max_length=2000)
     right_key: str = Field(min_length=1, max_length=2000)
+    left_options: TableOptions | None = None
+    right_options: TableOptions | None = None
     query: structured_csv.Query
+
+
+def _check_join(
+    left: Table,
+    right: Table,
+    query: structured_csv.Query,
+    joined: list[int],
+    result: dict[str, Any],
+    pairs: dict[int, int],
+) -> None:
+    def locate(name: str, rows: list[int]) -> tuple[Table, str, list[int]]:
+        side, column = name.split(".", 1)
+        return (left, column, rows) if side == "left" else (right, column, [pairs[n] for n in rows])
+
+    for name in [f.column for f in query.filters] + ([query.group_by] if query.group_by is not None else []):
+        _usable(*locate(name, joined))
+    if query.operation == "count" or query.column is None:
+        return
+    for bucket in [g["record_numbers"] for g in result.get("groups", [])] or [result["record_numbers"]]:
+        table, column, rows = locate(query.column, bucket)
+        _usable(table, column, rows)
+        if any((row, table.letters[column]) in table.filled for row in rows):
+            raise ValueError("병합된 수치 열은 시트를 연결해 계산할 수 없어요")
+        if len([c for c in _currency(table, column, rows) if c]) > 1:
+            raise ValueError("서로 다른 통화가 섞여 있어요 — 통화별로 조건이나 그룹을 나눠 주세요")
+    table, column, rows = locate(query.column, result["record_numbers"])
+    if len([c for c in _currency(table, column, rows) if c]) > 1:
+        result["value"] = None
 
 
 def execute_join(data: bytes, request: JoinQuery) -> dict[str, Any]:
     if request.left_sheet == request.right_sheet:
         raise ValueError("서로 다른 두 시트를 선택하세요")
-    _, left_cols, left_rows = read(data, request.left_sheet, request.left_header_row)
-    _, right_cols, right_rows = read(data, request.right_sheet, request.right_header_row)
+    left = read_table(
+        data, request.left_sheet, request.left_options or TableOptions(header_row=request.left_header_row)
+    )
+    right = read_table(
+        data, request.right_sheet, request.right_options or TableOptions(header_row=request.right_header_row)
+    )
+    left_cols, left_rows, right_cols, right_rows = left.columns, left.rows, right.columns, right.rows
     if request.left_key not in left_cols or request.right_key not in right_cols:
         raise ValueError("존재하는 연결 열을 선택하세요")
+    _usable(left, request.left_key)
+    _usable(right, request.right_key)
     li = left_cols.index(request.left_key)
     ri = right_cols.index(request.right_key)
     lookup: dict[str, tuple[int, list[str]]] = {}
@@ -154,13 +223,15 @@ def execute_join(data: bytes, request: JoinQuery) -> dict[str, Any]:
             right_no, right_values = lookup[key]
             pairs[row_no] = right_no
             rows.append((row_no, [*values, *right_values]))
-    result = structured_csv.execute(columns, rows, request.query)
+    query = _plain_date(request.query)
+    result = structured_csv.execute(columns, rows, query)
+    _check_join(left, right, query, [n for n, _ in rows], result, pairs)
 
     def cell_for(name: str, left_no: int) -> dict[str, str]:
         side, col = name.split(".", 1)
         if side == "left":
-            return {"sheet": request.left_sheet, "cell": f"{get_column_letter(left_cols.index(col) + 1)}{left_no}"}
-        return {"sheet": request.right_sheet, "cell": f"{get_column_letter(right_cols.index(col) + 1)}{pairs[left_no]}"}
+            return {"sheet": request.left_sheet, "cell": _origin(left, left.letters[col], left_no)}
+        return {"sheet": request.right_sheet, "cell": _origin(right, right.letters[col], pairs[left_no])}
 
     def value_cells(numbers: list[int]) -> list[dict[str, str]]:
         column = request.query.column

@@ -114,7 +114,17 @@ def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
         options.get("image_engine") in ("paddle", "paddle-contrast") or options.get("ocr_profile") == "ko-paddle"
     ):
         raise DomainError("LOCAL_ONLY", "PaddleOCR은 로컬 모드에서만 지원해요", status_code=409)
-    allowed = {"csv_header", "ocr", "ocr_profile", "image_psm", "image_engine", "provider_id", "confirm_cost", "pages"}
+    allowed = {
+        "csv_header",
+        "ocr",
+        "ocr_profile",
+        "image_psm",
+        "image_engine",
+        "provider_id",
+        "confirm_cost",
+        "pages",
+        "pdf_layout",
+    }
     # confirm_cost는 한 번의 유료 재파싱 승인이다 — 이전 개정본에서 새 개정본으로 이어받지 않는다.
     carried = {k: v for k, v in (rev.parse_options or {}).items() if k != "confirm_cost"}
     merged = {**carried, **{k: v for k, v in options.items() if k in allowed}}
@@ -314,7 +324,7 @@ def _ingest_one(s: Session, files: FileStore, pid: str, rev: DocumentRevision, c
     )
     if res.warnings and (
         rev.kind == "xlsx"
-        or res.parser == "pdf.docling"
+        or res.parser in ("pdf.docling", "pdf.layout")
         or "nebius_nemotron_vl" in res.parser
         or rev.kind in parsers.IMAGE_KINDS
     ):

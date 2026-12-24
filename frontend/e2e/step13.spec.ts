@@ -6,6 +6,8 @@ async function shots(page: Page, name: string) {
   expect(result.violations.filter((v) => v.impact === "critical").map((v) => v.id)).toEqual([]);
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(120);
     await page.screenshot({ path: `../docs/screenshots/step13/${name}-${width}.png`, fullPage: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   }

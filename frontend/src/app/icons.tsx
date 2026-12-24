@@ -180,6 +180,29 @@ const PATHS: Record<string, ReactNode> = {
   moon: <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />,
   chevronRight: <path d="m9 18 6-6-6-6" />,
   spark: <path d="M12 2.5 14.4 8 20 10l-5.6 2-2.4 5.5L9.6 12 4 10l5.6-2z" />,
+  plus: (
+    <>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </>
+  ),
+  minus: <path d="M5 12h14" />,
+  fit: (
+    <>
+      <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+      <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+      <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+      <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+    </>
+  ),
+  layout: (
+    <>
+      <rect x="3" y="4" width="7" height="6" rx="1.5" />
+      <rect x="14" y="4" width="7" height="6" rx="1.5" />
+      <rect x="3" y="14" width="7" height="6" rx="1.5" />
+      <rect x="14" y="14" width="7" height="6" rx="1.5" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

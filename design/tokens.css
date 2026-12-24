@@ -52,6 +52,8 @@
   --color-graph-edge: #C3C9D6;
   --color-graph-edge-strong: #9AA4B5;
   --color-graph-handle: #98A2B3;
+  --color-graph-halo: rgba(79, 91, 213, 0.14);
+  --color-canvas-panel: rgba(255, 255, 255, 0.9);
   --color-overlay: #0B0F19;
   --color-hero-grad: linear-gradient(180deg, #FFFFFF 0%, #F6F7FC 100%);
 
@@ -65,6 +67,7 @@
   --shadow-glow: 0 0 0 3px var(--color-accent-ring);
 
   /* 글자 */
+  --fs-micro: 10px;
   --fs-caption: 11px;
   --fs-small: 12px;
   --fs-body: 13px;
@@ -72,6 +75,7 @@
   --fs-section: 15px;
   --fs-lead: 18px;
   --fs-title: 23px;
+  --lh-micro: 1.35;
   --lh-caption: 1.4;
   --lh-small: 1.45;
   --lh-body: 1.5;
@@ -102,6 +106,10 @@
   --control-lg: 40px;
   --control-query: 46px;
   --badge-h: 22px;
+  /* Builder 캔버스 노드 — frontend/src/features/builder/types.ts의 NODE_W/NODE_H와 같은 값이어야 한다. */
+  --node-w: 196px;
+  --node-h: 112px;
+  --canvas-h: 580px;
   --sidebar-w: 236px;
   --sidebar-w-collapsed: 64px;
   --topbar-h: 48px;
@@ -194,6 +202,8 @@ button,
   --color-graph-edge: rgba(148, 163, 184, 0.38);
   --color-graph-edge-strong: rgba(165, 180, 252, 0.65);
   --color-graph-handle: #7C86FF;
+  --color-graph-halo: rgba(124, 134, 255, 0.3);
+  --color-canvas-panel: rgba(18, 20, 26, 0.88);
   --color-overlay: #000000;
   --color-hero-grad: linear-gradient(180deg, #141722 0%, #101218 100%);
 

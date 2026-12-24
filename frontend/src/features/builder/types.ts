@@ -95,29 +95,59 @@ export function enumOf(p: JsonSchemaProp): string[] | null {
   return null;
 }
 
-/** 위상 깊이로 노드 위치를 정한다(구축 레인은 위, 질문 레인은 아래). */
+/** 캔버스 레이아웃 상수 — design/tokens.css의 --node-w/--node-h와 같은 값이어야 한다. */
+export const NODE_W = 196;
+export const NODE_H = 112;
+export const COL_GAP = 20;
+export const ROW_GAP = 20;
+export const LANE_GAP = 24;
+
+/**
+ * 위상 깊이로 노드 위치를 정한다(구축 레인은 위, 질문 레인은 아래).
+ * - 깊이는 레인 안의 연결만으로 센다: 색인(구축) → 검색(질문)으로 건너가는 연결이
+ *   질문 레인 컬럼을 오른쪽으로 밀어 5열이 되지 않게 하고, 그 연결은 윗면 포트로 짧게 내려온다.
+ * - 컬럼 간격은 노드 폭 + 20, 행 간격은 노드 높이 + 20.
+ * - 한 컬럼에 노드가 하나뿐인 레인은 두 행 사이 세로 중앙에 둔다(참조 시안처럼 흐름이 자연스럽게).
+ */
 export function layout(spec: Spec): Record<string, { x: number; y: number }> {
-  const depth: Record<string, number> = {};
-  const incoming = (id: string) => spec.edges.filter(([, b]) => b === id).map(([a]) => a);
-  const visiting = new Set<string>();
-  const visit = (id: string): number => {
-    if (depth[id] !== undefined) return depth[id];
-    if (visiting.has(id)) return 0;
-    visiting.add(id);
-    const ins = incoming(id);
-    depth[id] = ins.length ? Math.max(...ins.map(visit)) + 1 : 0;
-    visiting.delete(id);
-    return depth[id];
-  };
-  spec.nodes.forEach((n) => visit(n.id));
   const pos: Record<string, { x: number; y: number }> = {};
-  const used: Record<string, number> = {};
-  for (const n of spec.nodes) {
-    const lane = spec.lanes.offline.includes(n.id) ? 0 : 1;
-    const key = `${lane}:${depth[n.id]}`;
-    const row = used[key] ?? 0;
-    used[key] = row + 1;
-    pos[n.id] = { x: 40 + depth[n.id] * 190, y: (lane === 0 ? 40 : 260) + row * 80 };
+  const offlineIds = new Set(spec.lanes.offline);
+  let laneTop = 0;
+  for (const lane of ["offline", "online"] as const) {
+    const laneNodes = spec.nodes.filter((n) => (lane === "offline") === offlineIds.has(n.id));
+    if (!laneNodes.length) continue;
+    const inLane = new Set(laneNodes.map((n) => n.id));
+    const depth: Record<string, number> = {};
+    const incoming = (id: string) => spec.edges.filter(([a, b]) => b === id && inLane.has(a)).map(([a]) => a);
+    const visiting = new Set<string>();
+    const visit = (id: string): number => {
+      if (depth[id] !== undefined) return depth[id];
+      if (visiting.has(id)) return 0;
+      visiting.add(id);
+      const ins = incoming(id);
+      depth[id] = ins.length ? Math.max(...ins.map(visit)) + 1 : 0;
+      visiting.delete(id);
+      return depth[id];
+    };
+    laneNodes.forEach((n) => visit(n.id));
+    const columns = new Map<number, SpecNode[]>();
+    for (const n of laneNodes) {
+      const d = depth[n.id] ?? 0;
+      columns.set(d, [...(columns.get(d) ?? []), n]);
+    }
+    const rows = Math.max(...Array.from(columns.values(), (list) => list.length));
+    const laneHeight = rows * NODE_H + (rows - 1) * ROW_GAP;
+    for (const [d, list] of columns) {
+      const x = d * (NODE_W + COL_GAP);
+      if (list.length === 1 && rows > 1) {
+        pos[list[0].id] = { x, y: laneTop + (laneHeight - NODE_H) / 2 };
+      } else {
+        list.forEach((n, row) => {
+          pos[n.id] = { x, y: laneTop + row * (NODE_H + ROW_GAP) };
+        });
+      }
+    }
+    laneTop += laneHeight + LANE_GAP;
   }
   return pos;
 }

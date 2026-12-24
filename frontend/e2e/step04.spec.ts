@@ -13,6 +13,9 @@ async function axeCritical(page: Page, label: string) {
 async function shots(page: Page, name: string) {
   for (const w of WIDTHS) {
     await page.setViewportSize({ width: w, height: 900 });
+    // 스크롤한 상태로 fullPage 캡처하면 화면 밖 캔버스 노드가 비어 찍히므로 맨 위로 되돌린 뒤 찍는다(step16과 동일).
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(120);
     await page.screenshot({ path: `${SHOTS}/${name}-${w}.png`, fullPage: true });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${name} ${w}px 가로 넘침`).toBeLessThanOrEqual(0);

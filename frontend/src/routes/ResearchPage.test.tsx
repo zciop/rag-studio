@@ -69,3 +69,53 @@ it("연구가 끝나면 그 연구가 만든 평가를 바로 진단할 수 있�
   await user.click(await screen.findByRole("radio", { name: "평가 진단만" }, { timeout: 4000 }));
   await waitFor(() => expect(screen.getByRole("button", { name: "진단 시작" })).toBeEnabled());
 });
+
+it("단계별 최적화는 점검과 동의 뒤에만 시작되고, 최종 문항이 적으면 알려 준다", async () => {
+  const final = { ...dataset, id: "ds_2", name: "최종", splits: { train: 0, dev: 0, test: 12 } };
+  const posts = open({
+    "/research": () => [], "/datasets": () => [dataset, final], "/evaluations": () => [],
+    "/research-planners": () => [{ kind: "rules", source: "rules", available: true, reason: null }],
+    "/research:optimize-preflight": () => ({ ready: true, blocker: null, source: "rules", sends: [], max_cost_estimate: 0, dev_cases: 4, review_cases: 12, max_case_runs: 104, baseline: "active", stages: [{ stage: "chunking", candidates: ["청크 최대 400자"] }, { stage: "rerank", candidates: [] }], warnings: ["최종 문항이 12개예요. 30개보다 적으면 승인할 수 없어요"] }),
+  });
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("radio", { name: "단계별 자동 최적화" }));
+  expect(screen.queryByLabelText("답변")).toBeNull(); // 검색만 볼 때는 답변 단계를 고를 수 없다
+  await user.selectOptions(screen.getByLabelText("평가 방식"), "answer");
+  await user.click(screen.getByLabelText("답변"));
+  const start = screen.getByRole("button", { name: "최적화 시작" });
+  await user.click(screen.getByRole("button", { name: "실행 전 점검" }));
+  expect(await screen.findByText(/30개보다 적으면/)).toBeVisible();
+  expect(screen.getByText("청킹: 청크 최대 400자")).toBeVisible();
+  expect(screen.getByText("재순위: 시험할 후보 없음")).toBeVisible();
+  expect(start).toBeDisabled();
+  await user.click(screen.getByLabelText(/최종 test 문항을 한 번 쓰는 데 동의해요/));
+  expect(start).toBeEnabled();
+  await user.click(screen.getByLabelText("재순위"));
+  expect(start).toBeDisabled();
+  expect(posts).toHaveLength(1);
+  expect(posts[0].body).toMatchObject({ dataset_id: "ds_1", final_dataset_id: "ds_2", mode: "answer", stages: ["chunking", "embedding", "search", "rerank"], cache: true, limits: { max_lost_answers: 0.1 } });
+});
+
+it("최종 평가를 통과하지 못하면 구간과 이유를 보여 주고 승인 버튼을 내지 않는다", async () => {
+  const paired = { metric: "ndcg", n: 200, before: 0.9727, after: 0.976, diff: 0.0033, ci95: [-0.005, 0.012], better: 4, worse: 3, small_sample: false };
+  const measured = { evaluation_id: "e", metrics: { ndcg: { value: 0.97, eligible: 200, failed: 0 } }, p95_ms: 8, peak_rss_mib: 690 };
+  const row = { id: "res_1", kind: "optimize", status: "completed", reason: "기준 구성을 유지해요", phase: "opt_final", purpose: "", source: "rules", model: null, created_at: "2026-12-24T00:00:00Z", ended_at: "2026-12-24T00:01:00Z" };
+  open({
+    "/research": () => [row], "/datasets": () => [dataset], "/evaluations": () => [],
+    "/research-planners": () => [{ kind: "rules", source: "rules", available: true, reason: null }],
+    "/research/res_1": () => ({
+      ...row, steps: [], hypotheses: [], pareto: ["v1"], usage: { model_calls: 0, external_calls: 0, tokens_in: null, tokens_out: null, cost: 0 },
+      rounds: [{ stage: "rerank", experiment_id: "x1", name: "자동 최적화: 재순위", primary_metric: "ndcg", accepted_version_id: "v2", candidates: [
+        { version_id: "v1", label: "지금까지 가장 나은 구성", hypothesis: null, diff: [], evaluation_id: "e1", outcome: "baseline", reasons: [] },
+        { version_id: "v2", label: "핵심어 재순위", hypothesis: null, diff: [], evaluation_id: "e2", outcome: "improved", reasons: [], paired: { ...paired, n: 12, small_sample: true } },
+      ] }],
+      review: { passed: false, reasons: ["나아졌다고 확인하지 못했어요"], cases: 200, paired, baseline: measured, candidate: measured },
+    }),
+  });
+  expect(await screen.findByText(/최종 200문항에서 채택 기준을 넘지 못해/)).toBeVisible();
+  expect(screen.getAllByText(/\+0\.003 \[-0\.005, \+0\.012\]/)).toHaveLength(2);
+  expect(screen.getByText(/문항이 적어 판단 보류/)).toBeVisible();
+  expect(screen.getByText("품질·속도 균형 후보")).toBeVisible();
+  expect(screen.getByRole("link", { name: "결과 JSON" })).toHaveAttribute("href", "/api/v1/projects/p1/research/res_1/report");
+  expect(screen.queryByRole("button", { name: "승인하고 적용" })).toBeNull();
+});

@@ -58,6 +58,11 @@ class FuseRRFP(_P):
     dense_weight: float = Field(
         0.5, ge=0.0, le=1.0, title="의미 검색 비중", description="직접 BM25+Dense 두 갈래에서만 변경"
     )
+    cross_language: Literal["mix", "dense"] = Field(
+        "mix",
+        title="질문과 자료의 언어가 다를 때",
+        description="dense는 의미 검색이 찾은 자료의 언어가 질문과 다르면 단어 검색 결과를 섞지 않아요",
+    )
 
 
 class IndexSparseP(_P):

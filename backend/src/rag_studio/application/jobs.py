@@ -165,7 +165,8 @@ def cancel(s: Session, job_id: str) -> Job:
     return j
 
 
-def retry(s: Session, job_id: str) -> Job:
+def retry(s: Session, job_id: str, *, final_of_research: bool = False) -> Job:
+    """final_of_research: 자동 최적화가 앱 종료로 멈춘 자기 최종 평가를 이어서 할 때만. 끝난 문항은 다시 하지 않는다."""
     # 접수/재시도 동시 요청은 같은 DB 잠금으로 직렬화한다.
     final_test.lock(s)
     old = get_job(s, job_id)
@@ -192,7 +193,7 @@ def retry(s: Session, job_id: str) -> Job:
         ev = s.get(EvaluationRow, old.params.get("evaluation_id"))
         if ev is None or ev.project_id != old.project_id:
             raise NotFoundError("평가")
-        if ev.split == "test":
+        if ev.split == "test" and not (final_of_research and old.status == "interrupted"):
             raise DomainError(
                 "FINAL_TEST_USED", "최종 평가는 재시도하지 않아요 — 새 test 세트를 사용하세요", status_code=409
             )
@@ -255,6 +256,7 @@ def _claim(db: Database) -> Job | None:
             if (candidate.kind, candidate.params.get("phase")) in (
                 ("learning.cycle_step", "select"),
                 ("research.step", "measure"),
+                ("research.step", "opt_measure"),
             ):
                 compare = candidate.params.get("compare_job_id")
                 eid = candidate.params.get("experiment_id")

@@ -4,11 +4,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api, errorMessage, type DatasetInfo, type EvaluationListItem, type ResearchChange, type ResearchEvidence, type ResearchHypothesis,
-  type ResearchListItem, type ResearchPlanner, type ResearchPreflight, type ResearchReview, type ResearchRound, type ResearchRun,
+  type ResearchListItem, type ResearchPlanner, type ResearchPaired, type ResearchPreflight, type ResearchReview, type ResearchRound, type ResearchRun,
   type ResearchSource, type ResearchStatus, type ResearchStep,
 } from "../api/client";
 import { Badge, Button, Card, Checkbox, Notice, Segmented, SelectField, Spinner, TextField, type Tone } from "../components/ui";
 import { useI18n, type I18nValue } from "../i18n";
+import { OptimizeForm } from "./OptimizeForm";
 
 type T = Pick<I18nValue, "t" | "lang">;
 
@@ -82,7 +83,7 @@ export function ResearchPage() {
         <StartForm
           pid={pid}
           planners={planners.data!}
-          datasets={datasets.data!.filter((d) => d.frozen && d.splits.dev > 0)}
+          frozen={datasets.data!.filter((d) => d.frozen)}
           evaluations={evaluations.data!.filter((e) => e.split === "dev" && e.ended_at && e.executed === e.total)}
         />
       )}
@@ -92,11 +93,12 @@ export function ResearchPage() {
   );
 }
 
-function StartForm({ pid, planners, datasets, evaluations }: { pid: string; planners: ResearchPlanner[]; datasets: DatasetInfo[]; evaluations: EvaluationListItem[] }) {
+function StartForm({ pid, planners, frozen, evaluations }: { pid: string; planners: ResearchPlanner[]; frozen: DatasetInfo[]; evaluations: EvaluationListItem[] }) {
+  const datasets = frozen.filter((d) => d.splits.dev > 0);
   const { t, lang } = useI18n();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const [kind, setKind] = useState<"improve" | "diagnose">("improve");
+  const [kind, setKind] = useState<"improve" | "optimize" | "diagnose">("improve");
   const [purpose, setPurpose] = useState("");
   const [pickedDataset, setDataset] = useState("");
   const [review, setReview] = useState("");
@@ -140,8 +142,10 @@ function StartForm({ pid, planners, datasets, evaluations }: { pid: string; plan
   const others = datasets.filter((d) => d.id !== dataset);
   const option = (d: DatasetInfo) => ({ value: d.id, label: t("research.datasetOption", { name: d.name, version: d.version, n: d.splits.dev }) });
 
+  const kinds = <Segmented label={t("research.kind")} value={kind} onChange={setKind} options={[{ value: "improve", label: t("research.kindImprove") }, { value: "optimize", label: t("optimize.kind") }, { value: "diagnose", label: t("research.kindDiagnose") }]} />;
+  if (kind === "optimize") return <OptimizeForm pid={pid} datasets={frozen} actions={kinds} />;
   return (
-    <Card title={t("research.new")} actions={<Segmented label={t("research.kind")} value={kind} onChange={setKind} options={[{ value: "improve", label: t("research.kindImprove") }, { value: "diagnose", label: t("research.kindDiagnose") }]} />}>
+    <Card title={t("research.new")} actions={kinds}>
       <div className="field">
         <label className="field__label" htmlFor="research-purpose">{t("research.purpose")}</label>
         <textarea id="research-purpose" className="input textarea" rows={2} maxLength={2000} value={purpose} placeholder={t("research.purposePlaceholder")} onChange={(e) => setPurpose(e.target.value)} />
@@ -195,6 +199,17 @@ function StartForm({ pid, planners, datasets, evaluations }: { pid: string; plan
   );
 }
 
+function runTitle(r: ResearchListItem, t: T["t"]) {
+  return r.purpose || t(r.kind === "optimize" ? "optimize.kind" : "research.kindDiagnose");
+}
+
+const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(3)}`;
+
+function Interval({ p }: { p: ResearchPaired }) {
+  const { t } = useI18n();
+  return <>{signed(p.diff)} [{signed(p.ci95[0])}, {signed(p.ci95[1])}]<div className="muted">{t("optimize.pairs", { n: p.n, better: p.better, worse: p.worse })}{p.small_sample && ` · ${t("optimize.small")}`}</div></>;
+}
+
 function when(iso: string, lang: T["lang"]) {
   return new Date(iso).toLocaleString(lang === "ko" ? "ko-KR" : "en-US", { dateStyle: "short", timeStyle: "short" });
 }
@@ -207,7 +222,7 @@ function History({ pid, rows, selected }: { pid: string; rows: ResearchListItem[
         <ul className="stack">
           {rows.map((r) => (
             <li key={r.id}>
-              <Link to={`/projects/${pid}/research/${r.id}`} aria-current={r.id === selected ? "true" : undefined}>{r.purpose || t("research.kindDiagnose")}</Link>{" "}
+              <Link to={`/projects/${pid}/research/${r.id}`} aria-current={r.id === selected ? "true" : undefined}>{runTitle(r, t)}</Link>{" "}
               <Badge tone={STATUS_TONE[r.status]}>{t(`research.status.${r.status}`)}</Badge>{" "}
               <span className="muted">{when(r.created_at, lang)} · {t(`research.source.${r.source}`)}</span>
             </li>
@@ -234,7 +249,7 @@ function RunDetail({ pid, rid }: { pid: string; rid: string }) {
   const num = (n: number | null) => (n === null ? "—" : n.toLocaleString(lang === "ko" ? "ko-KR" : "en-US"));
   return (
     <>
-      <Card title={r.purpose || t("research.kindDiagnose")} actions={<><Badge tone={SOURCE_TONE[r.source]}>{t(`research.source.${r.source}`)}{r.model && ` · ${r.model}`}</Badge><Badge tone={STATUS_TONE[r.status]}>{t(`research.status.${r.status}`)}</Badge></>}>
+      <Card title={runTitle(r, t)} actions={<><Badge tone={SOURCE_TONE[r.source]}>{t(`research.source.${r.source}`)}{r.model && ` · ${r.model}`}</Badge><Badge tone={STATUS_TONE[r.status]}>{t(`research.status.${r.status}`)}</Badge></>}>
         <div role="status">{r.status === "running" ? <Spinner label={t("research.status.running")} /> : r.reason && <p>{r.reason}</p>}</div>
         {r.source === "mock" && <Notice tone="warn">{t("research.mockNotice")}</Notice>}
         <p className="muted">{t("research.usage", { evaluations: r.used_evaluations ?? 0, calls: r.usage.model_calls, external: r.usage.external_calls, tokens: r.usage.tokens_in === null && r.usage.tokens_out === null ? "—" : num((r.usage.tokens_in ?? 0) + (r.usage.tokens_out ?? 0)), cost: r.usage.cost === null ? "—" : t("research.won", { n: num(r.usage.cost) }) })}</p>
@@ -243,11 +258,17 @@ function RunDetail({ pid, rid }: { pid: string; rid: string }) {
         {act.isError && <Notice tone="err">{errorMessage(act.error)}</Notice>}
         <div className="row">
           {(r.status === "running" || r.status === "interrupted") && <Button disabled={act.isPending} onClick={() => act.mutate({ verb: "cancel" })}>{t("research.cancel")}</Button>}
+          {r.kind === "optimize" && r.status !== "running" && !!r.rounds?.length && (
+            <>
+              <a className="btn btn--secondary btn--sm" href={`/api/v1${path}/report`} download={`${rid}-report.json`}>{t("optimize.reportJson")}</a>
+              <a className="btn btn--secondary btn--sm" href={`/api/v1${path}/cases.csv`} download={`${rid}-cases.csv`}>{t("optimize.casesCsv")}</a>
+            </>
+          )}
           {r.status === "interrupted" && <Button variant="primary" disabled={act.isPending} onClick={() => act.mutate({ verb: "resume" })}>{t("research.resume")}</Button>}
         </div>
       </Card>
       {(r.status === "awaiting_approval" || r.status === "approved") && <Approval run={r} pending={act.isPending} act={(verb, body) => act.mutate({ verb, body })} />}
-      {!!r.rounds?.length && <Rounds pid={pid} rounds={r.rounds} />}
+      {!!r.rounds?.length && <Rounds pid={pid} rounds={r.rounds} pareto={r.pareto ?? []} />}
       {r.review && <Review review={r.review} />}
       {evidence && <Evidence evidence={evidence} />}
       {!!r.hypotheses?.length && <Hypotheses rows={r.hypotheses} />}
@@ -266,30 +287,35 @@ function Step({ step }: { step: ResearchStep }) {
       {step.kind === "profile" && <div className="muted">{t("research.profileLine", { documents: d.documents, chunks: d.chunks })}{((d.warnings ?? []) as string[]).map((w) => ` · ${w}`)}</div>}
       {step.kind === "design" && <div className="muted">{t("research.designReady", { picked: candidates.filter((c) => c.picked).length, total: candidates.length })}{candidates.filter((c) => c.status === "blocked").map((c) => ` · ${t("research.designBlocked", { label: c.label, reason: c.blocked_reason ?? "" })}`)}</div>}
       {step.kind === "evidence" && <div className="muted">{t("research.evidenceLine", { total: d.total, failed: d.failed })}</div>}
+      {step.kind === "stage" && <div className="muted">{t(`optimize.stage.${d.stage}`)}: {d.skipped}</div>}
       {step.model?.error && <div className="muted">{t("research.fallback", { message: step.model.error.message })}</div>}
     </li>
   );
 }
 
-function Rounds({ pid, rounds }: { pid: string; rounds: ResearchRound[] }) {
+function Rounds({ pid, rounds, pareto }: { pid: string; rounds: ResearchRound[]; pareto: string[] }) {
   const { t } = useI18n();
+  const staged = rounds.some((x) => x.stage);
   return (
     <Card title={t("research.rounds.title")} actions={<Badge tone="ok">{t("research.source.engine")}</Badge>}>
-      <p className="muted">{t("research.rounds.hint")}</p>
+      <p className="muted">{t(staged ? "optimize.roundsHint" : "research.rounds.hint")}</p>
       {rounds.map((x) => (
         <section key={x.experiment_id}>
           <h3 className="section-title"><Link to={`/projects/${pid}/experiments/${x.experiment_id}`}>{x.name}</Link></h3>
-          <Table label={x.name} head={[t("research.candidate"), t("research.change"), "recall", x.primary_metric === "ndcg" ? "ndcg" : "answer_char_f1", t("research.latency"), t("research.scored"), t("research.verdict")]}>
+          <Table label={x.name} head={[t("research.candidate"), t("research.change"), "recall", x.primary_metric, ...(staged ? [t("optimize.interval"), t("optimize.read")] : []), t("research.latency"), t("research.scored"), t("research.verdict")]}>
             {x.candidates.map((c) => (
               <tr key={c.version_id}>
                 <td>{c.label}</td>
                 <td><Changes rows={c.diff} /></td>
                 <td>{score(c.metrics?.recall?.value)}</td>
                 <td>{score(c.metrics?.[x.primary_metric]?.value)}</td>
+                {staged && <td>{c.paired ? <Interval p={c.paired} /> : "—"}</td>}
+                {staged && <td>{c.context_chars?.toFixed(0) ?? "—"}</td>}
                 <td>{c.p95_ms?.toFixed(1) ?? "—"}</td>
                 <td>{c.executed ?? 0}/{c.total ?? 0}</td>
                 <td>
                   <Badge tone={OUTCOME_TONE[c.outcome] ?? "neutral"}>{t(c.version_id === x.accepted_version_id ? "research.selected" : `research.outcome.${c.outcome}`)}</Badge>
+                  {pareto.includes(c.version_id) && <> <Badge>{t("optimize.pareto")}</Badge></>}
                   {!!c.reasons.length && <div className="muted">{c.reasons.join(" · ")}</div>}
                 </td>
               </tr>
@@ -338,16 +364,20 @@ function Hypotheses({ rows }: { rows: ResearchHypothesis[] }) {
 
 function Review({ review }: { review: ResearchReview }) {
   const { t } = useI18n();
+  const title = t(review.paired ? "optimize.finalTitle" : "research.review");
   const metrics = Object.keys(review.candidate.metrics).filter((m) => review.candidate.metrics[m].value !== null || review.baseline.metrics[m]?.value != null);
   return (
-    <Card title={t("research.review")} actions={<Badge tone="ok">{t("research.source.engine")}</Badge>}>
-      <Notice tone={review.passed ? "ok" : "err"}>{t(review.passed ? "research.reviewPassed" : "research.reviewFailed", { n: review.cases })} {review.reasons.join(" · ")}</Notice>
-      <Table label={t("research.review")} head={[t("research.candidate"), ...metrics, t("research.latency")]}>
+    <Card title={title} actions={<Badge tone="ok">{t("research.source.engine")}</Badge>}>
+      <Notice tone={review.passed ? "ok" : review.paired ? "warn" : "err"}>{t(`${review.paired ? "optimize.final" : "research.review"}${review.passed ? "Passed" : "Failed"}`, { n: review.cases })} {review.reasons.join(" · ")}</Notice>
+      {review.paired && <p>{review.paired.metric}: {score(review.paired.before)} → {score(review.paired.after)} · <Interval p={review.paired} /></p>}
+      {!!review.answers?.before && <p>{t("optimize.answers", { before: review.answers.before, after: review.answers.after, lost: review.answers.lost.length })}</p>}
+      <Table label={title} head={[t("research.candidate"), ...metrics, t("research.latency"), ...(review.paired ? [t("optimize.memory"), t("optimize.read")] : [])]}>
         {(["baseline", "candidate"] as const).map((role) => (
           <tr key={role}>
             <td>{t(role === "baseline" ? "research.outcome.baseline" : "research.approval")}</td>
             {metrics.map((m) => <td key={m}>{score(review[role].metrics[m]?.value)}</td>)}
             <td>{review[role].p95_ms?.toFixed(1) ?? "—"}</td>
+            {review.paired && <><td>{review[role].peak_rss_mib ?? "—"}</td><td>{review[role].context_chars?.toFixed(0) ?? "—"}</td></>}
           </tr>
         ))}
       </Table>
@@ -359,17 +389,20 @@ function Approval({ run, pending, act }: { run: ResearchRun; pending: boolean; a
   const { t } = useI18n();
   const [confirm, setConfirm] = useState(false);
   const [unreviewed, setUnreviewed] = useState(false);
+  const [changed, setChanged] = useState(false);
   const applied = run.status === "approved";
   return (
     <Card emphasis title={t("research.approval")}>
       {applied && <Notice tone="ok">{t("research.applied")}</Notice>}
       <h3 className="section-title">{t("research.approvalDiff")}</h3>
       <Changes rows={run.recommended_diff ?? []} />
+      {!applied && run.pins_snapshot && <p className="muted">{t("research.pinsSnapshot")}</p>}
       {!applied && !run.review && <><Notice tone="warn">{t("research.unreviewed")}</Notice><Checkbox id="research-unreviewed" label={t("research.acceptUnreviewed")} checked={unreviewed} onChange={(e) => setUnreviewed(e.target.checked)} /></>}
+      {!applied && run.sources_changed && <><Notice tone="warn">{t("research.sourcesChanged")}</Notice><Checkbox id="research-changed" label={t("research.acceptChanged")} checked={changed} onChange={(e) => setChanged(e.target.checked)} /></>}
       <Checkbox id="research-approve" label={t(applied ? "research.confirmRollback" : "research.confirmApprove")} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
       <div className="row">
-        <Button variant={applied ? "secondary" : "primary"} disabled={!confirm || pending || (!applied && !run.review && !unreviewed)}
-          onClick={() => { setConfirm(false); act(applied ? "rollback" : "approve", applied ? { confirmed: true } : { confirmed: true, accept_unreviewed: unreviewed }); }}>
+        <Button variant={applied ? "secondary" : "primary"} disabled={!confirm || pending || (!applied && ((!run.review && !unreviewed) || (!!run.sources_changed && !changed)))}
+          onClick={() => { setConfirm(false); act(applied ? "rollback" : "approve", applied ? { confirmed: true } : { confirmed: true, accept_unreviewed: unreviewed, accept_changed_sources: changed }); }}>
           {t(applied ? "research.rollback" : "research.approve")}
         </Button>
       </div>

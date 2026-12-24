@@ -19,10 +19,12 @@ import subprocess
 import time
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 
+from rag_studio.runtime import engine
 from rag_studio.runtime.bm25 import BM25Index
 from rag_studio.runtime.dense import exact_top_k
 from rag_studio.runtime.fusion import rrf
@@ -110,6 +112,7 @@ def run_set(
     docs, cases = data["docs"], data["cases"]
     ids = sorted(docs)
     texts = [docs[i] for i in ids]
+    corpus = SimpleNamespace(corpus={i: SimpleNamespace(text=t) for i, t in docs.items()})
     searches: dict[str, Search] = {}
     build: dict[str, float] = {}
     for name in tokenizers:
@@ -126,7 +129,7 @@ def run_set(
     best = "bm25:multilingual" if "multilingual" in tokenizers else f"bm25:{tokenizers[0]}"
     for name, model in models.items():
         if isinstance(model, str):
-            for label in (f"dense:{name}", f"hybrid:{name}"):
+            for label in (f"dense:{name}", f"hybrid:{name}", f"hybrid_language:{name}"):
                 out["systems"][label] = {"status": "BLOCKED", "reason": model}
             continue
         t0 = time.perf_counter()
@@ -142,6 +145,14 @@ def run_set(
             return [d for d, _ in rrf([lexical(q), dense(q)])]
 
         searches[f"hybrid:{name}"] = hybrid
+
+        def by_language(q: str, dense: Search = dense, lexical: Search = searches[best]) -> list[str]:
+            # 제품의 fuse.rrf cross_language="dense"와 같은 판정 함수를 쓴다.
+            found = dense(q)
+            other = engine._other_language(q, [(d, 0.0) for d in found], corpus)  # type: ignore[arg-type]
+            return found if other else [d for d, _ in rrf([lexical(q), found])]
+
+        searches[f"hybrid_language:{name}"] = by_language
         if not isinstance(reranker, str):
 
             def reranked(q: str, base: Search = hybrid) -> list[str]:

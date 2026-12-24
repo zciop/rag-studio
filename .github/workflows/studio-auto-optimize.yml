@@ -1,0 +1,69 @@
+name: Studio staged optimization
+# 단계별 자동 최적화를 공개 자료와 로컬 모델로 실제 실행한다. 유료 API·외부 추론 호출 없음.
+on:
+  pull_request:
+    paths: ['scripts/studio_auto_optimize.py','backend/src/rag_studio/application/auto_optimize.py','backend/src/rag_studio/application/optimize_plan.py','.github/workflows/studio-auto-optimize.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: 자동 최적화 / ${{ matrix.run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [ko-retrieve, en-retrieve, ko-answer, en-answer]
+    env:
+      PYTHONUTF8: "1"
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      KORQUAD_SHA256: 25ffeb51e6c51ec02c071b60a10188e10005c144110f0d876b26079d80a35bdf
+      SQUAD_SHA256: 80a5225e94905956a6446d296ca1093975c4d3b3260f1d6c8f68bc2ab77182d8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - name: 공개 평가 자료(저장소에 넣지 않음)
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/ko.json" https://raw.githubusercontent.com/korquad/korquad.github.io/master/dataset/KorQuAD_v1.0_dev.json
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/en.json" https://raw.githubusercontent.com/rajpurkar/SQuAD-explorer/master/dataset/dev-v2.0.json
+          printf '%s  %s\n%s  %s\n' "$KORQUAD_SHA256" "$RUNNER_TEMP/ko.json" "$SQUAD_SHA256" "$RUNNER_TEMP/en.json" | sha256sum -c
+      - name: 검색용 로컬 모델(고정 revision)
+        if: endsWith(matrix.run, 'retrieve')
+        run: |
+          uv run --no-sync python - <<'PY'
+          import os
+          from pathlib import Path
+          from rag_studio.application import model_library, optional_models
+          root = Path(os.environ["RUNNER_TEMP"]) / "models"
+          print(model_library.download(root))
+          for mid in optional_models.MODELS:
+              print(mid, optional_models.download(root, mid))
+          PY
+      - name: 답변용 로컬 모델(Apache-2.0)
+        if: endsWith(matrix.run, 'answer')
+        run: |
+          docker run -d --name rs-ollama -p 127.0.0.1:11434:11434 ollama/ollama:0.40.17
+          for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 2; done
+          docker exec rs-ollama ollama pull qwen2.5:1.5b
+          docker exec rs-ollama ollama pull qwen2.5:7b
+          curl -fsS http://127.0.0.1:11434/api/tags | python3 -c 'import json,sys; [print(m["name"], m["digest"], m["size"]) for m in json.load(sys.stdin)["models"]]'
+      - name: 실행
+        env: {RUN: "${{ matrix.run }}"}
+        run: |
+          LANGUAGE_CODE="${RUN%-*}"; MODE="${RUN#*-}"
+          if [ "$MODE" = retrieve ]; then
+            EXTRA=(--models "$RUNNER_TEMP/models")
+          else
+            EXTRA=(--dev 60 --test 100 --holdout 60 --llm qwen2.5:1.5b --llm qwen2.5:7b)
+            if [ "$LANGUAGE_CODE" = en ]; then EXTRA+=(--traps 60); fi
+          fi
+          uv run --no-sync python scripts/studio_auto_optimize.py --file "$RUNNER_TEMP/$LANGUAGE_CODE.json" --language "$LANGUAGE_CODE" --mode "$MODE" "${EXTRA[@]}" --out dist/optimize.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auto-optimize-${{ matrix.run }}
+          path: dist/optimize.json

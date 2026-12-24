@@ -551,6 +551,8 @@ export interface EvaluationSummary {
   metrics: Record<string, MetricResultInfo>;
   failures: Record<string, { count: number; confirmed: number; label: string }>;
   latency_ms: { p50: number | null; p95: number | null };
+  resources?: { peak_rss_mib: number | null; tokens_in: number | null; tokens_out: number | null; token_cases: number };
+  human?: { rated: number; total: number; mean: number | null };
   by_type: TypeBreakdown[];
   by_turn?: { turn: number; n: number; metrics: Record<string, MetricResultInfo> }[];
   interpretation: { sentences: string[]; next_actions: string[] };
@@ -589,7 +591,7 @@ export interface CaseResultInfo {
   cause: string | null;
   cause_label: string | null;
   confirmed_cause: string | null;
-  diagnosis: { verdicts: GoldVerdict[]; hypotheses: Hypothesis[]; generation_evidence?: { gold: number; retrieved: number; supplied: number; missing_input_indices: number[]; status: "retrieval_incomplete" | "generation_input_incomplete" | "complete" } | null };
+  diagnosis: { human?: { score: number; note: string | null; at: string } | null; verdicts: GoldVerdict[]; hypotheses: Hypothesis[]; generation_evidence?: { gold: number; retrieved: number; supplied: number; missing_input_indices: number[]; status: "retrieval_incomplete" | "generation_input_incomplete" | "complete" } | null };
   note: string | null;
   latency_ms: number | null;
 }
@@ -857,6 +859,21 @@ export interface ResearchPreflight {
   max_case_runs?: number;
   baseline?: "active" | "recommended";
 }
+export interface OptimizePreflight extends ResearchPreflight {
+  stages?: { stage: string; candidates: string[] }[];
+  warnings?: string[];
+}
+export interface ResearchPaired {
+  metric: string;
+  n: number;
+  before: number;
+  after: number;
+  diff: number;
+  ci95: [number, number];
+  better: number;
+  worse: number;
+  small_sample: boolean;
+}
 export interface ResearchChange {
   op: "set" | "add_node" | "replace_node" | "remove_node";
   node: string;
@@ -890,8 +907,11 @@ export interface ResearchCandidate {
   p95_ms?: number | null;
   executed?: number;
   total?: number;
+  context_chars?: number | null;
+  paired?: ResearchPaired;
 }
 export interface ResearchRound {
+  stage?: string;
   experiment_id: string;
   name: string;
   primary_metric: string;
@@ -910,8 +930,10 @@ export interface ResearchReview {
   passed: boolean;
   reasons: string[];
   cases: number;
-  baseline: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null };
-  candidate: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null };
+  baseline: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null; peak_rss_mib?: number | null; context_chars?: number | null };
+  candidate: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null; peak_rss_mib?: number | null; context_chars?: number | null };
+  paired?: ResearchPaired;
+  answers?: { before: number; after: number; lost: string[] };
 }
 export interface ResearchStep {
   seq: number;
@@ -923,7 +945,7 @@ export interface ResearchStep {
 }
 export interface ResearchListItem {
   id: string;
-  kind: "improve" | "diagnose";
+  kind: "improve" | "diagnose" | "optimize";
   status: ResearchStatus;
   reason: string | null;
   phase: string | null;
@@ -943,6 +965,9 @@ export interface ResearchRun extends ResearchListItem {
   recommended_version_id: string | null;
   recommended_diff: ResearchChange[] | null;
   review: ResearchReview | null;
+  pareto?: string[] | null;
+  pins_snapshot?: boolean;
+  sources_changed?: boolean;
   adoption: { status: "active" | "rolled_back"; previous_version_id: string | null; active_version_id: string } | null;
   deadline_at: string | null;
   usage: { model_calls: number; external_calls: number; tokens_in: number | null; tokens_out: number | null; cost: number | null };

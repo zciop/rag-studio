@@ -168,6 +168,10 @@ export function EvalReportPage() {
             </div>
           </div>
 
+          {s.resources && !s.external && <div role="group" className="muted" aria-label="자원 사용">
+            p95 {s.latency_ms.p95 === null ? "—" : `${Math.round(s.latency_ms.p95)}ms`} · 최대 메모리 {s.resources.peak_rss_mib === null ? "—" : `${Math.round(s.resources.peak_rss_mib)}MiB`} · 토큰 {s.resources.tokens_in === null ? "기록 없음" : `${s.resources.token_cases} / ${s.total}문항 `}{s.resources.tokens_in !== null && `입력 ${s.resources.tokens_in.toLocaleString("ko-KR")} · 출력 ${(s.resources.tokens_out ?? 0).toLocaleString("ko-KR")}`}
+          </div>}
+          {s.human && <div role="group" className="muted" aria-label="사람 평가">사람 평가 {s.human.rated ? `${s.human.mean?.toFixed(2)} · ${s.human.rated} / ${s.human.total}문항` : `없음 (0 / ${s.human.total}문항)`} · 자동 지표와 LLM 판정에는 섞지 않아요.</div>}
           <div className="quality-summary" aria-label="실행과 품질 구분">
             <Badge tone={(s.failures.system_error?.count ?? 0) ? "err" : "ok"}>시스템 오류 {s.failures.system_error?.count ?? 0}건</Badge>
             <Badge tone={qualityCases.length ? "warn" : "neutral"}>검색·근거 품질 검토 {qualityCases.length}건</Badge>

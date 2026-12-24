@@ -126,6 +126,9 @@ export const nodeEn: Record<string, string> = {
   "param.fuse.rrf.dense_weight.title": "Semantic search weight",
   "param.fuse.rrf.dense_weight.desc": "Editable only when BM25 and Dense feed this node directly",
 
+  "param.fuse.rrf.cross_language.title": "When the question and sources use different languages",
+  "param.fuse.rrf.cross_language.desc": "dense skips keyword results when semantic search finds sources in another language",
+
   "param.index.sparse.method.title": "Method",
   "param.index.sparse.method.desc": "TF-IDF (no model needed). Learned sparse (BGE-M3) is an optional install",
   "param.index.sparse.tokenizer.title": "Tokenizer",

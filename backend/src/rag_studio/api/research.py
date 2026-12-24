@@ -5,10 +5,20 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
+from ..application import auto_optimize
 from ..application import research as svc
-from ..domain.research import ApproveInput, ConfirmInput, DiagnoseInput, ResearchInput, ResearchStart
+from ..domain.research import (
+    ApproveInput,
+    ConfirmInput,
+    DiagnoseInput,
+    OptimizeInput,
+    OptimizeStart,
+    ResearchInput,
+    ResearchStart,
+)
 from .deps import db_session
 
 router = APIRouter(prefix="/api/v1", tags=["research"])
@@ -38,6 +48,26 @@ def start(pid: str, body: ResearchStart, s: DB) -> dict[str, Any]:
 @router.post("/projects/{pid}/research:diagnose", status_code=202)
 def diagnose(pid: str, body: DiagnoseInput, s: DB) -> dict[str, Any]:
     return {"data": svc.diagnose(s, pid, body)}
+
+
+@router.post("/projects/{pid}/research:optimize-preflight")
+def optimize_preflight(pid: str, body: OptimizeInput, s: DB) -> dict[str, Any]:
+    return {"data": auto_optimize.preflight(s, pid, body)}
+
+
+@router.post("/projects/{pid}/research:optimize", status_code=202)
+def optimize(pid: str, body: OptimizeStart, s: DB) -> dict[str, Any]:
+    return {"data": auto_optimize.start(s, pid, body)}
+
+
+@router.get("/projects/{pid}/research/{rid}/report")
+def report(pid: str, rid: str, s: DB) -> dict[str, Any]:
+    return {"data": auto_optimize.report(s, pid, rid)}
+
+
+@router.get("/projects/{pid}/research/{rid}/cases.csv", response_class=PlainTextResponse)
+def cases_csv(pid: str, rid: str, s: DB) -> PlainTextResponse:
+    return PlainTextResponse(auto_optimize.cases_csv(s, pid, rid), media_type="text/csv; charset=utf-8")
 
 
 @router.get("/projects/{pid}/research/{rid}")

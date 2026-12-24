@@ -89,6 +89,11 @@ def diagnosis(pid: str, eid: str, crid: str, s: DB, body: BODY) -> dict[str, Any
     return {"data": svc.case_result_out(svc.set_diagnosis(s, pid, eid, crid, body))}
 
 
+@router.put("/projects/{pid}/evaluations/{eid}/cases/{crid}/human-score")
+def human_score(pid: str, eid: str, crid: str, s: DB, body: BODY) -> dict[str, Any]:
+    return {"data": svc.case_result_out(svc.set_human_score(s, pid, eid, crid, body))}
+
+
 @router.get("/projects/{pid}/evaluations/{eid}/report.md", response_class=PlainTextResponse)
 def report_md(pid: str, eid: str, s: DB) -> PlainTextResponse:
     md = svc.report_md(s, svc.get_evaluation(s, pid, eid))

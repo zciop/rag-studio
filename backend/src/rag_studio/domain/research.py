@@ -59,6 +59,50 @@ class ResearchStart(ResearchInput):
     confirm_cost: bool = False
 
 
+OptimizeStage = Literal["chunking", "embedding", "search", "rerank", "generation"]
+
+
+class OptimizeLimits(Limits):
+    max_candidates: int = Field(default=3, ge=1, le=6, description="단계마다 비교할 새 후보 수")
+    max_evaluations: int = Field(default=20, ge=2, le=40, description="기준 재실행을 포함한 DEV 평가 수")
+    max_minutes: float = Field(default=60, gt=0, le=720, allow_inf_nan=False)
+    max_p95_ms: float = Field(default=5000, gt=0, le=600_000, allow_inf_nan=False)
+    max_lost_answers: float = Field(
+        default=0.1, ge=0, le=1, allow_inf_nan=False, description="기준이 답하던 문항 가운데 새로 보류해도 되는 비율"
+    )
+
+
+class OptimizeInput(_Strict):
+    purpose: str = Field(default="", max_length=2000)
+    dataset_id: str = Field(min_length=1, max_length=40)
+    final_dataset_id: str = Field(min_length=1, max_length=40, description="test 문항이 있는 잠긴 평가셋")
+    snapshot_id: str | None = Field(default=None, max_length=40)
+    mode: Literal["retrieve", "answer"] = "retrieve"
+    k: int = Field(default=5, ge=1, le=20)
+    stages: list[OptimizeStage] = Field(
+        default_factory=lambda: ["chunking", "embedding", "search", "rerank"], min_length=1, max_length=5
+    )
+    cache: bool = Field(
+        default=True, description="DEV 탐색에서 같은 검색을 다시 계산하지 않음. 최종 평가에는 쓰지 않음"
+    )
+    seed: int = Field(default=42, ge=0, le=2**31 - 1)
+    limits: OptimizeLimits = Field(default_factory=OptimizeLimits)
+
+    @model_validator(mode="after")
+    def _stages(self) -> OptimizeInput:
+        if len(set(self.stages)) != len(self.stages):
+            raise ValueError("같은 단계를 두 번 고를 수 없어요")
+        if "generation" in self.stages and self.mode != "answer":
+            raise ValueError("답변 단계는 답변까지 평가할 때만 고를 수 있어요")
+        order = ("chunking", "embedding", "search", "rerank", "generation")
+        self.stages = [x for x in order if x in self.stages]  # type: ignore[misc]
+        return self
+
+
+class OptimizeStart(OptimizeInput):
+    confirmed: bool = False
+
+
 class DiagnoseInput(_Strict):
     evaluation_id: str = Field(min_length=1, max_length=40)
     purpose: str = Field(default="", max_length=2000)
@@ -70,6 +114,7 @@ class DiagnoseInput(_Strict):
 class ApproveInput(_Strict):
     confirmed: bool = False
     accept_unreviewed: bool = Field(default=False, description="별도 검토 평가 없이 적용하는 것을 받아들임")
+    accept_changed_sources: bool = Field(default=False, description="평가 뒤에 바뀐 자료를 쓰지 않는 것을 받아들임")
 
 
 class ConfirmInput(_Strict):

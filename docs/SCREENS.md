@@ -543,6 +543,7 @@
 - **정보 우선순위**: ① 상태와 이유 ② 추천안 승인·되돌리기 ③ 실측 비교 ④ 별도 문항 검토 ⑤ 관찰한 실패 ⑥ 가설 ⑦ 이력
 - **버튼별 동작**: 실행 전 점검 → POST …/research:preflight / 연구 시작 → POST …/research / 진단 시작 → POST …/research:diagnose / 취소·이어서 하기·승인·되돌리기 → POST …/research/{rid}:cancel·resume·approve·rollback
 - **규칙·예외**: 설정을 바꾸면 점검과 동의가 풀린다. 규칙·Mock·로컬 모델·외부 모델·실제 실행을 배지로 구분한다. 관찰한 실패와 가설을 다른 카드에 둔다. 외부 RAG는 원인 미관측으로 적는다. 비용이나 토큰을 모르면 —로 적는다.
+- **단계별 자동 최적화(P1-01)**: 같은 화면의 세 번째 방식. 탐색용 dev 평가셋과 처음 쓰는 test 평가셋을 따로 고르고, 점검하면 단계별 후보와 문항 수가 보인다. test 문항은 한 번만 쓸 수 있어 시작 전에 동의를 받는다. 결과는 단계별 표, 품질·속도 Pareto, 독립 최종 평가(95% 구간), 기각 이유 순서다. 시작한 뒤 자료나 활성 구성이 바뀌면 승인할 때 한 번 더 확인한다. POST …/research:optimize-preflight · POST …/research:optimize · GET …/research/{rid}/report · GET …/research/{rid}/cases.csv
 - **API**: GET /api/v1/research-planners · GET …/research · GET …/research/{rid}
 - **데이터**: research_runs, research_steps(추가만 함)
 - **완료 기준**: 승인 전에는 활성 버전이 바뀌지 않고, test 문항은 읽지 않으며, 한도를 넘는 호출과 평가는 시작하지 않는다.

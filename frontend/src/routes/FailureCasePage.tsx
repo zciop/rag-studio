@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type CaseResultDetail, type SourceDoc } from "../api/client";
 import { useToast } from "../components/Toast";
-import { Badge, Button, Card, Notice, SelectField, Spinner, type Tone } from "../components/ui";
+import { Badge, Button, Card, Notice, SelectField, Spinner, TextField, type Tone } from "../components/ui";
 
 export const CAUSE_LABEL: Record<string, string> = {
   retrieval_miss: "검색 누락",
@@ -29,6 +29,23 @@ const ANSWER_STATUS: Record<string, string> = { answered: "답함", abstained: "
 export function FailureCasePage() {
   const { crid = "" } = useParams();
   return <FailureCase key={crid} />;
+}
+
+const HUMAN = [{ value: "", label: "평가 안 함" }, { value: "1", label: "맞음 (1)" }, { value: "0.5", label: "일부 맞음 (0.5)" }, { value: "0", label: "틀림 (0)" }];
+
+/** 사람 점수는 자동 지표와 다른 곳에 저장하고 따로 보여 준다. */
+function HumanScore({ path, saved, onSaved }: { path: string; saved: { score: number; note: string | null } | null | undefined; onSaved: () => void }) {
+  const [score, setScore] = useState(saved ? String(saved.score) : "");
+  const [note, setNote] = useState(saved?.note ?? "");
+  const save = useMutation({ mutationFn: () => api.put(path, { score: score === "" ? null : Number(score), note }), onSuccess: onSaved });
+  return (
+    <Card title="사람 평가">
+      <SelectField id="human-score" label="결과가 맞나요?" hint="직접 읽고 판단한 값이에요. 자동 지표를 바꾸지 않아요." value={score} onChange={(e) => { setScore(e.target.value); save.reset(); }} options={HUMAN} />
+      <TextField id="human-note" label="판단 이유 (선택)" maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); save.reset(); }} />
+      {save.isError && <Notice tone="err">{errorMessage(save.error)}</Notice>}
+      <div className="row"><Button disabled={save.isPending} onClick={() => save.mutate()}>사람 평가 저장</Button>{save.isSuccess && <span role="status" className="muted">저장했어요</span>}</div>
+    </Card>
+  );
 }
 
 function FailureCase() {
@@ -211,6 +228,7 @@ function FailureCase() {
             </Button>
           </div>
         </Card>
+        <HumanScore path={`${base}/cases/${crid}/human-score`} saved={d.diagnosis.human} onSaved={() => { for (const key of [["eval-case", pid, eid, crid], ["evaluation", pid, eid]]) void qc.invalidateQueries({ queryKey: key }); }} />
       </div>
     </div>
   );

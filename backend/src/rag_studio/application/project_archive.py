@@ -380,6 +380,9 @@ def import_project(db: Database, store: FileStore, raw: bytes, session: Session 
                     if old in mapping:
                         raise DomainError("ARCHIVE_INVALID", "중복 레코드 ID예요", status_code=422)
                     mapping[old] = jobs.new_id(old.split("_", 1)[0][:10])
+                    if t.name == "chunks" and re.fullmatch(r"chk_[0-9a-f]{24}", old):
+                        # 점수가 같은 조각의 순서를 정하는 앞부분은 지킨다. 그래야 가져온 뒤에도 순위가 같다.
+                        mapping[old] = old[:20] + jobs.new_id("x")[2:10]
     dest = store.root / "projects" / pid if isinstance(store, LocalFileStore) else None
     installed = False
     uploaded: list[str] = []

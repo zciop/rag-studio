@@ -14,7 +14,7 @@ from datetime import date
 from typing import Any
 
 from ..domain.schemas import Candidate, PipelineSpec, ScoreType, Stage
-from . import corrective, evidence_graph, filters, reasoning
+from . import corrective, evidence_graph, filters, language, reasoning
 from .bm25 import BM25Index
 from .cross_encoder import CrossEncoder, rerank_prefix
 from .dense import Embedder, VectorIndex, get_embedder
@@ -120,6 +120,18 @@ def _producer(spec: PipelineSpec, node_id: str, port: str) -> list[str]:
         for a, b in spec.edges
         if b == node_id and REGISTRY[next(n for n in spec.nodes if n.id == a).type].output == port
     ]
+
+
+def _other_language(question: str, hits: list[tuple[str, float]], art: Artifacts) -> bool:
+    """의미 검색이 찾은 상위 조각의 언어가 질문과 다른지. 언어를 확신할 수 없으면 False(기존 결합 유지)."""
+    asked = language.detect(question).language
+    found = [language.detect(art.corpus[cid].text).language for cid, _ in hits[:5] if cid in art.corpus]
+    sure = [x for x in found if x not in ("unknown", "mixed")]
+    return (
+        asked not in ("unknown", "mixed")
+        and len(sure) * 2 > len(found)
+        and sum(x != asked for x in sure) * 2 > len(sure)
+    )
 
 
 def run_online(
@@ -451,6 +463,12 @@ def run_online(
             if p.dense_weight != 0.5:
                 types = {n.id: n.type for n in spec.nodes}
                 weights = [2 * (p.dense_weight if types[i] == "retrieve.dense" else 1 - p.dense_weight) for i in ins]
+            if p.cross_language == "dense":
+                types = {n.id: n.type for n in spec.nodes}
+                dense = [i for i in ins if types[i] == "retrieve.dense" and results[i]]
+                if dense and len(dense) < len(ins) and _other_language(question, results[dense[0]], art):
+                    ins, weights = dense, None
+                    notes.append({"kind": "cross_language", "stage": nid, "used": dense})
             results[nid] = rrf([[d for d, _ in results[i]] for i in ins], k=p.k, weights=weights)[: p.top]
             stype[nid] = ScoreType.RRF
         elif node.type == "rerank.cross":

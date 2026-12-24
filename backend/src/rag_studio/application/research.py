@@ -33,6 +33,7 @@ from ..storage.models_data import (
     PipelineVersion,
     ResearchRunRow,
     ResearchStepRow,
+    Snapshot,
 )
 from . import budget, datasets, evaluations, experiments, final_test, improvement_cycle, jobs, learning, pipelines
 from . import research_models as models
@@ -106,7 +107,9 @@ def _dev_cases(s: Session, pid: str, did: str, mode: str, label: str) -> list[An
     return cases
 
 
-def _baseline(s: Session, pid: str, body: R.ResearchInput) -> tuple[str | None, dict[str, Any] | None, str]:
+def _baseline(
+    s: Session, pid: str, body: R.ResearchInput | R.OptimizeInput
+) -> tuple[str | None, dict[str, Any] | None, str]:
     """(활성 버전 ID, 기준 구성, 스냅샷 ID). 활성 버전이 없으면 기준 구성은 설계 단계에서 정한다."""
     pipeline = pipelines.get_pipeline(s, pid)
     version = s.get(PipelineVersion, pipeline.active_version_id) if pipeline.active_version_id else None
@@ -278,6 +281,26 @@ def _usage(run: ResearchRunRow) -> dict[str, Any]:
     }
 
 
+def _follows_latest(spec: dict[str, Any] | None) -> bool:
+    """기준 구성이 스냅샷을 정하지 않아 늘 최신 자료를 쓰는지. 추천안은 평가한 자료에 고정돼 있어 적용하면 달라진다."""
+    nodes = (spec or {}).get("nodes", [])
+    return any(n["type"] == "source.snapshot" and not n.get("params", {}).get("snapshot_id") for n in nodes)
+
+
+def sources_changed(s: Session, pid: str, cfg: dict[str, Any]) -> bool:
+    """기준 구성이 지금 쓰는 자료가 연구를 시작할 때와 다른지. 내용이 같은 스냅샷을 다시 만든 것은 바뀐 것이 아니다."""
+    if not cfg.get("baseline_spec"):
+        return False
+    before = s.get(Snapshot, cfg["snapshot_id"])
+    now = pipelines.resolve_snapshot(s, pid, pipelines.parse_spec(cfg["baseline_spec"]), None)
+    if before is None:
+        return True
+    return now.id != before.id and (now.content_hash, now.chunk_config_hash) != (
+        before.content_hash,
+        before.chunk_config_hash,
+    )
+
+
 def out(s: Session, run: ResearchRunRow, *, detail: bool = True) -> dict[str, Any]:
     state = run.state
     status, reason = run.status, state.get("reason")
@@ -306,6 +329,8 @@ def out(s: Session, run: ResearchRunRow, *, detail: bool = True) -> dict[str, An
         return base
     steps = s.scalars(select(ResearchStepRow).where(ResearchStepRow.run_id == run.id).order_by(ResearchStepRow.seq))
     keys = ("used_evaluations", "rounds", "hypotheses", "recommended_version_id", "recommended_diff", "review")
+    if run.kind == "optimize":
+        keys += ("stages", "stage", "pareto")
     return {
         **base,
         "input": cfg["input"],
@@ -314,6 +339,8 @@ def out(s: Session, run: ResearchRunRow, *, detail: bool = True) -> dict[str, An
         "source_version_id": cfg.get("source_version_id"),
         **{k: state.get(k) for k in keys},
         "adoption": state.get("adoption"),
+        "pins_snapshot": _follows_latest(cfg.get("baseline_spec")),
+        "sources_changed": status == "awaiting_approval" and sources_changed(s, run.project_id, cfg),
         "deadline_at": state.get("deadline_at"),
         "usage": _usage(run),
         "steps": [
@@ -425,7 +452,9 @@ def cancel(s: Session, pid: str, rid: str) -> dict[str, Any]:
     for job in [*([step] if step else []), *_waited(s, pid, state.get("wait") or {})]:
         if job.status in ("queued", "running"):
             jobs.cancel(s, job.id)
-    _finish(s, run, state, "cancelled", "사용자가 취소했어요")
+    used = state["phase"] == "opt_final"
+    note = ". 최종 평가를 시작한 뒤라 이 test 문항은 다시 쓸 수 없어요" if used else ""
+    _finish(s, run, state, "cancelled", f"사용자가 취소했어요{note}")
     return out(s, run)
 
 
@@ -492,7 +521,12 @@ def resume(s: Session, pid: str, rid: str) -> dict[str, Any]:
     step = s.get(Job, state.get("pending_step") or "")
     away = [j.ended_at or j.heartbeat_at or j.started_at or j.created_at for j in stopped or ([step] if step else [])]
     _extend_deadline(s, run, state, away)
-    renewed = {j.id: jobs.retry(s, j.id).id for j in stopped if j.kind != "learning.compare"}
+    finals = set((state.get("review_evaluations") or {}).values()) if state["phase"] == "opt_final" else set()
+    renewed = {
+        j.id: jobs.retry(s, j.id, final_of_research=j.params.get("evaluation_id") in finals).id
+        for j in stopped
+        if j.kind != "learning.compare"
+    }
     compare = next((j for j in waited if j.id == wait.get("compare_job_id")), None)
     if compare is not None and compare.status in jobs.TERMINAL and compare.status != "succeeded":
         # 이미 접수한 후보는 건너뛰므로 같은 비교를 다시 접수해도 평가가 겹치지 않는다.
@@ -534,6 +568,12 @@ def approve(s: Session, pid: str, rid: str, body: R.ApproveInput) -> dict[str, A
     if not state.get("review") and not body.accept_unreviewed:
         raise DomainError(
             "UNREVIEWED_CONFIRM_REQUIRED", "별도 문항으로 검토하지 않은 결과라는 점을 확인하세요", status_code=409
+        )
+    if sources_changed(s, pid, run.config) and not body.accept_changed_sources:
+        raise DomainError(
+            "SOURCES_CHANGED_CONFIRM_REQUIRED",
+            "평가한 뒤에 자료가 바뀌었어요. 적용하면 새 자료가 검색에서 빠진다는 점을 확인하세요",
+            status_code=409,
         )
     target = state["recommended_version_id"]
     version = s.get(PipelineVersion, target)
@@ -578,9 +618,10 @@ class _Run:
         with self.db.session() as s:
             run = _get(s, self.pid, self.rid)
             self.live = run.status == "running" and run.state.get("pending_step") == ctx.job_id
+            self.kind = run.kind
             self.cfg, self.state = copy.deepcopy(run.config), copy.deepcopy(run.state)
         self.input = self.cfg["input"]
-        self.limits = R.Limits.model_validate(self.input["limits"])
+        self.limits = (R.Limits if self.kind != "optimize" else R.OptimizeLimits).model_validate(self.input["limits"])
         left = (datetime.fromisoformat(self.state["deadline_at"]) - jobs.now()).total_seconds()
         self.deadline = time.monotonic() + left
         self._checked, self._cancelled = 0.0, False
@@ -665,8 +706,7 @@ def run_step(ctx: jobs.JobContext) -> None:
     r = _Run(ctx)
     if not r.live:
         return
-    phases = {"design": _design, "measure": _measure, "propose": _propose, "verify": _verify, "diagnose": _diagnose}
-    if ctx.params["phase"] in ("measure", "verify"):
+    if ctx.params["phase"] in ("measure", "verify", "opt_chunks", "opt_measure", "opt_final"):
         with r.session() as s:
             run = r.open(s)
             if any(j.status == "interrupted" for j in _waited(s, r.pid, run.state.get("wait") or {})):
@@ -674,7 +714,7 @@ def run_step(ctx: jobs.JobContext) -> None:
                 run.state = {**run.state, "paused": True}
                 return
     try:
-        phases[ctx.params["phase"]](r)
+        PHASES[ctx.params["phase"]](r)
     except DomainError as exc:
         with r.session() as s:
             final_test.lock(s)
@@ -1279,3 +1319,13 @@ def _diagnose(r: _Run) -> None:
         )
         reason = "실패 문항이 없어요" if not evidence["failed"] else "진단을 마쳤어요. 구성은 바꾸지 않았어요"
         _finish(s, run, state, "completed", reason)
+
+
+# 단계 이름 → 실행 함수. 자동 최적화(auto_optimize)도 같은 실행기에 자기 단계를 등록한다.
+PHASES: dict[str, Callable[[_Run], None]] = {
+    "design": _design,
+    "measure": _measure,
+    "propose": _propose,
+    "verify": _verify,
+    "diagnose": _diagnose,
+}

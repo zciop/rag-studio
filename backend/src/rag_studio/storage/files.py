@@ -73,6 +73,11 @@ class LocalFileStore:
     def get(self, pid: str, rel: str) -> bytes:
         return self._path(pid, rel).read_bytes()
 
+    def stat(self, pid: str, rel: str) -> tuple[int, int, int]:
+        """(수정 시각, 크기, 파일 번호). 내용이 바뀌었는지 읽지 않고 확인할 때 쓴다."""
+        st = self._path(pid, rel).stat()
+        return st.st_mtime_ns, st.st_size, st.st_ino
+
     def local_dir(self, pid: str, rel: str) -> Path:
         """프로젝트 안 실제 폴더 경로(내보내기 패키지·새 venv 검증용). 로컬 저장소에만 있다."""
         p = self._path(pid, rel)

@@ -436,13 +436,22 @@ def prepare_experiment(
     return {"experiment_id": e.id, "job_id": job.id, "version_ids": vids}
 
 
+def _index_ready(s: Session, pid: str, vid: str) -> bool:
+    version = s.get(PipelineVersion, vid)
+    if version is None or version.project_id != pid:
+        return False
+    snap = pipelines.resolve_snapshot(s, pid, pipelines.parse_spec(version.spec), None)
+    return pipelines.find_index(s, pid, snap.id, version.offline_hash) is not None
+
+
 @jobs.handler("learning.compare")
 def compare_job(ctx: jobs.JobContext) -> None:
     # 선행 색인 완료는 명시적 의존성으로 보장한다. 실패 시 평가 접수 전에 중단한다.
     with ctx.db.session() as s:
         for jid in ctx.params.get("index_job_ids", []):
             dependency = s.get(Job, jid)
-            if dependency is None or dependency.project_id != ctx.project_id or dependency.status != "succeeded":
+            fine = ("succeeded", "failed", "cancelled") if ctx.params.get("skip_failed") else ("succeeded",)
+            if dependency is None or dependency.project_id != ctx.project_id or dependency.status not in fine:
                 raise DomainError("INDEX_PREPARATION_FAILED", "선행 색인 작업에 실패했어요 — 새 비교 실험을 시작하세요")
     revision = ctx.params.get("embedding_revision")
     if revision and pipelines.local_embedding_revision() != revision:
@@ -466,6 +475,8 @@ def compare_job(ctx: jobs.JobContext) -> None:
                 if budget.provider(s, provider_id).model_dump(mode="json") != approved:
                     raise DomainError("PROVIDER_CHANGED", "비교 승인 이후 제공자 설정이 변경됐어요", status_code=409)
             if not any(c.version_id == vid for c in experiments.candidates_of(s, eid)):
+                if ctx.params.get("skip_failed") and not _index_ready(s, ctx.project_id, vid):
+                    continue
                 experiments.add_candidate(
                     s, ctx.project_id, eid, vid, confirm_cost=bool(approval.get("paid")), automatic=True
                 )

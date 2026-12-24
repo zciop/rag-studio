@@ -710,20 +710,22 @@ def calculate(b: Lab, cases: list[dict[str, Any]]) -> dict[str, Any]:
     """정답 자료의 계산식을 SQL로 바꿔 Studio의 표 계산에 맡긴다. 질문을 식으로 바꾸는 능력은 재지 않는다."""
     pid = b.post("/api/v1/projects", {"name": "표 계산", "language": "en"})["id"]
     todo = [c for c in cases if c["formula"] and exact(c["formula"]) is not None]
-    for i in range(0, len(todo), 20):
-        files = []
-        for j, c in enumerate(todo[i : i + 20], i):
-            cells: list[list[Any]] = [["행", "열", "값", "원래 글"]]
-            for r, row in enumerate(c["table"], 1):
-                cells += [[r, k, number(x), x] for k, x in enumerate(row, 1) if number(x) is not None]
-            files.append(("files", (f"f{j:04d}.xlsx", workbook(cells, "펼친 표"))))
-        b.client.post(f"/api/v1/projects/{pid}/sources", files=files).raise_for_status()
+    tables = {c["doc"]: c["table"] for c in todo}  # 같은 표를 쓰는 문항이 여럿일 수 있다
+    names = {d: f"f{i:04d}.xlsx" for i, d in enumerate(tables)}
+    files = []
+    for d, table in tables.items():
+        cells: list[list[Any]] = [["행", "열", "값", "원래 글"]]
+        for r, row in enumerate(table, 1):
+            cells += [[r, k, number(x), x] for k, x in enumerate(row, 1) if number(x) is not None]
+        files.append(("files", (names[d], workbook(cells, "펼친 표"))))
+    for i in range(0, len(files), 20):
+        b.client.post(f"/api/v1/projects/{pid}/sources", files=files[i : i + 20]).raise_for_status()
     b.drain()
     found = {d["name"]: d for d in b.get(f"/api/v1/projects/{pid}/sources")}
     count: Counter[str] = Counter()
     ms, wrong, refused = [], [], []
-    for j, c in enumerate(todo):
-        d = found[f"f{j:04d}.xlsx"]
+    for c in todo:
+        d = found[names[c["doc"]]]
         sql, used = to_sql(c["formula"], c["table"])
         if not used:
             count["no_cell"] += 1

@@ -8,8 +8,9 @@
 
 from __future__ import annotations
 
+import json
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from time import monotonic
 from typing import Any
@@ -17,11 +18,42 @@ from urllib.parse import urlsplit
 
 import httpx
 
+MAX_STREAM_CHARS = 1_000_000
+
+# 이 앱의 어댑터가 실제로 구현한 기능. 표에 없는 기능은 조용히 무시하지 않고 호출 전에 막는다.
+# structured_output의 'model_dependent'는 규격은 보내지만 모델별 지원 여부를 앱이 확인하지 않았다는 뜻이다.
+FEATURES: dict[str, dict[str, Any]] = {
+    "ollama": {"structured_output": "supported", "streaming": True, "cancellation": True, "usage": True},
+    "openai_compat": {"structured_output": "model_dependent", "streaming": True, "cancellation": True, "usage": True},
+    "anthropic": {"structured_output": "unsupported", "streaming": False, "cancellation": False, "usage": True},
+}
+
 
 class LLMError(Exception):
-    def __init__(self, code: str, message: str, retryable: bool = True) -> None:
+    """rejected=True는 요청이 도달하지 못했거나 제공자가 생성 전에 거절(4xx)했다는 뜻이다."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        retryable: bool = True,
+        *,
+        rejected: bool = False,
+        retry_after: float | None = None,
+    ) -> None:
         super().__init__(message)
         self.code, self.message, self.retryable = code, message, retryable
+        self.rejected, self.retry_after = rejected, retry_after
+
+
+def require_feature(kind: str, feature: str) -> None:
+    if FEATURES.get(kind, {}).get(feature) in (None, False, "unsupported"):
+        raise LLMError(
+            "CAPABILITY_UNSUPPORTED",
+            f"{kind} 어댑터는 {feature} 기능을 지원하지 않아 호출하지 않았어요",
+            retryable=False,
+            rejected=True,
+        )
 
 
 def message_text(content: Any) -> str:
@@ -61,6 +93,7 @@ class LLMReply:
     text: str
     tokens_in: int | None
     tokens_out: int | None
+    finish: str | None = None  # stop | length | … (제공자가 준 값)
 
 
 @dataclass
@@ -121,22 +154,24 @@ def chat(
 ) -> LLMReply:
     """messages의 content는 문자열 또는 OpenAI 비전 parts 목록([{"type":"text",...},{"type":"image_url",...}]).
 
-    response_format은 openai_compat에서만 본문에 실린다(구조화 출력). 기존 ollama·anthropic 경로는 그대로다.
+    response_format(구조화 출력)은 openai_compat은 그대로, ollama는 format으로 옮겨 보낸다. anthropic은 막는다.
     """
+    if response_format is not None:
+        require_feature(cfg.kind, "structured_output")
     base = cfg.base_url.rstrip("/")
     payload_messages = [dict(m) for m in messages]
     try:
         with httpx.Client(timeout=cfg.timeout, transport=transport, follow_redirects=False, trust_env=trust_env) as c:
             if cfg.kind == "ollama":
-                r = c.post(
-                    f"{base}/api/chat",
-                    json={
-                        "model": cfg.model,
-                        "messages": payload_messages,
-                        "stream": False,
-                        "options": {"temperature": temperature, "num_predict": max_tokens},
-                    },
-                )
+                local: dict[str, Any] = {
+                    "model": cfg.model,
+                    "messages": payload_messages,
+                    "stream": False,
+                    "options": {"temperature": temperature, "num_predict": max_tokens},
+                }
+                if response_format is not None:
+                    local["format"] = _ollama_format(response_format)
+                r = c.post(f"{base}/api/chat", json=local)
                 d = _ok(r)
                 return LLMReply(d["message"]["content"], d.get("prompt_eval_count"), d.get("eval_count"))
             if cfg.kind == "openai_compat":
@@ -189,11 +224,144 @@ def chat(
     raise LLMError("PROVIDER_UNKNOWN", f"알 수 없는 제공자: {cfg.kind}", retryable=False)
 
 
+def _ollama_format(response_format: Mapping[str, Any]) -> Any:
+    if response_format.get("type") == "json_schema":
+        return response_format["json_schema"]["schema"]
+    return "json"
+
+
+def stream(
+    cfg: ProviderConfig,
+    messages: Sequence[Mapping[str, Any]],
+    max_tokens: int = 512,
+    temperature: float = 0.0,
+    transport: httpx.BaseTransport | None = None,
+    *,
+    trust_env: bool = True,
+    response_format: dict[str, Any] | None = None,
+    cancel: Callable[[], bool] | None = None,
+    context_tokens: int | None = None,
+) -> LLMReply:
+    """조각으로 받으며 취소와 전체 시간 제한을 확인한다. 중간에 끊긴 응답을 완성된 답으로 돌려주지 않는다.
+
+    취소는 다음 조각을 받을 때 반영된다. 첫 조각이 오기 전에는 시간 제한까지 기다릴 수 있다.
+    """
+    require_feature(cfg.kind, "streaming")
+    if response_format is not None:
+        require_feature(cfg.kind, "structured_output")
+    base = cfg.base_url.rstrip("/")
+    headers: dict[str, str] = {}
+    body: dict[str, Any] = {"model": cfg.model, "messages": [dict(m) for m in messages], "stream": True}
+    if cfg.kind == "ollama":
+        url = f"{base}/api/chat"
+        body["options"] = {"temperature": temperature, "num_predict": max_tokens}
+        if context_tokens is not None:
+            body["options"]["num_ctx"] = context_tokens
+        if response_format is not None:
+            body["format"] = _ollama_format(response_format)
+    else:
+        url = _openai_chat_url(base)
+        headers["Authorization"] = f"Bearer {cfg.api_key()}"
+        body |= {"max_tokens": max_tokens, "temperature": temperature, "stream_options": {"include_usage": True}}
+        if response_format is not None:
+            body["response_format"] = response_format
+    deadline = monotonic() + cfg.timeout
+    parts: list[str] = []
+    size = 0
+    tin = tout = None
+    finish: str | None = None
+    done = False
+    try:
+        with (
+            httpx.Client(timeout=cfg.timeout, transport=transport, follow_redirects=False, trust_env=trust_env) as c,
+            c.stream("POST", url, headers=headers, json=body) as r,
+        ):
+            if r.status_code != 200:
+                r.read()
+                _ok(r)
+                raise LLMError("LLM_HTTP", f"제공자가 예상하지 못한 응답을 보냈어요({r.status_code})", retryable=False)
+            for event in _events(r, cfg.kind):
+                if cancel is not None and cancel():
+                    raise LLMError("LLM_CANCELLED", "사용자가 호출을 취소했어요", retryable=False)
+                check_deadline(deadline)
+                if event is None:
+                    done = True
+                    break
+                if event.get("error"):
+                    raise LLMError("LLM_HTTP", "제공자가 생성 도중 오류를 보냈어요")
+                if cfg.kind == "ollama":
+                    piece = (event.get("message") or {}).get("content") or ""
+                    if event.get("done"):
+                        done, finish = True, event.get("done_reason")
+                        tin, tout = event.get("prompt_eval_count"), event.get("eval_count")
+                else:
+                    usage = event.get("usage") or {}
+                    tin, tout = usage.get("prompt_tokens", tin), usage.get("completion_tokens", tout)
+                    choice = (event.get("choices") or [{}])[0]
+                    piece = (choice.get("delta") or {}).get("content") or ""
+                    finish = choice.get("finish_reason") or finish
+                parts.append(piece)
+                size += len(piece)
+                if size > MAX_STREAM_CHARS:
+                    raise LLMError("LLM_RESPONSE_INVALID", "응답이 너무 길어 중단했어요", retryable=False)
+    except httpx.TimeoutException as e:
+        raise LLMError(
+            "LLM_TIMEOUT",
+            f"{cfg.timeout:.0f}초 안에 답이 오지 않았어요",
+            rejected=isinstance(e, httpx.ConnectTimeout),
+        ) from e
+    except httpx.ConnectError as e:
+        raise LLMError("LLM_UNREACHABLE", f"{base}에 연결하지 못했어요", rejected=True) from e
+    except httpx.TransportError as e:
+        raise LLMError("LLM_STREAM_INTERRUPTED", "응답을 받는 도중 연결이 끊겼어요") from e
+    except (ValueError, AttributeError, IndexError, TypeError, KeyError) as e:
+        raise LLMError("LLM_RESPONSE_INVALID", "제공자 응답 형식이 올바르지 않아요", retryable=False) from e
+    if not done:
+        raise LLMError("LLM_STREAM_INTERRUPTED", "응답이 끝나기 전에 연결이 닫혔어요")
+    return LLMReply("".join(parts), tin, tout, finish)
+
+
+def _events(r: httpx.Response, kind: str) -> Iterator[dict[str, Any] | None]:
+    """ollama는 줄마다 JSON, OpenAI 호환은 SSE. SSE의 [DONE]은 None으로 돌려준다."""
+    for line in r.iter_lines():
+        text = line.strip()
+        if kind != "ollama":
+            if not text.startswith("data:"):
+                continue
+            text = text[5:].strip()
+            if text == "[DONE]":
+                yield None
+                return
+        if text:
+            yield json.loads(text)
+
+
+def _retry_after(r: httpx.Response) -> float | None:
+    try:
+        return max(0.0, float(r.headers["Retry-After"]))
+    except (KeyError, ValueError):
+        return None
+
+
 def _ok(r: httpx.Response) -> dict[str, Any]:
     if r.status_code in (401, 403):
-        raise LLMError("LLM_AUTH", f"인증이 거부됐어요({r.status_code}) — 키를 확인하세요", retryable=False)
+        raise LLMError(
+            "LLM_AUTH", f"인증이 거부됐어요({r.status_code}) — 키를 확인하세요", retryable=False, rejected=True
+        )
     if r.status_code == 429:
-        raise LLMError("LLM_RATE_LIMIT", "요청 한도에 걸렸어요(429) — 잠시 뒤 다시 시도하세요")
+        raise LLMError(
+            "LLM_RATE_LIMIT",
+            "요청 한도에 걸렸어요(429) — 잠시 뒤 다시 시도하세요",
+            rejected=True,
+            retry_after=_retry_after(r),
+        )
     if r.status_code >= 400:
-        raise LLMError("LLM_HTTP", f"제공자가 오류를 돌려줬어요({r.status_code})")
+        client_error = r.status_code < 500
+        raise LLMError(
+            "LLM_HTTP",
+            f"제공자가 오류를 돌려줬어요({r.status_code})",
+            retryable=not client_error,
+            rejected=client_error,
+            retry_after=_retry_after(r),
+        )
     return r.json()

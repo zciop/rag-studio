@@ -830,3 +830,121 @@ export interface Capabilities {
   not_supported: (CapabilityFacts & { name: string })[];
   models: ModelFacts[];
 }
+
+// ---------------------------------------------------------------- 연구 에이전트(P0-03)
+/** engine: 실제 실행 · rules: 규칙 · mock: 고정 응답 · local/external: 모델 */
+export type ResearchSource = "engine" | "rules" | "mock" | "local" | "external";
+export type ResearchStage = "retrieval" | "generation" | "system" | "scoring" | "unknown";
+export type ResearchStatus = "running" | "interrupted" | "failed" | "cancelled" | "completed" | "awaiting_approval" | "approved" | "rolled_back";
+export type ResearchOutcome = "baseline" | "improved" | "rejected" | "unchanged" | "incomplete";
+
+export interface ResearchPlanner {
+  kind: "rules" | "mock" | "provider";
+  provider_id?: string;
+  source: ResearchSource;
+  available: boolean;
+  reason: "CAPABILITY_UNSUPPORTED" | "PROVIDER_DISABLED" | "EXTERNAL_BLOCKED" | null;
+}
+export interface ResearchPreflight {
+  ready: boolean;
+  blocker: { code: string; message: string } | null;
+  source?: ResearchSource;
+  sends?: string[];
+  max_cost_estimate?: number;
+  price_version?: string | null;
+  dev_cases?: number;
+  review_cases?: number;
+  max_case_runs?: number;
+  baseline?: "active" | "recommended";
+}
+export interface ResearchChange {
+  op: "set" | "add_node" | "replace_node" | "remove_node";
+  node: string;
+  parameter?: string;
+  before?: unknown;
+  after?: unknown;
+}
+export interface ResearchHypothesis {
+  id: string;
+  round: number;
+  source: ResearchSource;
+  statement: string;
+  stage: ResearchStage;
+  basis: "observed" | "unobserved";
+  cases: string[];
+  changes: ResearchChange[];
+  outcome: ResearchOutcome | "pending" | "invalid" | "untested";
+  problem: string | null;
+  evaluation_id?: string | null;
+}
+export type ResearchMetrics = Record<string, { value: number | null; eligible: number | null; failed: number | null }>;
+export interface ResearchCandidate {
+  version_id: string;
+  label: string;
+  hypothesis: string | null;
+  diff: ResearchChange[];
+  evaluation_id: string | null;
+  outcome: ResearchOutcome;
+  reasons: string[];
+  metrics?: ResearchMetrics;
+  p95_ms?: number | null;
+  executed?: number;
+  total?: number;
+}
+export interface ResearchRound {
+  experiment_id: string;
+  name: string;
+  primary_metric: string;
+  accepted_version_id: string | null;
+  candidates: ResearchCandidate[];
+}
+export interface ResearchEvidence {
+  external: boolean;
+  total: number;
+  failed: number;
+  by_stage: Partial<Record<ResearchStage, number>>;
+  by_cause: Record<string, number>;
+  cases: { ref: string; case_id: string; seq: number; question: string; stage: ResearchStage; cause_label: string | null; note: string | null }[];
+}
+export interface ResearchReview {
+  passed: boolean;
+  reasons: string[];
+  cases: number;
+  baseline: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null };
+  candidate: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null };
+}
+export interface ResearchStep {
+  seq: number;
+  kind: string;
+  source: ResearchSource;
+  detail: Record<string, unknown>;
+  model: { source: ResearchSource; used: boolean; error: { code: string; message: string } | null; calls: { sent: boolean }[] } | null;
+  created_at: string;
+}
+export interface ResearchListItem {
+  id: string;
+  kind: "improve" | "diagnose";
+  status: ResearchStatus;
+  reason: string | null;
+  phase: string | null;
+  purpose: string;
+  source: ResearchSource;
+  model: string | null;
+  created_at: string;
+  ended_at: string | null;
+}
+export interface ResearchRun extends ResearchListItem {
+  dev_cases: number | null;
+  review_cases: number | null;
+  source_version_id: string | null;
+  used_evaluations: number | null;
+  rounds: ResearchRound[] | null;
+  hypotheses: ResearchHypothesis[] | null;
+  recommended_version_id: string | null;
+  recommended_diff: ResearchChange[] | null;
+  review: ResearchReview | null;
+  adoption: { status: "active" | "rolled_back"; previous_version_id: string | null; active_version_id: string } | null;
+  deadline_at: string | null;
+  usage: { model_calls: number; external_calls: number; tokens_in: number | null; tokens_out: number | null; cost: number | null };
+  steps: ResearchStep[];
+}

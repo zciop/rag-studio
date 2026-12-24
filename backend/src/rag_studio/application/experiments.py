@@ -204,7 +204,7 @@ def add_candidate(
     e = get(s, pid, eid)
     _guard_split(s, e.dataset_id, e.split)
     approval = e.limits.get("auto_approval")
-    if e.limits.get("cycle_root_id") and not automatic:
+    if (e.limits.get("cycle_root_id") or e.limits.get("research_run_id")) and not automatic:
         raise DomainError("CYCLE_REVIEW_REQUIRED", "반복 실행의 후보 목록은 고정돼요", status_code=409)
     if approval and (not automatic or version_id not in approval["version_ids"] or rerun_of):
         raise DomainError("EXPERIMENT_APPROVAL_REQUIRED", "새 승인 실험에서 실행하세요", status_code=409)
@@ -239,6 +239,8 @@ def add_candidate(
         if prior is not None and prior.preflight.get("conversation", {}) != pf.get("conversation", {}):
             raise DomainError("CONDITION_MISMATCH", "대화 이력 조건이 달라 새 실험을 만들어야 해요", status_code=409)
     ev, _job = evaluations.create(s, pid, _eval_body(e, version_id, confirm_cost), auto_approval=approval)
+    if e.limits.get("deadline_at"):  # 연구 에이전트의 시간 한도를 평가 작업에도 적용한다
+        ev.preflight = {**ev.preflight, "deadline_at": e.limits["deadline_at"]}
     if rerun_of:
         label = next(c.label for c in existing if c.id == rerun_of)
     else:
@@ -493,6 +495,8 @@ def activate(s: Session, pid: str, eid: str, cand_id: str, confirm: bool) -> dic
         raise NotFoundError("후보")
     if e.limits.get("cycle_root_id"):
         raise DomainError("CYCLE_REVIEW_REQUIRED", "반복 개선 후보는 독립 검증 후 별도로 적용하세요", status_code=409)
+    if e.limits.get("research_run_id"):
+        raise DomainError("RESEARCH_REVIEW_REQUIRED", "연구 후보는 연구 에이전트 화면에서 승인하세요", status_code=409)
     if not confirm:
         raise DomainError("CONFIRM_REQUIRED", "활성 버전을 바꾸려면 확인이 필요해요", status_code=409)
     ev = s.get(EvaluationRow, c.evaluation_id)

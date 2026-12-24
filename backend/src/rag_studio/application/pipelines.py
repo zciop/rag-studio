@@ -238,6 +238,10 @@ def require_manual_activation_allowed(s: Session, pid: str, version_id: str) -> 
             raise DomainError(
                 "CYCLE_REVIEW_REQUIRED", "반복 개선 후보는 별도 검증과 승인으로만 적용하세요", status_code=409
             )
+        if exp is not None and exp.project_id == pid and exp.limits.get("research_run_id"):
+            raise DomainError(
+                "RESEARCH_REVIEW_REQUIRED", "연구 후보는 연구 에이전트 화면에서 승인하세요", status_code=409
+            )
 
 
 def activate(s: Session, pid: str, pl: str, version_id: str) -> Pipeline:

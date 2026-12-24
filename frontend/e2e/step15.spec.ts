@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 const PROJECT_NAV = [
   ["홈", "", "STEP15 통합 검수"], ["자료", "/sources", "자료"], ["Builder", "/builder", "Builder"],
   ["Playground", "/playground", "Playground"], ["평가셋", "/datasets", "평가셋"],
-  ["평가", "/evaluations", "평가"], ["실험", "/experiments", "실험"], ["자동 최적화", "/optimize", "자동 최적화"],
+  ["평가", "/evaluations", "평가"], ["실험", "/experiments", "실험"], ["연구 에이전트", "/research", "연구 에이전트"], ["자동 최적화", "/optimize", "자동 최적화"],
   ["외부 RAG", "/connections", "외부 RAG"], ["실행 이력", "/jobs", "실행 이력"],
   ["내보내기", "/export", "내보내기"], ["프로젝트 설정", "/settings", "프로젝트 설정"],
 ] as const;

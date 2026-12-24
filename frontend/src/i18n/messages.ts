@@ -7,6 +7,7 @@ import { nodeEn } from "./catalog.nodes";
 import { ownerEn, ownerKo } from "./catalog.owner";
 import { playgroundEn, playgroundKo } from "./catalog.playground";
 import { productEn, productKo } from "./catalog.product";
+import { researchEn, researchKo } from "./catalog.research";
 
 export type Lang = "ko" | "en";
 
@@ -44,6 +45,7 @@ const baseKo = {
   "nav.datasets": "평가셋",
   "nav.evaluations": "평가",
   "nav.experiments": "실험",
+  "nav.research": "연구 에이전트",
   "nav.optimize": "자동 최적화",
   "nav.connections": "외부 RAG",
   "nav.jobs": "실행 이력",
@@ -209,6 +211,7 @@ const baseEn: Record<keyof typeof baseKo, string> = {
   "nav.datasets": "Datasets",
   "nav.evaluations": "Evaluations",
   "nav.experiments": "Experiments",
+  "nav.research": "Research agent",
   "nav.optimize": "Auto-optimize",
   "nav.connections": "External RAG",
   "nav.jobs": "Job history",
@@ -343,7 +346,7 @@ const baseEn: Record<keyof typeof baseKo, string> = {
 };
 
 // 화면별 카탈로그(소유자 확인·Builder·Playground)와 백엔드 노드 영문 라벨을 한 카탈로그로 합친다.
-export const ko = { ...baseKo, ...ownerKo, ...builderKo, ...playgroundKo, ...productKo, ...excelKo } as const;
+export const ko = { ...baseKo, ...ownerKo, ...builderKo, ...playgroundKo, ...productKo, ...excelKo, ...researchKo } as const;
 
 export type MessageKey = keyof typeof ko;
 
@@ -352,7 +355,7 @@ export const en: Record<MessageKey, string> = {
   ...ownerEn,
   ...builderEn,
   ...playgroundEn,
-  ...productEn, ...excelEn,
+  ...productEn, ...excelEn, ...researchEn,
   ...nodeEn,
 };
 

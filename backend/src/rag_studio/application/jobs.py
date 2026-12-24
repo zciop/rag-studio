@@ -185,6 +185,7 @@ def retry(s: Session, job_id: str) -> Job:
         "questions.semantic_scan",
         "learning.chunk_compare",
         "learning.cycle_step",
+        "research.step",
     ):
         raise DomainError("JOB_NOT_RETRYABLE", "새 실행으로 시작하세요 — 기존 결과는 보존돼요", status_code=409)
     if old.kind == "evaluation.run":
@@ -244,7 +245,17 @@ def _claim(db: Database) -> Job | None:
                 )
                 if pending is not None:
                     continue
-            if candidate.kind == "learning.cycle_step" and candidate.params.get("phase") == "select":
+            waits = candidate.params.get("job_ids") if candidate.kind == "research.step" else None
+            if waits:
+                pending = s.scalar(
+                    select(Job.id).where(Job.id.in_(waits), Job.status.in_(("queued", "running"))).limit(1)
+                )
+                if pending is not None:
+                    continue
+            if (candidate.kind, candidate.params.get("phase")) in (
+                ("learning.cycle_step", "select"),
+                ("research.step", "measure"),
+            ):
                 compare = candidate.params.get("compare_job_id")
                 eid = candidate.params.get("experiment_id")
                 dependency = s.get(Job, compare) if compare else None

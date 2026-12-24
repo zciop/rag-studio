@@ -19,6 +19,17 @@ PATTERNS = {
     "Slack 토큰": re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}"),
     "비밀번호가 든 DB URL": re.compile(r"\b(?:postgres(?:ql)?|mysql)(?:\+\w+)?://[^:\s/]+:[^@\s/]{3,}@"),
 }
+# 저장소 검사(PATTERNS)에는 없지만 밖으로 내보낼 때는 가려야 하는 것
+SERVICES = {
+    "개인 키": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S),
+    "Tavily 키": re.compile(r"\btvly-[A-Za-z0-9_-]{8,}"),
+    "LangSmith 키": re.compile(r"\blsv2_[A-Za-z0-9_]{8,}"),
+    "Composio 키": re.compile(r"\b(?:ak|ck|comp)_[A-Za-z0-9_-]{12,}"),
+    "인증 토큰": re.compile(r"(?i:\bbearer )[A-Za-z0-9._~+/=-]{8,}|(?<![\w-])eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*"),
+    "비밀 설정값": re.compile(
+        r"(?i)\b(?:api[_-]?key|secret|token|passwd|password)\s?[=:]\s?[\"']?(?=[\w./+-]*\d)[\w./+-]{6,}"
+    ),
+}
 FORBIDDEN = re.compile(
     r"(^|/)\.env(\..+)?$|\.db$|\.db-wal$|\.sqlite3?$|\.(onnx|safetensors|pt|pth|ckpt|gguf)$|(^|/)models/"
 )

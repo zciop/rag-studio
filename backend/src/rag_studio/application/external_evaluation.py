@@ -148,7 +148,7 @@ class DocumentFinder:
             size = revs[0].char_count or 0
             return Locator(document_id=rows[0].id, revision_id=revs[0].id, page=None, char_start=0, char_end=size)
         if not isinstance(quote, str) or not quote.strip():
-            raise _error("EXTERNAL_MAPPING", "후보에 인용문이 없어요")
+            raise _error("EXTERNAL_QUOTE_UNMAPPED", "후보에 인용문이 없어요")
         # 띄어쓰기와 줄바꿈 차이만 허용한다. 두 곳 이상에서 나오면 어느 곳인지 정하지 않는다.
         pattern = r"\s+".join(re.escape(w) for w in quote.split())
         for rev in revs:
@@ -467,6 +467,7 @@ def _repeat_conditions(s: Session, pid: str, ev: EvaluationRow, repeat_of: str |
             or prior.split != ev.split
             or prior.metric_def_version != ev.metric_def_version
             or prior.metrics != ev.metrics
+            or prior.preflight["conditions"].get("candidate_level") != ev.preflight["conditions"].get("candidate_level")
         ):
             raise _error("CONDITION_MISMATCH", "기존 외부 DEV 평가의 문항·K·지표 조건과 같아야 해요")
     ev.preflight = {

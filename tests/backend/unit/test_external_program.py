@@ -186,6 +186,19 @@ def test_programs_that_answer_once_and_exit_lose_nothing(client, app, base, tmp_
                 assert getattr(exc, "code", None) == "EXTERNAL_JSON"
 
 
+def test_a_program_that_never_reads_still_times_out(client, base, tmp_path):  # noqa: F811
+    from rag_studio.adapters.local_program import LocalProgram
+    from rag_studio.errors import DomainError
+
+    start = time.monotonic()
+    with (
+        LocalProgram([sys.executable, "-c", "import time; time.sleep(30)"], [], 1) as p,
+        pytest.raises(DomainError) as e,
+    ):
+        p.ask("긴 질문" * 50000)
+    assert e.value.code == "EXTERNAL_TIMEOUT" and time.monotonic() - start < 10
+
+
 def test_programs_are_off_by_default_and_need_consent(client, base, tmp_path):  # noqa: F811
     cid = connect(client, base, "print('{}')", tmp_path)
     url = f"{base}/connections/{cid}:test"
@@ -195,8 +208,8 @@ def test_programs_are_off_by_default_and_need_consent(client, base, tmp_path):  
     bad = {"kind": "program", "name": "x"}
     for more in ({}, {"command": ["a"], "url": "https://a.com/x"}, {"command": ["a"], "env_names": ["PATH"]}):
         assert client.post(f"{base}/connections", json={**bad, **more}).status_code == 422
-    key = {**bad, "command": ["a", "--key=sk-proj-" + "a1" * 15]}
-    assert client.post(f"{base}/connections", json=key).status_code == 422
+    for secret in ("sk-proj-" + "a1" * 15, "tvly-" + "a1" * 8, "--api-key=abcd1234"):
+        assert client.post(f"{base}/connections", json={**bad, "command": ["a", secret]}).status_code == 422
     cid = connect(client, base, "print('{}')", tmp_path, env_names=["RS_EXT_RAG_TOKEN"])
     data(client.patch("/api/v1/settings/security", json={"local_programs": "ask"}))
     assert code(client.post(f"{base}/connections/{cid}:test", json={"question": "q", **OK})) == "EXTERNAL_KEY"
@@ -268,6 +281,18 @@ for line in sys.stdin:
     drain(app)
     recall = data(client.get(f"{base}/evaluations/{eid}"))["metrics"]["recall"]
     assert recall["value"] == pytest.approx(2 / 3) and recall["failed"] == 1 and recall["eligible"] == 3
+
+
+def test_document_level_results_are_not_compared_with_quote_level(client, app, base):  # noqa: F811
+    did = dataset(client, base)
+    hits = [{"doc": "휴가.md", "quote": "연차는 매년 15일을 준다."}]
+    mapping = {"candidates_path": "hits", "candidate_document_path": "doc"}
+    a = data(jsonl(client, base, did, hits, {**mapping, "candidate_quote_path": "quote"}))["evaluation_id"]
+    b = data(jsonl(client, base, did, hits, mapping))["evaluation_id"]
+    assert data(client.get(f"{base}/evaluations/{a}"))["comparable_with"] == []
+    card = data(client.get(f"{base}/evaluations:compare", params={"a": a, "b": b}))
+    assert "검색 지표 단위" in json.dumps(card, ensure_ascii=False)
+    assert "검색 지표 단위: 문서" in client.get(f"{base}/evaluations/{b}/report.md").text
 
 
 def test_two_evidences_in_one_document_count_as_that_document(client, app, base):  # noqa: F811

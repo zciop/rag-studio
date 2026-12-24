@@ -40,6 +40,7 @@ class LocalProgram:
         self._process: subprocess.Popen[bytes] | None = None
         self._lines: queue.Queue[bytes | None] = queue.Queue(maxsize=4)
         self._errors = bytearray()
+        self._writer: threading.Thread | None = None
         self._job: int | None = None  # Windows에서 자식까지 묶어 두는 작업 개체
 
     def __enter__(self) -> LocalProgram:
@@ -123,12 +124,10 @@ class LocalProgram:
     def _exchange(self, question: str) -> bytes:
         process = self._process or self._start()
         assert process.stdin is not None
-        try:
-            process.stdin.write(json.dumps({"question": question}, ensure_ascii=False).encode() + b"\n")
-            process.stdin.flush()
-        except OSError as exc:
-            self.stop()
-            raise _error("PROGRAM_EXIT", f"프로그램이 질문을 받기 전에 끝났어요{self._detail()}") from exc
+        data = json.dumps({"question": question}, ensure_ascii=False).encode() + b"\n"
+        # 프로그램이 입력을 읽지 않으면 쓰기가 멈춘다. 따로 써서 제한 시간이 그대로 적용되게 한다.
+        self._writer = threading.Thread(target=_write, args=(process.stdin, data), daemon=True)
+        self._writer.start()
         try:
             line = self._lines.get(timeout=self.timeout)
         except queue.Empty as exc:
@@ -147,6 +146,9 @@ class LocalProgram:
         process, self._process = self._process, None
         if process is None:
             return
+        if self._writer is not None and self._writer.is_alive():
+            _kill_tree(process)  # 쓰는 중에는 닫을 수 없다. 끝내면 쓰기도 풀린다
+            self._writer.join(timeout=5)
         if process.stdin is not None:
             with contextlib.suppress(OSError):
                 process.stdin.close()
@@ -204,6 +206,12 @@ def _kill_tree(process: subprocess.Popen[bytes]) -> None:
         return
     with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(process.pid, signal.SIGKILL)
+
+
+def _write(stream: IO[bytes], data: bytes) -> None:
+    with contextlib.suppress(OSError, ValueError):  # 프로그램이 먼저 끝났으면 읽는 쪽이 알린다
+        stream.write(data)
+        stream.flush()
 
 
 def _read_lines(stream: IO[bytes], out: queue.Queue[bytes | None]) -> None:

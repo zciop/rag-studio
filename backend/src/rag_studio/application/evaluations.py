@@ -117,6 +117,8 @@ def comparison_key(ev: EvaluationRow) -> tuple[Any, ...]:
         "persistent_cache": bool(conditions.get("execution_cache_persistent")),
         "external": bool(conditions.get("external")),
     }
+    if conditions.get("candidate_level"):
+        extra["candidate_level"] = conditions["candidate_level"]
     if conditions.get("answer_rules_version"):
         extra["answer_rules"] = conditions["answer_rules_version"]
     return (
@@ -1198,6 +1200,7 @@ def report_md(s: Session, ev: EvaluationRow) -> str:
         f"- 평가셋: {c.get('dataset_id')} v{c.get('dataset_version')} · split {c.get('split') or '전체'}",
         f"- 스냅샷: {c.get('snapshot_id')} · k={ev.k} · 지표 정의 v{ev.metric_def_version}",
         f"- 실행: {sm['executed']} / {sm['total']}문항",
+        *(["- 검색 지표 단위: 문서(원문 위치는 받지 않음)"] if c.get("candidate_level") == "document" else []),
         "",
         "## 해석",
         *[f"- {x}" for x in sm["interpretation"]["sentences"]],
@@ -1233,6 +1236,7 @@ COMPARE_CONDITION_FIELDS = (
     ("metric_def_version", "지표 정의"),
     ("answer_rules_version", "답변 규칙"),
     ("snapshot_id", "스냅샷"),
+    ("candidate_level", "검색 지표 단위"),
 )
 
 

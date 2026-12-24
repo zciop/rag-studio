@@ -7,6 +7,7 @@ import json
 import os
 import socket
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -394,6 +395,52 @@ def test_items_with_the_same_content_never_overwrite_each_other(client: TestClie
     assert all(x in now for x in ("처음 내용", "비의 새 내용", "에이의 새 내용", "세 번째", "네 번째"))
 
 
+def test_content_shared_with_a_changing_document_is_kept_at_once(client: TestClient, app, tmp_path: Path):
+    """함께 가리키던 문서가 바뀌는 바로 그 동기화에서, 바뀌지 않은 쪽의 내용이 따로 남는다. 순서와 연결은 상관없다."""
+    one, two = tmp_path / "one", tmp_path / "two"
+    one.mkdir()
+    two.mkdir()
+    base = project(client, folder_roots=[str(tmp_path)])
+    body = {"provider": "folder", "name": "폴더"}
+    first = data(client.post(f"{base}/feeds", json={**body, "folder": str(one)}))["id"]
+    second = data(client.post(f"{base}/feeds", json={**body, "folder": str(two)}))["id"]
+    (one / "b.txt").write_text("같은 내용", encoding="utf-8")
+    sync(client, app, base, first)
+    (one / "a.txt").write_text("같은 내용", encoding="utf-8")
+    (two / "z.txt").write_text("같은 내용", encoding="utf-8")
+    sync(client, app, base, first)
+    sync(client, app, base, second)
+    assert list(texts(app, base)) == ["b.txt"]
+    (one / "b.txt").write_text("비만 바뀜", encoding="utf-8")
+    assert sync(client, app, base, first)["last_sync"]["error"] is None
+    now = texts(app, base)
+    assert sorted(now.values()) == ["같은 내용", "비만 바뀜"] and "비만 바뀜" in now["b.txt"]
+    assert all(d["status"] == "parsed" for d in data(client.get(f"{base}/sources")))
+    linked = {e["document_id"] for f in (first, second) for e in data(client.get(f"{base}/feeds/{f}"))["entries"]}
+    assert len(linked) == 2
+    assert sync(client, app, base, second)["last_sync"]["counts"] == {"unchanged": 1}
+
+    # 사용자가 같은 이름으로 새 파일을 올려 문서가 바뀌어도 같다.
+    client.post(f"{base}/sources", files={"files": ("손.txt", "손으로 올림".encode())}).raise_for_status()
+    (two / "s.txt").write_text("손으로 올림", encoding="utf-8")
+    drain(app)
+    sync(client, app, base, second)
+    client.post(f"{base}/sources", files={"files": ("손.txt", "손으로 고침".encode())}).raise_for_status()
+    drain(app)
+    assert sorted(texts(app, base).values()) == ["같은 내용", "비만 바뀜", "손으로 고침", "손으로 올림"]
+
+
+def test_same_names_from_several_folders_stay_distinct(client: TestClient, app, tmp_path: Path):
+    base = project(client, folder_roots=[str(tmp_path)])
+    for n in range(4):
+        root = tmp_path / str(n)
+        root.mkdir()
+        (root / "규정.txt").write_text(f"내용 {n}", encoding="utf-8")
+        body = {"provider": "folder", "name": "폴더", "folder": str(root)}
+        sync(client, app, base, data(client.post(f"{base}/feeds", json=body))["id"])
+    assert len(data(client.get(f"{base}/sources"))) == 4 == len(texts(app, base))
+
+
 def test_cut_off_responses_are_not_stored(client: TestClient, app, site: Site):
     base = project(client)
     site.pages["/a"] = html("<p>1조</p><p>2조</p>")
@@ -449,6 +496,9 @@ def test_unexpected_reader_failure_is_kept_to_one_item(client: TestClient, app, 
         ("<form><p>서식 안의 본문</p></form>", "서식 안의 본문\n"),
         ("<nav>메뉴<p>본문이 여기 있다</p>", "메뉴\n\n본문이 여기 있다\n"),
         ("<p>a &lt; b</p><p>c", "a < b\n\nc\n"),
+        ('<h2><a aria-hidden="true"><svg></svg></a>연차 규정</h2><p>15일</p>', "## 연차 규정\n\n15일\n"),
+        ("<p>앞 <button>복사</button>뒤</p>", "앞 뒤\n"),
+        ("<h2></h2><p>본문</p><ul><li><p>항목</p></li></ul><p>끝</p>", "본문\n\n- 항목\n\n끝\n"),
     ],
 )
 def test_text_is_not_lost_when_tags_are_left_open(page: str, expected: str):
@@ -558,6 +608,8 @@ def test_tavily_errors_stop_without_touching_documents(
     fid = tavily(client, base, "/a", "/b")
     out = sync(client, app, base, fid)
     assert out["status"] == state and data(client.get(f"{base}/sources")) == []
+    if not expected:  # 실패한 묶음의 주소를 다시 보내지 않는다
+        assert len(site.requests) == 1 and out["last_sync"]["counts"] == {"error": 2}
     if expected:
         assert out["last_sync"]["error"]["code"] == expected and len(site.requests) == 1
         assert status != 429 or "7초" in out["last_sync"]["error"]["message"]
@@ -653,7 +705,8 @@ def test_composio_partial_listing_and_tool_failure_change_nothing(client: TestCl
     assert sync(client, app, base, fid)["last_sync"]["error"]["code"] == "CONNECTOR_MAPPING"
     # 원본이 일부만 보냈다고 알리면 나머지를 '사라짐'으로 보지 않는다.
     for value in ("incompleteSearch", "incomplete_results"):
-        site.pages[path] = lambda _, v=value: drive.json({"successful": True, "data": {"files": [], v: True}})
+        partial = {"files": [], "meta": {value: True}}
+        site.pages[path] = lambda _, v=partial: drive.json({"successful": True, "data": v})
         out = sync(client, app, base, fid)
         assert out["last_sync"]["error"]["code"] == "CONNECTOR_PARTIAL"
         assert {e["state"] for e in out["entries"]} == {"current"}
@@ -739,6 +792,9 @@ def test_feeds_of_another_project_are_not_found(client: TestClient, app, site: S
         ("ak_" + "a1" * 10, "Composio 키"),
         ("Authorization: Bearer abcdef123456789", "인증 토큰"),
         ("password=hunter22", "비밀 설정값"),
+        ("+821012345678", "전화번호"),
+        ("010.1234.5678", "전화번호"),
+        ("02)123-4567", "전화번호"),
     ],
 )
 def test_personal_information_is_hidden(text: str, hidden: str):
@@ -746,7 +802,9 @@ def test_personal_information_is_hidden(text: str, hidden: str):
     assert counts == {hidden: 1} and f"[{hidden}]" in out
 
 
-@pytest.mark.parametrize("text", ["2025-12-24", "1,234,567원", "버전 1.2.3", "문항 1234567890123", "연차 15일"])
+@pytest.mark.parametrize(
+    "text", ["2025-12-24", "1,234,567원", "버전 1.2.3", "문항 1234567890123", "연차 15일", "25 30 45 60 75 90 100 110"]
+)
 def test_ordinary_numbers_are_kept(text: str):
     assert redact(text) == (text, {})
 
@@ -755,6 +813,15 @@ def test_private_key_body_is_hidden():
     key = "-----BEGIN RSA PRIVATE " + "KEY-----\nMIIEow1234\nabcd\n-----END RSA PRIVATE KEY-----"
     assert redact(f"앞 {key} 뒤") == ("앞 [개인 키] 뒤", {"개인 키": 1})
     assert "MIIE" not in redact(key[:60])[0]
+
+
+@pytest.mark.parametrize(
+    "text", ["1 " * 32000, "010-" * 16000, "25 " * 21000, "eyJ-" * 16000, "a@" * 32000, "4111 " * 13000]
+)
+def test_long_text_is_checked_quickly(text: str):
+    start = time.monotonic()
+    redact(text)
+    assert time.monotonic() - start < 3
 
 
 def test_send_refuses_unlisted_hosts():

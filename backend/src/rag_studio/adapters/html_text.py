@@ -62,7 +62,7 @@ class _Reader(HTMLParser):
                 self.tables[-2].row[-1] = f"{self.tables[-2].row[-1]} {text}".strip()
             else:
                 self.blocks.append(self.prefix + text)
-        self.prefix = ""
+            self.prefix = ""
 
     def close_table(self) -> None:
         self.flush()
@@ -90,7 +90,8 @@ class _Reader(HTMLParser):
                 return
         hidden = any(k == "hidden" or (k == "aria-hidden" and v == "true") for k, v in attrs)
         if (tag in self.skipped or hidden) and tag not in VOID:
-            self.flush()
+            if tag in BLOCK or tag in HEAD or tag in ("li", "ul", "ol", "table", "nav", "footer"):
+                self.flush()  # 문장 안의 단추나 아이콘은 문장을 나누지 않는다
             self.skip.append(tag)
         elif tag == "title":
             self.in_title = True
@@ -133,6 +134,8 @@ class _Reader(HTMLParser):
             self.close_table()
         elif tag in HEAD or tag in BLOCK or tag in ("li", "ul", "ol", "td", "th"):
             self.flush()
+            if tag in HEAD or tag in ("li", "ul", "ol"):
+                self.prefix = ""
 
     def handle_data(self, data: str) -> None:
         if self.in_title:

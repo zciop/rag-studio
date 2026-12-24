@@ -238,17 +238,6 @@ def _document(s: Session, item: SourceItem) -> Document | None:
     return s.get(Document, item.document_id) if item.document_id else None
 
 
-def _free_name(s: Session, pid: str, item: SourceItem, name: str) -> str:
-    """이 항목의 문서가 아닌 같은 이름의 문서를 덮어쓰지 않는다."""
-    taken = s.scalar(
-        select(Document.id).where(Document.project_id == pid, Document.name == name, Document.deleted_at.is_(None))
-    )
-    if taken is None:
-        return name
-    stem, _, ending = name.rpartition(".")
-    return f"{stem}-{item.key[:8]}.{ending}"
-
-
 def _current_sha(s: Session, doc: Document | None) -> str | None:
     if doc is None or doc.deleted_at is not None:
         return None
@@ -300,11 +289,12 @@ def _store(s: Session, files: Any, pid: str, item: SourceItem, content: Content)
         ).first()
         if old is not None:
             # 예전 내용으로 되돌아왔다. 이미 읽어 둔 그 리비전을 다시 현재로 쓴다.
+            sources.keep_shared(s, files, pid, own)
             own.current_revision_id = old.id
             item.sha256, item.state = sha, "current"
             _change(s, item, "reverted", before, {"revision_id": old.id})
             return "reverted"
-    name = own.name if own is not None else _free_name(s, pid, item, sources.safe_name(content.name))
+    name = own.name if own is not None else sources.free_name(s, pid, sources.safe_name(content.name), item.key)
     saved = sources.store(s, files, pid, name, kind, content.data, own)
     item.sha256, item.document_id, item.shared, item.state = sha, saved["document_id"], False, "current"
     outcome = "new" if before is None else "changed"
@@ -404,8 +394,8 @@ def _one(ctx: jobs.JobContext, fid: str, source: Connector, entry: Entry) -> str
         return state
 
 
-def _unread(s: Session, pid: str, fid: str) -> list[str]:
-    """이 연결의 문서 가운데 아직 읽지 않은 현재 리비전. 앞선 동기화가 중간에 꺼졌어도 빠뜨리지 않는다."""
+def _unread(s: Session, pid: str) -> list[str]:
+    """외부에서 가져온 문서 가운데 아직 읽지 않은 현재 리비전. 앞선 동기화가 중간에 꺼졌어도 빠뜨리지 않는다."""
     queued: set[str] = set()
     for job in s.scalars(
         select(Job).where(Job.project_id == pid, Job.kind == "ingest", Job.status.in_(("queued", "running")))
@@ -415,7 +405,7 @@ def _unread(s: Session, pid: str, fid: str) -> list[str]:
         select(DocumentRevision.id)
         .join(Document, Document.current_revision_id == DocumentRevision.id)
         .join(SourceItem, SourceItem.document_id == Document.id)
-        .where(SourceItem.feed_id == fid, DocumentRevision.parse_status == "pending", Document.deleted_at.is_(None))
+        .where(SourceItem.project_id == pid, DocumentRevision.parse_status == "pending", Document.deleted_at.is_(None))
         .order_by(DocumentRevision.id)
         .distinct()
     )
@@ -433,7 +423,7 @@ def _finish(
     with ctx.db.session() as s:
         final_test.lock(s)
         feed = get(s, ctx.project_id, fid)
-        waiting = _unread(s, ctx.project_id, fid)
+        waiting = _unread(s, ctx.project_id)
         ingest = jobs.submit(s, ctx.project_id, "ingest", {"revision_ids": waiting}).id if waiting else None
         feed.last_sync = {
             "started_at": started.isoformat(),

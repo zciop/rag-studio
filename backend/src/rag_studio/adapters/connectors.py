@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from collections.abc import Iterator
@@ -140,9 +141,11 @@ class Tavily:
             rest = [u for u in self.cfg.urls if u not in self._pages]
             at = rest.index(entry.origin)
             batch = rest[at : at + self.BATCH]
-            self._load(batch)
-            for u in batch:
-                self._pages.setdefault(u, {"error": True})
+            try:
+                self._load(batch)
+            finally:  # 실패한 묶음의 주소를 겹쳐서 다시 보내지 않는다. 크레딧이 거듭 들 수 있다
+                for u in batch:
+                    self._pages.setdefault(u, {"error": True})
         text = self._pages[entry.origin].get("text", "")
         if not text.strip():
             raise _error("PAGE_UNREADABLE", "Tavily가 이 페이지를 읽지 못했어요")
@@ -207,6 +210,13 @@ def _at(raw: Any, path: str) -> Any:
     return raw
 
 
+def _partial(data: Any, depth: int = 4) -> bool:
+    """목록을 감싼 어느 층에서든 원본이 부분 결과라고 알렸는지."""
+    if not isinstance(data, dict) or not depth:
+        return False
+    return any(data.get(k) is True for k in PARTIAL) or any(_partial(v, depth - 1) for v in data.values())
+
+
 class Composio:
     """https://docs.composio.dev/reference 의 v3.1 도구 실행·연결 계정 API(2026-12-24 확인). 실제 호출은 미검증."""
 
@@ -265,10 +275,13 @@ class Composio:
                 if not isinstance(key, str | int) or not isinstance(name, str):
                     raise _error("CONNECTOR_MAPPING", "항목의 ID나 이름을 찾을 수 없어요")
                 version = _at(row, self.cfg.version_path) if self.cfg.version_path else None
-                out[str(key)] = Entry(str(key), name, str(version) if version is not None else None)
+                mark = str(version) if version is not None else None
+                if mark and len(mark) > 200:
+                    mark = hashlib.sha256(mark.encode()).hexdigest()
+                out[str(key)] = Entry(str(key), name, mark)
             if len(out) > MAX_ITEMS:
                 raise _error("FEED_SIZE", f"항목이 {MAX_ITEMS}개를 넘어요. 목록 조건을 좁히세요")
-            if isinstance(data, dict) and any(data.get(k) is True for k in PARTIAL):
+            if _partial(data):
                 raise _error("CONNECTOR_PARTIAL", "원본이 목록의 일부만 보냈어요. 잠시 뒤 다시 하세요")
             token = _at(data, self.cfg.next_page_path) if self.cfg.next_page_path else None
             if token and not self.cfg.page_argument:

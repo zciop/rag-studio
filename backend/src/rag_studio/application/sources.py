@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..adapters import parsers
 from ..errors import DomainError, NotFoundError
 from ..storage.files import FileStore
-from ..storage.models_data import Document, DocumentRevision, Job
+from ..storage.models_data import Document, DocumentRevision, Job, SourceItem
 from . import final_test, jobs, vision_parse
 from .projects import get_project
 
@@ -66,6 +66,7 @@ def store(
 ) -> dict[str, Any]:
     """검사를 마친 내용을 새 리비전으로 저장한다. doc이 없으면 새 문서를 만든다."""
     is_new_doc = doc is None
+    kept = keep_shared(s, files, pid, doc) if doc is not None else None
     if doc is None:
         doc = Document(id=jobs.new_id("doc"), project_id=pid, name=name)
         s.add(doc)
@@ -94,7 +95,42 @@ def store(
         "revision_id": rev.id,
         "new_document": is_new_doc,
         "revision_seq": seq,
+        "kept_revision_id": kept,  # 함께 가리키던 자료의 몫으로 따로 남긴 리비전. 이것도 읽어야 한다
     }
+
+
+def free_name(s: Session, pid: str, name: str, tag: str) -> str:
+    """같은 이름의 문서를 덮어쓰지 않는 이름."""
+    names = set(s.scalars(select(Document.name).where(Document.project_id == pid, Document.deleted_at.is_(None))))
+    stem, _, ending = name.rpartition(".")
+    found, n = name, 0
+    while found in names:
+        n += 1
+        found = f"{stem}-{tag[:8]}{'' if n == 1 else f'-{n}'}.{ending}"
+    return found
+
+
+def keep_shared(s: Session, files: FileStore, pid: str, doc: Document) -> str | None:
+    """문서의 내용이 바뀌기 전에, 같은 내용이라 이 문서를 함께 가리키던 외부 자료의 몫을 따로 남긴다."""
+    rev = s.get(DocumentRevision, doc.current_revision_id or "")
+    if rev is None:
+        return None
+    items = list(
+        s.scalars(
+            select(SourceItem)
+            .where(SourceItem.document_id == doc.id, SourceItem.shared.is_(True), SourceItem.sha256 == rev.sha256)
+            .order_by(SourceItem.id)
+        )
+    )
+    if not items:
+        return None
+    data = files.get(pid, rev.storage_key.split("/", 2)[2])
+    stem = safe_name(items[0].origin.rstrip("/").rsplit("/", 1)[-1].rsplit(".", 1)[0] or "document")
+    name = free_name(s, pid, f"{stem}.{rev.kind}", items[0].key)
+    copy = store(s, files, pid, name, rev.kind, data, None)
+    for i, item in enumerate(items):
+        item.document_id, item.shared = copy["document_id"], i > 0
+    return str(copy["revision_id"])
 
 
 def upload_many(s: Session, files: FileStore, pid: str, items: list[tuple[str, bytes]]) -> dict[str, Any]:
@@ -102,6 +138,7 @@ def upload_many(s: Session, files: FileStore, pid: str, items: list[tuple[str, b
         raise DomainError("REMOTE_LOCAL_REQUIRED", "자료는 로컬에서 파싱한 뒤 가져오세요", status_code=409)
     results = [upload(s, files, pid, n, d) for n, d in items]
     accepted = [r["revision_id"] for r in results if r["status"] == "accepted"]
+    accepted += [kept for r in results if (kept := r.pop("kept_revision_id", None))]
     job = jobs.submit(s, pid, "ingest", {"revision_ids": accepted}) if accepted else None
     return {"results": results, "job_id": job.id if job else None}
 

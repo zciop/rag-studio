@@ -821,6 +821,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "근거 또는 스냅샷 없음": "No evidence or snapshot",
   "근거 재매핑 필요": "Evidence needs remapping",
   "{}, 동률 {}": "{0}, tie {1}",
+  "- ⚠️ {}": "- ⚠️ {0}",
   "**요약** — {}": "**Summary**: {0}",
   "| 구분 | 지표 | Run A | Run B | Δ (B−A) | 우세 |": "| Group | Metric | Run A | Run B | Δ (B−A) | Better |",
   "#### 회귀 게이트": "#### Regression gate",

@@ -48,7 +48,7 @@ export function tx(ko: string, ...args: unknown[]): string {
   });
 }
 
-const JOINTS = ["\n", " | ", " · ", " — ", ": ", ", "];
+const JOINTS = [" | ", " · ", " — ", ": ", ", "];
 
 const TEXTS: Readonly<Record<string, string>> = { ...MESSAGES, ...SERVER };
 const HANGUL = /[가-힣]/;
@@ -94,6 +94,8 @@ export function sx(text: string): string;
 export function sx(text: string | null | undefined): string | null | undefined;
 export function sx(text: string | null | undefined): string | null | undefined {
   if (current !== "en" || !text || !HANGUL.test(text)) return text;
+  // 여러 줄이면 줄마다 따로 바꾼다. 첫 줄의 값 자리가 나머지 줄을 통째로 삼키지 않게 한다.
+  if (text.includes("\n")) return text.split("\n").map((line) => sx(line)).join("\n");
   const found = whole(text);
   if (found !== undefined) return found;
   if (text.startsWith("| ") && text.endsWith(" |") && !text.includes("\n") && text.length > 3) return `| ${sx(text.slice(2, -2))} |`;

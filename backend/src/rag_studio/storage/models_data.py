@@ -386,6 +386,57 @@ class ResearchStepRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class SourceFeed(Base):
+    """프로젝트 밖의 자료를 읽기 전용으로 가져오는 연결(웹 주소 목록·커넥터). 키 값은 저장하지 않는다."""
+
+    __tablename__ = "source_feeds"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(16))  # web | tavily | folder | composio
+    name: Mapped[str] = mapped_column(String(100))
+    config: Mapped[dict[str, Any]] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16))  # active | disconnected | permission
+    last_sync: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SourceItem(Base):
+    """가져온 자료 하나의 지금 상태. 원문은 문서 리비전에 있고 여기에는 출처와 해시만 둔다."""
+
+    __tablename__ = "source_items"
+    __table_args__ = (UniqueConstraint("feed_id", "key", name="uq_source_item_key"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id"), index=True)
+    feed_id: Mapped[str] = mapped_column(String(40), ForeignKey("source_feeds.id"), index=True)
+    key: Mapped[str] = mapped_column(String(64))  # 원본 식별자(주소·파일 ID)의 해시
+    origin: Mapped[str] = mapped_column(String(2000))
+    title: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    version: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    document_id: Mapped[str | None] = mapped_column(String(40), ForeignKey("documents.id"), nullable=True, index=True)
+    state: Mapped[str] = mapped_column(String(16))  # current | missing | error | removed
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SourceChange(Base):
+    """동기화에서 달라진 것만 남기는 기록(추가 전용)."""
+
+    __tablename__ = "source_changes"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id"), index=True)
+    item_id: Mapped[str] = mapped_column(String(40), ForeignKey("source_items.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # new | changed | reverted | missing | returned | error
+    before_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    after_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    detail: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class CaseResultRow(Base):
     """평가 문항 결과(CaseResult). 평가·문항 쌍마다 하나(재시도 시 이어서 실행)."""
 

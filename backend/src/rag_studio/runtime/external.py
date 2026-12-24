@@ -9,7 +9,8 @@ import socket
 import ssl
 import time
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.robotparser import RobotFileParser
 
 from ..errors import DomainError
 
@@ -80,30 +81,26 @@ class PinnedHTTPS(http.client.HTTPSConnection):
             raise
 
 
-def request_json(
-    url: str, hosts: list[str], question_field: str, question: str, key: str | None, timeout: float
-) -> dict[str, Any]:
+def _exchange(
+    method: str,
+    host: str,
+    target: str,
+    *,
+    body: bytes | None,
+    headers: dict[str, str],
+    timeout: float,
+    max_bytes: int,
+) -> tuple[int, dict[str, str], bytes]:
+    """검사한 공개 IP로 요청 한 번. 리디렉션은 따라가지 않고 상태를 그대로 돌려준다."""
     deadline = time.monotonic() + timeout
-    host, path = endpoint(url, hosts)
     ip = resolve_public(host)
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise _error("EXTERNAL_TIMEOUT", "DNS 확인 중 시간 제한을 넘었어요")
-    headers = {"Content-Type": "application/json", "Accept": "application/json", "Accept-Encoding": "identity"}
-    if key:
-        headers["Authorization"] = "Bearer " + key
     conn = PinnedHTTPS(host, ip, remaining)
     try:
-        conn.request(
-            "POST", path, body=json.dumps({question_field: question}, ensure_ascii=False).encode(), headers=headers
-        )
+        conn.request(method, target, body=body, headers={"Accept-Encoding": "identity", **headers})
         response = conn.getresponse()
-        if 300 <= response.status < 400:
-            raise _error("SSRF_REDIRECT", "리디렉션은 따라가지 않아요")
-        if response.status in (401, 403):
-            raise _error("EXTERNAL_AUTH", "인증이 거부됐어요 — 환경 변수의 키를 확인하세요")
-        if not 200 <= response.status < 300:
-            raise _error("EXTERNAL_HTTP", f"외부 서버 응답 오류({response.status})")
         if response.getheader("Content-Encoding", "identity").lower() != "identity":
             raise _error("EXTERNAL_ENCODING", "압축 응답은 지원하지 않아요")
         data = bytearray()
@@ -113,24 +110,127 @@ def request_json(
                 raise _error("EXTERNAL_TIMEOUT", "응답 시간 제한을 넘었어요")
             if conn.sock is not None:
                 conn.sock.settimeout(remaining)
-            part = response.read1(min(8192, MAX_BYTES + 1 - len(data)))
+            part = response.read1(min(8192, max_bytes + 1 - len(data)))
             if not part:
                 break
             data.extend(part)
-            if len(data) > MAX_BYTES:
-                raise _error("EXTERNAL_SIZE", "응답이 64KB를 넘었어요")
+            if len(data) > max_bytes:
+                raise _error("EXTERNAL_SIZE", f"응답이 {max_bytes // 1024}KB를 넘었어요")
         if time.monotonic() > deadline:
             raise _error("EXTERNAL_TIMEOUT", "응답 시간 제한을 넘었어요")
-        try:
-            result = json.loads(data)
-        except (ValueError, UnicodeError) as exc:
-            raise _error("EXTERNAL_JSON", "JSON 객체 응답이 필요해요") from exc
-        if not isinstance(result, dict):
-            raise _error("EXTERNAL_JSON", "JSON 객체 응답이 필요해요")
-        return result
+        names = ("Content-Type", "Location", "Retry-After")
+        found = {n.lower(): response.getheader(n) for n in names}
+        return response.status, {k: v for k, v in found.items() if v is not None}, bytes(data)
     except TimeoutError as exc:
         raise _error("EXTERNAL_TIMEOUT", "외부 응답 시간 제한을 넘었어요") from exc
     except (OSError, http.client.HTTPException) as exc:
         raise _error("EXTERNAL_CONNECT", "외부 서버 연결 또는 TLS 검증에 실패했어요") from exc
     finally:
         conn.close()
+
+
+def send(
+    url: str,
+    hosts: list[str],
+    *,
+    method: str = "POST",
+    body: bytes | None = None,
+    headers: dict[str, str] | None = None,
+    timeout: float = 20,
+    max_bytes: int = MAX_BYTES,
+) -> tuple[int, dict[str, str], bytes]:
+    """허용한 호스트의 API 하나를 부른다. 상태 코드의 뜻은 부르는 쪽이 정한다."""
+    host, path = endpoint(url, hosts)
+    status, found, data = _exchange(
+        method, host, path, body=body, headers=headers or {}, timeout=timeout, max_bytes=max_bytes
+    )
+    if 300 <= status < 400:
+        raise _error("SSRF_REDIRECT", "리디렉션은 따라가지 않아요")
+    return status, found, data
+
+
+def json_object(data: bytes) -> dict[str, Any]:
+    try:
+        result = json.loads(data)
+    except (ValueError, UnicodeError) as exc:
+        raise _error("EXTERNAL_JSON", "JSON 객체 응답이 필요해요") from exc
+    if not isinstance(result, dict):
+        raise _error("EXTERNAL_JSON", "JSON 객체 응답이 필요해요")
+    return result
+
+
+def request_json(
+    url: str, hosts: list[str], question_field: str, question: str, key: str | None, timeout: float
+) -> dict[str, Any]:
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if key:
+        headers["Authorization"] = "Bearer " + key
+    body = json.dumps({question_field: question}, ensure_ascii=False).encode()
+    status, _, data = send(url, hosts, body=body, headers=headers, timeout=timeout)
+    if status in (401, 403):
+        raise _error("EXTERNAL_AUTH", "인증이 거부됐어요 — 환경 변수의 키를 확인하세요")
+    if not 200 <= status < 300:
+        raise _error("EXTERNAL_HTTP", f"외부 서버 응답 오류({status})")
+    return json_object(data)
+
+
+# ---------------------------------------------------------------- 공개 웹 페이지 읽기
+
+PAGE_BYTES = 2 * 1024 * 1024
+PAGE_TYPES = ("text/html", "application/xhtml+xml", "text/plain", "text/markdown")
+AGENT = "RAG-Studio"
+
+
+def page_address(url: str, hosts: list[str]) -> tuple[str, str]:
+    """웹 페이지는 쿼리를 쓸 수 있다. 나머지 규칙(HTTPS·443·허용 호스트·인증정보 금지)은 API와 같다."""
+    p = urlsplit(url)
+    host, path = endpoint(urlunsplit((p.scheme, p.netloc, p.path, "", p.fragment)), hosts)
+    if not url.isascii() or " " in url:
+        raise _error("EXTERNAL_URL", "주소의 한글과 공백은 %로 바꾼 형태로 넣으세요")
+    return host, path + (f"?{p.query}" if p.query else "")
+
+
+def read_page(url: str, hosts: list[str], timeout: float = 20) -> dict[str, Any]:
+    """GET 한 번. 리디렉션은 3번까지, 옮겨 간 주소도 매번 같은 검사를 통과해야 한다."""
+    deadline = time.monotonic() + timeout
+    current = url
+    for _ in range(4):
+        host, target = page_address(current, hosts)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise _error("EXTERNAL_TIMEOUT", "응답 시간 제한을 넘었어요")
+        headers = {"User-Agent": AGENT, "Accept": ", ".join(PAGE_TYPES)}
+        status, found, data = _exchange(
+            "GET", host, target, body=None, headers=headers, timeout=remaining, max_bytes=PAGE_BYTES
+        )
+        if status in (301, 302, 303, 307, 308) and found.get("location"):
+            current = urljoin(current, found["location"])
+            continue
+        if status in (404, 410):
+            raise _error("PAGE_MISSING", "페이지가 없어졌어요")
+        if status in (401, 403):
+            raise _error("EXTERNAL_AUTH", "로그인이 필요하거나 읽기가 거부된 페이지예요")
+        if status == 429:
+            raise _error("EXTERNAL_RATE_LIMIT", "요청이 많아 거절됐어요. 잠시 뒤 다시 하세요")
+        if not 200 <= status < 300:
+            raise _error("EXTERNAL_HTTP", f"외부 서버 응답 오류({status})")
+        kind = (found.get("content-type") or "").split(";")[0].strip().lower()
+        if kind not in PAGE_TYPES:
+            raise _error("PAGE_TYPE", f"읽을 수 없는 형식이에요({kind or '알 수 없음'})")
+        return {"url": current, "content_type": found.get("content-type", ""), "data": data}
+    raise _error("SSRF_REDIRECT", "리디렉션이 너무 많아요")
+
+
+def robots_allow(url: str, hosts: list[str], timeout: float = 10) -> bool:
+    """robots.txt가 이 주소를 읽지 말라고 하면 False. 파일이 없으면(4xx) 허용, 서버 오류면 읽지 않는다."""
+    host, target = page_address(url, hosts)
+    status, _, data = _exchange(
+        "GET", host, "/robots.txt", body=None, headers={"User-Agent": AGENT}, timeout=timeout, max_bytes=PAGE_BYTES
+    )
+    if 400 <= status < 500 or 300 <= status < 400:
+        return True
+    if not 200 <= status < 300:
+        return False
+    rules = RobotFileParser()
+    rules.parse(data.decode("utf-8", errors="replace").splitlines())
+    return rules.can_fetch(AGENT, f"https://{host}{target}")

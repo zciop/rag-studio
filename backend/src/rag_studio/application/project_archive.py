@@ -31,7 +31,14 @@ MAX_ARCHIVE = 256 * 1024 * 1024
 MAX_EXPANDED = 512 * 1024 * 1024
 EXCLUDED = {"usage_records", "budget_reservations", "exports"}
 # 나중에 추가한 표. 그 전에 만든 백업에는 없으므로 빈 표로 읽는다.
-ADDED_TABLES = ("product_contracts", "research_runs", "research_steps")
+ADDED_TABLES = (
+    "product_contracts",
+    "research_runs",
+    "research_steps",
+    "source_feeds",
+    "source_items",
+    "source_changes",
+)
 SAFE_FILE = re.compile(
     r"^(?:project\.json|sources/[\w-]+/[\w-]+\.(?:pdf|docx|txt|md|csv|json|xlsx|png|jpg|jpeg)"
     r"|assessment-originals/[0-9a-f]{64}"
@@ -362,6 +369,8 @@ def _rewrite(rows: dict[str, list[dict[str, Any]]], mapping: dict[str, str]) -> 
             row["state"] = {**row["state"], "reason": "가져온 이력이에요. 새 연구를 시작하세요", "pending_step": None}
     for row in rewritten["evaluations"]:
         row["preflight"]["budget_scope_version"] = None
+    for row in rewritten["source_feeds"]:
+        row["status"] = "disconnected"  # 가져온 컴퓨터에서 사용자가 다시 연결해야 밖의 자료를 읽는다
     return rewritten
 
 

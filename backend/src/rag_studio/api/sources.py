@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..adapters import image_vision
 from ..adapters.parsers import MAX_BYTES, ParseError
+from ..application import feeds
 from ..application import jobs as job_svc
 from ..application import sources as svc
 from ..application.projects import get_project
@@ -53,7 +54,8 @@ async def upload(
 
 @router.get("/projects/{pid}/sources")
 def list_sources(pid: str, s: DB, status: str | None = None) -> dict[str, Any]:
-    return {"data": svc.list_documents(s, pid, status)}
+    rows, found = svc.list_documents(s, pid, status), feeds.origins(s, pid)
+    return {"data": [{**r, "origin": found.get(r["id"])} for r in rows]}
 
 
 @router.get("/projects/{pid}/sources/{doc_id}")

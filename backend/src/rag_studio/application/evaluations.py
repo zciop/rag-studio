@@ -876,6 +876,18 @@ def human_scores(rows: list[CaseResultRow]) -> dict[str, Any]:
     return {"rated": len(found), "total": len(rows), "mean": sum(found) / len(found) if found else None}
 
 
+def crowd_scores(rows: list[CaseResultRow]) -> dict[str, Any]:
+    """여러 사람이 매긴 점수(crowd_review에서 읽은 것). 내가 매긴 점수와도 섞지 않는다."""
+    found = [r.diagnosis["crowd"] for r in rows if r.diagnosis.get("crowd")]
+    return {
+        "rated": len(found),
+        "total": len(rows),
+        "mean": sum(x["mean"] for x in found) / len(found) if found else None,
+        "agreement": sum(x["agreement"] for x in found) / len(found) if found else None,
+        "single_rater": sum(x["raters"] == 1 for x in found),
+    }
+
+
 def set_human_score(s: Session, pid: str, eid: str, crid: str, body: dict[str, Any]) -> CaseResultRow:
     ev = get_evaluation(s, pid, eid)
     r = s.get(CaseResultRow, crid)
@@ -996,6 +1008,7 @@ def summary(s: Session, ev: EvaluationRow) -> dict[str, Any]:
         "latency_ms": {"p50": M.percentile(lat, 0.5), "p95": M.percentile(lat, 0.95)},
         "resources": resources(rows),
         "human": human_scores(rows),
+        "crowd": crowd_scores(rows),
         "by_type": by_type,
         "by_turn": turn_breakdown(ev, rows),
         "interpretation": interpret(metrics, by_type, causes, len(rows), len(ev.case_ids)),

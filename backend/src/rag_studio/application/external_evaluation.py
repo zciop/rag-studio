@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import os
+import re
 import time
 from typing import Any
 
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..adapters.local_program import LocalProgram
 from ..domain.schemas import AnswerStatus, ErrorBody, Locator, MetricStatus, MetricValue, Run, RunKind, RunStatus
 from ..domain.step09 import ConnectionInput, ExternalEvaluationInput, ImportInput, ResponseMapping, TestConnectionInput
 from ..errors import DomainError, NotFoundError
@@ -18,13 +22,14 @@ from ..runtime import answer_metrics, external
 from ..runtime import metrics as M
 from ..storage.models_data import (
     CaseResultRow,
+    Document,
     DocumentRevision,
     EvalCaseRow,
     EvaluationRow,
     ExternalConnection,
     RunRow,
 )
-from . import datasets, evaluations, final_test, jobs, settings_service
+from . import datasets, evaluations, final_test, jobs, settings_service, sources
 from .projects import get_project
 
 POLICY = {
@@ -37,6 +42,8 @@ POLICY = {
     "EXTERNAL_KEY",
     "EXTERNAL_AUTH",
     "EXTERNAL_ID_UNMAPPED",
+    "PROGRAM_BLOCKED",
+    "PROGRAM_START",
 }
 METRICS = [*M.RETRIEVAL_METRICS, "abstention_accuracy", "citation_validity", *answer_metrics.ANSWER_TEXT_METRICS]
 
@@ -47,6 +54,14 @@ def _error(code: str, message: str) -> DomainError:
 
 def _security(s: Session, cfg: ConnectionInput, transfer: bool, free: bool) -> tuple[list[str], str | None]:
     security = settings_service.get_section(s, "security")
+    if cfg.kind == "program":
+        if s.info.get("remote"):
+            raise _error("REMOTE_LOCAL_REQUIRED", "내 PC 프로그램은 로컬에서만 실행해요")
+        if security["local_programs"] != "ask":
+            raise _error("PROGRAM_BLOCKED", "보안 설정에서 내 PC 프로그램 실행이 꺼져 있어요")
+        if transfer is not True or free is not True:
+            raise _error("EXTERNAL_CONFIRM", "이 프로그램을 실행한다는 점과 비용이 들지 않음을 확인하세요")
+        return [], None
     if security["external_transfer"] != "ask":
         raise _error("EXTERNAL_BLOCKED", "보안 설정에서 외부 전송이 차단돼 있어요")
     if transfer is not True or free is not True:
@@ -68,7 +83,8 @@ def get(s: Session, pid: str, cid: str) -> ExternalConnection:
 
 def create(s: Session, pid: str, cfg: ConnectionInput) -> ExternalConnection:
     get_project(s, pid)
-    external.endpoint(cfg.url, settings_service.get_section(s, "security")["url_allowlist"])
+    if cfg.kind == "http":
+        external.endpoint(cfg.url, settings_service.get_section(s, "security")["url_allowlist"])
     validate_mapping(s, pid, cfg.mapping)
     row = ExternalConnection(id=jobs.new_id("conn"), project_id=pid, config=cfg.model_dump(mode="json"))
     s.add(row)
@@ -108,7 +124,45 @@ def validate_mapping(s: Session, pid: str, mapping: ResponseMapping) -> None:
         validate_locator(s, pid, loc)
 
 
-def mapped(s: Session, pid: str, raw: dict[str, Any], mapping: ResponseMapping) -> dict[str, Any]:
+class DocumentFinder:
+    """외부 RAG가 돌려준 문서 이름과 인용문을 프로젝트 원문의 정확한 위치로 바꾼다. 비슷한 것으로 추측하지 않는다."""
+
+    def __init__(self, s: Session, files: Any, pid: str, texts: dict[str, str] | None = None) -> None:
+        self.s, self.files, self.pid = s, files, pid
+        self._texts = {} if texts is None else texts
+
+    def locate(self, name: Any, quote: Any, need_quote: bool) -> Locator:
+        rows = list(
+            self.s.scalars(
+                select(Document).where(
+                    Document.project_id == self.pid, Document.name == str(name), Document.deleted_at.is_(None)
+                )
+            )
+        )
+        rev = self.s.get(DocumentRevision, rows[0].current_revision_id or "") if len(rows) == 1 else None
+        if not isinstance(name, str) or rev is None or not rev.char_count:
+            raise _error("EXTERNAL_ID_UNMAPPED", "돌려준 문서 이름과 같은 자료가 프로젝트에 하나 있어야 해요")
+        if not need_quote:
+            return Locator(document_id=rows[0].id, revision_id=rev.id, page=None, char_start=0, char_end=rev.char_count)
+        if not isinstance(quote, str) or not quote.strip():
+            raise _error("EXTERNAL_MAPPING", "후보에 인용문이 없어요")
+        text = self._texts.get(rev.id)
+        if text is None:
+            text = self._texts[rev.id] = sources.read_text(self.files, self.pid, rev.id)
+        # 띄어쓰기와 줄바꿈 차이만 허용한다. 두 곳 이상에서 나오면 어느 곳인지 정하지 않는다.
+        pattern = r"\s+".join(re.escape(w) for w in quote.split())
+        found = [m.span() for m in itertools.islice(re.finditer(pattern, text), 2)]
+        if len(found) != 1:
+            reason = "찾을 수 없어요" if not found else "두 곳 이상에 있어요"
+            raise _error("EXTERNAL_ID_UNMAPPED", f"인용문을 ‘{name}’ 원문에서 {reason}")
+        return Locator(
+            document_id=rows[0].id, revision_id=rev.id, page=None, char_start=found[0][0], char_end=found[0][1]
+        )
+
+
+def mapped(
+    s: Session, pid: str, raw: dict[str, Any], mapping: ResponseMapping, finder: DocumentFinder | None = None
+) -> dict[str, Any]:
     answer = _at(raw, mapping.answer_path)
     status = _at(raw, mapping.status_path)
     if answer is not None and not isinstance(answer, str):
@@ -124,7 +178,13 @@ def mapped(s: Session, pid: str, raw: dict[str, Any], mapping: ResponseMapping) 
             raise _error("EXTERNAL_MAPPING", "후보 위치 목록은 최대 200개 배열이어야 해요")
         locs = []
         for raw_loc in items:
-            if mapping.candidate_id_map:
+            if mapping.candidate_document_path:
+                if finder is None:
+                    raise _error("EXTERNAL_MAPPING", "문서 이름 매핑에는 원문 저장소가 필요해요")
+                quote = _at(raw_loc, mapping.candidate_quote_path)
+                need = mapping.candidate_quote_path is not None
+                loc = finder.locate(_at(raw_loc, mapping.candidate_document_path), quote, need)
+            elif mapping.candidate_id_map:
                 external_id = _at(raw_loc, mapping.candidate_id_path) if mapping.candidate_id_path else raw_loc
                 if (
                     not isinstance(external_id, (str, int))
@@ -144,22 +204,49 @@ def mapped(s: Session, pid: str, raw: dict[str, Any], mapping: ResponseMapping) 
 
 
 def capability(mapping: ResponseMapping) -> dict[str, bool]:
+    # 문서 이름만 돌려주면 검색 지표는 문서 단위다. 원문 위치를 아는 것과 구분한다.
+    whole = mapping.candidate_document_path is not None and mapping.candidate_quote_path is None
     return {
         "answer": mapping.answer_path is not None,
-        "candidate_locators": mapping.candidates_path is not None,
+        "candidate_locators": mapping.candidates_path is not None and not whole,
+        "candidate_documents": whole,
         "answer_status": mapping.status_path is not None,
         "generation_evidence": False,
         "stage_trace": False,
     }
 
 
-def test(s: Session, pid: str, cid: str, body: TestConnectionInput) -> dict[str, Any]:
+class Caller:
+    """질문 하나를 외부 RAG에 건네는 방법. 정답·정답 위치·평가셋 정보는 받지도 보내지도 않는다."""
+
+    def __init__(self, cfg: ConnectionInput) -> None:
+        self.cfg = cfg
+        self.program = LocalProgram(cfg.command, cfg.env_names, cfg.timeout_s) if cfg.kind == "program" else None
+
+    def __enter__(self) -> Caller:
+        if self.program is not None:
+            self.program.__enter__()
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        if self.program is not None:
+            self.program.__exit__(*args)
+
+    def ask(self, question: str, hosts: list[str], key: str | None) -> dict[str, Any]:
+        if self.program is not None:
+            return self.program.ask(question)
+        cfg = self.cfg
+        return external.request_json(cfg.url, hosts, cfg.question_field, question, key, cfg.timeout_s)
+
+
+def test(s: Session, files: Any, pid: str, cid: str, body: TestConnectionInput) -> dict[str, Any]:
     row = get(s, pid, cid)
     cfg = ConnectionInput.model_validate(row.config)
     hosts, key = _security(s, cfg, body.confirm_external, body.confirm_no_cost)
     t0 = time.monotonic()
-    raw = external.request_json(cfg.url, hosts, cfg.question_field, body.question, key, cfg.timeout_s)
-    result = mapped(s, pid, raw, cfg.mapping)
+    with Caller(cfg) as caller:
+        raw = caller.ask(body.question, hosts, key)
+    result = mapped(s, pid, raw, cfg.mapping, DocumentFinder(s, files, pid))
     row.capability, row.tested_at = capability(cfg.mapping), jobs.now()
     return {"capability": row.capability, "mapped": result, "latency_ms": (time.monotonic() - t0) * 1000}
 
@@ -366,12 +453,13 @@ def _repeat_conditions(s: Session, pid: str, ev: EvaluationRow, repeat_of: str |
     }
 
 
-def import_jsonl(s: Session, pid: str, body: ImportInput) -> EvaluationRow:
+def import_jsonl(s: Session, files: Any, pid: str, body: ImportInput) -> EvaluationRow:
     if len(body.text.encode()) > 1000000:
         raise _error("IMPORT_SIZE", "JSONL은 1MB까지 가져올 수 있어요")
     validate_mapping(s, pid, body.mapping)
     ev = _new_eval(s, pid, body.dataset_id, body.split, body.k, "external:jsonl", body.mapping.model_dump(mode="json"))
     _repeat_conditions(s, pid, ev, body.repeat_of, body.revision_label)
+    finder = DocumentFinder(s, files, pid)
     seen: set[str] = set()
     aliases: dict[str, set[str]] = {}
     for case in datasets.cases_of(s, body.dataset_id):
@@ -405,7 +493,7 @@ def import_jsonl(s: Session, pid: str, body: ImportInput) -> EvaluationRow:
         if raw.get("error"):
             _record(s, ev, case, None, "EXTERNAL_ERROR", None)
         elif isinstance(raw.get("response"), dict):
-            result = mapped(s, pid, raw["response"], body.mapping)
+            result = mapped(s, pid, raw["response"], body.mapping, finder)
             _record(s, ev, case, result, None, None)
         else:
             raise _error("IMPORT_INVALID", "response 객체 또는 error가 필요해요")
@@ -426,7 +514,7 @@ def submit(s: Session, pid: str, cid: str, body: ExternalEvaluationInput) -> Eva
     ev = _new_eval(s, pid, body.dataset_id, body.split, body.k, cid, row.config)
     _repeat_conditions(s, pid, ev, body.repeat_of, body.revision_label)
     if len(ev.case_ids) > 100:
-        raise _error("EXTERNAL_LIMIT", "HTTP 실행은 한 번에 100문항까지 지원해요")
+        raise _error("EXTERNAL_LIMIT", "외부 실행은 한 번에 100문항까지 지원해요")
     ev.job_id = jobs.submit(s, pid, "external.evaluate", {"evaluation_id": ev.id}).id
     return ev
 
@@ -440,28 +528,46 @@ def run(ctx: jobs.JobContext) -> None:
         cfg = ConnectionInput.model_validate(ev.preflight["external_config"])
         ids = list(ev.case_ids)
     done = 0
+    texts: dict[str, str] = {}
     try:
-        for cid in ctx.items(ids):
-            with ctx.db.session() as s:
-                case = s.get(EvalCaseRow, cid)
-                ev = evaluations.get_evaluation(s, ctx.project_id, ctx.params["evaluation_id"])
-                evaluations.verify_case_input(ev, case)
-                assert case is not None
-                hosts, key = _security(s, cfg, True, True)
+        with Caller(cfg) as caller:
+            for cid in ctx.items(ids):
+                with ctx.db.session() as s:
+                    case = s.get(EvalCaseRow, cid)
+                    evaluations.verify_case_input(
+                        evaluations.get_evaluation(s, ctx.project_id, ctx.params["evaluation_id"]), case
+                    )
+                    assert case is not None
+                    hosts, key = _security(s, cfg, True, True)
+                    question = case.question
                 t0 = time.monotonic()
                 err = None
                 result = None
+                raw = None
                 try:
-                    raw = external.request_json(cfg.url, hosts, cfg.question_field, case.question, key, cfg.timeout_s)
-                    result = mapped(s, ctx.project_id, raw, cfg.mapping)
+                    raw = caller.ask(question, hosts, key)
                 except DomainError as exc:
                     if exc.code in POLICY:
                         raise
                     err = exc.code
-                _record(s, ev, case, result, err, (time.monotonic() - t0) * 1000)
-            done += 1
-            if err or (result or {}).get("answer_status") == "error":
-                ctx.item_failed()
+                latency = (time.monotonic() - t0) * 1000
+                with ctx.db.session() as s:
+                    case = s.get(EvalCaseRow, cid)
+                    ev = evaluations.get_evaluation(s, ctx.project_id, ctx.params["evaluation_id"])
+                    evaluations.verify_case_input(ev, case)
+                    assert case is not None
+                    if raw is not None:
+                        try:
+                            finder = DocumentFinder(s, ctx.files, ctx.project_id, texts)
+                            result = mapped(s, ctx.project_id, raw, cfg.mapping, finder)
+                        except DomainError as exc:
+                            if exc.code in POLICY:
+                                raise
+                            err = exc.code
+                    _record(s, ev, case, result, err, latency)
+                done += 1
+                if err or (result or {}).get("answer_status") == "error":
+                    ctx.item_failed()
     except DomainError as exc:
         raise jobs.PolicyStopped(exc, completed=done > 0) from exc
     finally:

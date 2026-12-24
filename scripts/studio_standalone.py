@@ -33,7 +33,7 @@ from rag_studio.storage.models_data import Chunk
 GUARD = """
 import os, socket
 LOCAL = (None, "", "localhost", "127.0.0.1", "::1", "0.0.0.0")
-connect, resolve = socket.socket.connect, socket.getaddrinfo
+connect, connect_ex, resolve = socket.socket.connect, socket.socket.connect_ex, socket.getaddrinfo
 def note(host):
     with open(os.environ["STANDALONE_TRIED"], "a", encoding="utf-8") as log:
         log.write(str(host) + "\\n")
@@ -42,12 +42,17 @@ def guarded_connect(self, address):
     if self.family in (socket.AF_INET, socket.AF_INET6) and address[0] not in LOCAL:
         note(address[0])
     return connect(self, address)
+def guarded_connect_ex(self, address):
+    if self.family in (socket.AF_INET, socket.AF_INET6) and address[0] not in LOCAL:
+        note(address[0])
+    return connect_ex(self, address)
 def guarded_resolve(host, *args, **kwargs):
     name = host.decode() if isinstance(host, bytes) else host
     if name not in LOCAL:
         note(name)
     return resolve(host, *args, **kwargs)
-socket.socket.connect, socket.getaddrinfo = guarded_connect, guarded_resolve
+socket.socket.connect, socket.socket.connect_ex = guarded_connect, guarded_connect_ex
+socket.getaddrinfo = guarded_resolve
 with open(os.environ["STANDALONE_TRIED"] + ".started", "a") as log:
     log.write("1\\n")
 """
@@ -93,6 +98,8 @@ def guarded(tmp: Path) -> dict[str, str]:
     folder.mkdir(exist_ok=True)
     (folder / "sitecustomize.py").write_text(GUARD, encoding="utf-8")
     env = {k: v for k, v in export_verify._clean_env().items() if not k.startswith("HF_") or k == "HF_HOME"}
+    # 로컬 프록시가 있으면 외부로 나가는 연결도 127.0.0.1로 보인다. 프록시를 빼야 막고 셀 수 있다.
+    env = {k: v for k, v in env.items() if "proxy" not in k.lower()}
     return env | {"PYTHONPATH": str(folder), "STANDALONE_TRIED": str(tmp / "tried.txt")}
 
 

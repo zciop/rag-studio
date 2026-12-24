@@ -57,6 +57,7 @@ def _cross(model: str = CrossEncoder.MODEL) -> CrossEncoder:
 def search(question: str, history: list[str] | None = None) -> list[dict[str, Any]]:
     """질문 → 최종 검색 후보(순위대로). 원문을 포함한 패키지면 청크 글도 돌려준다."""
     spec, art, _ = _load()
+    question = question.strip()  # LangChain·LangGraph 연결은 HTTP 검사를 거치지 않고 여기로 온다
     cands, _stages, _notes = engine.run_online(spec, art, question, _embedder, history=history, cross_encoder=_cross)
     out = []
     for c in cands:

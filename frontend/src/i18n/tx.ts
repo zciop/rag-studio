@@ -52,24 +52,20 @@ const JOINTS = ["\n", " | ", " · ", " — ", ": ", ", "];
 
 const TEXTS: Readonly<Record<string, string>> = { ...MESSAGES, ...SERVER };
 const HANGUL = /[가-힣]/;
-const QUOTES = "'‘\"“`";
 
-type Pattern = { re: RegExp; en: string; keep: boolean[] };
+type Pattern = { re: RegExp; en: string };
 
 function toPattern(ko: string, en: string): Pattern {
   const parts = ko.split("{}");
   // "{}개"·"{}원"처럼 글자가 적은 꼴은 숫자·부호에만 맞춘다. "무지개"나 "서울 병원"을 바꾸지 않게 한다.
   const short = (ko.match(/[가-힣]/g) ?? []).length < 5;
   let source = "";
-  const keep: boolean[] = [];
   parts.forEach((part, i) => {
     source += part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (i === parts.length - 1) return;
     source += short && HANGUL.test((parts[i + 1] ?? "").slice(0, 1)) ? "([^가-힣\\s]*?)" : "(.*?)";
-    // 따옴표 안의 값은 자료·구성 이름이라 번역하지 않는다.
-    keep.push(part !== "" && QUOTES.includes(part.slice(-1)));
   });
-  return { re: new RegExp(`^${source}$`, "s"), en, keep };
+  return { re: new RegExp(`^${source}$`, "s"), en };
 }
 
 const patterns: Pattern[] = Object.entries(TEXTS)
@@ -82,12 +78,12 @@ const patterns: Pattern[] = Object.entries(TEXTS)
 function whole(text: string): string | undefined {
   const exact = TEXTS[text] ?? EN[text];
   if (exact !== undefined) return exact;
-  for (const { re, en, keep } of patterns) {
+  for (const { re, en } of patterns) {
     const found = re.exec(text);
     if (found)
-      return en.replace(/\{(\d+)\}/g, (_, digits: string) => {
+      return en.replace(/\{(\d+)(!?)\}/g, (_, digits: string, name: string) => {
         const value = found[Number(digits) + 1] ?? "";
-        return keep[Number(digits)] ? value : sx(value);
+        return name ? value : sx(value); // {0!}는 사용자가 붙인 이름이라 그대로 둔다
       });
   }
   return undefined;

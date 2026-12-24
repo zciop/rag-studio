@@ -33,7 +33,8 @@ ROOT = Path(__file__).resolve().parent
 
 
 # 답을 보류한 이유. 이 밖의 코드는 보류가 아니라 실패(빈 질문, 깨진 패키지, 꺼진 모델 등)라 오류로 끝낸다.
-DECLINED = {"INSUFFICIENT_EVIDENCE", "NO_GROUNDED_TEXT", "CITATION_INVALID", "EXTERNAL_LLM_NOT_RUN"}
+DECLINED = {"INSUFFICIENT_EVIDENCE", "NO_GROUNDED_TEXT", "EXTERNAL_LLM_NOT_RUN"}
+DECLINED |= {"CITATION_INVALID", "CITATION_MISSING", "CITATION_FORGED"}  # 근거 번호가 없거나 틀려 답을 막은 경우
 
 
 class RagError(RuntimeError):

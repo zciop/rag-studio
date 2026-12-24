@@ -1,6 +1,7 @@
 // 서버 오류 글의 영어 표. 한 오류 코드가 여러 뜻으로 쓰이므로 코드가 아니라 글마다 하나씩 둔다.
 // 백엔드의 글이 여기에 모두 있는지는 tests/backend/unit/test_english_errors.py가 검사한다.
 export const MESSAGES: Readonly<Record<string, string>> = {
+  "Tavily 요청 한도예요. {}초 뒤 다시 하세요": "The Tavily request limit was reached. Try again in {0} seconds.",
   "15MB 이하 PNG/JPG를 선택하세요": "Choose a PNG or JPG up to 15 MB.",
   "15분 잠금 상태예요. 잠금 시간이 지난 뒤 확인하세요": "Locked for 15 minutes. Check again after that.",
   "200 MB를 넘는 파일은 올릴 수 없어요": "Files over 200 MB cannot be uploaded.",
@@ -267,7 +268,7 @@ export const MESSAGES: Readonly<Record<string, string>> = {
   "알 수 없는 지표: {}": "Unknown metric: {0}",
   "암호화되거나 중복된 구성 파일이 있어요": "It contains encrypted or duplicate parts.",
   "압축 파일이 256MiB를 넘어요": "The compressed file is over 256 MiB.",
-  "앱 한도를 프로젝트 한도보다 낮출 수 없어요 — 먼저 줄일 프로젝트: {}": "The app limit cannot be lower than a project limit. Lower these projects first: {0}",
+  "앱 한도를 프로젝트 한도보다 낮출 수 없어요 — 먼저 줄일 프로젝트: {}": "The app limit cannot be lower than a project limit. Lower these projects first: {0!}",
   "연결 키 환경 변수가 설정되지 않았어요": "The environment variable for the connection key is not set.",
   "연결된 계정이나 도구가 없어졌어요": "The connected account or tool no longer exists.",
   "연구 비용 한도가 남은 예산보다 커요": "The research cost limit is higher than the remaining budget.",
@@ -344,8 +345,8 @@ export const MESSAGES: Readonly<Record<string, string>> = {
   "인식 결과 형식이 올바르지 않아요": "The format of the recognition result is not valid.",
   "인식 좌표 또는 점수를 검증하지 못했어요": "The recognized coordinates or scores could not be verified.",
   "인식 좌표가 올바르지 않아요": "The recognized coordinates are not valid.",
-  "인용문을 ‘{}’ 원문에서 찾을 수 없어요": "The quote could not be found in the source \"{0}\"",
-  "인용문이 ‘{}’ 원문의 두 곳 이상에 있어요": "The quote appears in two or more places of the source \"{0}\"",
+  "인용문을 ‘{}’ 원문에서 찾을 수 없어요": "The quote could not be found in the source \"{0!}\"",
+  "인용문이 ‘{}’ 원문의 두 곳 이상에 있어요": "The quote appears in two or more places of the source \"{0!}\"",
   "인증이 거부됐어요 — 환경 변수의 키를 확인하세요": "Authentication was refused. Check the key in the environment variable.",
   "인증이 거부됐어요({}) — 키를 확인하세요": "Authentication was refused ({0}). Check the key.",
   "읽을 수 없는 형식이에요({})": "This type cannot be read ({0})",
@@ -371,8 +372,8 @@ export const MESSAGES: Readonly<Record<string, string>> = {
   "전체 실험 예상 비용 한도에 도달했어요": "The estimated cost limit of the whole experiment was reached.",
   "정산에 실패했어요 — 예약은 유지돼요. 제공자 사용량을 확인하세요": "Settlement failed, so the reservation is kept. Check the provider usage.",
   "정산할 예약이 없어요": "There is no reservation to settle.",
-  "제공자 '{}'가 꺼져 있어요": "The provider '{0}' is turned off.",
-  "제공자 '{}'가 없어요 — 앱 설정 > AI 모델·API에서 추가하세요": "There is no provider '{0}'. Add it in App settings > AI models and APIs.",
+  "제공자 '{}'가 꺼져 있어요": "The provider '{0!}' is turned off.",
+  "제공자 '{}'가 없어요 — 앱 설정 > AI 모델·API에서 추가하세요": "There is no provider '{0!}'. Add it in App settings > AI models and APIs.",
   "제공자 설정이 바뀌었어요 — 다시 확인하세요": "The provider settings changed. Check them again.",
   "제공자 응답 본문 형식이 올바르지 않아요": "The body of the provider response is not valid.",
   "제공자 응답 형식이 올바르지 않아요": "The format of the provider response is not valid.",

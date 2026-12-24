@@ -1,4 +1,5 @@
 // 서버가 한국어로 보내는 글의 영어 표. {}는 값 자리이고 영어에서는 {0}, {1} 순서로 쓴다.
+// {0!}는 사용자가 붙인 이름이 들어가는 자리라 표에 같은 말이 있어도 번역하지 않는다.
 // ERRORS는 오류 코드마다 하나씩이다. 표에 없는 글은 한국어 원문 그대로 보여 준다.
 export const ERRORS: Readonly<Record<string, string>> = {
   ACCEPTANCE_BLOCKED: "The improvement criteria you set were not met.",
@@ -583,9 +584,9 @@ export const SERVER: Readonly<Record<string, string>> = {
   "A 우세 ({}/{})": "A better ({0}/{1})",
   "B 우세 ({}/{})": "B better ({0}/{1})",
   "지연": "Latency",
-  "Run A(`{}`) 우세": "Run A (`{0}`) better",
-  "Run B(`{}`) 우세": "Run B (`{0}`) better",
-  "A/B 평가 비교 카드 — {} vs {}": "A/B comparison card: {0} vs {1}",
+  "Run A(`{}`) 우세": "Run A (`{0!}`) better",
+  "Run B(`{}`) 우세": "Run B (`{0!}`) better",
+  "A/B 평가 비교 카드 — {} vs {}": "A/B comparison card: {0!} vs {1!}",
   "{}원": "₩{0}",
   "동률": "Tie",
   "토큰 사용량 미기록": "Token usage not recorded",
@@ -798,9 +799,9 @@ export const SERVER: Readonly<Record<string, string>> = {
   "텍스트 층이 없는 쪽이 {}개 있어요 — OCR로 다시 읽어야 검색할 수 있어요": "{0} pages have no text layer. Read them with OCR to make them searchable",
   "추출된 글자가 {}자뿐이에요 — 원문을 확인하세요": "Only {0} characters were extracted. Check the original",
   "깨진 글자가 {}개 있어요 — 인코딩을 확인하세요": "{0} broken characters. Check the encoding",
-  "‘{}’와 내용이 같아요 — 대표 문서에 연결하거나 따로 둘 수 있어요": "Same content as \"{0}\". Link it to the main document or keep it separately",
-  "‘{}’와 매우 비슷해요(유사도 {}) — 개정본이면 같은 문서로, 다른 문서면 따로 두세요": "Very similar to \"{0}\" (similarity {1}). Join them if it is a revision, or keep them separate",
-  "같은 내용의 파일이 이미 있어요 — ‘{}’": "A file with the same content already exists: \"{0}\"",
+  "‘{}’와 내용이 같아요 — 대표 문서에 연결하거나 따로 둘 수 있어요": "Same content as \"{0!}\". Link it to the main document or keep it separately",
+  "‘{}’와 매우 비슷해요(유사도 {}) — 개정본이면 같은 문서로, 다른 문서면 따로 두세요": "Very similar to \"{0!}\" (similarity {1}). Join them if it is a revision, or keep them separate",
+  "같은 내용의 파일이 이미 있어요 — ‘{}’": "A file with the same content already exists: \"{0!}\"",
   "텍스트 층이 없는 쪽이 있어요: {}": "Some pages have no text layer: {0}",
   "원문 해시 불일치": "Source hash mismatch",
   "중간에 멈췄어요": "Stopped partway",
@@ -823,7 +824,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "**요약** — {}": "**Summary**: {0}",
   "| 구분 | 지표 | Run A | Run B | Δ (B−A) | 우세 |": "| Group | Metric | Run A | Run B | Δ (B−A) | Better |",
   "#### 회귀 게이트": "#### Regression gate",
-  "### A/B 평가 비교 카드 — {} vs {}": "### A/B comparison card: {0} vs {1}",
+  "### A/B 평가 비교 카드 — {} vs {}": "### A/B comparison card: {0!} vs {1!}",
   "> N/A는 측정되지 않은 값이며 0으로 채우지 않습니다. Δ = Run B − Run A. 속도·비용은 낮을수록 우세합니다.": "> N/A means not measured and is never filled with 0. Δ = Run B − Run A. For speed and cost, lower is better.",
   "- Run A와 Run B의 통화가 달라 비용은 환산하지 않고 각각 표기했어요.": "- Run A and Run B use different currencies, so costs are shown without conversion.",
   "평가 조건이 달라요: {}. 같은 조건의 평가끼리 비교하세요.": "The evaluation conditions differ: {0}. Compare evaluations with the same conditions.",

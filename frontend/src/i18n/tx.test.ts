@@ -62,7 +62,11 @@ test("사용자가 쓴 이름은 표에 비슷한 말이 있어도 바꾸지 않
   for (const name of ["무지개", "서울 병원", "신입 문항", "인사팀, 검색", "1팀, 2개"]) expect(sx(name)).toBe(name);
   expect(sx("1,200원")).toBe("₩1,200");
   expect(sx("12개")).toBe("12");
-  expect(sx("가장 많은 실패 원인은 '균형'(3건)예요.")).toBe('The most common failure is "균형" (3).');
+  expect(sx("가장 많은 실패 원인은 '검색 누락'(3건)예요.")).toBe('The most common failure is "Missed by search" (3).');
+  expect(sx("같은 내용의 파일이 이미 있어요 — ‘균형’")).toBe('A file with the same content already exists: "균형"');
+  expect(sx("앱 한도를 프로젝트 한도보다 낮출 수 없어요 — 먼저 줄일 프로젝트: 균형")).toBe(
+    "The app limit cannot be lower than a project limit. Lower these projects first: 균형");
+  expect(sx("Tavily 요청 한도예요. 30초 뒤 다시 하세요")).toBe("The Tavily request limit was reached. Try again in 30 seconds.");
   expect(templateText({ source: "기본 제공" }, "균형")).toBe("Balanced");
   expect(templateText({ source: "직접 저장" }, "균형")).toBe("균형");
   const markdown = "- **Run A**: 균형 · 3문항\n| 정확도 | F1 | 균형 | 동률 |";

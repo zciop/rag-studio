@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
-import { api, ApiError, errorMessage, type CompareResult, type QueryResult, type RunRecord } from "../api/client";
+import { api, ApiError, errorMessage, type CompareResult, type Locator, type QueryResult, type RunCitation, type RunRecord } from "../api/client";
 import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField } from "../components/ui";
 import { VisualSearchPanel } from "./VisualSearchPanel";
 import { Modal } from "../components/Modal";
@@ -268,7 +268,7 @@ function AnswerCard({ pid, r, selected, onCite, onTrace }: { pid: string; r: Que
         <div className="row wrap" aria-label={t("playground.citations.aria")}>
           {run.citations.map((c, i) => (
             <button key={c.id} type="button" className={`cite ${selected === c.chunk_id ? "is-selected" : ""}`} onClick={() => onCite(c.chunk_id)}>
-              [{i + 1}] {c.locator.page ? t("playground.citation.page", { page: c.locator.page }) : t("playground.citation.source")}
+              [{c.evidence_no ?? i + 1}] {c.locator.page ? t("playground.citation.page", { page: c.locator.page }) : t("playground.citation.source")}
             </button>
           ))}
         </div>
@@ -308,6 +308,15 @@ function GraphPaths({ note, pid }: { note: Record<string, unknown>; pid: string 
   </div>;
 }
 
+/** 답을 뒷받침하는 원문 위치. 이전 기록은 대표 위치 하나뿐이다. */
+function sourceSpans(c: RunCitation): Locator[] {
+  return c.support?.length ? c.support : [c.locator];
+}
+
+function sourceHref(pid: string, loc: Locator) {
+  return `/projects/${pid}/sources/${loc.document_id}/review?rev=${encodeURIComponent(loc.revision_id)}${loc.page ? `&page=${loc.page}` : ""}&start=${loc.char_start}&end=${loc.char_end}`;
+}
+
 function EvidencePanel({ r, selected, pid }: { r: QueryResult; selected: string | null; pid: string }) {
   const { t } = useI18n();
   const last = r.run.stages.at(-1);
@@ -322,11 +331,13 @@ function EvidencePanel({ r, selected, pid }: { r: QueryResult; selected: string 
               <span className="row">
                 <Badge>#{c.rank}</Badge>
                 {cited.has(c.chunk_id) && <Badge tone="ok">{t("playground.evidence.cited")}</Badge>}
-                {cite && (
-                  <Link to={`/projects/${pid}/sources/${cite.locator.document_id}/review?rev=${cite.locator.revision_id}${cite.locator.page ? `&page=${cite.locator.page}` : ""}`}>{t("playground.evidence.viewSource")}</Link>
-                )}
+                {cite && sourceSpans(cite).map((loc, i, all) => (
+                  <Link key={`${loc.revision_id}:${loc.char_start}`} to={sourceHref(pid, loc)}>
+                    {all.length > 1 ? t("playground.evidence.viewSourceN", { index: i + 1 }) : t("playground.evidence.viewSource")}
+                  </Link>
+                ))}
               </span>
-              <p className={`result-text ${selected === c.chunk_id ? "evidence" : ""}`}>{r.texts[c.chunk_id] ?? "—"}</p>
+              <p className={`result-text ${selected === c.chunk_id ? "evidence" : ""}`}>{r.evidence_context?.[c.chunk_id] ?? r.texts[c.chunk_id] ?? "—"}</p>
             </li>
           );
         })}

@@ -5,6 +5,7 @@ import { builderEn, builderKo } from "./catalog.builder";
 import { nodeEn } from "./catalog.nodes";
 import { ownerEn, ownerKo } from "./catalog.owner";
 import { playgroundEn, playgroundKo } from "./catalog.playground";
+import { productEn, productKo } from "./catalog.product";
 
 export type Lang = "ko" | "en";
 
@@ -35,6 +36,7 @@ const baseKo = {
   "nav.quality": "품질",
   "nav.operations": "운영",
   "nav.home": "홈",
+  "nav.contract": "제품 계약",
   "nav.sources": "자료",
   "nav.builder": "Builder",
   "nav.playground": "Playground",
@@ -199,6 +201,7 @@ const baseEn: Record<keyof typeof baseKo, string> = {
   "nav.quality": "Quality",
   "nav.operations": "Operations",
   "nav.home": "Home",
+  "nav.contract": "Product contract",
   "nav.sources": "Sources",
   "nav.builder": "Builder",
   "nav.playground": "Playground",
@@ -339,7 +342,7 @@ const baseEn: Record<keyof typeof baseKo, string> = {
 };
 
 // 화면별 카탈로그(소유자 확인·Builder·Playground)와 백엔드 노드 영문 라벨을 한 카탈로그로 합친다.
-export const ko = { ...baseKo, ...ownerKo, ...builderKo, ...playgroundKo } as const;
+export const ko = { ...baseKo, ...ownerKo, ...builderKo, ...playgroundKo, ...productKo } as const;
 
 export type MessageKey = keyof typeof ko;
 
@@ -348,6 +351,7 @@ export const en: Record<MessageKey, string> = {
   ...ownerEn,
   ...builderEn,
   ...playgroundEn,
+  ...productEn,
   ...nodeEn,
 };
 

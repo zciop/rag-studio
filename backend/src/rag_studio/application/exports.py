@@ -768,7 +768,8 @@ def _readme(
     external_enabled: bool = False,
 ) -> str:
     answer_note = (
-        "추출형 답변: POST /answer (question, history). 답변·기권·인용 청크 ID 검증. 외부 API 호출 없음."
+        "추출형 답변: POST /answer (question, history). 답변·기권·인용 청크 ID 검증. 외부 API 호출 없음. "
+        "include_citation_details=true를 보내면 답 안의 [번호]와 원문 위치를 citation_details로 함께 받아요."
         if answer_enabled
         else "이 패키지는 검색 전용이며 /answer는 지원하지 않아요."
     )

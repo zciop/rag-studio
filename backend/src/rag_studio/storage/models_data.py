@@ -340,6 +340,20 @@ class OfficialScoreRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class ProductContractRow(Base):
+    """제품 계약 버전(목적·사용자·자료·성공 조건·공식 평가 규격). 수정하지 않고 새 버전을 추가한다."""
+
+    __tablename__ = "product_contracts"
+    __table_args__ = (UniqueConstraint("project_id", "seq", name="uq_product_contract_seq"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id"), index=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    content: Mapped[dict[str, Any]] = mapped_column(JSON)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class CaseResultRow(Base):
     """평가 문항 결과(CaseResult). 평가·문항 쌍마다 하나(재시도 시 이어서 실행)."""
 

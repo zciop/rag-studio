@@ -13,6 +13,7 @@ from rag_studio.application import jobs
 from rag_studio.application import pipelines as plsvc
 from rag_studio.application.experiments import paired_acceptance
 from rag_studio.settings import Settings
+from rag_studio.storage.models_data import EvaluationRow
 
 
 @pytest.fixture
@@ -172,6 +173,29 @@ def test_incomplete_candidates_cannot_be_compared_or_applied(client: TestClient,
     assert cmp.status_code == 409 and cmp.json()["error"]["code"] == "CANDIDATE_INCOMPLETE"
     assert client.post(f"{base}/candidates/{b['candidate_id']}:activate", json={"confirm": True}).status_code == 409
     assert "B" not in client.get(base).json()["data"]["pareto"]
+
+
+def test_candidates_scored_under_different_answer_rules_are_not_compared(client: TestClient, app):
+    x = setup(client, app)
+    pid, did = x["pid"], x["did"]
+    frozen = client.post(f"/api/v1/projects/{pid}/datasets/{did}:freeze").json()["data"]["frozen"]["id"]
+    exp = client.post(
+        f"/api/v1/projects/{pid}/experiments", json={"name": "규칙", "dataset_id": frozen, "split": "dev"}
+    )
+    base = f"/api/v1/projects/{pid}/experiments/{exp.json()['data']['id']}"
+    a, b = (client.post(f"{base}/candidates", json={"version_id": x[v]}).json()["data"] for v in ("v1", "v2"))
+    drain(app)
+    params = {"a": a["candidate_id"], "b": b["candidate_id"]}
+    assert client.get(f"{base}/compare", params=params).is_success
+    rows = client.get(base).json()["data"]
+    assert rows["pareto"]
+    with app.state.db.session() as s:
+        ev = s.get(EvaluationRow, rows["candidates"][0]["evaluation_id"])
+        conditions = {**ev.preflight["conditions"], "answer_rules_version": "1"}
+        ev.preflight = {**ev.preflight, "conditions": conditions}
+    r = client.get(f"{base}/compare", params=params)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "CONDITION_MISMATCH"
+    assert client.get(base).json()["data"]["pareto"] == []
 
 
 def test_final_split_is_reserved_for_evaluation(client: TestClient, app):

@@ -88,6 +88,7 @@ class Query(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     history: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(default_factory=list, max_length=5)
     confirm_paid: bool = False
+    include_citation_details: bool = False  # true면 인용 번호·원문 위치를 함께 준다(기본 응답 형식은 그대로)
 
 
 @app.get("/health")
@@ -144,7 +145,13 @@ def answer(q: Query, owner: Annotated[str | None, Header(alias="X-Export-Owner")
         )
     if generate.verify_citations(result.citations, [item.chunk_id for item in evidence]):
         raise HTTPException(status_code=500, detail="Invalid citation")
-    out = {"answer": result.answer, "answer_status": result.status, "citations": result.citations}
+    out: dict[str, Any] = {
+        "answer": result.answer,
+        "answer_status": result.status,
+        "citations": result.citations,
+    }
+    if q.include_citation_details:
+        out["citation_details"] = answer_evidence.citation_details(result, evidence, art)
     if capability == "external_llm":
         out["usage"] = result.notes.get("usage")
     return out

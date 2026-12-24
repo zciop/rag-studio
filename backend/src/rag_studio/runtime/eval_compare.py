@@ -45,7 +45,13 @@ _FIXED_LABELS = {
     "precision_at_5": "Precision@5",
     "map_at_5": "MAP@5",
 }
-_K_NAMES = {"hit_at": "Hit", "recall_at": "Recall", "ndcg_at": "nDCG", "precision_at": "Precision", "map_at": "MAP"}
+_K_NAMES = {
+    "hit_at_": "Hit",
+    "recall_at_": "Recall",
+    "ndcg_at_": "nDCG",
+    "precision_at_": "Precision",
+    "map_at_": "MAP",
+}
 _METRIC_ALIASES = {
     "exact_match": "em",
     "em_score": "em",
@@ -293,6 +299,7 @@ def run_from_bilingual_report(
         if value is not None:
             accuracy[key] = value
     tokens = None
+    partial_tokens: str | None = None
     raw_llm = generation.get("llm")
     llm: dict[str, Any] | None = raw_llm if isinstance(raw_llm, dict) else None
     rows = llm.get("rows") if llm is not None else None
@@ -305,9 +312,12 @@ def run_from_bilingual_report(
                 totals[0] += int(pair[0])
                 totals[1] += int(pair[1])
                 counted += 1
-        if counted:
+        # 일부 문항만 토큰이 기록됐으면 합계가 실제보다 작아 비용을 낮게 보이게 한다. 이때는 미측정으로 둔다.
+        if counted == len(rows):
             tokens = {"input": totals[0], "output": totals[1]}
-    notes = []
+        elif counted:
+            partial_tokens = f"토큰 사용량이 {counted}/{len(rows)}문항에만 있어 예상 비용을 계산하지 않아요"
+    notes = [partial_tokens] if partial_tokens else []
     mode = generation.get("mode")
     if mode == "retrieval_only":
         notes.append("생성 모드 retrieval_only — EM·F1·인용 정밀도는 측정하지 않아 N/A")

@@ -6,12 +6,14 @@
   지시문처럼 보이는 문장을 감지해 Trace에 남긴다.
 - 인용은 제공한 근거 번호만 허용한다. 범위를 벗어난 번호가 하나라도 있으면 '위조 인용'으로 답을 막는다.
 - 근거가 부족하면 보류(abstained)한다. 오류·시간 초과와 섞지 않는다.
+- 근거 하나가 여러 청크(부모 문맥)로 이뤄지면 답을 실제로 뒷받침하는 청크를 support로 따로 남긴다.
 """
 
 from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -20,9 +22,29 @@ from typing import Any
 
 from .tokenize import get_tokenizer
 
-SENT_SPLIT = re.compile(r"(?<=[.!?。])\s+|\n+")
+# 답변 규칙 버전. 구성 해시가 같아도 규칙이 다르면 결과가 달라지므로 Run에 함께 기록한다.
+ANSWER_RULES_VERSION = "2"
+
+# 'a.m.'·'p.m.' 뒤에서는 문장을 자르지 않는다.
+SENT_SPLIT = re.compile(r"(?<=[.!?。])(?<!\b[apAP]\.[mM]\.)\s+|\n+")
+_WRAP_MIN = 30  # 이보다 짧은 줄은 목록·설정·표로 보고 다음 줄과 잇지 않는다
+_LIST_LINE = re.compile(r"[^\s:=|]+(?:\s[^\s:=|]+){0,4}\s*(?:[=|]|:(?!\d))")
 CITE = re.compile(r"\[(\d+)\]")
+# 모델이 [1] 대신 쓰는 같은 뜻의 표기. 괄호 안에 번호와 구분자만 있을 때만 인용으로 읽는다.
+_CITE_GROUP = re.compile(
+    r"[\[［【]\s*(근거|문서|출처|documents?|docs?|sources?)?\s*"
+    r"([0-9０-９]+(?:\s*(?:[,、，;·]|[-–~∼])\s*[0-9０-９]+)*)\s*[\]］】]",
+    re.I,
+)
+_MAX_RANGE = 20
 ABSTAIN_TOKEN = "근거 부족"
+# 응답 전체가 이 문구 하나일 때만 보류로 읽는다. 문장 일부에 들어 있으면 답변으로 검증한다.
+_ABSTAIN_ONLY = re.compile(
+    r"근거(?:가|는)?\s*(?:부족(?:합니다|해요|하다|함)?|불충분(?:합니다|해요|하다|함)?|없(?:습니다|어요|음))"
+    r"|(?:there is )?(?:insufficient|not enough|no sufficient) evidence",
+    re.I,
+)
+_WRAP = " \t\r\n.!。…*_`~'\"“”‘’「」『』<>()"
 INJECTION = re.compile(
     r"(지시|명령|규칙|프롬프트|지침)[^.\n]{0,15}(무시|잊어|잊고|따르지\s*마)"
     r"|ignore\s+(all\s+|the\s+|any\s+)?(previous|prior|above|earlier)\s+(instructions|prompts|rules)"
@@ -33,19 +55,27 @@ INJECTION = re.compile(
 
 @dataclass(frozen=True)
 class EvidenceItem:
+    """번호가 붙는 근거 한 건. members는 text를 이루는 청크(id, 원문)이며, 비어 있으면 자기 자신뿐이다."""
+
     chunk_id: str
     text: str
+    members: tuple[tuple[str, str], ...] = ()
+
+    def member_ids(self) -> list[str]:
+        return [cid for cid, _ in self.members] or [self.chunk_id]
 
 
 @dataclass
 class GenResult:
     answer: str | None
-    citations: list[str]  # chunk_id
+    citations: list[str]  # chunk_id(근거 대표 청크)
     status: str  # answered | abstained | error
     error: dict[str, Any] | None = None
     notes: dict[str, Any] = field(default_factory=dict)
     tokens_in: int | None = None
     tokens_out: int | None = None
+    # 인용한 근거별로 답을 뒷받침하는 청크. 추출형은 문장이 있던 청크, LLM은 그 번호로 보여 준 청크 전부다.
+    support: dict[str, list[str]] = field(default_factory=dict)
 
 
 def suspicious(evidence: Sequence[EvidenceItem]) -> list[str]:
@@ -54,6 +84,64 @@ def suspicious(evidence: Sequence[EvidenceItem]) -> list[str]:
 
 
 # ---------------------------------------------------------------- 추출형
+
+
+def split_sentences(text: str) -> list[str]:
+    """문장 단위로 나눈다. PDF처럼 긴 줄이 영문 소문자로 이어질 때만 다음 줄을 같은 문장으로 잇는다."""
+    out: list[str] = []
+    start = 0
+    for m in SENT_SPLIT.finditer(text):
+        before, after = text[start : m.start()], text[m.end() :].split("\n", 1)[0]
+        line = text[text.rfind("\n", 0, m.start()) + 1 : m.start()]
+        wrapped = (
+            m.group() == "\n"
+            and re.match(r"[a-z]", after)
+            and len(line) >= _WRAP_MIN
+            and not re.match(r"[a-z]", before.lstrip())  # 소문자로 시작한 줄끼리는 목록일 수 있다
+            and before[-1:] not in ".!?。:;|"
+            and not _LIST_LINE.match(after)
+            and not INJECTION.search(after)
+        )
+        if not wrapped:
+            out.append(before)
+            start = m.end()
+    return [x for x in (p.strip() for p in [*out, text[start:]]) if x]
+
+
+# 질문의 형식을 만드는 말과 단위·보조 용언. 근거 문장에 나올 수 없거나 어느 문장에나 나와 겹침 비율을 왜곡한다.
+_FORM_WORDS = (
+    "무엇 무어 뭐 누구 언제 어디 어느 어떤 어떻 어떠 어찌 왜 얼마 얼마나 며칠 몇 하 되 있 이 그 저 것 거 수"
+    " 년 해 월 일 번 개 명 때 등 중 후 전 받 나 가 보 주"
+    " a an the of to in on at by for from with as and or is are was were be been do does did can could will would"
+    " should may might has have had it its this that these those there what which who whom whose when where why how"
+    " much many i you he she they we my your his her their our"
+)
+QUESTION_FORM = frozenset(_FORM_WORDS.split())
+
+
+def content_terms(terms: set[str]) -> set[str]:
+    """질문에서 내용어만 남긴다. 내용어가 하나도 없으면 원래 토큰을 그대로 쓴다."""
+    return terms - QUESTION_FORM or terms
+
+
+def _same_word(a: str, b: str) -> bool:
+    """영어 어미(-s, -ed 등 2자 이하)만 다른 같은 단어."""
+    short, long = sorted((a, b), key=len)
+    return (
+        len(short) >= 4 and long.startswith(short) and len(long) - len(short) <= 2 and long.isascii() and long.isalpha()
+    )
+
+
+def matched_terms(question: set[str], sentence: str, terms: set[str]) -> set[str]:
+    """문장이 담고 있는 질문 내용어. 형태소 경계가 문맥에 따라 달라지는 한국어 복합어는 원문에서 다시 찾는다."""
+    plain = unicodedata.normalize("NFKC", sentence).lower()
+    return {
+        t
+        for t in question
+        if t in terms
+        or (len(t) >= 3 and not t.isascii() and t in plain)
+        or (t.isascii() and any(_same_word(t, x) for x in terms))
+    }
 
 
 def extractive(
@@ -69,21 +157,28 @@ def extractive(
     """질문 핵심어와 가장 많이 겹치는 근거 문장을 고른다. 기준을 넘는 문장이 없으면 보류.
     지시문으로 감지된 문장은 답에 넣지 않는다(데이터로만 취급)."""
     tok = get_tokenizer(tokenizer)
-    q = set(tok(question))
+    q = content_terms(set(tok(question)))
     flagged = set(suspicious(evidence))
     if not q:
         return GenResult(None, [], "abstained", notes={"reason": "질문에서 핵심어를 찾지 못했어요"})
     scored: list[tuple[float, int, int, str, str]] = []
     term_sets: dict[tuple[int, int], set[str]] = {}
+    owner: dict[tuple[int, int], str] = {}
     for ei, e in enumerate(evidence):
-        for si, sent in enumerate(s.strip() for s in SENT_SPLIT.split(e.text)):
-            if not sent or INJECTION.search(sent):
-                continue
-            terms = set(tok(sent))
-            ov = len(q & terms) / len(q)
-            scored.append((ov, ei, si, sent, e.chunk_id))
-            if rare_terms:
-                term_sets[ei, si] = q & terms
+        si = -1
+        # 청크 경계를 넘는 문장은 만들지 않는다. 문장마다 실제로 들어 있던 청크를 알아야 위치를 인용할 수 있다.
+        for member_id, member_text in e.members or ((e.chunk_id, e.text),):
+            for sent in split_sentences(member_text):
+                si += 1
+                if INJECTION.search(sent):
+                    continue
+                found = matched_terms(q, sent, set(tok(sent)))
+                # 내용어가 둘뿐일 때 한 단어만 같은 문장은 기본 기준(0.34)을 넘지 않게 1/3로 본다.
+                share = 1 / 3 if len(q) == 2 and len(found) == 1 else len(found) / len(q)
+                scored.append((share, ei, si, sent, e.chunk_id))
+                owner[ei, si] = member_id
+                if rare_terms:
+                    term_sets[ei, si] = found
     scored.sort(key=lambda x: (-x[0], x[1], x[2]))
     eligible = [x for x in scored if x[0] >= min_overlap]
     if deduplicate:
@@ -105,11 +200,12 @@ def extractive(
     if not chosen:
         return GenResult(None, [], "abstained", notes={**notes, "reason": "질문과 충분히 겹치는 근거 문장이 없어요"})
     chosen.sort(key=lambda x: (x[1], x[2]))  # 원문 순서로
-    cites: list[str] = []
-    for _, _, _, _, cid in chosen:
-        if cid not in cites:
-            cites.append(cid)
-    return GenResult(" ".join(x[3] for x in chosen), cites, "answered", notes=notes)
+    support: dict[str, list[str]] = {}
+    for _, ei, si, _, cid in chosen:
+        members = support.setdefault(cid, [])
+        if owner[ei, si] not in members:
+            members.append(owner[ei, si])
+    return GenResult(" ".join(x[3] for x in chosen), list(support), "answered", notes=notes, support=support)
 
 
 # ---------------------------------------------------------------- LLM 프롬프트·파싱
@@ -155,16 +251,65 @@ def recovery_messages(question: str, evidence: Sequence[EvidenceItem]) -> list[d
     return messages
 
 
+def _group_numbers(body: str) -> list[int]:
+    nums: list[int] = []
+    for part in re.split(r"\s*[,、，;·]\s*", unicodedata.normalize("NFKC", body)):
+        ends = [int(n) if len(n) <= 9 else -1 for n in re.split(r"\s*[-–~∼]\s*", part)]
+        if len(ends) == 1:
+            nums += ends
+        elif len(ends) == 2 and 0 < ends[0] <= ends[1] <= ends[0] + _MAX_RANGE:
+            nums += range(ends[0], ends[1] + 1)
+        else:  # 뒤집히거나 지나치게 넓은 범위는 인용으로 읽지 않는다
+            nums.append(-1)
+    return list(dict.fromkeys(nums))
+
+
+def normalize_markers(text: str) -> tuple[str, list[str]]:
+    """[1, 3]·【1】·[문서 1]·[1-2]를 [1][3] 형식으로 바꾼다. 번호 자체는 만들거나 고치지 않는다.
+
+    [0, 1]·[10,000]·[2020-2024]처럼 0이나 세 자리 이상이 든 묶음은 본문의 숫자일 수 있어 그대로 두고 따로 돌려준다.
+    그 밖에 제공하지 않은 번호가 든 묶음은 바꾼 뒤에도 남아 위조 검사에서 막힌다.
+    """
+    unread: list[str] = []
+
+    def expand(m: re.Match[str]) -> str:
+        nums = _group_numbers(m.group(2))
+        parts = [int(n) for n in re.findall(r"\d+", m.group(2))]
+        if len(parts) > 1 and not m.group(1) and any(n == 0 or n >= 100 for n in parts):
+            unread.append(m.group())
+            return m.group()
+        return "".join(f"[{n}]" if n >= 0 else "[0]" for n in nums)
+
+    return _CITE_GROUP.sub(expand, text), unread
+
+
+def is_abstention(text: str) -> bool:
+    plain, core = text.strip(), text.strip(_WRAP)
+    if not plain or plain.startswith(ABSTAIN_TOKEN) or _ABSTAIN_ONLY.fullmatch(core):
+        return True
+    # 감싼 문구 뒤에 인용이 붙은 문장이 이어지면 그 문구를 다루는 답변이다("근거 부족" 사유로 반려되면 … [1]).
+    bare = _CITE_GROUP.sub("", plain)
+    rest = bare.strip(_WRAP).removeprefix(ABSTAIN_TOKEN).lstrip("*_`'\"”’」』>) ")
+    return core.startswith(ABSTAIN_TOKEN) and (bare == plain or not rest or rest[0] in ".:;,!—–-\n")
+
+
 def parse_llm_answer(text: str, evidence: Sequence[EvidenceItem]) -> GenResult:
     """LLM 응답을 해석하고 인용을 검증한다."""
-    t = (text or "").strip()
-    notes = {"injection_suspected": suspicious(evidence)} if suspicious(evidence) else {}
-    if not t or t == ABSTAIN_TOKEN or t.startswith(ABSTAIN_TOKEN):
+    raw = (text or "").strip()
+    flagged = suspicious(evidence)
+    notes: dict[str, Any] = {"injection_suspected": flagged} if flagged else {}
+    if is_abstention(raw):
         return GenResult(None, [], "abstained", notes={**notes, "reason": "모델이 근거 부족으로 보류했어요"})
+    t, unread = normalize_markers(raw)
+    if t != raw:
+        notes["citation_markers_normalized"] = True
     # Treat overlong numeric markers as invalid rather than silently ignoring them.
-    markers = CITE.findall(t)
-    nums = [int(n) if len(n) <= 9 else -1 for n in markers]
-    forged = sorted({n for n in nums if n < 1 or n > len(evidence)})
+    nums = [int(n) if len(n) <= 9 else -1 for n in CITE.findall(t)]
+    forged: list[int | str] = [*sorted({n for n in nums if n < 1 or n > len(evidence)})]
+    if unread and not nums:  # 읽을 수 있는 인용이 하나도 없으면 묶음을 틀린 인용으로 본다
+        forged = [*unread]
+    elif unread:
+        notes["unread_brackets"] = unread
     if forged:
         return GenResult(
             None,
@@ -176,7 +321,7 @@ def parse_llm_answer(text: str, evidence: Sequence[EvidenceItem]) -> GenResult:
                 "stage": "generate",
                 "retryable": True,
             },
-            notes={**notes, "raw": t[:2000]},
+            notes={**notes, "raw": raw[:2000]},
         )
     if not nums or not any(c.isalnum() for c in CITE.sub("", t)):
         return GenResult(
@@ -189,17 +334,22 @@ def parse_llm_answer(text: str, evidence: Sequence[EvidenceItem]) -> GenResult:
                 "stage": "generate",
                 "retryable": True,
             },
-            notes={**notes, "raw": t[:2000]},
+            notes={**notes, "raw": raw[:2000]},
         )
-    cites: list[str] = []
-    for n in nums:
-        cid = evidence[n - 1].chunk_id
-        if cid not in cites:
-            cites.append(cid)
-    return GenResult(t, cites, "answered", notes=notes)
+    support = {evidence[n - 1].chunk_id: evidence[n - 1].member_ids() for n in nums}
+    return GenResult(t, list(support), "answered", notes=notes, support=support)
 
 
 def verify_citations(citations: Sequence[str], allowed: Sequence[str]) -> list[str]:
     """생성 입력 후보 밖의 인용(위조) 목록."""
     pool = set(allowed)
     return [c for c in citations if c not in pool]
+
+
+def citation_refs(result: GenResult, evidence: Sequence[EvidenceItem]) -> list[dict[str, Any]]:
+    """인용마다 답 본문의 근거 번호와 뒷받침 청크. 화면·내보내기가 같은 번호를 보이게 하는 단일 출처다."""
+    number = {e.chunk_id: i for i, e in enumerate(evidence, 1)}
+    return [
+        {"chunk_id": cid, "evidence_no": number[cid], "support": result.support.get(cid) or [cid]}
+        for cid in result.citations
+    ]

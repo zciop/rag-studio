@@ -519,3 +519,23 @@ def test_compare_endpoint_json_markdown_and_warnings(client: TestClient, app):
     ).json()["data"]
     assert any("평가 조건이 달라요" in w and "k 5 ≠ 1" in w for w in mixed["card"]["warnings"])
     assert "⚠️ 평가 조건이 달라요" in mixed["markdown"]
+
+
+def test_unlisted_k_metrics_get_readable_labels():
+    assert ec.accuracy_label("recall_at_8") == "Recall@8"
+    assert ec.accuracy_label("ndcg_at_20") == "nDCG@20"
+    assert ec.accuracy_label("hit_at_x") == "hit_at_x"
+
+
+def test_partial_token_records_do_not_understate_cost():
+    def report(rows):
+        generation = {"mode": "local_llm", "em": 0.5, "llm": {"rows": rows}}
+        entry = {"status": "measured", "retrieval": {"aggregate": {"n": 2}}, "generation": generation}
+        return {"candidates": {"x": entry}}
+
+    pricing = {"input_per_1m_usd": 1.0, "output_per_1m_usd": 1.0}
+    whole = ec.run_from_bilingual_report(report([{"tokens": [10, 5]}, {"tokens": [20, 5]}]), "x", pricing=pricing)
+    assert whole["cost"]["value"] == pytest.approx(40 / 1_000_000)
+    part = ec.run_from_bilingual_report(report([{"tokens": [10, 5]}, {"tokens": None}]), "x", pricing=pricing)
+    assert part["cost"]["value"] is None
+    assert any("1/2문항" in note for note in part["notes"])

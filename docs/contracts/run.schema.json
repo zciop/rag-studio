@@ -51,10 +51,25 @@
     },
     "Citation": {
       "additionalProperties": false,
+      "description": "답의 근거 한 건. 이전 실행 기록에는 evidence_no·support가 없다(None·빈 목록).",
       "properties": {
         "chunk_id": {
           "title": "Chunk Id",
           "type": "string"
+        },
+        "evidence_no": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "답 본문 [번호]와 같은 근거 번호",
+          "title": "Evidence No"
         },
         "id": {
           "title": "Id",
@@ -62,6 +77,14 @@
         },
         "locator": {
           "$ref": "#/$defs/Locator"
+        },
+        "support": {
+          "description": "답을 뒷받침하는 원문 위치. 앞뒤 문맥을 함께 읽었으면 여러 개",
+          "items": {
+            "$ref": "#/$defs/Locator"
+          },
+          "title": "Support",
+          "type": "array"
         }
       },
       "required": [

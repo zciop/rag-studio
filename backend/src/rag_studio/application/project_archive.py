@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from ..domain.schemas import PipelineSpec
 from ..errors import DomainError, NotFoundError
+from ..runtime import semantic_graph
 from ..runtime.chunking import ChunkConfig
 from ..runtime.dense import index_from_bytes, index_to_bytes
 from ..secret_patterns import PATTERNS
@@ -29,11 +30,14 @@ from . import jobs, model_library, projects, snapshots
 MAX_ARCHIVE = 256 * 1024 * 1024
 MAX_EXPANDED = 512 * 1024 * 1024
 EXCLUDED = {"usage_records", "budget_reservations", "exports"}
+# 나중에 추가한 표. 그 전에 만든 백업에는 없으므로 빈 표로 읽는다.
+ADDED_TABLES = ("product_contracts",)
 SAFE_FILE = re.compile(
-    r"^(?:project\.json|sources/[\w-]+/[\w-]+\.(?:pdf|docx|txt|md|csv|json)"
+    r"^(?:project\.json|sources/[\w-]+/[\w-]+\.(?:pdf|docx|txt|md|csv|json|xlsx|png|jpg|jpeg)"
     r"|assessment-originals/[0-9a-f]{64}"
     r"|parsed/[\w-]+/(?:text\.txt|blocks\.json)"
-    r"|indexes/[\w-]+/(?:corpus\.json|[\w-]+\.(?:bm25\.json|sparse\.json|dense\.npz)))$"
+    r"|indexes/[\w-]+/(?:corpus\.json|[\w-]+\.(?:bm25\.json|sparse\.json|dense\.npz|graph\.json))"
+    r"|semantic-graphs/[\w-]+\.json)$"
 )
 TEXT_KEYS = {
     "text",
@@ -45,6 +49,9 @@ TEXT_KEYS = {
     "reference_answer",
     "failure_reason",
     "external_id",
+    "purpose",
+    "users",
+    "materials",
 }
 
 
@@ -92,8 +99,10 @@ def capture(s: Session, store: FileStore, pid: str) -> bytes:
         raise DomainError("ARCHIVE_SECRET", "프로젝트 메타데이터에서 비밀값 패턴을 찾았어요. 제거 후 백업하세요")
     entries = {"rows.json": raw}
     total = len(raw)
+    skipped = []
     for rel in store.list(pid):
         if not SAFE_FILE.fullmatch(rel):
+            skipped.append(rel)  # 다시 만들 수 있는 캐시 등. 무엇을 뺐는지 manifest에 남긴다
             continue
         data = store.get(pid, rel)
         total += len(data)
@@ -117,6 +126,7 @@ def capture(s: Session, store: FileStore, pid: str) -> bytes:
         "project_name": rows["projects"][0]["name"],
         "created_at": datetime.now(UTC).isoformat(),
         "files": {k: sha(v) for k, v in entries.items()},
+        "skipped": sorted(skipped),
     }
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -213,7 +223,9 @@ def validate_contents(rows: dict[str, list[dict[str, Any]]], files: dict[str, by
         prefix = f"indexes/{idx['id']}/"
         required = [prefix + "corpus.json"]
         for m in idx["models"]:
-            extension = {"bm25": "bm25.json", "sparse": "sparse.json", "dense": "dense.npz"}[m["kind"]]
+            extension = {"bm25": "bm25.json", "sparse": "sparse.json", "dense": "dense.npz", "graph": "graph.json"}[
+                m["kind"]
+            ]
             required.append(prefix + m["node"] + "." + extension)
         if any(name not in files for name in required):
             raise ValueError("missing index artifact")
@@ -243,6 +255,8 @@ def read(raw: bytes) -> tuple[dict[str, Any], dict[str, list[dict[str, Any]]], d
         if any(p.search(raw_rows.decode()) for p in PATTERNS.values()):
             raise ValueError("secret")
         rows = json.loads(raw_rows)
+        for name in ADDED_TABLES:
+            rows.setdefault(name, [])
         if set(rows) != {t.name for t in tables()}:
             raise ValueError("schema")
         pid = m["project_id"]
@@ -392,6 +406,7 @@ def import_project(db: Database, store: FileStore, raw: bytes, session: Session 
             index_ids = {row["id"] for row in rows["indexes"]}
             revision_ids = {row["id"] for row in rows["document_revisions"]}
             document_ids = {row["id"] for row in rows["documents"]}
+            snapshot_ids = {row["id"] for row in rows["snapshots"]}
             for rel, data in files.items():
                 parts = rel.split("/")
                 if parts[0] == "indexes" and parts[1] not in index_ids:
@@ -407,6 +422,18 @@ def import_project(db: Database, store: FileStore, raw: bytes, session: Session 
                     data = encode({"id": pid, "schema_version": 1})
                 elif rel.startswith("parsed/") and rel.endswith("/blocks.json"):
                     data = encode(_remap(json.loads(data), mapping))
+                elif rel.startswith("semantic-graphs/"):
+                    if parts[1].removesuffix(".json") not in snapshot_ids:
+                        raise ValueError("unknown snapshot")
+                    graph = json.loads(data)
+                    if not set(graph["chunk_ids"]) <= chunk_ids or any(
+                        e["chunk_id"] not in chunk_ids for e in graph["edges"]
+                    ):
+                        raise ValueError("foreign semantic graph")
+                    graph = _remap(graph, mapping)
+                    for edge in graph["edges"]:  # 관계 ID는 청크 ID로 만들므로 새 ID에 맞춰 다시 계산한다
+                        edge["id"] = semantic_graph.edge_id(edge)
+                    data = encode(graph)
                 elif rel.startswith("indexes/") and rel.endswith(".dense.npz"):
                     with zipfile.ZipFile(io.BytesIO(data)) as z:
                         if sum(i.file_size for i in z.infolist()) > MAX_EXPANDED:
@@ -426,6 +453,13 @@ def import_project(db: Database, store: FileStore, raw: bytes, session: Session 
                             for c in obj
                         ):
                             raise ValueError("foreign corpus")
+                    elif rel.endswith(".graph.json"):
+                        if any(
+                            cid not in chunk_ids or edge["source"] != cid or edge["target"] not in chunk_ids
+                            for cid, links in obj["edges"].items()
+                            for edge in links
+                        ):
+                            raise ValueError("foreign graph")
                     elif not set(obj["doc_ids"]) <= chunk_ids:
                         raise ValueError("foreign index")
                     data = encode(_remap(obj, mapping))

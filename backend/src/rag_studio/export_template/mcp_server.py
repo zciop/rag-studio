@@ -226,7 +226,7 @@ def answer_question(query: str) -> dict[str, Any]:
     return {
         "query": q,
         "answer": result.answer,
-        "citations": [_citation(cid, art.corpus.get(cid)) for cid in result.citations],
+        "citations": answer_evidence.citation_details(result, evidence, art),
         "abstained": False,
         "answer_status": result.status,
         "abstain_code": None,

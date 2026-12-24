@@ -312,6 +312,7 @@
 - **인터랙션**: 해석 문장은 규칙 기반 템플릿(최저 유형, 최대 실패 원인)으로 생성하며 LLM을 쓰지 않는다. 실패 분류 숫자 클릭 → 해당 케이스 필터.
 - **이전·다음**: 이전: P12, P18 / 다음: P14, P15
 - **예외 상태**: 평가 가능 문항 0 → 검색 지표 ‘—’과 이유. 부분 성공 Job → 상단 ‘44문항 중 30문항만 실행됨’ 배너.
+- **P1-02 추가**: `내보내기와 여러 사람 평가` 카드. 내보낼 내용 보기 → 동의 → TSV·JSONL 받기 또는 LangSmith로 보내기. 여러 사람 점수는 따로 표시한다. POST …/trace:preview·send · GET …/trace.jsonl · POST …/crowd:preview·export·import
 - **API**: GET …/evaluations/{run} (metrics with eligible/scored/failed/unsupported/excluded) / GET …/evaluations/{run}/breakdown?by=type / GET …/evaluations/{run}/report.md
 - **데이터**: EvaluationRun, MetricResult(metric, value, eligible, scored, failed, unsupported, excluded), CaseResult
 - **완료 기준**: 모든 지표에 분모가 붙어 있고, 수기 계산한 3문항 fixture와 값이 일치한다.
@@ -374,6 +375,7 @@
 - **예외 상태**: 원격 URL이 허용 목록에 없음 → 저장 불가와 ST09 링크. 리디렉션·사설 IP·메타데이터 주소 차단.
 - **API**: POST …/connections / POST …/connections/{c}:test / POST …/imports (JSONL)
 - **데이터**: Connection(method, url, auth_ref, request_template, mapping{}, capabilities{}), 비밀값은 참조 이름만
+- **P1-02 추가**: 연결 방식에 `내 PC의 Python·CLI 프로그램`. 보안 설정에서 허용해야 실행되고, 실행할 때마다 동의를 받는다. 후보의 문서 이름·원문 문장으로도 원문에 연결한다.
 - **완료 기준**: answer만 있는 연결은 검색 지표가 N/A로 표시되고 0점으로 계산되지 않는다.
 - **QA**: SSRF 시도(169.254.169.254, localhost 우회, 리디렉션) 차단 / 64KB 초과 응답 / 인증 실패 메시지
 
@@ -504,7 +506,7 @@
 ## ST09 앱 설정 · 보안·개인정보
 *STEP 02 · 시안 design/screens/ST09.png*
 
-- **범위**: 외부 전송 정책, 127.0.0.1 바인드(로컬 모드), 로그 범위, 원격 URL 허용 목록, 사용 통계
+- **범위**: 외부 전송 정책, 127.0.0.1 바인드(로컬 모드), 로그 범위, 원격 URL 허용 목록, 외부 자료로 읽을 수 있는 폴더, 내 PC 프로그램 실행 허용, 사용 통계
 - **규칙·예외**: 비밀값은 어떤 설정에서도 로그 불가 · 사설 IP 차단
 - **API**: PATCH /api/v1/settings/security
 - **데이터**: AppSettings.security
@@ -547,6 +549,16 @@
 - **API**: GET /api/v1/research-planners · GET …/research · GET …/research/{rid}
 - **데이터**: research_runs, research_steps(추가만 함)
 - **완료 기준**: 승인 전에는 활성 버전이 바뀌지 않고, test 문항은 읽지 않으며, 한도를 넘는 호출과 평가는 시작하지 않는다.
+
+## P23 외부 자료
+*v4.0 P1-02 추가 · 시안 없음(기존 카드·입력·표·배지 구성과 토큰만 사용)*
+
+- **진입 목적**: 폴더·웹·커넥터의 자료를 읽기 전용으로 가져오고, 무엇이 언제 바뀌었는지 본다.
+- **정보 우선순위**: ① 연결 추가 ② 연결 상태와 마지막 동기화 결과 ③ 가져온 자료의 출처·상태·확인 시간·내용 지문 ④ 바뀐 기록
+- **버튼별 동작**: 연결 저장 → POST …/feeds / 지금 동기화 → POST …/feeds/{fid}:sync(작업) / 연결 해제·다시 연결 → POST …/feeds/{fid}:disconnect·connect / 자료 보기 → GET …/feeds/{fid}
+- **규칙·예외**: 외부로 나가는 연결은 동기화할 때마다 동의를 받고, 크레딧이 드는 연결은 한 번 더 확인한다. 원본에서 사라져도 문서는 지우지 않는다. 실제로 확인하지 않은 서비스는 화면에 그렇게 적는다.
+- **데이터**: source_feeds, source_items, source_changes(추가만 함)
+- **완료 기준**: 내용이 같으면 새 리비전이 생기지 않고, 허용하지 않은 폴더·호스트는 저장하거나 읽지 않는다.
 
 ## ST12 앱 설정 · 기술·모델 목록
 *v4.0 P0-01 추가 · 시안 없음*

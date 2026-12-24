@@ -513,8 +513,9 @@ def submit(s: Session, pid: str, cid: str, body: ExternalEvaluationInput) -> Eva
     _security(s, cfg, body.confirm_external, body.confirm_no_cost)
     ev = _new_eval(s, pid, body.dataset_id, body.split, body.k, cid, row.config)
     _repeat_conditions(s, pid, ev, body.repeat_of, body.revision_label)
-    if len(ev.case_ids) > 100:
-        raise _error("EXTERNAL_LIMIT", "외부 실행은 한 번에 100문항까지 지원해요")
+    limit = 2000 if cfg.kind == "program" else 100  # 남의 서버에 한 번에 몰아 보내지 않는다. 내 PC는 여유를 둔다
+    if len(ev.case_ids) > limit:
+        raise _error("EXTERNAL_LIMIT", f"외부 실행은 한 번에 {limit}문항까지 지원해요")
     ev.job_id = jobs.submit(s, pid, "external.evaluate", {"evaluation_id": ev.id}).id
     return ev
 

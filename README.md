@@ -22,7 +22,7 @@ It runs on your own machine (SQLite and local folders on `127.0.0.1`) and works 
 
 - **Formats**: PDF (`pypdf`; optional Docling parser), DOCX, TXT, Markdown, CSV, JSON, XLSX, and PNG/JPG images. Optional OCR via the `ocr` extra (Docling, ~1 GB with PyTorch) and experimental image-OCR / visual-retrieval options.
 - **Integrity**: content-addressed revisions (SHA-256), immutable snapshots, structure-aware chunking with original-document locators, and a review view that shows the source text and extracted chunks side by side.
-- **Spreadsheet calculations**: read-only Decimal aggregation over CSV and XLSX, including direct sheet calculation and two-sheet lookups, returning the source row/cell addresses and revision hash.
+- **Spreadsheet calculations**: read-only Decimal aggregation over CSV and XLSX, including merged cells, multi-row headers, saved formula results, currencies, fiscal years, two-sheet lookups, and a read-only SQL view, returning the source row/cell addresses and revision hash.
 - **Source checks**: disguised or empty files, damaged archives, and overlarge files are rejected before parsing; uploads are capped at 200 MB (15 MB for images).
 
 ### Evaluate and improve

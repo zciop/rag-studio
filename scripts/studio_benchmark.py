@@ -70,6 +70,11 @@ def has_words(text: str, part: str) -> bool:
     return bool(b) and any(a[i : i + len(b)] == b for i in range(len(a) - len(b) + 1))
 
 
+def lost(code: str | None) -> bool:
+    """모델 오류나 시간 초과로 재지 못했는지. 제품이 막은 가짜 인용은 답을 내보내지 않은 것이라 다르다."""
+    return code is not None and not code.startswith("CITATION_")
+
+
 def ratio(hit: int, total: int) -> dict[str, Any]:
     return {"value": round(hit / total, 4) if total else None, "hit": hit, "total": total}
 
@@ -94,11 +99,17 @@ def ranking_scores(ranks: list[list[int]], golds: list[int]) -> dict[str, float]
     }
 
 
+def error_code(run: dict[str, Any]) -> str | None:
+    error = run.get("error")
+    return None if not error else str(error if isinstance(error, str) else error.get("code"))
+
+
 class Lab(opt.Bench):
     """시험용 Studio 하나. 자료는 c0000.txt처럼 번호로 올린다."""
 
     def __init__(self, root: Path, texts: list[str], language: str, models: Path | None = None) -> None:
         super().__init__(root, texts, language, False)
+        self.errors: Counter[str] = Counter()  # 지금 구성에서 난 오류
         if models:
             pipelines.configure_models(models)
         self.start = self.get(f"{self.base}/pipelines/default/versions")[0]["spec"]
@@ -110,6 +121,7 @@ class Lab(opt.Bench):
 
     def use(self, spec: dict[str, Any], note: str) -> float:
         t0 = time.perf_counter()
+        self.errors = Counter()
         version = self.version(spec, note)
         self.post(f"{self.base}/pipelines/default/versions/{version}:activate", {})
         return round(time.perf_counter() - t0, 1)
@@ -119,9 +131,14 @@ class Lab(opt.Bench):
         if history:
             body["history"] = history[-5:]
         r = self.client.post(f"{self.base}/query", json=body)
-        if not r.is_success:
-            return {"error": r.json().get("error", {}).get("code", str(r.status_code)), "stages": [], "citations": []}
-        return r.json()["data"]["run"]
+        run = (
+            r.json()["data"]["run"]
+            if r.is_success
+            else {"error": r.json().get("error", {}).get("code", str(r.status_code)), "stages": [], "citations": []}
+        )
+        if code := error_code(run):
+            self.errors[code] += 1
+        return run
 
     def ranked(self, run: dict[str, Any]) -> list[str]:
         """마지막 검색 단계의 문서 이름. 같은 문서의 조각은 처음 나온 순위만 센다."""
@@ -253,23 +270,20 @@ def load_qa(path: Path, docs: int, cases: int, unanswerable: int) -> dict[str, A
 
 def measure_qa(b: Lab, data: dict[str, Any], cases: int, unanswerable: int, verbatim: bool) -> dict[str, Any]:
     ranks, ms = [], []
-    codes: Counter[str] = Counter()
     count: Counter[str] = Counter()
 
     def ask(question: str) -> tuple[dict[str, Any], str | None]:
         run = b.ask(question)
-        error = run.get("error")
-        code = None if not error else str(error if isinstance(error, str) else error.get("code"))
-        if code:
-            codes[code] += 1
-        else:
+        code = error_code(run)
+        if code is None:
             ms.append(run.get("latency_ms") or 0.0)
         return run, code
 
     failed: dict[str, list[str]] = {"search": [], "no_answer": [], "wrong_fact": [], "answered_without_evidence": []}
     digest = hashlib.sha256()
     for r in data["answerable"][:cases]:
-        run, _ = ask(r["question"])
+        run, code = ask(r["question"])
+        count["lost"] += lost(code)
         gold = f"c{r['context']:04d}.txt"
         names = b.ranked(run)
         ranks.append([names.index(gold) + 1] if gold in names else [])
@@ -300,8 +314,7 @@ def measure_qa(b: Lab, data: dict[str, Any], cases: int, unanswerable: int, verb
         answered = missed = 0
         for r in rows:
             run, code = ask(r["question"])
-            # 제품이 막은 가짜 인용은 답을 내보내지 않은 것이다. 모델 오류·시간 초과는 재지 못한 것이다.
-            missed += code is not None and not code.startswith("CITATION_")
+            missed += lost(code)
             digest.update(json.dumps([b.ranked(run), run.get("answer")], ensure_ascii=False).encode())
             if run.get("answer_status") == "answered":
                 answered += 1
@@ -313,15 +326,16 @@ def measure_qa(b: Lab, data: dict[str, Any], cases: int, unanswerable: int, verb
     asked = sum(x["total"] for x in over.values())
     return {
         **ranking_scores(ranks, [1] * n),
-        "key_fact": ratio(count["fact"], n),
+        "key_fact": ratio(count["fact"], n) | {"errors_counted_wrong": count["lost"]},
         "answered": ratio(count["answered"], n),
         "cited_gold_document": ratio(count["cited_gold"], count["answered"]),
         "answer_is_verbatim_from_citation": ratio(count["verbatim"], count["answered"]) if verbatim else None,
-        "citation_valid": ratio(count["citation_ok"], count["citations"]),
+        "citation_valid": ratio(count["citation_ok"], count["citations"])
+        | {"not_measured": count["lost"] + sum(x["not_measured"] for x in over.values())},
         "unsupported": ratio(sum(x["hit"] for x in over.values()), asked)
         | {"not_measured": sum(x["not_measured"] for x in over.values())},
         "unsupported_by_kind": over,
-        "errors": dict(codes),
+        "errors": dict(b.errors),
         "latency_ms": {"p50": percentile(ms, 0.5), "p95": percentile(ms, 0.95)},
         "failures": {k: {"count": len(v), "ids": v[:20]} for k, v in failed.items()},
         "output_sha256": digest.hexdigest(),
@@ -417,6 +431,7 @@ def track_cross(a: argparse.Namespace) -> dict[str, Any]:
             systems[name] = {
                 "index_seconds": build,
                 **ranking_scores(ranks, [1] * len(ranks)),
+                "errors": dict(b.errors),
                 "latency_ms": {"p50": percentile(ms, 0.5), "p95": percentile(ms, 0.95)},
                 "failures": {"search": {"count": len(misses), "ids": misses[:20]}},
             }
@@ -491,6 +506,7 @@ def track_conversation(a: argparse.Namespace) -> dict[str, Any]:
                 ms.append(run.get("latency_ms") or 0.0)
             systems[name] = {
                 **ranking_scores(ranks, [len(c["gold"]) for c in cases]),
+                "errors": dict(b.errors),
                 "latency_ms": {"p50": percentile(ms, 0.5), "p95": percentile(ms, 0.95)},
             }
         used = sum(bool(reasoning.rewrite(c["last"], c["turns"][:-1], 2)[1]["selected"]) for c in cases)
@@ -719,6 +735,7 @@ def track_table(a: argparse.Namespace) -> dict[str, Any]:
             systems[name] = {
                 "right_document_in_top5": ratio(found, len(cases)),
                 "key_fact": ratio(sum(every), len(every)),
+                "errors": dict(b.errors),
                 "key_fact_by_type": {k: ratio(sum(v), len(v)) for k, v in sorted(facts.items())},
                 "latency_ms": {"p50": percentile(ms, 0.5), "p95": percentile(ms, 0.95)},
             }
@@ -861,13 +878,31 @@ def track_image(a: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def item_match(said: str, gold: str) -> bool:
+    """목록 안의 한 항목. 연도는 5% 안이면 거의 다 맞으므로 똑같아야 한다."""
+    if re.fullmatch(r"(1[89]|20)\d\d", gold):
+        return gold in re.findall(r"\d+", said)
+    v = number(gold)
+    return chart_match(said, gold)[0] if v is not None else words(said) == words(gold)
+
+
+def all_paired(items: list[str], parts: list[str]) -> bool:
+    """정답 항목마다 서로 다른 답 조각이 하나씩 있는지."""
+    if not items:
+        return True
+    return any(
+        item_match(x, items[0]) and all_paired(items[1:], parts[:i] + parts[i + 1 :]) for i, x in enumerate(parts)
+    )
+
+
 def chart_match(said: str, gold: str) -> tuple[bool, bool]:
     """ChartQA의 느슨한 정답: 수는 5% 안, 글은 같아야 한다. 앞은 답 전체, 뒤는 답 안에 들어 있는지."""
     if re.fullmatch(r"\[.*\]", gold.strip()):  # 답이 여러 개인 문항: 빠짐없이 있어야 한다
         items = [x.strip() for x in gold.strip()[1:-1].split(",")]
         parts = [x for x in re.split(r",\s*|\s+and\s+", said.strip(" []."), flags=re.I) if x]
-        whole = len(parts) == len(items) and all(any(chart_match(x, g)[0] for x in parts) for g in items)
-        return whole, all(chart_match(said, g)[1] for g in items)
+        rest = [x for x in parts if any(item_match(x, g) for g in items)]
+        found = all_paired(items, rest)
+        return found and len(parts) == len(items), found
     v = number(gold)
     if v is None:
         same = words(said) == words(gold)
@@ -951,6 +986,7 @@ def track_improve(a: argparse.Namespace) -> dict[str, Any]:
                 "mode": mode,
                 "recommended": bool(best),
                 "reason": r["reason"],
+                "why_not": (r["review"] or {}).get("reasons"),
                 "changed": [
                     f"{x['stage']}: {c['label']}"
                     for x in r["rounds"]
@@ -1039,13 +1075,13 @@ QA_SYSTEMS = 4  # 기준, 후보, 로컬 LLM 2개
 
 def judge(v: dict[str, Any], key: str) -> str:
     """재지 못한 문항이 어느 쪽이든 판정이 같을 때만 PASS나 FAIL. 갈리면 BLOCKED."""
-    lost, total = v.get("not_measured", 0), v["total"] + v.get("not_measured", 0)
+    gap, wrong = v.get("not_measured", 0), v.get("errors_counted_wrong", 0)
     if not v["total"]:
         return "BLOCKED"
+    low, high = v["hit"] / (v["total"] + gap), (v["hit"] + gap + wrong) / (v["total"] + gap)
     if key == "unsupported":
-        worst, best = (v["hit"] + lost) / total, v["hit"] / total
-        return "PASS" if worst <= GOALS[key] else "FAIL" if best > GOALS[key] else "BLOCKED"
-    return "PASS" if v["hit"] / v["total"] >= GOALS[key] else "FAIL"
+        return "PASS" if high <= GOALS[key] else "FAIL" if low > GOALS[key] else "BLOCKED"
+    return "PASS" if low >= GOALS[key] else "FAIL" if high < GOALS[key] else "BLOCKED"
 
 
 def summary(a: argparse.Namespace) -> None:
@@ -1053,14 +1089,28 @@ def summary(a: argparse.Namespace) -> None:
     reports = [r for r in reports if "track" in r and "systems" in r]
     if len({r["commit"] for r in reports}) > 1:
         raise SystemExit("커밋이 다른 결과는 합치지 않아요: " + ", ".join(sorted({r["commit"][:7] for r in reports})))
-    found = {(r["track"], r.get("language") or r.get("pair") or r.get("data", {}).get("shard", "")): r for r in reports}
+    found: dict[tuple[str, str], dict[str, Any]] = {}
+    for r in reports:
+        if r["track"] == "improve":
+            continue
+        key = (r["track"], r.get("language") or r.get("pair") or r.get("data", {}).get("shard", ""))
+        if key in found:
+            raise SystemExit(f"같은 묶음의 결과가 둘이에요: {key}")
+        found[key] = r
+    names = [k for r in reports if r["track"] == "improve" for k in r["cases"]]
+    if len(names) > len(set(names)):
+        raise SystemExit("같은 실패를 고친 결과가 둘이에요")
     goals: list[list[Any]] = []
-    for track, names in PARTS.items():
-        for name in names:
+    for track, parts in PARTS.items():
+        for name in parts:
             where, r = " ".join(x for x in (track, name) if x), found.get((track, name))
             if r is None:
                 goals.append([where, "", "측정", None, None, "BLOCKED"])
                 continue
+            asked = sum(v for v in r["denominators"].values() if isinstance(v, int))
+            broken = {k: s["errors"] for k, s in r["systems"].items() if s.get("errors")}
+            if track != "qa" and (not r["systems"] or not asked or broken):  # qa의 오류는 목표마다 따로 판정한다
+                goals.append([where, "", "측정", broken or None, None, "BLOCKED"])
             if track == "qa":
                 for system, s in r["systems"].items():
                     goals += [

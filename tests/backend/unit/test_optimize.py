@@ -801,5 +801,6 @@ def test_default_limit_tries_every_kind_of_change():
 
     assert "의미 검색 추가 onnx.e5_small_q8" in first(raw, "embedding")
     assert first(raw, "generation") == ["보류 기준 0.5", "답변 문장 1개", "보류 기준 0.7"]
+    assert len({label.split()[0] for label in first(raw, "search")}) > 1  # BM25 값만 시험하지 않는다
     hybrid = optimize_plan.with_dense(raw, 5, "onnx.e5_small_q8")
-    assert hybrid and first(hybrid, "search") == ["BM25 k1=0.9 b=0.4", "의미 검색 비중 0.7", "BM25 k1=1.6 b=0.75"]
+    assert hybrid and first(hybrid, "search") == ["BM25 k1=0.9 b=0.4", "의미 검색 비중 0.7", "질의 확장 추가"]

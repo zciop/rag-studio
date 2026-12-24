@@ -110,7 +110,7 @@ jobs:
   summary:
     name: 벤치마크 / 요약
     needs: [track, gate]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

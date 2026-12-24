@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
@@ -59,13 +60,17 @@ def test_words_do_not_match_inside_other_words():
     assert bench.chart_match("2012 and 2014", "[2012, 2014]") == (True, True)
     assert bench.chart_match("[2012, 2030]", "[2012, 2300]") == (False, False)
     assert bench.chart_match("anything", "[2014]") == (False, False)
+    assert bench.chart_match("2003, 2009", "[2003,2009]") == (True, True)
+    assert bench.chart_match("Yes and No", "[Yes, No]") == (True, True)
+    for wrong in ("2012 and 2013", "2010, 1000", "2012"):  # 연도는 비슷해도 틀리고, 항목마다 답이 따로 있어야 한다
+        assert bench.chart_match(wrong, "[2010, 2015]") == (False, False)
     assert not bench.says("In November it rose.", ["no"], False)
     assert not bench.says("The change was 0.", ["0.00412"], False) and bench.says("It was 0.41%.", ["0.00412"], False)
 
 
 def report(**more: object) -> dict[str, object]:
     common = {"external_connections_tried": 0, "paid_api_calls": 0, "questions": ["a", "b"], "commit": "c1"}
-    common |= dict.fromkeys(("environment", "denominators", "seconds", "peak_rss_mib"), "")
+    common |= dict.fromkeys(("environment", "seconds", "peak_rss_mib"), "") | {"denominators": {}}
     return common | {"command": "studio_benchmark.py x", "systems": {}} | more
 
 
@@ -76,9 +81,11 @@ def full(**changes: object) -> list[dict[str, object]]:
         report(track="qa", language=x, systems={"후보": good | changes} | dict.fromkeys("abc", good))
         for x in ("ko", "en")
     ]
-    out += [report(track="cross", pair=x) for x in ("ko-en", "en-ko")] + [report(track="conversation")]
-    out += [report(track="table", systems={"후보(v4 권장, 추출형)": {"key_fact": r(9, 10)}})]
-    out += [report(track="image", data={"shard": f"{i}/4"}) for i in range(1, 5)]
+    ran = {"systems": {"구성": {"errors": {}}}, "denominators": {"cases": 25}}
+    table = {"systems": {"후보(v4 권장, 추출형)": {"key_fact": r(9, 10)}}, "denominators": {"cases": 10}}
+    out += [report(track="cross", pair=x, **ran) for x in ("ko-en", "en-ko")] + [report(track="conversation", **ran)]
+    out += [report(track="table", **table)]
+    out += [report(track="image", data={"shard": f"{i}/4"}, **ran) for i in range(1, 5)]
     return [*out, report(track="improve", cases=dict.fromkeys(bench.FAILURES, {"status": "성공"}))]
 
 
@@ -109,17 +116,29 @@ def test_summary_reports_what_was_not_measured(tmp_path: Path):
     for gone in range(len(full())):  # 어느 묶음이 빠져도 드러난다
         out = summarize(tmp_path, [x for i, x in enumerate(full()) if i != gone])
         assert out["declared_success"] is False and "BLOCKED" in [g[-1] for g in out["goals"]]  # type: ignore[union-attr]
+    for i, x in enumerate(full()):  # 파일은 있지만 돌지 않았거나 오류가 난 묶음
+        if x["track"] in ("cross", "conversation", "image"):
+            for bad in ({"systems": {}}, {"systems": {"구성": {"errors": {"LLM_TIMEOUT": 1}}}}, {"denominators": {}}):
+                rows = [*full()[:i], x | bad, *full()[i + 1 :]]
+                assert summarize(tmp_path, rows)["declared_success"] is False
     r = bench.ratio
+    assert bench.judge(r(1, 1) | {"not_measured": 59}, "citation_valid") == "BLOCKED"
+    assert bench.judge(r(8, 10) | {"not_measured": 59}, "citation_valid") == "FAIL"
+    assert bench.judge(r(0, 10) | {"errors_counted_wrong": 10}, "key_fact") == "BLOCKED"
+    assert bench.judge(r(5, 10) | {"errors_counted_wrong": 1}, "key_fact") == "FAIL"
     assert bench.judge(r(0, 40) | {"not_measured": 10}, "unsupported") == "BLOCKED"
     assert bench.judge(r(20, 40) | {"not_measured": 10}, "unsupported") == "FAIL"
     assert bench.judge(r(0, 990) | {"not_measured": 10}, "unsupported") == "PASS"
     with pytest.raises(SystemExit, match="커밋"):
         summarize(tmp_path, [*full(), report(track="table", commit="c2")])
+    for twice in (0, -1):
+        with pytest.raises(SystemExit, match="둘"):
+            summarize(tmp_path, [*full(), full()[twice]])
 
 
 def test_model_errors_are_not_counted_as_declining():
     class Down:
-        names: dict[str, str] = {}  # noqa: RUF012
+        errors = Counter({"LLM_TIMEOUT": 2, "CITATION_MISSING": 2})
 
         def ask(self, question: str) -> dict[str, object]:
             return {"error": {"code": question}, "answer_status": None}
@@ -131,6 +150,8 @@ def test_model_errors_are_not_counted_as_declining():
     data = {"answerable": [r | {"context": 0, "answers": ["x"]} for r in rows], "absent": rows, "trap": []}
     out = bench.measure_qa(Down(), data, 2, 2, False)  # type: ignore[arg-type]
     assert out["unsupported"] == {"value": 0.0, "hit": 0, "total": 1, "not_measured": 1}
+    assert out["key_fact"] == {"value": 0.0, "hit": 0, "total": 2, "errors_counted_wrong": 1}
+    assert out["citation_valid"]["not_measured"] == 2 and bench.judge(out["key_fact"], "key_fact") == "FAIL"
     assert out["errors"] == {"LLM_TIMEOUT": 2, "CITATION_MISSING": 2} and out["latency_ms"]["p50"] is None
 
 

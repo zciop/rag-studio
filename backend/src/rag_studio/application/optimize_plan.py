@@ -130,10 +130,12 @@ def candidates(
                 if any(x["type"] == "retrieve.dense" for x in nodes):
                     fused.append(("의미 검색 비중 0.7", _set(raw, n["id"], dense_weight=0.7)))
                     fused.append(("의미 검색 비중 0.3", _set(raw, n["id"], dense_weight=0.3)))
-        take_turns(bm25, fused)
-        for v in improvement_graph.variants(raw, k):
-            if v["technique"] in ("retrieve.sparse", "query.expand"):
-                offer(v["label"], v["spec"])
+        more = [
+            (v["label"], v["spec"])
+            for v in improvement_graph.variants(raw, k)
+            if v["technique"] in ("retrieve.sparse", "query.expand")
+        ]
+        take_turns(bm25, fused, [*more])
     elif stage == "rerank":
         for name in cross_models:
             offer(f"교차 인코더 재순위 {name}", with_cross(raw, k, name))

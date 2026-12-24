@@ -21,7 +21,6 @@ import os
 import platform
 import random
 import re
-import resource
 import subprocess
 import sys
 import tempfile
@@ -170,7 +169,7 @@ def file_info(path: Path) -> dict[str, Any]:
 
 
 def write(a: argparse.Namespace, body: dict[str, Any], started: float) -> None:
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1048576 if sys.platform == "darwin" else 1024)
+    pages = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") if hasattr(os, "sysconf") else None
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False).stdout.strip()
     report = {
         "track": a.track,
@@ -183,11 +182,11 @@ def write(a: argparse.Namespace, body: dict[str, Any], started: float) -> None:
             "platform": platform.platform(),
             "python": sys.version.split()[0],
             "cpus": os.cpu_count(),
-            "ram_gib": round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30, 1),
+            "ram_gib": round(pages / 2**30, 1) if pages else None,
         },
         **body,
         "seconds": round(time.perf_counter() - started, 1),
-        "peak_rss_mib": round(peak, 1),
+        "peak_rss_mib": base.peak_mib(),
         "external_connections_tried": len(base.BLOCKED),
         "paid_api_calls": 0,
     }

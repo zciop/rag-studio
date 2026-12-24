@@ -12,8 +12,6 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-if sys.platform == "win32":
-    pytest.skip("측정 도구는 Linux와 macOS에서만 돈다", allow_module_level=True)
 sys.path.insert(0, str(ROOT / "scripts"))
 import studio_benchmark as bench  # noqa: E402  # pyright: ignore[reportMissingImports]
 import studio_sbom as sbom  # noqa: E402  # pyright: ignore[reportMissingImports]

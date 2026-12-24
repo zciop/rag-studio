@@ -12,7 +12,6 @@ import copy
 import hashlib
 import json
 import platform
-import resource
 import sys
 import tempfile
 import time
@@ -262,7 +261,7 @@ def main() -> None:
                     before["answered_trap"],
                 )
     report["external_connections_blocked"] = base.BLOCKED
-    report["peak_rss_mib"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
+    report["peak_rss_mib"] = base.peak_mib()
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
     print("외부 연결 시도", len(base.BLOCKED), "· 최대 메모리", report["peak_rss_mib"], "MiB")

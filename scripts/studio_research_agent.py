@@ -11,7 +11,6 @@ import argparse
 import hashlib
 import json
 import platform
-import resource
 import socket
 import statistics
 import sys
@@ -33,6 +32,15 @@ PURPOSE = {
 }
 METRICS = ("recall", "mrr", "ndcg")
 BLOCKED: list[str] = []
+
+
+def peak_mib() -> float | None:
+    """이 프로그램이 쓴 최대 메모리. Windows에는 같은 방법이 없어 재지 않는다."""
+    try:
+        import resource
+    except ImportError:
+        return None
+    return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (2**20 if sys.platform == "darwin" else 2**10), 1)
 
 
 def guard_network() -> None:
@@ -300,7 +308,7 @@ def main() -> None:
                     print_steps(r)
         report["sets"][path.name] = result
     report["external_connections_blocked"] = BLOCKED
-    report["peak_rss_mib"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
+    report["peak_rss_mib"] = peak_mib()
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
     print("외부 연결 시도", len(BLOCKED), "· 최대 메모리", report["peak_rss_mib"], "MiB")

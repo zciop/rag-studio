@@ -263,7 +263,12 @@ def test_redirect_inside_the_site_is_followed_and_robots_is_respected(client: Te
 @pytest.mark.parametrize("ip", ["127.0.0.1", "10.0.0.8", "169.254.169.254", "::1", "::ffff:10.0.0.1"])
 def test_private_addresses_are_never_contacted(client: TestClient, app, monkeypatch: pytest.MonkeyPatch, ip: str):
     """허용 목록에 있는 이름이라도 사설 주소로 풀리면 연결하지 않는다."""
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", (ip, 443))])
+    real = socket.getaddrinfo  # 시험용 데이터베이스 연결까지 바뀌지 않게 이 사이트의 이름만 바꾼다
+
+    def resolve(host: Any, *a: Any, **k: Any) -> Any:
+        return [(2, 1, 6, "", (ip, 443))] if host == "docs.example.com" else real(host, *a, **k)
+
+    monkeypatch.setattr(socket, "getaddrinfo", resolve)
     monkeypatch.setattr(external, "PinnedHTTPS", lambda *a: pytest.fail("연결하면 안 된다"))
     base = project(client)
     out = sync(client, app, base, web(client, base, "/a"))

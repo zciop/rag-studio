@@ -2,12 +2,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Background, Controls, Handle, Position, ReactFlow, type Connection, type Edge, type Node, type NodeProps, type XYPosition } from "@xyflow/react";
+import { Background, BackgroundVariant, Controls, Handle, Position, ReactFlow, type Connection, type Edge, type Node, type NodeProps, type XYPosition } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { api, ApiError, errorMessage, type JobInfo } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, SelectField, Spinner } from "../components/ui";
 import { useToast } from "../components/Toast";
 import { Inspector } from "../features/builder/Inspector";
+import { PipelineNode, type PipelineNodeData } from "../features/builder/PipelineNode";
 import { RecommendationWizard } from "../features/learning/Learning";
 import { layout, toggleReasoning, type ReasoningKind, type Draft, type DryRun, type NodeTypeInfo, type Spec, type VersionInfo } from "../features/builder/types";
 
@@ -23,7 +24,7 @@ function PortCard({ data }: NodeProps<PortNode>) {
     <Handle type="source" id={data.output} position={Position.Right} title={data.output} />
   </div>;
 }
-const freeNodeTypes = { ports: PortCard };
+const nodeTypes = { ports: PortCard, pipeline: PipelineNode };
 
 export function BuilderPage() {
   const { pid = "" } = useParams();
@@ -120,17 +121,26 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
   const nodes: Node[] = spec.nodes.map((n) => {
     const t = types.find((x) => x.type === n.type);
     const bad = issues.some((i) => i.node === n.id);
-    return {
+    const lane = spec.lanes.offline.includes(n.id) ? "offline" : "online";
+    const label = `${t?.label ?? n.type}${bad ? " · 오류" : ""}`;
+    const common = {
       id: n.id,
       position: free ? positions[n.id] ?? pos[n.id] : pos[n.id],
-      type: free ? "ports" : "default",
-      data: { label: `${t?.label ?? n.type}${bad ? " · 오류" : ""}`, inputs: t?.inputs ?? [], output: t?.output ?? "" },
-      className: `flow-node ${spec.lanes.offline.includes(n.id) ? "flow-node--offline" : "flow-node--online"} ${n.id === selected ? "is-selected" : ""} ${bad ? "is-error" : ""}`,
       draggable: free,
       connectable: free,
       sourcePosition: Position.Right,
       targetPosition: Position.Left,
     };
+    if (free) {
+      return {
+        ...common,
+        type: "ports",
+        data: { label, inputs: t?.inputs ?? [], output: t?.output ?? "" },
+        className: `flow-node flow-node--${lane} ${n.id === selected ? "is-selected" : ""} ${bad ? "is-error" : ""}`,
+      };
+    }
+    const data: PipelineNodeData = { label, nodeType: n.type, lane, description: t?.description ?? n.type, id: n.id, hasIssue: bad };
+    return { ...common, type: "pipeline", data, className: `pnode-wrap ${n.id === selected ? "is-selected" : ""}` };
   });
   const outputOf = (id: string) => types.find((t) => t.type === spec.nodes.find((n) => n.id === id)?.type)?.output;
   const edges: Edge[] = spec.edges.map(([a, b]) => {
@@ -199,9 +209,11 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
             {dirty && " · 저장하지 않은 변경 있음"}
           </p>
         </div>
-        <div className="row">
+        <div className="row wrap page__actions">
           <Button onClick={() => setWizard(true)}>추천 구성</Button>
-          <Link to={`/projects/${pid}/builder/versions`}>버전 비교</Link>
+          <Link className="btn btn--secondary btn--md" to={`/projects/${pid}/builder/versions`}>
+            버전 비교
+          </Link>
           <Button onClick={() => setSpec(draft.spec)} disabled={!dirty}>
             되돌리기
           </Button>
@@ -217,7 +229,7 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
       {wizard && <RecommendationWizard pid={pid} open={wizard} dirty={dirty} onClose={closeWizard} onApply={(next) => { setSpec(next); setSelected(next.nodes.find((n) => n.type === "fuse.rrf")?.id ?? next.nodes[0]?.id ?? null); setResult(null); closeWizard(); }} />}
       {offlineChanged && <Notice tone="warn">구축 레인 설정을 바꿨어요 — 이 설정으로 실행하려면 색인을 새로 만들어야 해요. 질문 레인 설정은 재색인 없이 바로 반영돼요.</Notice>}
 
-      <div className="row wrap">
+      <div className="row wrap builder-toolbar">
         <Segmented label="구성 모드" value={mode} onChange={(next) => { setMode(next); setGraphError(null); setEdgeSelected(null); }} options={[{ value: "guide", label: "가이드" }, { value: "free", label: "자유 구성" }]} />
         <span className="muted">전환해도 노드·설정·연결은 그대로 유지돼요.</span>
       </div>
@@ -247,12 +259,16 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
         <section className="builder__canvas card" aria-label="파이프라인 캔버스">
           <div className="lane-label lane-label--offline">구축 레인 (색인)</div>
           <div className="lane-label lane-label--online">질문 레인 (검색)</div>
-          <ReactFlow nodes={nodes} edges={edges} nodeTypes={freeNodeTypes} onNodeClick={(_, n) => { setSelected(n.id); setEdgeSelected(null); }} onEdgeClick={(_, e) => { if (free) { setEdgeSelected(e.id); setSelected(null); } }} onNodeDragStop={(_, n) => setPositions((p) => ({ ...p, [n.id]: n.position }))} onNodesChange={(changes) => { if (!free) return; const moved = Array.from(changes).filter((change) => change.type === "position" && change.position); if (moved.length) setPositions((p) => { const next = { ...p }; for (const change of moved) if (change.type === "position" && change.position) next[change.id] = change.position; return next; }); }} isValidConnection={(c: Connection | Edge) => free && !connectionError(spec, types, c.source, c.target, c.targetHandle)} onConnect={(c) => connect(c.source, c.target, c.targetHandle)} fitView fitViewOptions={{ padding: 0.1, minZoom: 0.55, maxZoom: 1.1 }} nodesDraggable={free} nodesConnectable={free} deleteKeyCode={null} proOptions={{ hideAttribution: true }}>
-            <Background />
+          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodeClick={(_, n) => { setSelected(n.id); setEdgeSelected(null); }} onEdgeClick={(_, e) => { if (free) { setEdgeSelected(e.id); setSelected(null); } }} onNodeDragStop={(_, n) => setPositions((p) => ({ ...p, [n.id]: n.position }))} onNodesChange={(changes) => { if (!free) return; const moved = Array.from(changes).filter((change) => change.type === "position" && change.position); if (moved.length) setPositions((p) => { const next = { ...p }; for (const change of moved) if (change.type === "position" && change.position) next[change.id] = change.position; return next; }); }} isValidConnection={(c: Connection | Edge) => free && !connectionError(spec, types, c.source, c.target, c.targetHandle)} onConnect={(c) => connect(c.source, c.target, c.targetHandle)} fitView fitViewOptions={{ padding: "6%", minZoom: 0.55, maxZoom: 1.1 }} nodesDraggable={free} nodesConnectable={free} deleteKeyCode={null} proOptions={{ hideAttribution: true }}>
+            <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} color="var(--color-canvas-dot)" />
             <Controls showInteractive={false} />
           </ReactFlow>
         </section>
         <aside className="builder__inspector" aria-label="노드 인스펙터">
+          <div className="inspector__head">
+            <span className="inspector__title">Inspector</span>
+            <span className="inspector__hint">노드 {spec.nodes.length}개</span>
+          </div>
           <SelectField
             id="node-pick"
             label="노드 선택"

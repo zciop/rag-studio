@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, errorMessage, type Project } from "../api/client";
-import { Button, Notice, Spinner } from "../components/ui";
+import { Notice, Spinner } from "../components/ui";
 import { Modal } from "../components/Modal";
 import { useI18n } from "../i18n";
+import { Icon } from "./icons";
 import { PROJECT_NAV } from "./navigation";
 
 type Command = { group: string; label: string; detail: string; to: string };
@@ -51,7 +52,7 @@ export function CommandPalette({ pid }: { pid?: string }) {
   const commands = global.filter((c) => (c.group + " " + c.label + " " + c.detail).toLowerCase().includes(term));
   const index = Math.min(active, Math.max(0, commands.length - 1));
   const execute = (c: Command) => { setOpen(false); nav(c.to); };
-  return <><Button variant="ghost" onClick={show} aria-keyshortcuts="Control+K Meta+K">{t("palette.trigger")} · {navigator.platform.toLowerCase().includes("mac") ? "⌘K" : "Ctrl+K"}</Button>
+  return <><button type="button" className="command-trigger" onClick={show} aria-keyshortcuts="Control+K Meta+K"><Icon name="search" size={15} /><span className="command-trigger__label">{t("palette.trigger")}</span><kbd>{navigator.platform.toLowerCase().includes("mac") ? "⌘K" : "Ctrl+K"}</kbd></button>
     <Modal open={open} onOpenChange={setOpen} title={t("palette.title")} description={t("palette.desc")}>
       <input className="input command-search" aria-label={t("palette.searchLabel")} placeholder={t("palette.searchPlaceholder")} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }}
         onKeyDown={(e) => {

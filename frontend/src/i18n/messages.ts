@@ -10,11 +10,18 @@ export const ko = {
   "lang.ko": "KO",
   "lang.en": "EN",
 
+  "theme.label": "화면 테마",
+  "theme.light": "라이트 모드",
+  "theme.dark": "다크 모드",
+  "theme.saveFailed": "테마 설정을 저장하지 못했어요. 이 화면에는 적용했어요.",
+
   "app.skipToContent": "본문 바로가기",
 
   "nav.ariaSidebar": "메뉴",
   "nav.ariaGlobal": "전역 메뉴",
   "nav.ariaProject": "프로젝트 메뉴",
+  "nav.breadcrumb": "현재 위치",
+  "nav.brandHome": "RAG Studio 홈",
   "nav.allProjects": "모든 프로젝트",
   "nav.templates": "템플릿",
   "nav.appSettings": "앱 설정",
@@ -169,11 +176,18 @@ export const en: Record<MessageKey, string> = {
   "lang.ko": "KO",
   "lang.en": "EN",
 
+  "theme.label": "Color theme",
+  "theme.light": "Light mode",
+  "theme.dark": "Dark mode",
+  "theme.saveFailed": "Couldn't save the theme setting. It is applied to this screen.",
+
   "app.skipToContent": "Skip to main content",
 
   "nav.ariaSidebar": "Menu",
   "nav.ariaGlobal": "Global navigation",
   "nav.ariaProject": "Project navigation",
+  "nav.breadcrumb": "Breadcrumb",
+  "nav.brandHome": "RAG Studio home",
   "nav.allProjects": "All projects",
   "nav.templates": "Templates",
   "nav.appSettings": "App settings",

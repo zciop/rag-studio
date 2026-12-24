@@ -6,7 +6,9 @@ import "./styles/base.css";
 import "./styles/ui.css";
 import { App } from "./App";
 import { installSelectEscapeBoundary } from "./components/selectEscape";
+import { initTheme } from "./app/theme";
 
+initTheme();
 installSelectEscapeBoundary();
 
 const root = document.getElementById("root");

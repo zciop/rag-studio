@@ -170,6 +170,7 @@ Most documents are written in Korean; the Korean README is [README.ko.md](README
 - Dense embeddings, reranking models, OCR, and LLM answers depend on optional models or providers; results depend on what is installed. This README makes no performance claims.
 - The app is available in Korean and English. Documentation is Korean-first; English documentation is being added incrementally.
 - Exported packages run without RAG Studio from Python, the command line, HTTP and MCP. See [docs/P1_03_PRODUCT_STANDALONE.md](docs/P1_03_PRODUCT_STANDALONE.md).
+- A free benchmark over public Korean and English data measures retrieval, answers, tables, charts and auto-optimization, and reports missed goals as failures. See [docs/P2_01_BENCHMARK.md](docs/P2_01_BENCHMARK.md).
 - Remote and paid API calls are blocked by default and must pass budget and confirmation gates.
 
 ## License

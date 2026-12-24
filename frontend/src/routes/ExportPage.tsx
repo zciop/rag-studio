@@ -6,6 +6,7 @@ import { api, errorMessage, type ExportInfo, type ExportPreview, type ExportStep
 import { Modal } from "../components/Modal";
 import { formatTime } from "../components/status";
 import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField, Spinner, type Tone } from "../components/ui";
+import { useI18n } from "../i18n";
 
 type Policy = "index_only" | "include_text";
 
@@ -24,11 +25,11 @@ const STATUS: Record<ExportInfo["status"], { tone: Tone; label: string }> = {
   verified: { tone: "ok", label: "검증됨" },
   verify_failed: { tone: "err", label: "검증 실패" },
 };
-const FORMS = ["Python 패키지", "FastAPI 서버", "MCP 서버(stdio)", "실행 안내(README)", "Dockerfile"];
 
 export function ExportPage() {
   const { pid = "" } = useParams();
   const qc = useQueryClient();
+  const { t } = useI18n();
   const [versionId, setVersionId] = useState<string | null>(null);
   const [policy, setPolicy] = useState<Policy>("index_only");
   const [consent, setConsent] = useState(false);
@@ -66,6 +67,7 @@ export function ExportPage() {
   const cur = list.find((x) => x.id === selected) ?? list[0];
   const p = preview.data;
   const blockers = p?.blockers ?? [];
+  const forms = ["Python 패키지", "FastAPI 서버", t("export.mcpChip"), "실행 안내(README)", "Dockerfile"];
 
   return (
     <div className="page page--wide">
@@ -101,7 +103,7 @@ export function ExportPage() {
               <div className="field">
                 <span className="field__label">형태</span>
                 <div className="row wrap" role="group" aria-label="형태">
-                  {FORMS.map((f) => (
+                  {forms.map((f) => (
                     <span key={f} className="chip is-on">
                       {f}
                     </span>
@@ -110,7 +112,7 @@ export function ExportPage() {
                     GitHub 저장소로 보내기 · 승인 필요
                   </button>
                 </div>
-                <p className="field__hint">MCP 서버(mcp_server.py · mcp.config.example.json)가 함께 들어 있어요 — 선택 의존성 mcp를 설치하면 Claude Code · Cursor · Claude Desktop에서 도구로 써요.</p>
+                <p className="field__hint">{t("export.mcpHint")}</p>
               </div>
               <div className="field">
                 <span className="field__label">데이터</span>
@@ -141,7 +143,7 @@ export function ExportPage() {
                 <ul className="preflight__list">
                   {p.checks.map((c) => (
                     <li key={c.key + c.message} className={c.status === "warn" ? "preflight__warn" : undefined}>
-                      {c.status === "ok" ? "✓" : "!"} {c.message}
+                      {c.status === "ok" ? "✓" : "!"} {c.key === "mcp" && c.status === "ok" ? t("export.mcpCheck") : c.message}
                     </li>
                   ))}
                   {blockers.map((b) => (
@@ -162,6 +164,21 @@ export function ExportPage() {
                 </Button>
               </div>
             </Card>
+
+            {p && (
+              <Card title={t("export.mcpSectionTitle")}>
+                <p>{t("export.mcpSummary")}</p>
+                <h3 className="section-title">{t("export.mcpToolsTitle")}</h3>
+                <ul className="mcp-tools">
+                  <li>{t("export.mcpToolSearch")}</li>
+                  <li>{t("export.mcpToolAnswer")}</li>
+                  <li>{t("export.mcpToolInfo")}</li>
+                </ul>
+                <p className="field__hint">{t("export.mcpClients")} · {t("export.mcpOptional")}</p>
+                <pre className="json">uv run --with mcp python mcp_server.py</pre>
+                <p className="field__hint">{t("export.mcpRunHint")}</p>
+              </Card>
+            )}
 
             {p && (
               <Card title="의존성 · 라이선스">

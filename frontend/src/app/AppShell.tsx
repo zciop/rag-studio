@@ -2,51 +2,17 @@ import type { ReactNode } from "react";
 import { NavLink, Outlet, useParams } from "react-router-dom";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { api, type Project } from "../api/client";
+import { I18nProvider, useI18n } from "../i18n";
+import { LanguageSwitcher } from "../i18n/LanguageSwitcher";
 import { OwnerGate } from "./OwnerGate";
 import { CommandPalette } from "./CommandPalette";
 import { ThemeSync } from "./ThemeSync";
+import { PROJECT_NAV } from "./navigation";
 
-interface NavItem {
-  to: string;
-  label: string;
-  /** 아직 구현되지 않은 화면: 비활성 + 제공 STEP 표시(가짜 화면을 만들지 않는다) */
-  step?: string;
-}
-
-const PROJECT_NAV: { group: string; items: { path: string; label: string; step?: string }[] }[] = [
-  {
-    group: "작업",
-    items: [
-      { path: "", label: "홈" },
-      { path: "sources", label: "자료" },
-      { path: "builder", label: "Builder" },
-      { path: "playground", label: "Playground" },
-    ],
-  },
-  {
-    group: "품질",
-    items: [
-      { path: "datasets", label: "평가셋" },
-      { path: "evaluations", label: "평가" },
-      { path: "experiments", label: "실험" },
-      { path: "optimize", label: "자동 최적화" },
-      { path: "connections", label: "외부 RAG" },
-    ],
-  },
-  {
-    group: "운영",
-    items: [
-      { path: "jobs", label: "실행 이력" },
-      { path: "export", label: "내보내기" },
-      { path: "settings", label: "프로젝트 설정" },
-    ],
-  },
-];
-
-function Item({ to, label, step, end }: NavItem & { end?: boolean }) {
+function Item({ to, label, step, stepTitle, end }: { to: string; label: string; step?: string; stepTitle?: string; end?: boolean }) {
   if (step) {
     return (
-      <span className="nav__item nav__item--disabled" aria-disabled="true" title={`${step}에서 제공해요`}>
+      <span className="nav__item nav__item--disabled" aria-disabled="true" title={stepTitle}>
         {label}
         <span className="nav__step">{step}</span>
       </span>
@@ -60,11 +26,18 @@ function Item({ to, label, step, end }: NavItem & { end?: boolean }) {
 }
 
 export function AppShell({ children }: { children?: ReactNode }) {
-  return <OwnerGate><DesktopShell>{children}</DesktopShell></OwnerGate>;
+  return (
+    <I18nProvider>
+      <OwnerGate>
+        <DesktopShell>{children}</DesktopShell>
+      </OwnerGate>
+    </I18nProvider>
+  );
 }
 
 function DesktopShell({ children }: { children?: ReactNode }) {
   const { pid } = useParams();
+  const { t } = useI18n();
   const initialFetches = useIsFetching({ predicate: (query) => query.state.status === "pending" });
   const project = useQuery({
     queryKey: ["project", pid],
@@ -75,27 +48,37 @@ function DesktopShell({ children }: { children?: ReactNode }) {
   return (
     <div className="shell">
       <ThemeSync />
-      <a className="skip-link" href="#main">본문 바로가기</a>
-      <aside className="shell__sidebar" aria-label="메뉴">
-        <NavLink to="/" className="shell__brand">
-          RAG Studio
-        </NavLink>
-        <nav className="nav" aria-label="전역 메뉴">
-          <Item to="/" label="모든 프로젝트" end />
-          <Item to={pid ? `/templates?project=${encodeURIComponent(pid)}` : "/templates"} label="템플릿" />
-          <Item to="/settings" label="앱 설정" />
+      <a className="skip-link" href="#main">{t("app.skipToContent")}</a>
+      <aside className="shell__sidebar" aria-label={t("nav.ariaSidebar")}>
+        <div className="shell__head">
+          <NavLink to="/" className="shell__brand">
+            RAG Studio
+          </NavLink>
+          <LanguageSwitcher />
+        </div>
+        <nav className="nav" aria-label={t("nav.ariaGlobal")}>
+          <Item to="/" label={t("nav.allProjects")} end />
+          <Item to={pid ? `/templates?project=${encodeURIComponent(pid)}` : "/templates"} label={t("nav.templates")} />
+          <Item to="/settings" label={t("nav.appSettings")} />
           <CommandPalette pid={pid} />
         </nav>
         {pid && (
-          <nav className="nav nav--project" aria-label="프로젝트 메뉴">
+          <nav className="nav nav--project" aria-label={t("nav.ariaProject")}>
             <p className="nav__project" title={project.data?.name}>
-              {project.data?.name ?? "프로젝트"}
+              {project.data?.name ?? t("nav.projectFallback")}
             </p>
             {PROJECT_NAV.map((g) => (
-              <div key={g.group} className="nav__group">
-                <p className="nav__group-label">{g.group}</p>
+              <div key={g.groupKey} className="nav__group">
+                <p className="nav__group-label">{t(g.groupKey)}</p>
                 {g.items.map((it) => (
-                  <Item key={it.path} to={`/projects/${pid}/${it.path}`} label={it.label} step={it.step} end={it.path === ""} />
+                  <Item
+                    key={it.path}
+                    to={`/projects/${pid}/${it.path}`}
+                    label={t(it.labelKey)}
+                    step={it.step}
+                    stepTitle={it.step ? t("nav.stepProvided", { step: it.step }) : undefined}
+                    end={it.path === ""}
+                  />
                 ))}
               </div>
             ))}
@@ -105,7 +88,7 @@ function DesktopShell({ children }: { children?: ReactNode }) {
       <main className="shell__main" id="main" tabIndex={-1} aria-busy={initialFetches > 0}>
         {project.data?.is_sample && (
           <div className="sample-bar" role="note">
-            샘플 데이터 — 직접 만든 가상 사내 규정이에요. 실제 회사·인물과 관계없어요.
+            {t("sample.banner")}
           </div>
         )}
         {children ?? <Outlet />}

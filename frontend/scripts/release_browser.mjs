@@ -9,7 +9,9 @@ if (!baseURL || new URL(baseURL).hostname !== "127.0.0.1") {
 const origin = new URL(baseURL).origin;
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ baseURL, viewport: { width: 1440, height: 900 } });
+  // UI 기본 언어는 브라우저 언어를 따르고(한국어가 아니면 영어), 이 검증은 한국어 문구를 확인한다.
+  // playwright.config.ts(locale: ko-KR)와 같은 조건으로 띄운다.
+  const page = await browser.newPage({ baseURL, viewport: { width: 1440, height: 900 }, locale: "ko-KR" });
   const errors = [];
   const assets = new Set();
   page.on("pageerror", (error) => errors.push(error.message));

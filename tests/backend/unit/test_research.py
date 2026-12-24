@@ -289,6 +289,99 @@ def test_time_limit_stops_evaluation_and_keeps_baseline(client: TestClient, app)
     assert after["recommended_version_id"] is None and active(client, x) == x["vid"]
 
 
+def run_until(app, kind: str) -> str:
+    """kind 작업이 다음 차례가 될 때까지 실행하고 그 작업 ID를 준다."""
+    for _ in range(50):
+        with app.state.db.session() as s:
+            row = s.scalars(
+                select(Job).where(Job.status == "queued", Job.kind == kind).order_by(Job.created_at)
+            ).first()
+            if row is not None:
+                return row.id
+        assert jobs.run_one(app.state.db, app.state.files)
+    raise AssertionError(kind)
+
+
+@pytest.mark.parametrize("kind", ["index.build", "learning.compare", "evaluation.run"])
+def test_stop_during_measurement_pauses_and_resumes(client: TestClient, app, kind: str):
+    """평가 도중 앱이 꺼지면 '개선 없음'으로 끝내지 않는다. 이어서 하면 끊기지 않은 실행과 같은 결과가 나온다."""
+    x = setup(client, app)
+    run = data(client.post(f"{x['base']}/research", json=body(x)))
+    url = f"{x['base']}/research/{run['id']}"
+    jid = run_until(app, kind)
+    long_ago = datetime.now(UTC) - timedelta(hours=5)
+    with app.state.db.session() as s:
+        job = s.get(Job, jid)
+        assert job is not None
+        job.status, job.started_at, job.heartbeat_at = "interrupted", long_ago, long_ago
+    drain(app)
+    stopped = data(client.get(url))
+    assert stopped["status"] == "interrupted" and stopped["rounds"] == []
+    assert code(client.post(f"{x['base']}/research", json=body(x))) == "RESEARCH_BUSY"
+    data(client.post(f"{url}:resume"))
+    drain(app)
+    after = data(client.get(url))
+    assert after["status"] == "awaiting_approval", after["reason"]  # 꺼져 있던 5시간은 30분 한도에서 뺀다
+    assert all(c["executed"] == c["total"] == 12 for r in after["rounds"] for c in r["candidates"])
+    data(client.post(f"{url}:cancel"))
+
+
+def test_stop_during_review_is_not_a_failed_review(client: TestClient, app):
+    x = setup(client, app)
+    review = dataset(client, x["base"], "검토", x["rows"][12:])  # type: ignore[arg-type]
+    run = data(client.post(f"{x['base']}/research", json=body(x, review_dataset_id=review)))
+    url = f"{x['base']}/research/{run['id']}"
+    for _ in range(60):
+        if data(client.get(url))["phase"] == "verify":
+            break
+        jobs.run_one(app.state.db, app.state.files)
+    with app.state.db.session() as s:
+        for job in s.scalars(select(Job).where(Job.status == "queued", Job.kind == "evaluation.run")):
+            job.status = "interrupted"
+    drain(app)
+    assert data(client.get(url))["status"] == "interrupted"
+    data(client.post(f"{url}:resume"))
+    drain(app)
+    after = data(client.get(url))
+    assert after["status"] == "awaiting_approval" and after["review"]["passed"]
+
+
+def test_time_limit_covers_review_and_leaves_it_unreviewed(client: TestClient, app):
+    x = setup(client, app)
+    review = dataset(client, x["base"], "검토", x["rows"][12:])  # type: ignore[arg-type]
+    run = data(client.post(f"{x['base']}/research", json=body(x, review_dataset_id=review)))
+    url = f"{x['base']}/research/{run['id']}"
+    for _ in range(60):
+        if data(client.get(url))["phase"] == "verify":
+            break
+        jobs.run_one(app.state.db, app.state.files)
+    past = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
+    with app.state.db.session() as s:
+        row = s.get(ResearchRunRow, run["id"])
+        assert row is not None
+        reviews = [s.get(EvaluationRow, e) for e in row.state["review_evaluations"].values()]
+        assert all(ev is not None and ev.preflight["deadline_at"] == row.state["deadline_at"] for ev in reviews)
+        row.state = {**row.state, "deadline_at": past}
+        for ev in reviews:
+            assert ev is not None
+            ev.preflight = {**ev.preflight, "deadline_at": past}
+    drain(app)
+    after = data(client.get(url))
+    assert after["status"] == "awaiting_approval" and after["review"] is None and "시간 한도" in after["reason"]
+    assert code(client.post(f"{url}:approve", json={"confirmed": True})) == "UNREVIEWED_CONFIRM_REQUIRED"
+
+
+def test_approved_version_stays_usable_after_manual_change(client: TestClient, app):
+    x = setup(client, app)
+    run = study(client, app, x)
+    accept = {"confirmed": True, "accept_unreviewed": True}
+    data(client.post(f"{x['base']}/research/{run['id']}:approve", json=accept))
+    versions = f"{x['base']}/pipelines/default/versions"
+    data(client.post(f"{versions}/{x['vid']}:activate"))
+    data(client.post(f"{versions}/{run['recommended_version_id']}:activate"))
+    assert active(client, x) == run["recommended_version_id"]
+
+
 # ---------------------------------------------------------------- 모델 계약(고정 응답)
 
 
@@ -396,7 +489,7 @@ def test_model_choice_is_tested_but_measurement_decides(client: TestClient, app,
 
 @pytest.mark.parametrize(
     ("option", "value", "problem"),
-    [("k", 9999, "범위"), ("k", True, "숫자"), ("k", "rm -rf", "숫자")],
+    [("k", 9999, "범위"), ("k", True, "숫자"), ("k", "rm -rf", "숫자"), ("k", float("inf"), "숫자")],
 )
 def test_out_of_range_change_is_not_run(client: TestClient, app, monkeypatch, option, value, problem):
     x = setup(client, app)
@@ -405,6 +498,26 @@ def test_out_of_range_change_is_not_run(client: TestClient, app, monkeypatch, op
     bad = next(h for h in run["hypotheses"] if h["source"] == "local")
     assert bad["outcome"] == "invalid" and problem in bad["problem"] and bad["changes"] == []
     assert steps(run, "hypotheses")[0]["source"] == "rules"  # 쓸 수 있는 가설이 없으면 규칙으로 이어 간다
+
+
+def test_unusable_change_and_wrong_language_are_repaired_once(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+
+    def reply(req, sent, n):
+        first = len(sent["messages"]) == 2
+        kind = kind_of(sent)
+        answer = json.loads(good(sent, value=9999 if first and kind == "hypotheses" else 8))
+        if first and kind == "goal":
+            answer["rationale"] = "检索效果"
+        return ollama_stream(json.dumps(answer))
+
+    model = use(monkeypatch, reply)
+    run = study(client, app, x, planner=OLLAMA, limits={"max_rounds": 1})
+    assert steps(run, "goal")[0]["detail"]["rationale"] == "규정 검색"
+    fixes = [json.loads(q.content)["messages"][-1]["content"] for q in model.requests[1::3]]
+    assert "한국어" in fixes[0]
+    tested = next(h for h in run["hypotheses"] if h["source"] == "local")
+    assert tested["outcome"] != "invalid" and tested["changes"][0]["after"] == 8
 
 
 def test_injected_instructions_cannot_add_actions(client: TestClient, app, monkeypatch):
@@ -487,6 +600,39 @@ def test_model_call_limit_counts_retries(client: TestClient, app, monkeypatch):
     run = study(client, app, x, planner=OLLAMA, limits={"max_rounds": 1, "max_model_calls": 2})
     assert len(model.requests) == 2 == run["usage"]["model_calls"]
     assert steps(run, "design")[0]["model"]["error"]["code"] == "MODEL_CALL_LIMIT"
+
+
+def test_call_limit_holds_across_rounds(client: TestClient, app, monkeypatch):
+    """라운드가 바뀔 때 호출 수가 되돌아가면 한도를 넘겨 부르게 된다."""
+    x = setup(client, app)
+    model = use(monkeypatch, lambda req, sent, n: ollama_stream(good(sent, value=5 + n)))
+    run = study(client, app, x, planner=OLLAMA, limits={"max_rounds": 3, "max_evaluations": 24, "max_model_calls": 3})
+    assert len(model.requests) == 3 == run["usage"]["model_calls"]
+
+
+def test_call_saved_before_crash_counts_as_unknown(client: TestClient, app, monkeypatch):
+    """목적 분석 호출 뒤 앱이 꺼져도 호출 수와 비용이 0으로 돌아가지 않는다."""
+    x = setup(client, app)
+
+    class Crash(BaseException):
+        pass
+
+    def reply(req, sent, n):
+        if n == 2:
+            raise Crash
+        return ollama_stream(good(sent))
+
+    model = use(monkeypatch, reply)
+    run = data(client.post(f"{x['base']}/research", json=body(x, planner=OLLAMA, limits={"max_model_calls": 4})))
+    with pytest.raises(Crash):
+        drain(app)
+    jobs.mark_interrupted(app.state.db)
+    url = f"{x['base']}/research/{run['id']}"
+    stopped = data(client.get(url))
+    assert stopped["status"] == "interrupted" and stopped["usage"]["model_calls"] == 2
+    data(client.post(f"{url}:resume"))
+    drain(app)
+    assert len(model.requests) <= 4 and data(client.get(url))["usage"]["model_calls"] == len(model.requests)
 
 
 def test_cancel_during_stream_discards_reply(client: TestClient, app, monkeypatch):
@@ -606,6 +752,24 @@ def test_external_contract_reserves_settles_and_stops_at_budget(client: TestClie
     small = study(client, app, x, **planner, limits={"max_cost": 0.01, "max_rounds": 1}, confirm_cost=True)
     assert len(model.requests) == before and small["usage"]["model_calls"] == 0 and small["usage"]["cost"] == 0
     assert steps(small, "goal")[0]["source"] == "rules" and steps(small, "goal")[0]["model"]["error"]
+
+
+def test_cost_limit_covers_every_call_in_a_step(client: TestClient, app, monkeypatch):
+    """목적 분석에 쓴 비용이 같은 단계의 설계 호출 한도에서 빠져야 한다."""
+    x = setup(client, app)
+    monkeypatch.setenv("NEBIUS_API_KEY", "test-value")  # check-secrets: allow
+    configure(app)
+    budgeted(client, app, x)
+
+    def reply(req, sent, n):
+        text = f"data: {json.dumps({'choices': [{'delta': {'content': good(sent)}, 'finish_reason': 'stop'}]})}"
+        usage = f"data: {json.dumps({'choices': [], 'usage': {'prompt_tokens': 11000, 'completion_tokens': 0}})}"
+        return httpx.Response(200, text="\n\n".join([text, usage, "data: [DONE]", ""]))
+
+    model = use(monkeypatch, reply)
+    run = study(client, app, x, planner=EXTERNAL, limits={"max_cost": 1.2, "max_rounds": 1}, confirm_cost=True)
+    assert len(model.requests) == 1 and run["usage"]["cost"] == pytest.approx(1.1)
+    assert steps(run, "design")[0]["source"] == "rules"
 
 
 def test_unknown_usage_is_unmeasured_and_stops_spending(client: TestClient, app, monkeypatch):
@@ -730,6 +894,38 @@ def test_stream_refuses_partial_or_unsupported_replies():
     with pytest.raises(llm.LLMError) as e:
         llm.stream(llm.ProviderConfig("anthropic", "https://x.example.com", "m"), message)
     assert e.value.code == "CAPABILITY_UNSUPPORTED"
+
+
+def test_keep_alive_lines_do_not_hide_cancel_or_timeout():
+    """SSE 주석만 계속 오는 제공자에게 작업이 붙잡히지 않는다."""
+    calls = 0
+
+    class Endless(httpx.SyncByteStream):
+        def __iter__(self):
+            nonlocal calls
+            while calls < 1000:
+                calls += 1
+                yield b": keep-alive\n\n"
+
+    cfg = llm.ProviderConfig("openai_compat", "https://api.example.com/v1", "m", "RS_TEST_KEY", timeout=1)
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, stream=Endless()))
+    with pytest.MonkeyPatch.context() as m:
+        m.setenv("RS_TEST_KEY", "test-value")  # check-secrets: allow
+        with pytest.raises(llm.LLMError) as e:
+            llm.stream(cfg, [{"role": "user", "content": "q"}], transport=transport, cancel=lambda: calls > 3)
+    assert e.value.code == "LLM_CANCELLED" and calls < 10
+
+
+@pytest.mark.parametrize(
+    ("status", "retryable", "rejected"),
+    [(400, False, True), (404, False, True), (408, True, False), (500, True, False)],
+)
+def test_http_error_facts(status: int, retryable: bool, rejected: bool):
+    """4xx는 생성 전에 거절된 것이라 예약을 풀지만, 408과 5xx는 과금 여부를 몰라 예약을 유지한다."""
+    cfg = llm.ProviderConfig("ollama", "http://127.0.0.1:11434", "m")
+    with pytest.raises(llm.LLMError) as e:
+        llm.chat(cfg, [], transport=httpx.MockTransport(lambda r: httpx.Response(status)))
+    assert (e.value.retryable, e.value.rejected) == (retryable, rejected)
 
 
 # ---------------------------------------------------------------- 보관·마이그레이션

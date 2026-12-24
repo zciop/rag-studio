@@ -327,6 +327,7 @@ def _events(r: httpx.Response, kind: str) -> Iterator[dict[str, Any] | None]:
         text = line.strip()
         if kind != "ollama":
             if not text.startswith("data:"):
+                yield {}  # 연결 유지용 주석도 돌려줘 취소와 시간 제한을 확인하게 한다
                 continue
             text = text[5:].strip()
             if text == "[DONE]":
@@ -356,7 +357,7 @@ def _ok(r: httpx.Response) -> dict[str, Any]:
             retry_after=_retry_after(r),
         )
     if r.status_code >= 400:
-        client_error = r.status_code < 500
+        client_error = r.status_code < 500 and r.status_code != 408  # 408은 처리 여부를 알 수 없다
         raise LLMError(
             "LLM_HTTP",
             f"제공자가 오류를 돌려줬어요({r.status_code})",

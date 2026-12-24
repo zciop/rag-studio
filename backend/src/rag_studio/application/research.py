@@ -40,7 +40,7 @@ from .projects import get_project
 from .settings_service import get_section
 
 STEP_JOB = "research.step"
-ACTIVE = ("running",)
+UNREVIEWED = "시간 한도에 닿아 별도 문항 검토를 끝내지 못했어요"
 # 사용자가 외부 제공자를 고를 때 화면에 그대로 보여 주는 전송 범위. 여기 없는 것은 보내지 않는다.
 SENT_FIELDS = (
     "purpose",
@@ -245,26 +245,31 @@ def _step(
     s.flush()
 
 
+def _with_calls(run: ResearchRunRow, state: dict[str, Any]) -> dict[str, Any]:
+    """호출 기록은 부를 때마다 바로 저장한다. 그 전에 복사한 state로 덮어쓰지 않게 저장된 값을 쓴다."""
+    return {**state, "calls": run.state.get("calls", [])}
+
+
 def _enqueue(s: Session, run: ResearchRunRow, state: dict[str, Any], phase: str, **wait: Any) -> None:
     job = jobs.submit(s, run.project_id, STEP_JOB, {"run_id": run.id, "phase": phase, **wait})
-    run.state = {**state, "phase": phase, "pending_step": job.id, "wait": wait}
+    run.state = {**_with_calls(run, state), "phase": phase, "pending_step": job.id, "wait": wait, "paused": False}
 
 
 def _finish(s: Session, run: ResearchRunRow, state: dict[str, Any], status: str, reason: str) -> None:
     run.status, run.ended_at = status, jobs.now()
-    run.state = {**state, "reason": reason, "pending_step": None}
+    run.state = {**_with_calls(run, state), "reason": reason, "pending_step": None, "paused": False}
     _step(s, run, "finish", "engine", {"status": status, "reason": reason})
 
 
-def _usage(s: Session, rid: str) -> dict[str, Any]:
-    rows = [r for r in s.scalars(select(ResearchStepRow.model).where(ResearchStepRow.run_id == rid)) if r]
-    calls = [c for r in rows for c in r["calls"] if c["sent"]]
+def _usage(run: ResearchRunRow) -> dict[str, Any]:
+    """실제로 보낸 호출의 합계. 답을 받기 전에 앱이 꺼진 호출은 0이 아니라 미측정으로 센다."""
+    calls = [c for c in run.state.get("calls", []) if c["sent"]]
     known = [c["tokens_in"] for c in calls if c["tokens_in"] is not None]
     known_out = [c["tokens_out"] for c in calls if c["tokens_out"] is not None]
     costs = [c["cost"] for c in calls]
     return {
         "model_calls": len(calls),
-        "external_calls": sum(c["sent"] for r in rows if r["source"] == "external" for c in r["calls"]),
+        "external_calls": len(calls) if models.source_of(run.config["planner"]) == "external" else 0,
         "tokens_in": sum(known) if known else None,
         "tokens_out": sum(known_out) if known_out else None,
         "cost": None if any(c is None for c in costs) else round(sum(costs), 6),
@@ -274,7 +279,9 @@ def _usage(s: Session, rid: str) -> dict[str, Any]:
 def out(s: Session, run: ResearchRunRow, *, detail: bool = True) -> dict[str, Any]:
     state = run.state
     status, reason = run.status, state.get("reason")
-    if status == "running":
+    if status == "running" and state.get("paused"):
+        status, reason = "interrupted", "앱이 꺼져 평가가 중단됐어요. 이어서 하면 남은 문항부터 실행해요"
+    elif status == "running":
         step = s.get(Job, state.get("pending_step") or "")
         if step is None or step.status in jobs.TERMINAL:
             interrupted = step is not None and step.status == "interrupted"
@@ -306,7 +313,7 @@ def out(s: Session, run: ResearchRunRow, *, detail: bool = True) -> dict[str, An
         **{k: state.get(k) for k in keys},
         "adoption": state.get("adoption"),
         "deadline_at": state.get("deadline_at"),
-        "usage": _usage(s, run.id),
+        "usage": _usage(run),
         "steps": [
             {
                 "seq": x.seq,
@@ -356,7 +363,7 @@ def start(s: Session, pid: str, body: R.ResearchStart) -> dict[str, Any]:
     state = {
         "deadline_at": deadline,
         "used_evaluations": 0,
-        "model_calls": 0,
+        "calls": [],
         "seen": [],
         "rounds": [],
         "hypotheses": [],
@@ -388,8 +395,22 @@ def diagnose(s: Session, pid: str, body: R.DiagnoseInput) -> dict[str, Any]:
     s.add(run)
     s.flush()
     deadline = _iso(jobs.now() + timedelta(minutes=body.limits.max_minutes))
-    _enqueue(s, run, {"deadline_at": deadline, "model_calls": 0, "hypotheses": []}, "diagnose")
+    _enqueue(s, run, {"deadline_at": deadline, "calls": [], "hypotheses": []}, "diagnose")
     return out(s, run)
+
+
+def _waited(s: Session, pid: str, wait: dict[str, Any]) -> list[Job]:
+    """이 단계가 기다리는 색인·비교·평가 작업."""
+    ids: list[str | None] = [*wait.get("job_ids", [])]
+    compare = s.get(Job, wait.get("compare_job_id") or "")
+    if compare is not None:
+        ids += [*compare.params.get("index_job_ids", []), compare.id]
+    if wait.get("experiment_id"):
+        for cand in experiments.candidates_of(s, wait["experiment_id"]):
+            ev = s.get(EvaluationRow, cand.evaluation_id)
+            ids.append(ev.job_id if ev else None)
+    found = [s.get(Job, jid) for jid in dict.fromkeys(ids) if jid]
+    return [j for j in found if j is not None and j.project_id == pid]
 
 
 def cancel(s: Session, pid: str, rid: str) -> dict[str, Any]:
@@ -398,28 +419,54 @@ def cancel(s: Session, pid: str, rid: str) -> dict[str, Any]:
     if run.status != "running":
         return out(s, run)
     state = copy.deepcopy(run.state)
-    wait = state.get("wait") or {}
-    owned = {state.get("pending_step"), wait.get("compare_job_id"), *wait.get("job_ids", [])}
-    if wait.get("experiment_id"):
-        for cand in experiments.candidates_of(s, wait["experiment_id"]):
-            ev = s.get(EvaluationRow, cand.evaluation_id)
-            owned.add(ev.job_id if ev else None)
-    for jid in owned - {None}:
-        job = s.get(Job, jid)
-        if job is not None and job.project_id == pid and job.status in ("queued", "running"):
+    step = s.get(Job, state.get("pending_step") or "")
+    for job in [*([step] if step else []), *_waited(s, pid, state.get("wait") or {})]:
+        if job.status in ("queued", "running"):
             jobs.cancel(s, job.id)
     _finish(s, run, state, "cancelled", "사용자가 취소했어요")
     return out(s, run)
 
 
+def _extend_deadline(s: Session, state: dict[str, Any], wait: dict[str, Any], stopped: list[Job]) -> None:
+    """앱이 꺼져 있던 시간은 연구 시간 한도에서 뺀다."""
+    alive = [j.heartbeat_at or j.started_at or j.created_at for j in stopped]
+    if not alive:
+        return
+    last = max(x if x.tzinfo else x.replace(tzinfo=UTC) for x in alive)
+    deadline = _iso(datetime.fromisoformat(state["deadline_at"]) + max(jobs.now() - last, timedelta(0)))
+    state["deadline_at"] = deadline
+    rows = [s.get(EvaluationRow, x) for x in (state.get("review_evaluations") or {}).values()]
+    if wait.get("experiment_id"):
+        e = experiments.get(s, stopped[0].project_id, wait["experiment_id"])
+        e.limits = {**e.limits, "deadline_at": deadline}
+        rows += [s.get(EvaluationRow, c.evaluation_id) for c in experiments.candidates_of(s, e.id)]
+    for ev in rows:
+        if ev is not None and not ev.ended_at:
+            ev.preflight = {**ev.preflight, "deadline_at": deadline}
+
+
 def resume(s: Session, pid: str, rid: str) -> dict[str, Any]:
-    """앱이 꺼져 멈춘 단계만 다시 접수한다. 이미 끝난 단계와 평가는 다시 하지 않는다."""
+    """앱이 꺼져 멈춘 단계와 평가만 다시 접수한다. 이미 끝난 단계와 문항은 다시 하지 않는다."""
     final_test.lock(s)
     run = _get(s, pid, rid)
     if out(s, run, detail=False)["status"] != "interrupted":
         raise DomainError("RESEARCH_RESUME_BLOCKED", "중단된 연구만 이어서 할 수 있어요", status_code=409)
     state = copy.deepcopy(run.state)
-    _enqueue(s, run, state, state["phase"], **(state.get("wait") or {}))
+    wait = copy.deepcopy(state.get("wait") or {})
+    waited = _waited(s, pid, wait)
+    stopped = [j for j in waited if j.status == "interrupted"]
+    step = s.get(Job, state.get("pending_step") or "")
+    _extend_deadline(s, state, wait, stopped or ([step] if step else []))
+    renewed = {j.id: jobs.retry(s, j.id).id for j in stopped if j.kind != "learning.compare"}
+    compare = next((j for j in waited if j.id == wait.get("compare_job_id")), None)
+    if compare is not None and compare.status in jobs.TERMINAL and compare.status != "succeeded":
+        # 이미 접수한 후보는 건너뛰므로 같은 비교를 다시 접수해도 평가가 겹치지 않는다.
+        params = copy.deepcopy(compare.params)
+        params["index_job_ids"] = [renewed.get(x, x) for x in params.get("index_job_ids", [])]
+        wait["compare_job_id"] = jobs.submit(s, pid, compare.kind, params, retry_of=compare.id).id
+    if "job_ids" in wait:
+        wait["job_ids"] = [renewed.get(x, x) for x in wait["job_ids"]]
+    _enqueue(s, run, state, state["phase"], **wait)
     return out(s, run)
 
 
@@ -515,15 +562,22 @@ class _Run:
                 self._cancelled = _get(s, self.pid, self.rid).status != "running"
         return self._cancelled
 
-    def _spend(self) -> bool:
-        """전송 전에 호출 수를 저장한다. 앱이 꺼져도 한도를 넘겨 다시 쓰지 않는다."""
-        if self.state["model_calls"] >= self.limits.max_model_calls:
-            return False
-        self.state["model_calls"] += 1
+    def _begin(self, record: dict[str, Any]) -> bool:
+        """보내기 전에 호출을 저장한다. 앱이 꺼져도 호출 수와 비용 한도를 넘겨 다시 쓰지 않는다."""
         with self.db.session() as s:
+            final_test.lock(s)
             run = _get(s, self.pid, self.rid)
-            run.state = {**run.state, "model_calls": self.state["model_calls"]}
+            calls = run.state.get("calls", [])
+            if len(calls) >= self.limits.max_model_calls:
+                return False
+            run.state = {**run.state, "calls": [*calls, dict(record)]}
         return True
+
+    def _end(self, record: dict[str, Any]) -> None:
+        with self.db.session() as s:
+            final_test.lock(s)
+            run = _get(s, self.pid, self.rid)
+            run.state = {**run.state, "calls": [*run.state["calls"][:-1], dict(record)]}
 
     def ask(
         self,
@@ -534,7 +588,7 @@ class _Run:
         check: Callable[[Any], None] | None = None,
     ) -> models.Outcome:
         with self.db.session() as s:
-            spent = _usage(s, self.rid)["cost"]
+            spent = _usage(_get(s, self.pid, self.rid))["cost"]
         outcome = models.ask(
             self.db,
             self.pid,
@@ -548,7 +602,8 @@ class _Run:
             call_timeout=self.limits.call_timeout_s,
             # 이전 호출의 실제 비용을 모르면 남은 한도를 0으로 본다.
             max_cost=0.0 if spent is None else self.limits.max_cost - spent,
-            spend=self._spend,
+            begin=self._begin,
+            end=self._end,
             cancelled=self.cancelled,
             mock=plan.mock_reply,
             check=check,
@@ -576,10 +631,18 @@ def run_step(ctx: jobs.JobContext) -> None:
     if not r.live:
         return
     phases = {"design": _design, "measure": _measure, "propose": _propose, "verify": _verify, "diagnose": _diagnose}
+    if ctx.params["phase"] in ("measure", "verify"):
+        with r.session() as s:
+            run = r.open(s)
+            if any(j.status == "interrupted" for j in _waited(s, r.pid, run.state.get("wait") or {})):
+                # 덜 잰 결과로 판정하지 않는다. 사용자가 이어서 하면 남은 문항부터 다시 접수한다.
+                run.state = {**run.state, "paused": True}
+                return
     try:
         phases[ctx.params["phase"]](r)
     except DomainError as exc:
         with r.session() as s:
+            final_test.lock(s)
             run = _get(s, r.pid, r.rid)
             if run.status == "running":
                 _finish(s, run, copy.deepcopy(run.state), "failed", exc.message)
@@ -957,7 +1020,24 @@ def _propose(r: _Run) -> None:
         "already_tried": _tried(state),
     }
     schema = R.hypothesis_schema(stages, [c["ref"] for c in shown], [o["id"] for o in menu], limit)
-    asked = r.ask("hypotheses", data, schema, R.HypothesisSet, _check_refs(evidence, stages))
+    check_refs = _check_refs(evidence, stages)
+    returned = False
+
+    def usable(value: R.HypothesisSet) -> None:
+        """시험할 수 있는 변경이 하나도 없으면 이유를 알려 주고 한 번만 다시 받는다."""
+        nonlocal returned
+        check_refs(value)
+        problems = []
+        for h in value.hypotheses:
+            try:
+                plan.apply(state["current_spec"], h, menu, r.input["k"])
+            except ValueError as exc:
+                problems.append(str(exc))
+        if len(problems) == len(value.hypotheses) and not returned:
+            returned = True
+            raise ValueError("; ".join(problems))
+
+    asked = r.ask("hypotheses", data, schema, R.HypothesisSet, usable)
     number = len(state["rounds"])
     listed: list[dict[str, Any]] = []
     candidates: list[dict[str, Any]] = []
@@ -1044,6 +1124,9 @@ def _conclude(s: Session, r: _Run, run: ResearchRunRow, state: dict[str, Any], r
     if review is None:
         _finish(s, run, state, "awaiting_approval", reason)
         return
+    if r.expired:
+        _finish(s, run, state, "awaiting_approval", f"{reason}. {UNREVIEWED}")
+        return
     ids, waiting = {}, []
     for role, version in (("baseline", state["baseline_version_id"]), ("candidate", state["recommended_version_id"])):
         ev, job_id = evaluations.create(
@@ -1059,6 +1142,7 @@ def _conclude(s: Session, r: _Run, run: ResearchRunRow, state: dict[str, Any], r
                 "limits": {"timeout_s": 60},
             },
         )
+        ev.preflight = {**ev.preflight, "deadline_at": state["deadline_at"]}
         ids[role] = ev.id
         waiting.append(job_id)
     state.update(stop_reason=reason, review_evaluations=ids)
@@ -1074,6 +1158,10 @@ def _verify(r: _Run) -> None:
             evaluations.get_evaluation(s, r.pid, state["review_evaluations"][x]) for x in ("baseline", "candidate")
         )
         reports = {x: evaluations.summary(s, ev) for x, ev in (("baseline", left), ("candidate", right))}
+        if r.expired and any(rep["executed"] < rep["total"] for rep in reports.values()):
+            # 다 재지 못한 검토는 통과도 탈락도 아니다. 검토하지 않은 추천과 같은 확인을 받는다.
+            _finish(s, run, state, "awaiting_approval", f"{state['stop_reason']}. {UNREVIEWED}")
+            return
         try:
             if improvement_cycle._condition(left) != improvement_cycle._condition(right):
                 raise DomainError("CONDITION_MISMATCH", "검토 평가의 조건이 서로 달라요")

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -29,6 +30,7 @@ MAX_TOKENS = 1200
 CONTEXT_TOKENS = 16384  # 실패 문항 12개와 변경 목록 전체가 잘리지 않고 들어가는 크기
 MAX_ATTEMPTS = 3  # 같은 요청의 최대 전송 수(첫 시도 포함)
 MAX_BACKOFF_S = 30.0
+PROSE = ("rationale", "reason", "statement")
 NOT_SENT = ("API_KEY_MISSING", "CAPABILITY_UNSUPPORTED")
 # 테스트가 고정 응답을 꽂는 자리. 제품 실행에서는 항상 None이다.
 TRANSPORT: httpx.BaseTransport | None = None
@@ -98,8 +100,19 @@ def messages_for(kind: str, data: dict[str, Any], schema: dict[str, Any], langua
     ]
 
 
-def _parse(text: str, model: type[BaseModel], check: Callable[[Any], None] | None) -> Any:
+def _prose(value: Any) -> str:
+    """사용자에게 보일 설명 글만 모은다."""
+    if isinstance(value, dict):
+        return " ".join(_prose(v) for k, v in value.items() if k in PROSE or isinstance(v, list | dict))
+    if isinstance(value, list):
+        return " ".join(_prose(v) for v in value)
+    return value if isinstance(value, str) else ""
+
+
+def _parse(text: str, model: type[BaseModel], check: Callable[[Any], None] | None, language: str) -> Any:
     value = model.model_validate(json.loads(text.strip()))
+    if language == "ko" and not re.search("[가-힣]", _prose(value.model_dump())):
+        raise ValueError("설명을 한국어로 적어야 해요 (write the free text in Korean)")
     if check is not None:
         check(value)
     return value
@@ -124,12 +137,16 @@ def ask(
     deadline: float,
     call_timeout: float,
     max_cost: float,
-    spend: Callable[[], bool],
+    begin: Callable[[dict[str, Any]], bool],
+    end: Callable[[dict[str, Any]], None],
     cancelled: Callable[[], bool],
     mock: Callable[[str, dict[str, Any]], Any],
     check: Callable[[Any], None] | None = None,
 ) -> Outcome:
-    """planner로 구조화된 답 하나를 받는다. spend()는 호출 한 번을 한도에 기록하고, 한도를 넘으면 False."""
+    """planner로 구조화된 답 하나를 받는다.
+
+    begin()은 보내기 전에 호출을 저장하고 호출 수 한도를 넘으면 False, end()는 그 기록을 결과로 바꾼다.
+    """
     out = Outcome(source=source_of(planner))
     if out.source == "rules":
         return out
@@ -137,17 +154,13 @@ def ask(
     out.prompt_sha256 = hashlib.sha256(json.dumps(messages, ensure_ascii=False).encode()).hexdigest()
     if out.source == "mock":
         try:
-            out.value = _parse(json.dumps(mock(kind, data)), model, check)
+            out.value = _parse(json.dumps(mock(kind, data)), model, check, language)
         except ValueError as exc:
             out.error = {"code": "MODEL_OUTPUT_INVALID", "message": _problem(exc)}
         return out
     provider = Provider.model_validate(planner["provider"])
     if provider.paid and any(p.search(messages[1]["content"]) for p in PATTERNS.values()):
         out.error = {"code": "SECRET_BLOCKED", "message": "보낼 내용에 비밀값처럼 보이는 문자열이 있어 보내지 않았어요"}
-        return out
-    # 로컬 모델은 문맥보다 긴 입력의 앞부분을 조용히 버린다. 지시문이 잘린 답을 받지 않도록 먼저 막는다.
-    if budget.estimate_tokens("".join(m["content"] for m in messages)) + MAX_TOKENS > CONTEXT_TOKENS:
-        out.error = {"code": "MODEL_INPUT_TOO_LONG", "message": "보낼 내용이 모델 입력 한도보다 길어요"}
         return out
     repaired = False
     attempt = 0
@@ -158,21 +171,27 @@ def ask(
         if time.monotonic() >= deadline:
             out.error = {"code": "RESEARCH_TIME_LIMIT", "message": "연구 시간 한도에 닿았어요"}
             return out
-        if not spend():
-            out.error = {"code": "MODEL_CALL_LIMIT", "message": "모델 호출 수 한도에 닿았어요"}
+        # 로컬 모델은 문맥보다 긴 입력의 앞부분을 조용히 버린다. 지시문이 잘린 답을 받지 않도록 먼저 막는다.
+        if budget.estimate_tokens("".join(m["content"] for m in messages)) + MAX_TOKENS > CONTEXT_TOKENS:
+            out.error = {"code": "MODEL_INPUT_TOO_LONG", "message": "보낼 내용이 모델 입력 한도보다 길어요"}
             return out
-        attempt += 1
-        started = time.monotonic()
         record: dict[str, Any] = {
-            "status": "ok",
+            "status": "started",
             "sent": True,
             "tokens_in": None,
             "tokens_out": None,
             "cost": 0.0 if not provider.paid else None,
             "price_version": price_version(planner.get("price")),
         }
+        if not begin(record):
+            out.error = {"code": "MODEL_CALL_LIMIT", "message": "모델 호출 수 한도에 닿았어요"}
+            return out
+        attempt += 1
+        started = time.monotonic()
+        # 비용을 모르는 호출이 있으면 남은 한도를 0으로 본다.
+        costs = [c["cost"] for c in out.calls]
+        left = 0.0 if None in costs else max_cost - sum(costs)
         out.calls.append(record)
-        spent = sum(c["cost"] or 0.0 for c in out.calls)
         try:
             with db.session() as s:
                 if budget.provider(s, provider.id) != provider:
@@ -188,7 +207,7 @@ def ask(
                     transport=TRANSPORT,
                     deadline=min(deadline, started + call_timeout),
                     approved_price=planner.get("price"),
-                    reservation_limit=max_cost - spent if provider.paid else None,
+                    reservation_limit=left if provider.paid else None,
                     response_format=R.response_format(kind, schema),
                     trust_env=provider.paid,
                     cancel=cancelled,
@@ -201,6 +220,7 @@ def ask(
             rejected = isinstance(exc, llm.LLMError) and exc.rejected
             if provider.paid and (rejected or not record["sent"]):
                 record["cost"] = 0.0  # 전송되지 않았거나 생성 전에 거절됨
+            end(record)
             out.error = {"code": exc.code, "message": exc.message}
             if not isinstance(exc, llm.LLMError) or not exc.retryable or attempt >= MAX_ATTEMPTS:
                 return out
@@ -216,13 +236,16 @@ def ask(
         )
         if provider.paid:
             record.update(cost=cost, reservation_id=info.get("reservation_id"))
+        record["status"] = "ok"
+        end(record)
         try:
             if reply.finish == "length":
                 raise ValueError("출력이 길이 제한에서 잘렸어요")
-            out.value, out.error = _parse(reply.text, model, check), None
+            out.value, out.error = _parse(reply.text, model, check, language), None
             return out
         except ValueError as exc:  # JSON 오류와 규격 오류(ValidationError)를 함께 처리
             record["status"] = "MODEL_OUTPUT_INVALID"
+            end(record)
             out.error = {"code": "MODEL_OUTPUT_INVALID", "message": _problem(exc)}
             if repaired:
                 return out

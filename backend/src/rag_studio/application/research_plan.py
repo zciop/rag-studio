@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import math
 from typing import Any
 
 from ..domain.research import HypothesisOut
@@ -198,7 +199,7 @@ def apply(raw: dict[str, Any], hypothesis: HypothesisOut, menu: list[dict[str, A
             if not any(type(value) is type(c) and value == c for c in option["choices"]):
                 raise ValueError(f"{name}: {option['choices']} 중에서 골라야 해요")
         else:
-            if isinstance(value, bool) or not isinstance(value, int | float):
+            if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
                 raise ValueError(f"{name}: 숫자가 필요해요")
             if option["integer"]:
                 if float(value) != int(value):

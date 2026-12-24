@@ -1,5 +1,5 @@
 // 연구 에이전트(P0-03): 한도 확인 → 실행 → 관찰·가설·실측을 나눠 보기 → 승인. 추천은 실측 결과로만 나온다.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -64,6 +64,10 @@ export function ResearchPage() {
   const ready = list.data && planners.data && datasets.data && evaluations.data;
   const selected = rid ?? list.data?.[0]?.id;
   const busy = !!list.data?.some((r) => r.status === "running" || r.status === "interrupted");
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!busy) void qc.invalidateQueries({ queryKey: ["evaluations", pid], exact: true }); // 연구가 만든 평가도 진단할 수 있게 한다
+  }, [busy, pid, qc]);
   return (
     <div className="page page--wide">
       <header className="page__head">
@@ -94,9 +98,9 @@ function StartForm({ pid, planners, datasets, evaluations }: { pid: string; plan
   const qc = useQueryClient();
   const [kind, setKind] = useState<"improve" | "diagnose">("improve");
   const [purpose, setPurpose] = useState("");
-  const [dataset, setDataset] = useState(datasets[0]?.id ?? "");
+  const [pickedDataset, setDataset] = useState("");
   const [review, setReview] = useState("");
-  const [evaluation, setEvaluation] = useState(evaluations[0]?.id ?? "");
+  const [pickedEvaluation, setEvaluation] = useState("");
   const [mode, setMode] = useState("retrieve");
   const [k, setK] = useState("5");
   const [method, setMethod] = useState("rules");
@@ -105,6 +109,8 @@ function StartForm({ pid, planners, datasets, evaluations }: { pid: string; plan
   const [agreed, setAgreed] = useState("");
   const [paidAgreed, setPaidAgreed] = useState("");
 
+  const dataset = datasets.find((d) => d.id === pickedDataset)?.id ?? datasets[0]?.id ?? "";
+  const evaluation = evaluations.find((e) => e.id === pickedEvaluation)?.id ?? evaluations[0]?.id ?? "";
   const id = (p: ResearchPlanner) => p.provider_id ?? p.kind;
   const planner = planners.find((p) => id(p) === method) ?? planners[0];
   const label = (p: ResearchPlanner) => t(`research.planner.${p.source}`, { id: p.provider_id ?? "" });

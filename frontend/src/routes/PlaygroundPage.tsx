@@ -9,6 +9,7 @@ import { VisualSearchPanel } from "./VisualSearchPanel";
 import { Modal } from "../components/Modal";
 import type { VersionInfo } from "../features/builder/types";
 import { useI18n } from "../i18n";
+import { errorText } from "../i18n/tx";
 
 const ANSWER_STATUS: Record<string, { tone: "ok" | "warn" | "err" | "neutral"; key: string }> = {
   answered: { tone: "ok", key: "playground.status.answered" },
@@ -63,7 +64,7 @@ function ProjectPlayground({ pid }: { pid: string }) {
     onError: (e, variables) => {
       if (e instanceof ApiError && e.body.code === "COST_CONFIRM_REQUIRED") {
         const d = (e.body.details ?? {}) as { estimate?: number; remaining?: number };
-        setCostAsk({ message: e.body.message, estimate: d.estimate, remaining: d.remaining, input: variables.input });
+        setCostAsk({ message: errorText(e.body), estimate: d.estimate, remaining: d.remaining, input: variables.input });
       } else if (e instanceof ApiError) setFailure(e);
       else setFailure(new ApiError(0, { code: "NETWORK", message: errorMessage(e), retryable: true, request_id: "-" }));
     },
@@ -162,7 +163,7 @@ function ProjectPlayground({ pid }: { pid: string }) {
                   <AnswerCard pid={pid} r={res} selected={null} onCite={() => {}} onTrace={() => setTrace(res)} />
                 ) : (
                   <Notice tone="err">
-                    {res.error.message} ({res.error.code})
+                    {errorText(res.error)} ({res.error.code})
                   </Notice>
                 )}
               </div>
@@ -206,7 +207,7 @@ function FailureNotice({ e, pid }: { e: ApiError; pid: string }) {
     code === "PRICE_UNKNOWN" ? <Link to="/settings/models">{t("playground.failure.price")}</Link> : null;
   return (
     <Notice tone="err">
-      {e.body.message} <span className="mono">({code})</span> {next}
+      {errorText(e.body)} <span className="mono">({code})</span> {next}
     </Notice>
   );
 }
@@ -261,7 +262,7 @@ function AnswerCard({ pid, r, selected, onCite, onTrace }: { pid: string; r: Que
       {run.answer_status === "abstained" && <p>{t("playground.answer.abstained")}</p>}
       {run.answer_status === "error" && run.error && (
         <Notice tone="err">
-          {run.error.message} <span className="mono">({run.error.code})</span>
+          {errorText(run.error)} <span className="mono">({run.error.code})</span>
         </Notice>
       )}
       {run.citations.length > 0 && (

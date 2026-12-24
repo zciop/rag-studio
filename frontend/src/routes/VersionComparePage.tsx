@@ -8,15 +8,16 @@ import { useToast } from "../components/Toast";
 import { Badge, Button, Card, EmptyState, Notice, SelectField, Spinner } from "../components/ui";
 import { METRIC_LABEL } from "./EvaluationsPage";
 import { denominators, metricValue } from "./EvalReportPage";
+import { tx, useLang } from "../i18n/tx";
 
 const KIND: Record<SpecChange["kind"], string> = {
-  node_added: "노드 추가",
-  node_removed: "노드 삭제",
-  type_changed: "노드 종류 변경",
-  param_changed: "설정 변경",
-  edge_added: "연결 추가",
-  edge_removed: "연결 삭제",
-  lane_changed: "레인 변경",
+  get node_added() { return tx("노드 추가"); },
+  get node_removed() { return tx("노드 삭제"); },
+  get type_changed() { return tx("노드 종류 변경"); },
+  get param_changed() { return tx("설정 변경"); },
+  get edge_added() { return tx("연결 추가"); },
+  get edge_removed() { return tx("연결 삭제"); },
+  get lane_changed() { return tx("레인 변경"); },
 };
 
 function show(v: unknown): string {
@@ -25,6 +26,7 @@ function show(v: unknown): string {
 }
 
 export function VersionComparePage() {
+  useLang();
   const { pid = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const qc = useQueryClient();
@@ -47,26 +49,26 @@ export function VersionComparePage() {
       qc.invalidateQueries({ queryKey: ["versions", pid] });
       qc.invalidateQueries({ queryKey: ["pipeline", pid] });
       setParams({ a, b: r.version.id });
-      toast({ tone: "ok", message: `v${r.version.seq}을 새 활성 버전으로 만들었어요 — 이전 버전 이력은 그대로예요` });
+      toast({ tone: "ok", message: tx("v{0}을 새 활성 버전으로 만들었어요 — 이전 버전 이력은 그대로예요", r.version.seq) });
     },
     onError: (e) => toast({ tone: "err", message: errorMessage(e) }),
   });
-  const opts = list.map((v) => ({ value: v.id, label: `v${v.seq}${v.active ? " (활성)" : ""}${v.note ? ` · ${v.note}` : ""}` }));
+  const opts = list.map((v) => ({ value: v.id, label: `v${v.seq}${v.active ? tx(" (활성)") : ""}${v.note ? ` · ${v.note}` : ""}` }));
   const d = diff.data;
 
   return (
     <div className="page page--wide">
       <p className="muted">
-        <Link to={`/projects/${pid}/builder`}>Builder</Link> / 버전 비교
+        <Link to={`/projects/${pid}/builder`}>Builder</Link>{" "}{tx("/ 버전 비교")}
       </p>
       <header className="page__head">
         <div>
-          <h1 className="page__title">버전 비교</h1>
-          <p className="page__sub">두 버전의 설정 차이와, 같은 조건(평가셋·split·스냅샷·k·지표 정의)에서 측정한 결과를 함께 봐요.</p>
+          <h1 className="page__title">{tx("버전 비교")}</h1>
+          <p className="page__sub">{tx("두 버전의 설정 차이와, 같은 조건(평가셋·split·스냅샷·k·지표 정의)에서 측정한 결과를 함께 봐요.")}</p>
         </div>
         {d && (
           <Button variant="primary" onClick={() => setConfirm(true)} disabled={restore.isPending}>
-            v{d.a.seq}로 되돌리기
+            {tx("v{0}로 되돌리기", d.a.seq)}
           </Button>
         )}
       </header>
@@ -75,27 +77,27 @@ export function VersionComparePage() {
         <Spinner />
       ) : list.length < 2 ? (
         <Card>
-          <EmptyState title="비교할 버전이 2개 이상 필요해요" body="Builder에서 구성을 바꾸고 버전으로 저장하세요." actions={<Link to={`/projects/${pid}/builder`}>Builder로</Link>} />
+          <EmptyState title={tx("비교할 버전이 2개 이상 필요해요")} body={tx("Builder에서 구성을 바꾸고 버전으로 저장하세요.")} actions={<Link to={`/projects/${pid}/builder`}>{tx("Builder로")}</Link>} />
         </Card>
       ) : (
         <>
           <div className="row wrap">
-            <SelectField id="ver-a" label="이전(A)" value={a} onChange={(e) => setParams({ a: e.target.value, b })} options={opts} />
-            <SelectField id="ver-b" label="비교(B)" value={b} onChange={(e) => setParams({ a, b: e.target.value })} options={opts} />
+            <SelectField id="ver-a" label={tx("이전(A)")} value={a} onChange={(e) => setParams({ a: e.target.value, b })} options={opts} />
+            <SelectField id="ver-b" label={tx("비교(B)")} value={b} onChange={(e) => setParams({ a, b: e.target.value })} options={opts} />
           </div>
-          {a === b && <Notice tone="warn">서로 다른 두 버전을 고르세요.</Notice>}
+          {a === b && <Notice tone="warn">{tx("서로 다른 두 버전을 고르세요.")}</Notice>}
           {diff.isError && <Notice tone="err">{errorMessage(diff.error)}</Notice>}
           {d && (
             <div className="stack">
-              <Card title={`설정 차이 · v${d.a.seq} → v${d.b.seq}`}>
+              <Card title={tx("설정 차이 · v{0} → v{1}", d.a.seq, d.b.seq)}>
                 {d.changes.length === 0 ? (
-                  <p className="muted">설정이 같아요{d.same_config ? " (구성 해시 동일)" : ""}.</p>
+                  <p className="muted">{tx("설정이 같아요")}{d.same_config ? tx(" (구성 해시 동일)") : ""}.</p>
                 ) : (
                   <table className="table">
                     <thead>
                       <tr>
-                        <th>변경</th>
-                        <th>대상</th>
+                        <th>{tx("변경")}</th>
+                        <th>{tx("대상")}</th>
                         <th>v{d.a.seq}</th>
                         <th>v{d.b.seq}</th>
                       </tr>
@@ -119,15 +121,15 @@ export function VersionComparePage() {
                 )}
               </Card>
 
-              {d.impact && <Card title="변경 영향 및 다음 검증"><p>{d.impact.recommendation}</p><p className="muted">색인 설정 변경: {d.impact.requires_index ? "있음" : "없음"} · 영향 노드 {d.impact.affected_nodes.length ? d.impact.affected_nodes.join(", ") : "없음"}</p><p className="muted">구성 기반 권고이며 실제 성능 개선은 평가 후 판단해요.</p></Card>}
-              <Card title="같은 조건 평가 결과">
+              {d.impact && <Card title={tx("변경 영향 및 다음 검증")}><p>{d.impact.recommendation}</p><p className="muted">{tx("색인 설정 변경:")}{" "}{d.impact.requires_index ? tx("있음") : tx("없음")}{" "}{tx("· 영향 노드")}{" "}{d.impact.affected_nodes.length ? d.impact.affected_nodes.join(", ") : tx("없음")}</p><p className="muted">{tx("구성 기반 권고이며 실제 성능 개선은 평가 후 판단해요.")}</p></Card>}
+              <Card title={tx("같은 조건 평가 결과")}>
                 {d.results.length === 0 ? (
                   <EmptyState
-                    title="같은 조건 평가가 없어요"
-                    body="두 버전을 같은 평가셋·스냅샷·k로 평가해야 결과를 비교할 수 있어요. 실험에서 두 버전을 후보로 넣으면 조건이 고정돼요."
+                    title={tx("같은 조건 평가가 없어요")}
+                    body={tx("두 버전을 같은 평가셋·스냅샷·k로 평가해야 결과를 비교할 수 있어요. 실험에서 두 버전을 후보로 넣으면 조건이 고정돼요.")}
                     actions={
                       <Link className="btn btn--primary btn--sm" to={`/projects/${pid}/experiments`}>
-                        둘 다 평가하기(실험)
+                        {tx("둘 다 평가하기(실험)")}
                       </Link>
                     }
                   />
@@ -135,12 +137,12 @@ export function VersionComparePage() {
                   d.results.map((r) => (
                     <div key={`${r.condition.dataset_id}:${r.condition.k}:${r.condition.split}`}>
                       <p className="muted">
-                        조건: 평가셋 {r.condition.dataset_id} · split {r.condition.split ?? "전체"} · 스냅샷 {r.condition.snapshot_id} · k={r.condition.k} · 지표 정의 v{r.condition.metric_def_version}
+                        {tx("조건: 평가셋 {0} · split {1} · 스냅샷 {2} · k={3} · 지표 정의 v{4}", r.condition.dataset_id, r.condition.split ?? tx("전체"), r.condition.snapshot_id, r.condition.k, r.condition.metric_def_version)}
                       </p>
                       <table className="table">
                         <thead>
                           <tr>
-                            <th>지표</th>
+                            <th>{tx("지표")}</th>
                             <th>
                               <Link to={`/projects/${pid}/evaluations/${r.a.evaluation_id}`}>v{d.a.seq}</Link>
                             </th>
@@ -171,7 +173,7 @@ export function VersionComparePage() {
                 )}
                 {d.experiments.length > 0 && (
                   <p>
-                    두 버전을 비교한 실험(95% 구간 포함):{" "}
+                    {tx("두 버전을 비교한 실험(95% 구간 포함):")}{" "}
                     {d.experiments.map((x) => (
                       <Link key={x.id} to={`/projects/${pid}/experiments/${x.id}`}>
                         {x.name}{" "}
@@ -181,8 +183,8 @@ export function VersionComparePage() {
                 )}
               </Card>
 
-              <Card title="JSON 차이">
-                <pre className="json" aria-label="바뀐 항목 JSON">
+              <Card title={tx("JSON 차이")}>
+                <pre className="json" aria-label={tx("바뀐 항목 JSON")}>
                   {JSON.stringify(
                     d.changes.map((c) => ({ [c.kind]: c.node + (c.path ? `.${c.path}` : ""), from: c.a, to: c.b })),
                     null,
@@ -198,20 +200,20 @@ export function VersionComparePage() {
       <Modal
         open={confirm}
         onOpenChange={setConfirm}
-        title={d ? `v${d.a.seq}로 되돌릴까요?` : ""}
-        description="고른 이전 버전(A)의 사본을 새 버전으로 만들어 활성화해요. 지금까지의 버전과 평가 기록은 지우지 않아요."
+        title={d ? tx("v{0}로 되돌릴까요?", d.a.seq) : ""}
+        description={tx("고른 이전 버전(A)의 사본을 새 버전으로 만들어 활성화해요. 지금까지의 버전과 평가 기록은 지우지 않아요.")}
         footer={
           <>
-            <Button onClick={() => setConfirm(false)}>취소</Button>
+            <Button onClick={() => setConfirm(false)}>{tx("취소")}</Button>
             <Button variant="primary" disabled={restore.isPending} onClick={() => restore.mutate()}>
-              새 버전으로 되돌리기
+              {tx("새 버전으로 되돌리기")}
             </Button>
           </>
         }
       >
         {d && (
           <p>
-            v{d.a.seq} 설정({d.changes.length}곳이 v{d.b.seq}와 다름)이 새 활성 버전이 돼요. Builder 초안은 바뀌지 않아요.
+            {tx("v{0} 설정({1}곳이 v{2}와 다름)이 새 활성 버전이 돼요. Builder 초안은 바뀌지 않아요.", d.a.seq, d.changes.length, d.b.seq)}
           </p>
         )}
       </Modal>

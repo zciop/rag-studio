@@ -1,5 +1,7 @@
 // API 클라이언트. 응답 계약: 성공 { data } · 오류 { error: { code, message, stage, retryable, request_id, details } }
 
+import { errorText, tx } from "../i18n/tx";
+
 export interface ApiErrorBody {
   code: string;
   message: string;
@@ -42,7 +44,7 @@ async function request<T>(method: string, path: string, body?: unknown, headers?
   if (!res.ok) {
     const err = (json?.error as ApiErrorBody | undefined) ?? {
       code: "HTTP_ERROR",
-      message: `요청이 실패했어요 (${res.status})`,
+      message: tx("요청이 실패했어요 ({0})", res.status),
       retryable: res.status >= 500,
       request_id: res.headers.get("X-Request-ID") ?? "-",
     };
@@ -64,7 +66,7 @@ export const api = {
 export const apiGet = api.get;
 
 export function errorMessage(e: unknown): string {
-  return e instanceof ApiError ? e.body.message : NETWORK_MESSAGE;
+  return e instanceof ApiError ? errorText(e.body) : tx(NETWORK_MESSAGE);
 }
 
 // ---------------------------------------------------------------- 타입 (backend domain 모델과 같은 모양)
@@ -194,7 +196,7 @@ export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
     throw new ApiError(0, { code: "NETWORK", message: NETWORK_MESSAGE, retryable: true, request_id: "-" });
   }
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, json?.error ?? { code: "HTTP_ERROR", message: `업로드 실패 (${res.status})`, retryable: true, request_id: "-" });
+  if (!res.ok) throw new ApiError(res.status, json?.error ?? { code: "HTTP_ERROR", message: tx("업로드 실패 ({0})", res.status), retryable: true, request_id: "-" });
   return json.data as T;
 }
 

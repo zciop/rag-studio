@@ -16,6 +16,7 @@ import {
 import { useToast } from "../components/Toast";
 import { Badge, Button, Card, Notice, Segmented, SelectField, Spinner, TextField } from "../components/ui";
 import { QTYPE_LABEL, reviewBadge } from "./DatasetsPage";
+import { tx, useLang } from "../i18n/tx";
 
 interface Pending {
   start: number;
@@ -41,6 +42,7 @@ export function CaseReviewPage() {
 }
 
 function CaseReview() {
+  useLang();
   const { pid = "", did = "", cid = "" } = useParams();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -133,10 +135,10 @@ function CaseReview() {
     onSuccess: (_r, extra) => {
       refresh();
       if (extra.review_status) {
-        toast({ tone: "ok", message: extra.review_status === "excluded" ? "제외했어요" : "검수를 마쳤어요" });
+        toast({ tone: "ok", message: extra.review_status === "excluded" ? tx("제외했어요") : tx("검수를 마쳤어요") });
         goNext(nextDraft);
       } else {
-        toast({ tone: "ok", message: "저장했어요" });
+        toast({ tone: "ok", message: tx("저장했어요") });
       }
     },
     onError: onErr,
@@ -209,79 +211,79 @@ function CaseReview() {
   if (kase.isError || !c) return <div className="page"><Notice tone="err">{errorMessage(kase.error)}</Notice></div>;
   const badge = reviewBadge(c);
   const excerpt = (g: Locator) =>
-    g.revision_id === revId && body ? `“${body.slice(g.char_start, Math.min(g.char_end, g.char_start + 40))}${g.char_end - g.char_start > 40 ? "…" : ""}”` : `글자 ${g.char_start}–${g.char_end}`;
+    g.revision_id === revId && body ? `“${body.slice(g.char_start, Math.min(g.char_end, g.char_start + 40))}${g.char_end - g.char_start > 40 ? "…" : ""}”` : tx("글자 {0}–{1}", g.char_start, g.char_end);
 
   return (
     <div className="page page--wide">
       <header className="page__head">
         <div>
           <p className="muted">
-            <Link to={`/projects/${pid}/datasets?ds=${did}`}>평가셋</Link> / 질문 검수
+            <Link to={`/projects/${pid}/datasets?ds=${did}`}>{tx("평가셋")}</Link>{" "}{tx("/ 질문 검수")}
           </p>
-          <h1 className="page__title">질문 검수</h1>
+          <h1 className="page__title">{tx("질문 검수")}</h1>
         </div>
       </header>
       <div className="case-review">
         <Card
           title={
             <span className="row">
-              <span className="mono">Q-{String(c.seq).padStart(3, "0")}</span> 질문 편집 <Badge tone={badge.tone}>{badge.label}</Badge>
+              <span className="mono">Q-{String(c.seq).padStart(3, "0")}</span>{" "}{tx("질문 편집")}{" "}<Badge tone={badge.tone}>{badge.label}</Badge>
             </span>
           }
           actions={
-            <span className="row" aria-label="질문 이동">
-              <Button size="sm" variant="ghost" aria-label="이전 질문" disabled={idx <= 0} onClick={() => goNext(order[idx - 1])}>
+            <span className="row" aria-label={tx("질문 이동")}>
+              <Button size="sm" variant="ghost" aria-label={tx("이전 질문")} disabled={idx <= 0} onClick={() => goNext(order[idx - 1])}>
                 ◀
               </Button>
               <span>
                 {idx + 1} / {order.length}
               </span>
-              <Button size="sm" variant="ghost" aria-label="다음 질문" disabled={idx < 0 || idx >= order.length - 1} onClick={() => goNext(order[idx + 1])}>
+              <Button size="sm" variant="ghost" aria-label={tx("다음 질문")} disabled={idx < 0 || idx >= order.length - 1} onClick={() => goNext(order[idx + 1])}>
                 ▶
               </Button>
             </span>
           }
         >
-          <p className="field__hint">검수 완료 {order.filter(x=>x.review_status==="reviewed").length} / {order.length} · Ctrl+Enter로 검수 완료 및 다음</p>
-          {frozen && <Notice tone="neutral">잠긴 버전이라 고칠 수 없어요. 평가셋에서 다음 버전을 고르세요.</Notice>}
+          <p className="field__hint">{tx("검수 완료 {0} / {1} · Ctrl+Enter로 검수 완료 및 다음", order.filter(x=>x.review_status==="reviewed").length, order.length)}</p>
+          {frozen && <Notice tone="neutral">{tx("잠긴 버전이라 고칠 수 없어요. 평가셋에서 다음 버전을 고르세요.")}</Notice>}
           <fieldset disabled={frozen}>
             <div className="field">
               <label className="field__label" htmlFor="case-q">
-                질문
+                {tx("질문")}
               </label>
               <textarea id="case-q" className="input textarea" rows={3} value={question ?? c.question} readOnly={frozen || ds.data?.split_policy === "official"} onChange={(e) => setQuestion(e.target.value)} />
             </div>
             <div className="grid-cols-2">
               <SelectField
                 id="case-type"
-                label="유형"
+                label={tx("유형")}
                 value={qtype ?? c.qtype ?? ""}
                 onChange={(e) => setQtype(e.target.value || null)}
-                options={[{ value: "", label: "미지정" }, ...Object.entries(QTYPE_LABEL).map(([value, label]) => ({ value, label }))]}
+                options={[{ value: "", label: tx("미지정") }, ...Object.entries(QTYPE_LABEL).map(([value, label]) => ({ value, label }))]}
               />
               <div className="field">
                 <span className="field__label">split</span>
-                <p className="case-review__split">{c.split ?? "검수 후 ‘split 나누기’에서 정해져요"}</p>
+                <p className="case-review__split">{c.split ?? tx("검수 후 ‘split 나누기’에서 정해져요")}</p>
               </div>
             </div>
             <div className="field">
-              <span className="field__label">답변 가능 여부</span>
+              <span className="field__label">{tx("답변 가능 여부")}</span>
               <Segmented<"yes" | "no">
-                label="답변 가능 여부"
+                label={tx("답변 가능 여부")}
                 value={ans ? "yes" : "no"}
                 onChange={(v) => setAnswerable(v === "yes")}
                 options={[
-                  { value: "yes", label: "답할 수 있음" },
-                  { value: "no", label: "자료에 없음" },
+                  { value: "yes", label: tx("답할 수 있음") },
+                  { value: "no", label: tx("자료에 없음") },
                 ]}
               />
-              <p className="field__hint">‘자료에 없음’이면 답변 보류가 정답이에요. 이때 근거는 비워 둬요(저장하면 지워져요).</p>
+              <p className="field__hint">{tx("‘자료에 없음’이면 답변 보류가 정답이에요. 이때 근거는 비워 둬요(저장하면 지워져요).")}</p>
             </div>
 
             <div className="field">
-              <span className="field__label">정답 근거 · 오른쪽 원문에서 드래그하거나 찾아서 추가</span>
+              <span className="field__label">{tx("정답 근거 · 오른쪽 원문에서 드래그하거나 찾아서 추가")}</span>
               {golds.length === 0 ? (
-                <p className="muted">{ans ? "아직 근거가 없어요. 답변 가능 문항은 근거가 있어야 검수를 마칠 수 있어요." : "‘자료에 없음’ 문항은 근거가 없어요."}</p>
+                <p className="muted">{ans ? tx("아직 근거가 없어요. 답변 가능 문항은 근거가 있어야 검수를 마칠 수 있어요.") : tx("‘자료에 없음’ 문항은 근거가 없어요.")}</p>
               ) : (
                 <ol className="gold-list">
                   {golds.map((g, i) => {
@@ -291,13 +293,13 @@ function CaseReview() {
                         <span className="gold-list__num">{i + 1}</span>
                         <span>
                           <button type="button" className="link" disabled={!docs.some(d=>d.id===g.document_id && d.current_revision?.id===g.revision_id)} onClick={()=>{setDocId(g.document_id);setPending(null);setQ("");}}>{docName(g.document_id)}</button>
-                          {g.page ? ` · ${g.page}쪽` : ""} · {excerpt(g)}
+                          {g.page ? tx(" · {0}쪽", g.page) : ""} · {excerpt(g)}
                           <span className="muted">
                             {" "}
-                            {m ? (m.status === "ok" ? `· 현재 스냅샷 청크 ${m.chunks.map((x) => `#${x.seq}`).join(", ") || "없음"}` : "· 근거 재매핑 필요") : ""}
+                            {m ? (m.status === "ok" ? tx("· 현재 스냅샷 청크 {0}", m.chunks.map((x) => `#${x.seq}`).join(", ") || tx("없음")) : tx("· 근거 재매핑 필요")) : ""}
                           </span>
                         </span>
-                        <Button size="sm" variant="ghost" aria-label={`근거 ${i + 1} 삭제`} onClick={() => removeGold.mutate(i)}>
+                        <Button size="sm" variant="ghost" aria-label={tx("근거 {0} 삭제", i + 1)} onClick={() => removeGold.mutate(i)}>
                           ×
                         </Button>
                       </li>
@@ -307,10 +309,10 @@ function CaseReview() {
               )}
               {pending && ans && (
                 <div className="gold-pending" role="status">
-                  선택 중: “{body.slice(pending.start, Math.min(pending.end, pending.start + 50))}
-                  {pending.end - pending.start > 50 ? "…" : ""}” — Enter로 근거 {golds.length + 1} 추가
+                  {tx("선택 중: “{0}", body.slice(pending.start, Math.min(pending.end, pending.start + 50)))}
+                  {pending.end - pending.start > 50 ? "…" : ""}{tx("” — Enter로 근거 {0} 추가", golds.length + 1)}
                   <Button size="sm" onClick={() => addGold.mutate(pending)} disabled={addGold.isPending}>
-                    근거 추가
+                    {tx("근거 추가")}
                   </Button>
                 </div>
               )}
@@ -318,41 +320,41 @@ function CaseReview() {
 
             <div className="field">
               <label className="field__label" htmlFor="case-ref">
-                참고 답변 (선택)
+                {tx("참고 답변 (선택)")}
               </label>
               <textarea id="case-ref" className="input textarea" rows={3} value={reference ?? c.reference_answer ?? ""} onChange={(e) => setReference(e.target.value)} />
-              <label className="checkbox"><input type="checkbox" checked={answerOnly ?? c.answer_only ?? false} disabled={frozen || !ans} onChange={(e) => setAnswerOnly(e.target.checked)} />정답 문자열만 검수 (검색 근거 지표는 제외)</label>
-              {c.external_id && <p className="field__hint">원본 ID {c.external_id} · {c.source_split ?? "미지정"}</p>}
-              <p className="field__hint">답변 정확도 평가에 쓰여요. 검색 지표만 볼 때는 비워도 돼요.</p>
+              <label className="checkbox"><input type="checkbox" checked={answerOnly ?? c.answer_only ?? false} disabled={frozen || !ans} onChange={(e) => setAnswerOnly(e.target.checked)} />{tx("정답 문자열만 검수 (검색 근거 지표는 제외)")}</label>
+              {c.external_id && <p className="field__hint">{tx("원본 ID {0} · {1}", c.external_id, c.source_split ?? tx("미지정"))}</p>}
+              <p className="field__hint">{tx("답변 정확도 평가에 쓰여요. 검색 지표만 볼 때는 비워도 돼요.")}</p>
             </div>
 
             {excludeOpen && (
               <div className="row">
-                <TextField id="exclude-reason" label="제외 사유" value={reason} onChange={(e) => setReason(e.target.value)} />
+                <TextField id="exclude-reason" label={tx("제외 사유")} value={reason} onChange={(e) => setReason(e.target.value)} />
                 <Button variant="danger" disabled={!reason.trim() || save.isPending} onClick={() => save.mutate({ review_status: "excluded", exclude_reason: reason.trim() })}>
-                  제외 확정
+                  {tx("제외 확정")}
                 </Button>
               </div>
             )}
             <div className="row case-review__actions">
-              <Button onClick={() => setExcludeOpen((v) => !v)}>제외</Button>
-              <Button onClick={() => goNext(nextDraft)}>건너뛰기</Button>
+              <Button onClick={() => setExcludeOpen((v) => !v)}>{tx("제외")}</Button>
+              <Button onClick={() => goNext(nextDraft)}>{tx("건너뛰기")}</Button>
               <Button onClick={() => save.mutate({})} disabled={save.isPending}>
-                저장
+                {tx("저장")}
               </Button>
               <Button variant="primary" onClick={() => save.mutate({ review_status: "reviewed" })} disabled={save.isPending}>
-                검수 완료 · 다음
+                {tx("검수 완료 · 다음")}
               </Button>
             </div>
           </fieldset>
         </Card>
 
         <Card
-          title="원문"
+          title={tx("원문")}
           actions={
             <SelectField
               id="src-doc"
-              label="문서"
+              label={tx("문서")}
               value={doc?.id ?? ""}
               onChange={(e) => {
                 setDocId(e.target.value);
@@ -363,15 +365,15 @@ function CaseReview() {
           }
         >
           {docs.length === 0 ? (
-            <Notice tone="warn">처리된 자료가 없어요. 자료 화면에서 문서를 올리세요.</Notice>
+            <Notice tone="warn">{tx("처리된 자료가 없어요. 자료 화면에서 문서를 올리세요.")}</Notice>
           ) : (
             <>
               <TextField
                 id="src-search"
-                label="원문에서 찾기"
+                label={tx("원문에서 찾기")}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                hint={q.trim().length >= 2 ? `일치 ${matches.length}곳` : "두 글자 이상 입력하면 일치하는 문장을 근거로 바로 추가할 수 있어요"}
+                hint={q.trim().length >= 2 ? tx("일치 {0}곳", matches.length) : tx("두 글자 이상 입력하면 일치하는 문장을 근거로 바로 추가할 수 있어요")}
               />
               {matches.length > 0 && (
                 <ul className="match-list">
@@ -379,7 +381,7 @@ function CaseReview() {
                     <li key={m.start}>
                       <span>{body.slice(m.start, m.end)}</span>
                       <Button size="sm" disabled={frozen || !ans || addGold.isPending} onClick={() => addGold.mutate(m)}>
-                        이 문장을 근거로 추가
+                        {tx("이 문장을 근거로 추가")}
                       </Button>
                     </li>
                   ))}
@@ -388,7 +390,7 @@ function CaseReview() {
               {text.isLoading ? (
                 <Spinner />
               ) : (
-                <div ref={viewerRef} className="src-viewer" onMouseUp={onMouseUp} aria-label="원문 본문">
+                <div ref={viewerRef} className="src-viewer" onMouseUp={onMouseUp} aria-label={tx("원문 본문")}>
                   {segments.map((g) => (
                     <span key={g.s} data-start={g.s} className={g.pend ? "src-viewer__pending" : g.gold ? "src-viewer__gold" : undefined}>
                       {body.slice(g.s, g.e)}

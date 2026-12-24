@@ -10,6 +10,7 @@ import {
 import { Badge, Button, Card, Checkbox, Notice, Segmented, SelectField, Spinner, TextField, type Tone } from "../components/ui";
 import { useI18n, type I18nValue } from "../i18n";
 import { OptimizeForm } from "./OptimizeForm";
+import { sx, errorText } from "../i18n/tx";
 
 type T = Pick<I18nValue, "t" | "lang">;
 
@@ -166,7 +167,7 @@ function StartForm({ pid, planners, frozen, evaluations }: { pid: string; planne
       ) : <Notice tone="warn">{t("research.noEvaluation")}</Notice>}
       <div className="grid-cols-2">
         <SelectField id="research-planner" label={t("research.planner")} value={id(planner)} onChange={(e) => setMethod(e.target.value)}
-          hint={<>{t("research.plannerHint")}{!!blocked.length && <> {t("research.plannerBlocked", { list: blocked.map((p) => `${label(p)} (${t(`research.reason.${p.reason}`)})`).join(", ") })}</>}</>}
+          hint={<>{t("research.plannerHint")}{!!blocked.length && <> {t("research.plannerBlocked", { list: blocked.map((p) => `${label(p)} (${t(`research.reason.${sx(p.reason)}`)})`).join(", ") })}</>}</>}
           options={planners.filter((p) => p.available).map((p) => ({ value: id(p), label: label(p) }))} />
         {uses && <TextField id="research-model" label={t("research.model")} value={model} maxLength={200} onChange={(e) => setModel(e.target.value)} />}
       </div>
@@ -180,7 +181,7 @@ function StartForm({ pid, planners, frozen, evaluations }: { pid: string; planne
         </div>
       </details>
       {external && <TextField id="research-max_cost" label={t("research.cost")} type="number" min={0} value={limits.max_cost} onChange={(e) => setLimits({ ...limits, max_cost: e.target.value })} />}
-      {checked?.blocker && <Notice tone="warn">{checked.blocker.message}</Notice>}
+      {checked?.blocker && <Notice tone="warn">{errorText(checked.blocker)}</Notice>}
       {checked?.ready && (
         <Notice>
           {t("research.ready", { dev: checked.dev_cases ?? 0, review: checked.review_cases ?? 0, runs: checked.max_case_runs ?? 0, cost: checked.max_cost_estimate ?? 0 })} · {t(`research.baseline.${checked.baseline}`)}
@@ -250,7 +251,7 @@ function RunDetail({ pid, rid }: { pid: string; rid: string }) {
   return (
     <>
       <Card title={runTitle(r, t)} actions={<><Badge tone={SOURCE_TONE[r.source]}>{t(`research.source.${r.source}`)}{r.model && ` · ${r.model}`}</Badge><Badge tone={STATUS_TONE[r.status]}>{t(`research.status.${r.status}`)}</Badge></>}>
-        <div role="status">{r.status === "running" ? <Spinner label={t("research.status.running")} /> : r.reason && <p>{r.reason}</p>}</div>
+        <div role="status">{r.status === "running" ? <Spinner label={t("research.status.running")} /> : r.reason && <p>{sx(r.reason)}</p>}</div>
         {r.source === "mock" && <Notice tone="warn">{t("research.mockNotice")}</Notice>}
         <p className="muted">{t("research.usage", { evaluations: r.used_evaluations ?? 0, calls: r.usage.model_calls, external: r.usage.external_calls, tokens: r.usage.tokens_in === null && r.usage.tokens_out === null ? "—" : num((r.usage.tokens_in ?? 0) + (r.usage.tokens_out ?? 0)), cost: r.usage.cost === null ? "—" : t("research.won", { n: num(r.usage.cost) }) })}</p>
         <h3 className="section-title">{t("research.steps")}</h3>
@@ -285,10 +286,10 @@ function Step({ step }: { step: ResearchStep }) {
       <strong>{t(`research.step.${step.kind}`)}</strong> <Badge tone={SOURCE_TONE[step.source]}>{t(`research.source.${step.source}`)}</Badge>
       {step.kind === "goal" && <div className="muted">{d.rationale}</div>}
       {step.kind === "profile" && <div className="muted">{t("research.profileLine", { documents: d.documents, chunks: d.chunks })}{((d.warnings ?? []) as string[]).map((w) => ` · ${w}`)}</div>}
-      {step.kind === "design" && <div className="muted">{t("research.designReady", { picked: candidates.filter((c) => c.picked).length, total: candidates.length })}{candidates.filter((c) => c.status === "blocked").map((c) => ` · ${t("research.designBlocked", { label: c.label, reason: c.blocked_reason ?? "" })}`)}</div>}
+      {step.kind === "design" && <div className="muted">{t("research.designReady", { picked: candidates.filter((c) => c.picked).length, total: candidates.length })}{candidates.filter((c) => c.status === "blocked").map((c) => ` · ${t("research.designBlocked", { label: c.label, reason: sx(c.blocked_reason ?? "") })}`)}</div>}
       {step.kind === "evidence" && <div className="muted">{t("research.evidenceLine", { total: d.total, failed: d.failed })}</div>}
       {step.kind === "stage" && <div className="muted">{t(`optimize.stage.${d.stage}`)}: {d.skipped}</div>}
-      {step.model?.error && <div className="muted">{t("research.fallback", { message: step.model.error.message })}</div>}
+      {step.model?.error && <div className="muted">{t("research.fallback", { message: errorText(step.model.error) })}</div>}
     </li>
   );
 }
@@ -305,7 +306,7 @@ function Rounds({ pid, rounds, pareto }: { pid: string; rounds: ResearchRound[];
           <Table label={x.name} head={[t("research.candidate"), t("research.change"), "recall", x.primary_metric, ...(staged ? [t("optimize.interval"), t("optimize.read")] : []), t("research.latency"), t("research.scored"), t("research.verdict")]}>
             {x.candidates.map((c) => (
               <tr key={c.version_id}>
-                <td>{c.label}</td>
+                <td>{sx(c.label)}</td>
                 <td><Changes rows={c.diff} /></td>
                 <td>{score(c.metrics?.recall?.value)}</td>
                 <td>{score(c.metrics?.[x.primary_metric]?.value)}</td>
@@ -335,7 +336,7 @@ function Evidence({ evidence }: { evidence: ResearchEvidence }) {
       <p>{t("research.evidenceLine", { total: evidence.total, failed: evidence.failed })} {Object.entries(evidence.by_stage).map(([s, n]) => <span key={s}><Badge>{t("research.stageCount", { stage: t(`research.stage.${s}`), n })}</Badge>{" "}</span>)}</p>
       {!!evidence.cases.length && (
         <ul className="stack">
-          {evidence.cases.slice(0, 12).map((c) => <li key={c.ref}><strong>{c.ref}</strong> · {t(`research.stage.${c.stage}`)}{c.cause_label && ` · ${c.cause_label}`} · {c.question}{c.note && <div className="muted">{c.note}</div>}</li>)}
+          {evidence.cases.slice(0, 12).map((c) => <li key={c.ref}><strong>{c.ref}</strong> · {t(`research.stage.${c.stage}`)}{c.cause_label && ` · ${c.cause_label}`} · {c.question}{c.note && <div className="muted">{sx(c.note)}</div>}</li>)}
         </ul>
       )}
     </Card>

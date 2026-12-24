@@ -6,13 +6,15 @@ import { api, errorMessage, type EvaluationListItem } from "../api/client";
 import { Card, EmptyState, Notice, SelectField, Spinner } from "../components/ui";
 import { CompareCard } from "../features/eval-compare/CompareCard";
 import type { ComparePayload } from "../features/eval-compare/types";
+import { tx, useLang } from "../i18n/tx";
 
 function optionLabel(e: EvaluationListItem): string {
   const when = new Date(e.created_at).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" });
-  return `${e.id} · ${e.mode === "answer" ? "답변까지" : "검색만"} · k=${e.k} · ${e.executed}/${e.total} · ${when}`;
+  return `${e.id} · ${e.mode === "answer" ? tx("답변까지") : tx("검색만")} · k=${e.k} · ${e.executed}/${e.total} · ${when}`;
 }
 
 export function ComparePage() {
+  useLang();
   const { pid = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const evals = useQuery({
@@ -48,14 +50,13 @@ export function ComparePage() {
   return (
     <div className="page page--wide">
       <p className="muted">
-        <Link to={`/projects/${pid}/evaluations`}>평가</Link> / A/B 비교
+        <Link to={`/projects/${pid}/evaluations`}>{tx("평가")}</Link>{" "}{tx("/ A/B 비교")}
       </p>
       <header className="page__head">
         <div>
-          <h1 className="page__title">평가 A/B 비교</h1>
+          <h1 className="page__title">{tx("평가 A/B 비교")}</h1>
           <p className="page__sub">
-            두 평가 결과를 정확도·출처 정밀도·속도·예상 비용으로 나란히 비교하고, PR 코멘트·README용 Markdown으로
-            내보내요.
+            {tx("두 평가 결과를 정확도·출처 정밀도·속도·예상 비용으로 나란히 비교하고, PR 코멘트·README용 Markdown으로 내보내요.")}
           </p>
         </div>
       </header>
@@ -66,35 +67,35 @@ export function ComparePage() {
         <Notice tone="err">{errorMessage(evals.error)}</Notice>
       ) : done.length < 2 ? (
         <EmptyState
-          title="비교할 평가가 부족해요"
-          body="완료된 평가가 2개 이상 있어야 A/B 비교 카드를 만들 수 있어요. 평가를 실행한 뒤 다시 오세요."
+          title={tx("비교할 평가가 부족해요")}
+          body={tx("완료된 평가가 2개 이상 있어야 A/B 비교 카드를 만들 수 있어요. 평가를 실행한 뒤 다시 오세요.")}
           actions={
             <Link className="btn btn--secondary" to={`/projects/${pid}/evaluations`}>
-              평가 목록
+              {tx("평가 목록")}
             </Link>
           }
         />
       ) : (
         <>
-          <Card title="비교할 평가">
+          <Card title={tx("비교할 평가")}>
             <div className="grid-cols-2">
               <SelectField
                 id="compare-a"
-                label="Run A (기준)"
+                label={tx("Run A (기준)")}
                 value={a}
                 options={options}
                 onChange={(e) => update("a", e.target.value)}
               />
               <SelectField
                 id="compare-b"
-                label="Run B (후보)"
+                label={tx("Run B (후보)")}
                 value={b}
                 options={options}
                 onChange={(e) => update("b", e.target.value)}
               />
             </div>
             <p className="field__hint">
-              평가 결과 보기:{" "}
+              {tx("평가 결과 보기:")}{" "}
               <Link to={`/projects/${pid}/evaluations/${a}`} className="mono">
                 {a}
               </Link>{" "}
@@ -102,11 +103,11 @@ export function ComparePage() {
               <Link to={`/projects/${pid}/evaluations/${b}`} className="mono">
                 {b}
               </Link>
-              . 조건(평가셋·split·k·스냅샷)이 다르면 카드에 경고가 붙어요. 결과는 참고용이며 공식 점수가 아니에요.
+              {tx(". 조건(평가셋·split·k·스냅샷)이 다르면 카드에 경고가 붙어요. 결과는 참고용이며 공식 점수가 아니에요.")}
             </p>
           </Card>
           {a === b ? (
-            <Notice tone="warn">Run A와 Run B에 서로 다른 평가를 고르세요.</Notice>
+            <Notice tone="warn">{tx("Run A와 Run B에 서로 다른 평가를 고르세요.")}</Notice>
           ) : compare.isLoading ? (
             <Spinner />
           ) : compare.isError ? (

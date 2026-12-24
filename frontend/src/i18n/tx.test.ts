@@ -1,0 +1,62 @@
+import { afterEach, expect, test } from "vitest";
+import { EN } from "./en";
+import { ERRORS, SERVER } from "./server-en";
+import { errorText, setTxLang, sx, tx } from "./tx";
+
+const sources = import.meta.glob("../**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const code = Object.entries(sources).filter(([path]) => !path.includes(".test.") && !path.includes("/test/"));
+const places = (text: string) => [...new Set(text.match(/\{\d+\}/g) ?? [])].sort().join();
+
+afterEach(() => setTxLang("ko"));
+
+test("화면의 모든 tx 문구에 영어가 있고 값 자리도 같다", () => {
+  const keys = new Set<string>();
+  for (const [, text] of code)
+    for (const found of text.matchAll(/\btx\(("(?:[^"\\]|\\.)*")/g)) keys.add(JSON.parse(found[1]!) as string);
+  expect(keys.size).toBeGreaterThan(1500);
+  expect([...keys].filter((key) => /[가-힣]/.test(key) && EN[key] === undefined)).toEqual([]);
+  expect([...keys].filter((key) => EN[key] !== undefined && places(key) !== places(EN[key]!))).toEqual([]);
+});
+
+test("쓰지 않는 영어 문구를 남기지 않는다", () => {
+  const all = code.filter(([path]) => !/i18n\/en\.ts$/.test(path)).map(([, text]) => text).join("\n");
+  expect(Object.keys(EN).filter((key) => !all.includes(JSON.stringify(key)))).toEqual([]);
+});
+
+test("번역 함수 밖에 한국어 문구를 바로 적지 않는다", () => {
+  const outside: string[] = [];
+  for (const [path, text] of code) {
+    if (path.startsWith("./")) continue; // i18n 폴더의 카탈로그
+    const plain = text
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1")
+      .replace(/\b(?:tx|t|tOr)\((?:"(?:[^"\\]|\\.)*"(?:,\s*)?)+/g, "");
+    for (const line of plain.split("\n")) if (/[가-힣]/.test(line)) outside.push(`${path}: ${line.trim().slice(0, 120)}`);
+  }
+  expect(outside.filter((line) => !/questionPlan\.ts|main\.tsx|client\.ts: const NETWORK_MESSAGE/.test(line))).toEqual([]);
+});
+
+test("값 자리와 빈 값을 화면에 직접 쓸 때와 같게 넣는다", () => {
+  expect(tx("{0}개 중 {1}", 3, null)).toBe("3개 중 ");
+  setTxLang("en");
+  expect(tx("취소")).toBe("Cancel");
+  expect(tx("표에 없는 말")).toBe("표에 없는 말");
+});
+
+test("서버 설명은 가장 자세한 꼴로 맞추고, 사용자가 쓴 글은 그대로 둔다", () => {
+  expect(sx("완료")).toBe("완료");
+  setTxLang("en");
+  expect(sx("자료 3개가 있어요 — 색인·평가의 기준이 될 스냅샷을 만드세요")).toBe(
+    "You have 3 sources. Create the snapshot used for indexing and evaluation.");
+  expect(sx("읽음 2 · 처리 중 0 · 확인 필요 1")).toBe("read 2 · processing 0 · needs attention 1");
+  expect(sx("우리 회사 규정 안내")).toBe("우리 회사 규정 안내");
+  expect(Object.values(SERVER).filter((text) => /[가-힣]/.test(text))).toEqual([]);
+});
+
+test("오류는 코드로 영어를 고르고, 모르는 코드는 서버 글을 보여 준다", () => {
+  const error = { code: "DATASET_FROZEN", message: "v1은 잠긴 버전이라 고칠 수 없어요" };
+  expect(errorText(error)).toBe(error.message);
+  setTxLang("en");
+  expect(errorText(error)).toBe(ERRORS.DATASET_FROZEN);
+  expect(errorText({ code: "NEW_CODE", message: "새 오류" })).toBe("새 오류");
+});

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, errorMessage, type Block, type ChunkItem, type Revision, type SnapshotInfo } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
+import { tx, useLang } from "../i18n/tx";
 
 // pdfjs는 원본 보기를 열 때만 불러온다(번들 분리)
 const PdfPage = lazy(() => import("../components/PdfPage").then((m) => ({ default: m.PdfPage })));
@@ -19,6 +20,7 @@ interface DocDetail {
 type View = "text" | "original";
 
 export function ReviewPage() {
+  useLang();
   const { pid = "", doc = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const [view, setView] = useState<View>("text");
@@ -74,7 +76,7 @@ export function ReviewPage() {
 
   if (detail.isLoading) return <Spinner />;
   if (detail.isError) return <Notice tone="err">{errorMessage(detail.error)}</Notice>;
-  if (!rev) return <Notice tone="err">리비전을 찾을 수 없어요.</Notice>;
+  if (!rev) return <Notice tone="err">{tx("리비전을 찾을 수 없어요.")}</Notice>;
 
   const goPage = (n: number) => {
     const next = new URLSearchParams(params);
@@ -90,57 +92,57 @@ export function ReviewPage() {
         <div>
           <h1 className="page__title">{detail.data!.name}</h1>
           <p className="page__sub">
-            v{rev.seq} · {rev.kind.toUpperCase()} · 블록 {rev.block_count ?? "—"}개 · {snap ? `스냅샷 ${snap.seq} 기준 청크 ${chunks.data?.total ?? "…"}개` : "스냅샷 없음"}
+            {tx("v{0} · {1} · 블록 {2}개 ·", rev.seq, rev.kind.toUpperCase(), rev.block_count ?? "—")}{" "}{snap ? tx("스냅샷 {0} 기준 청크 {1}개", snap.seq, chunks.data?.total ?? "…") : tx("스냅샷 없음")}
           </p>
         </div>
-        <Link to={`/projects/${pid}/sources`}>자료 목록으로</Link>
+        <Link to={`/projects/${pid}/sources`}>{tx("자료 목록으로")}</Link>
       </header>
 
       <div className="row wrap review-toolbar">
         <Segmented<View>
-          label="보기"
+          label={tx("보기")}
           value={view}
           onChange={setView}
           options={[
-            { value: "text", label: "추출 텍스트" },
-            { value: "original", label: rev.kind === "pdf" ? "원본 PDF" : isImage ? "원본 이미지" : "원본 파일" },
+            { value: "text", label: tx("추출 텍스트") },
+            { value: "original", label: rev.kind === "pdf" ? tx("원본 PDF") : isImage ? tx("원본 이미지") : tx("원본 파일") },
           ]}
         />
         {pages && !isImage && (
-          <span className="row" aria-label="쪽 이동">
+          <span className="row" aria-label={tx("쪽 이동")}>
             <Button size="sm" disabled={page === 1} onClick={() => goPage((page ?? 1) - 1)}>
-              이전 쪽
+              {tx("이전 쪽")}
             </Button>
             <span>
-              PDF 쪽 {page} / {pages} <span className="muted">(인쇄 쪽 —)</span>
+              {tx("PDF 쪽 {0} / {1}", page, pages)} <span className="muted">{tx("(인쇄 쪽 —)")}</span>
             </span>
             <Button size="sm" disabled={page === pages} onClick={() => goPage((page ?? 1) + 1)}>
-              다음 쪽
+              {tx("다음 쪽")}
             </Button>
           </span>
         )}
       </div>
 
-      {isImage && <Notice tone="warn">이미지에서 인식된 글자는 검증되지 않았어요. 픽셀 위치는 이미지 표시 방향 기준이며 인식 정확도를 보장하지 않아요.</Notice>}
-      {rev.parse_status === "needs_ocr" && <Notice tone="warn">텍스트 층이 없는 쪽이 있어요 — 자료 화면에서 ‘OCR로 다시 읽기’를 실행하세요.</Notice>}
+      {isImage && <Notice tone="warn">{tx("이미지에서 인식된 글자는 검증되지 않았어요. 픽셀 위치는 이미지 표시 방향 기준이며 인식 정확도를 보장하지 않아요.")}</Notice>}
+      {rev.parse_status === "needs_ocr" && <Notice tone="warn">{tx("텍스트 층이 없는 쪽이 있어요 — 자료 화면에서 ‘OCR로 다시 읽기’를 실행하세요.")}</Notice>}
 
-      {linkedRange && <Notice tone={linkedVisible ? undefined : "warn"}>{linkedVisible ? `연결된 근거 위치 ${start}–${end}자` : "이 쪽에서 연결된 원문 범위를 확인할 수 없어요."}</Notice>}
+      {linkedRange && <Notice tone={linkedVisible ? undefined : "warn"}>{linkedVisible ? tx("연결된 근거 위치 {0}–{1}자", start, end) : tx("이 쪽에서 연결된 원문 범위를 확인할 수 없어요.")}</Notice>}
       <div className="split">
-        <section className="split__source card" aria-label="원문">
+        <section className="split__source card" aria-label={tx("원문")}>
           {view === "original" ? (
             rev.kind === "pdf" ? (
-              <Suspense fallback={<Spinner label="원본 뷰어를 여는 중" />}>
+              <Suspense fallback={<Spinner label={tx("원본 뷰어를 여는 중")} />}>
                 <PdfPage url={`/api/v1/projects/${pid}/sources/${doc}/revisions/${rev.id}/raw`} page={page ?? 1} />
               </Suspense>
             ) : isImage ? (
-              <img alt="원본 이미지" src={`/api/v1/projects/${pid}/sources/${doc}/revisions/${rev.id}/raw`} style={{maxWidth:"100%",height:"auto"}} />
+              <img alt={tx("원본 이미지")} src={`/api/v1/projects/${pid}/sources/${doc}/revisions/${rev.id}/raw`} style={{maxWidth:"100%",height:"auto"}} />
             ) : (
-              <iframe className="raw-frame" title="원본 파일" src={`/api/v1/projects/${pid}/sources/${doc}/revisions/${rev.id}/raw`} sandbox="" />
+              <iframe className="raw-frame" title={tx("원본 파일")} src={`/api/v1/projects/${pid}/sources/${doc}/revisions/${rev.id}/raw`} sandbox="" />
             )
           ) : blocks.isLoading ? (
             <Spinner />
           ) : (blocks.data?.blocks.length ?? 0) === 0 ? (
-            <EmptyState title="이 쪽에서 추출된 텍스트가 없어요" body="스캔된 쪽이면 OCR이 필요해요." />
+            <EmptyState title={tx("이 쪽에서 추출된 텍스트가 없어요")} body={tx("스캔된 쪽이면 OCR이 필요해요.")} />
           ) : (
             <div className="source-text">
               {blocks.data!.blocks.map((b) => (
@@ -153,10 +155,10 @@ export function ReviewPage() {
           )}
         </section>
 
-        <section className="split__chunks" aria-label="청크">
+        <section className="split__chunks" aria-label={tx("청크")}>
           {!snap ? (
             <Card>
-              <EmptyState title="아직 청크가 없어요" body="자료 화면에서 스냅샷을 만들면 청크 경계를 여기서 대조할 수 있어요." actions={<Link to={`/projects/${pid}/sources`}>스냅샷 만들러 가기</Link>} />
+              <EmptyState title={tx("아직 청크가 없어요")} body={tx("자료 화면에서 스냅샷을 만들면 청크 경계를 여기서 대조할 수 있어요.")} actions={<Link to={`/projects/${pid}/sources`}>{tx("스냅샷 만들러 가기")}</Link>} />
             </Card>
           ) : (
             <>
@@ -167,8 +169,8 @@ export function ReviewPage() {
                       <span className="chunk__head">
                         <Badge>#{c.seq + 1}</Badge>
                         <span className="muted">
-                          {c.page ? `${c.page}쪽 · ` : ""}
-                          {c.locator.char_start}–{c.locator.char_end} · {c.text.length}자
+                          {c.page ? tx("{0}쪽 · ", c.page) : ""}
+                          {tx("{0}–{1} · {2}자", c.locator.char_start, c.locator.char_end, c.text.length)}
                         </span>
                       </span>
                       <span className="chunk__text">{c.text}</span>
@@ -177,22 +179,22 @@ export function ReviewPage() {
                 ))}
               </ol>
               {sel && (
-                <Card title={`청크 #${sel.seq + 1} 위치`}>
+                <Card title={tx("청크 #{0} 위치", sel.seq + 1)}>
                   <dl className="kv">
-                    <dt>문서·리비전</dt>
+                    <dt>{tx("문서·리비전")}</dt>
                     <dd className="mono">
                       {sel.locator.document_id} · {sel.locator.revision_id}
                     </dd>
-                    <dt>쪽</dt>
+                    <dt>{tx("쪽")}</dt>
                     <dd>{sel.locator.page ?? "—"}</dd>
-                    <dt>글자 범위</dt>
+                    <dt>{tx("글자 범위")}</dt>
                     <dd>
                       {sel.locator.char_start} – {sel.locator.char_end}
                     </dd>
-                    <dt>내용 해시</dt>
+                    <dt>{tx("내용 해시")}</dt>
                     <dd className="mono">{sel.content_hash.slice(0, 16)}…</dd>
                   </dl>
-                  <p className="muted">청크 경계 조정·메타데이터 편집은 평가 gold 매핑과 함께 STEP 06에서 열려요.</p>
+                  <p className="muted">{tx("청크 경계 조정·메타데이터 편집은 평가 gold 매핑과 함께 STEP 06에서 열려요.")}</p>
                 </Card>
               )}
             </>
@@ -235,7 +237,7 @@ function SourceBlock({ block, hl, onPick }: { block: Block; hl: { char_start: nu
         block.text
       )}
       {Array.isArray(block.meta.bbox) && <span className="muted"> · {t("review.position", { box: block.meta.bbox.map((v: number) => Math.round(v)).join(", ") })}</span>}
-      {block.meta.source === "native-tesseract" && Array.isArray(block.meta.bbox_px) && <span className="muted"> · 픽셀 범위 {block.meta.bbox_px.join(", ")}</span>}
+      {block.meta.source === "native-tesseract" && Array.isArray(block.meta.bbox_px) && <span className="muted">{" "}{tx("· 픽셀 범위 {0}", block.meta.bbox_px.join(", "))}</span>}
     </p>
   );
 }

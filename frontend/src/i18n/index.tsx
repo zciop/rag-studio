@@ -2,6 +2,7 @@
 // 한국어가 아니면 영어로 시작한다(해외 사용자·심사자 접근성). 새로고침 없이 즉시 전환된다.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { MESSAGES, translate, type Catalog, type Lang } from "./messages";
+import { setTxLang } from "./tx";
 
 export { LANGS, type Lang, type MessageKey } from "./messages";
 export { translate } from "./messages";
@@ -47,13 +48,18 @@ export function I18nProvider({
   initialLang?: Lang;
   catalogs?: Readonly<Record<Lang, Catalog>>;
 }) {
-  const [lang, setLangState] = useState<Lang>(() => initialLang ?? detectLanguage());
+  const [lang, setLangState] = useState<Lang>(() => {
+    const first = initialLang ?? detectLanguage();
+    setTxLang(first);
+    return first;
+  });
 
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
 
   const setLang = useCallback((next: Lang) => {
+    setTxLang(next);
     setLangState(next);
     try {
       window.localStorage.setItem(LANG_STORAGE_KEY, next);

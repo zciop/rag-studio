@@ -21,6 +21,7 @@ python rag.py verify
 
 ```python
 from rag import Rag
+
 Rag().search("질문")["results"]
 Rag().answer("질문")["answer"]
 ```

@@ -11,10 +11,11 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import queue
 import socket
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from threading import Timer
+from threading import Event, Thread
 from time import monotonic
 from typing import Any
 from urllib.parse import urlsplit
@@ -22,6 +23,8 @@ from urllib.parse import urlsplit
 import httpx
 
 MAX_STREAM_CHARS = 1_000_000
+POLL_S = 0.5  # 답을 기다리는 동안 취소를 확인하는 간격
+DONE = object()
 
 # 이 앱의 어댑터가 실제로 구현한 기능. 표에 없는 기능은 조용히 무시하지 않고 호출 전에 막는다.
 # structured_output의 'model_dependent'는 규격은 보내지만 모델별 지원 여부를 앱이 확인하지 않았다는 뜻이다.
@@ -247,7 +250,7 @@ def stream(
 ) -> LLMReply:
     """조각으로 받으며 취소와 전체 시간 제한을 확인한다. 중간에 끊긴 응답을 완성된 답으로 돌려주지 않는다.
 
-    취소는 다음 조각을 받을 때 반영된다. 첫 조각이 오기 전에는 시간 제한까지 기다릴 수 있다.
+    취소와 마감은 첫 조각을 기다리는 동안에도 POLL_S 간격으로 확인한다.
     """
     require_feature(cfg.kind, "streaming")
     if response_format is not None:
@@ -274,44 +277,42 @@ def stream(
     tin = tout = None
     finish: str | None = None
     done = False
-    guard: Timer | None = None
+    # 읽기를 기다리는 동안에도 취소와 전체 마감을 지키도록 받는 일은 다른 스레드가 하고 여기서는 조각을 꺼내기만 한다.
+    # httpx의 읽기 제한은 조각마다 새로 시작하고, 다른 스레드에서 연결을 끊어도 Windows에서는 읽기가 바로 깨지 않는다.
+    pump = _Pump(cfg, url, headers, body, transport, trust_env)
     try:
-        with (
-            httpx.Client(timeout=cfg.timeout, transport=transport, follow_redirects=False, trust_env=trust_env) as c,
-            c.stream("POST", url, headers=headers, json=body) as r,
-        ):
-            if r.status_code != 200:
-                r.read()
-                _ok(r)
-                raise LLMError("LLM_HTTP", f"제공자가 예상하지 못한 응답을 보냈어요({r.status_code})", retryable=False)
-            # httpx의 읽기 제한은 조각마다 새로 시작하므로, 조각 뒤에 멈춘 응답은 전체 마감에 연결을 끊는다.
-            guard = Timer(max(deadline - monotonic(), 0.0), _hang_up, (r,))
-            guard.daemon = True
-            guard.start()
-            for event in _events(r, cfg.kind):
-                if cancel is not None and cancel():
-                    raise LLMError("LLM_CANCELLED", "사용자가 호출을 취소했어요", retryable=False)
-                check_deadline(deadline)
-                if event is None:
-                    done = True
-                    break
-                if event.get("error"):
-                    raise LLMError("LLM_HTTP", "제공자가 생성 도중 오류를 보냈어요")
-                if cfg.kind == "ollama":
-                    piece = (event.get("message") or {}).get("content") or ""
-                    if event.get("done"):
-                        done, finish = True, event.get("done_reason")
-                        tin, tout = event.get("prompt_eval_count"), event.get("eval_count")
-                else:
-                    usage = event.get("usage") or {}
-                    tin, tout = usage.get("prompt_tokens", tin), usage.get("completion_tokens", tout)
-                    choice = (event.get("choices") or [{}])[0]
-                    piece = (choice.get("delta") or {}).get("content") or ""
-                    finish = choice.get("finish_reason") or finish
-                parts.append(piece)
-                size += len(piece)
-                if size > MAX_STREAM_CHARS:
-                    raise LLMError("LLM_RESPONSE_INVALID", "응답이 너무 길어 중단했어요", retryable=False)
+        while True:
+            if cancel is not None and cancel():
+                raise LLMError("LLM_CANCELLED", "사용자가 호출을 취소했어요", retryable=False)
+            check_deadline(deadline)
+            try:
+                event = pump.items.get(timeout=min(POLL_S, max(deadline - monotonic(), 0.001)))
+            except queue.Empty:
+                continue
+            if isinstance(event, BaseException):
+                raise event
+            if event is None:
+                break
+            if event is DONE:
+                done = True
+                break
+            if event.get("error"):
+                raise LLMError("LLM_HTTP", "제공자가 생성 도중 오류를 보냈어요")
+            if cfg.kind == "ollama":
+                piece = (event.get("message") or {}).get("content") or ""
+                if event.get("done"):
+                    done, finish = True, event.get("done_reason")
+                    tin, tout = event.get("prompt_eval_count"), event.get("eval_count")
+            else:
+                usage = event.get("usage") or {}
+                tin, tout = usage.get("prompt_tokens", tin), usage.get("completion_tokens", tout)
+                choice = (event.get("choices") or [{}])[0]
+                piece = (choice.get("delta") or {}).get("content") or ""
+                finish = choice.get("finish_reason") or finish
+            parts.append(piece)
+            size += len(piece)
+            if size > MAX_STREAM_CHARS:
+                raise LLMError("LLM_RESPONSE_INVALID", "응답이 너무 길어 중단했어요", retryable=False)
     except httpx.TimeoutException as e:
         raise LLMError(
             "LLM_TIMEOUT",
@@ -321,30 +322,76 @@ def stream(
     except httpx.ConnectError as e:
         raise LLMError("LLM_UNREACHABLE", f"{base}에 연결하지 못했어요", rejected=True) from e
     except httpx.TransportError as e:
-        check_deadline(deadline)
         raise LLMError("LLM_STREAM_INTERRUPTED", "응답을 받는 도중 연결이 끊겼어요") from e
     except (ValueError, AttributeError, IndexError, TypeError, KeyError) as e:
         raise LLMError("LLM_RESPONSE_INVALID", "제공자 응답 형식이 올바르지 않아요", retryable=False) from e
     finally:
-        if guard is not None:
-            guard.cancel()
+        pump.stop()
     if not done:
-        check_deadline(deadline)
         raise LLMError("LLM_STREAM_INTERRUPTED", "응답이 끝나기 전에 연결이 닫혔어요")
     return LLMReply("".join(parts), tin, tout, finish)
 
 
-def _hang_up(r: httpx.Response) -> None:
-    """다른 스레드에서 읽기를 기다리는 연결을 끊는다. 이미 닫혔으면 할 일이 없다."""
-    network = r.extensions.get("network_stream")
-    sock = network.get_extra_info("socket") if network is not None else None
-    if sock is not None:
-        with contextlib.suppress(OSError):
-            sock.shutdown(socket.SHUT_RDWR)
+class _Pump:
+    """응답 조각을 다른 스레드에서 받아 큐에 넣는다. 정상 종료는 None, 실패는 예외 자체를 넣는다."""
+
+    def __init__(
+        self,
+        cfg: ProviderConfig,
+        url: str,
+        headers: dict[str, str],
+        body: dict[str, Any],
+        transport: httpx.BaseTransport | None,
+        trust_env: bool,
+    ):
+        self.items: queue.Queue[Any] = queue.Queue(maxsize=2)  # 받는 쪽보다 앞서 쌓지 않는다
+        self.stopped = Event()
+        self.response: httpx.Response | None = None
+        self.args = (cfg, url, headers, body, transport, trust_env)
+        Thread(target=self._run, name="llm-stream", daemon=True).start()
+
+    def _run(self) -> None:
+        cfg, url, headers, body, transport, trust_env = self.args
+        try:
+            with (
+                httpx.Client(
+                    timeout=cfg.timeout, transport=transport, follow_redirects=False, trust_env=trust_env
+                ) as c,
+                c.stream("POST", url, headers=headers, json=body) as r,
+            ):
+                self.response = r
+                if r.status_code != 200:
+                    r.read()
+                    _ok(r)
+                    raise LLMError(
+                        "LLM_HTTP", f"제공자가 예상하지 못한 응답을 보냈어요({r.status_code})", retryable=False
+                    )
+                for event in _events(r, cfg.kind):
+                    if self.stopped.is_set():
+                        return
+                    self._put(event)
+            self._put(None)
+        except BaseException as e:  # noqa: BLE001 — 받는 쪽에서 그대로 다시 던진다
+            self._put(e)
+
+    def _put(self, item: Any) -> None:
+        while not self.stopped.is_set():
+            with contextlib.suppress(queue.Full):
+                self.items.put(item, timeout=POLL_S)
+                return
+
+    def stop(self) -> None:
+        """더 받지 않는다. 연결을 끊어 서버도 생성을 멈추게 한다."""
+        self.stopped.set()
+        network = self.response.extensions.get("network_stream") if self.response is not None else None
+        sock = network.get_extra_info("socket") if network is not None else None
+        if sock is not None:
+            with contextlib.suppress(OSError):
+                sock.shutdown(socket.SHUT_RDWR)
 
 
-def _events(r: httpx.Response, kind: str) -> Iterator[dict[str, Any] | None]:
-    """ollama는 줄마다 JSON, OpenAI 호환은 SSE. SSE의 [DONE]은 None으로 돌려준다."""
+def _events(r: httpx.Response, kind: str) -> Iterator[Any]:
+    """ollama는 줄마다 JSON, OpenAI 호환은 SSE. SSE의 [DONE]은 DONE으로 돌려준다."""
     for line in r.iter_lines():
         text = line.strip()
         if kind != "ollama":
@@ -353,7 +400,7 @@ def _events(r: httpx.Response, kind: str) -> Iterator[dict[str, Any] | None]:
                 continue
             text = text[5:].strip()
             if text == "[DONE]":
-                yield None
+                yield DONE
                 return
         if text:
             yield json.loads(text)

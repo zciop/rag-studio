@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import inspect, select
 
 from rag_studio.app import create_app
-from rag_studio.application import jobs, learning, research, research_models, research_plan
+from rag_studio.application import evaluations, jobs, learning, research, research_models, research_plan
 from rag_studio.domain import research as R
 from rag_studio.runtime import llm
 from rag_studio.settings import Settings
@@ -429,6 +429,56 @@ def test_time_off_is_subtracted_once(client: TestClient, app):
     assert left() == pytest.approx(before, abs=5)
 
 
+def test_paused_time_is_not_charged_by_other_work(client: TestClient, app):
+    """멈춘 연구를 두고 다른 작업을 한 뒤 앱을 다시 켜도, 멈춰 있던 시간은 한도에서 빠진다."""
+    x = setup(client, app)
+    run = data(client.post(f"{x['base']}/research", json=body(x)))
+    run_until(app, "evaluation.run")
+
+    def left() -> float:
+        with app.state.db.session() as s:
+            row = s.get(ResearchRunRow, run["id"])
+            return (datetime.fromisoformat(row.state["deadline_at"]) - datetime.now(UTC)).total_seconds()
+
+    before = left()
+    restart_after(app, run["id"], 5, was_running=True)
+    drain(app)
+    with app.state.db.session() as s:  # 3시간 멈춰 둔 뒤 방금 다른 작업이 끝났다
+        row = s.get(ResearchRunRow, run["id"])
+        away = timedelta(hours=3)
+        shift = {k: (datetime.fromisoformat(row.state[k]) - away).isoformat() for k in ("deadline_at", "clock_at")}
+        row.state = {**row.state, **shift}
+        for job in s.scalars(select(Job).where(Job.status == "interrupted")):
+            job.ended_at = job.ended_at - away
+        s.add(Job(id="job_other", project_id=x["pid"], kind="index.build", status="succeeded", ended_at=jobs.now()))
+    research.recover(app.state.db)
+    data(client.post(f"{x['base']}/research/{run['id']}:resume"))
+    assert left() == pytest.approx(before, abs=8)
+
+
+def test_crashed_review_is_a_failed_review(client: TestClient, app, monkeypatch):
+    """실행 오류로 끝난 검토는 '검토하지 않음'으로 넘기지 않는다."""
+    x = setup(client, app)
+    review = dataset(client, x["base"], "검토", x["rows"][12:])  # type: ignore[arg-type]
+    run = data(client.post(f"{x['base']}/research", json=body(x, review_dataset_id=review)))
+    url = f"{x['base']}/research/{run['id']}"
+    for _ in range(60):
+        if data(client.get(url))["phase"] == "verify":
+            break
+        jobs.run_one(app.state.db, app.state.files)
+
+    def broken(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("fixture")
+
+    monkeypatch.setattr(evaluations, "run_case", broken)
+    drain(app)
+    after = data(client.get(url))
+    assert after["status"] == "completed" and not after["review"]["passed"]
+    assert code(client.post(f"{url}:approve", json={"confirmed": True, "accept_unreviewed": True})) == (
+        "RESEARCH_APPROVE_BLOCKED"
+    )
+
+
 def test_unexecuted_review_is_not_a_failed_review(client: TestClient, app):
     """한도가 남아 있어도 다 실행하지 못한 검토는 탈락이 아니라 '검토하지 못함'이다."""
     x = setup(client, app)
@@ -470,6 +520,18 @@ def test_stalled_stream_ends_at_the_total_deadline():
         llm.stream(cfg, [{"role": "user", "content": "q"}], trust_env=False)
     server.close()
     assert caught.value.code == "LLM_TIMEOUT" and time.monotonic() - began < 1.6
+
+
+def test_silent_server_can_be_cancelled_before_the_first_chunk():
+    server = socket.create_server(("127.0.0.1", 0))
+    cfg = llm.ProviderConfig("ollama", f"http://127.0.0.1:{server.getsockname()[1]}", "m", timeout=30.0)
+    began = time.monotonic()
+    with pytest.raises(llm.LLMError) as caught:
+        llm.stream(
+            cfg, [{"role": "user", "content": "q"}], trust_env=False, cancel=lambda: time.monotonic() - began > 0.3
+        )
+    server.close()
+    assert caught.value.code == "LLM_CANCELLED" and time.monotonic() - began < 5
 
 
 def test_time_limit_covers_review_and_leaves_it_unreviewed(client: TestClient, app):
@@ -710,7 +772,7 @@ def test_call_timeout_setting_is_used(client: TestClient, app, monkeypatch):
     x = setup(client, app)
     model = use(monkeypatch, lambda req, sent, n: ollama_stream(good(sent)))
     study(client, app, x, planner=OLLAMA, limits={"max_rounds": 1, "call_timeout_s": 300})
-    assert 290 < model.requests[0].extensions["timeout"]["read"] <= 300
+    assert 290 < model.requests[0].extensions["timeout"]["read"] <= 300.001
 
 
 def test_retry_then_success_and_repair_once(client: TestClient, app, monkeypatch):

@@ -42,6 +42,7 @@ from .settings_service import get_section
 
 STEP_JOB = "research.step"
 UNREVIEWED = "시간 한도나 중단 때문에 별도 문항 검토를 끝내지 못했어요"
+NOT_REVIEWED = ("RESEARCH_TIME_LIMIT", "APP_STOPPED")  # 후보 탓이 아닌 미실행 사유
 # 사용자가 외부 제공자를 고를 때 화면에 그대로 보여 주는 전송 범위. 여기 없는 것은 보내지 않는다.
 SENT_FIELDS = (
     "purpose",
@@ -470,7 +471,11 @@ def recover(db: Database) -> None:
         ).one()
         for run in runs:
             state = copy.deepcopy(run.state)
-            _extend_deadline(s, run, state, [x for x in seen if x is not None])
+            step = s.get(Job, state.get("pending_step") or "")
+            work = [*([step] if step else []), *_waited(s, run.project_id, state.get("wait") or {})]
+            # 이미 멈춰 있던 연구는 다른 작업의 활동과 상관없이 멈춘 때부터 센다.
+            paused = [j.ended_at for j in work if j.status == "interrupted" and j.ended_at]
+            _extend_deadline(s, run, state, paused or [x for x in seen if x is not None])
             run.state = state
 
 
@@ -1188,8 +1193,11 @@ def _verify(r: _Run) -> None:
             evaluations.get_evaluation(s, r.pid, state["review_evaluations"][x]) for x in ("baseline", "candidate")
         )
         reports = {x: evaluations.summary(s, ev) for x, ev in (("baseline", left), ("candidate", right))}
-        if any(rep["executed"] < rep["total"] for rep in reports.values()):
-            # 실행하지 못한 문항이 있는 검토는 통과도 탈락도 아니다. 검토하지 않은 추천과 같은 확인을 받는다.
+        short_of = {rep["id"]: rep["executed"] < rep["total"] for rep in reports.values()}
+        short = [s.get(Job, ev.job_id or "") for ev in (left, right) if short_of[ev.id]]
+        stopped = [(j.status, (j.error or {}).get("code")) for j in short if j is not None]
+        if short and len(stopped) == len(short) and all(a == "cancelled" or b in NOT_REVIEWED for a, b in stopped):
+            # 한도나 중단으로 실행하지 못한 검토는 통과도 탈락도 아니다. 검토하지 않은 추천과 같은 확인을 받는다.
             _finish(s, run, state, "awaiting_approval", f"{state['stop_reason']}. {UNREVIEWED}")
             return
         try:
@@ -1200,7 +1208,8 @@ def _verify(r: _Run) -> None:
             )
             reasons = list(gate["reasons"])
         except DomainError as exc:
-            reasons = [exc.message]
+            errors = [j.error["message"] for j in short if j is not None and j.error]
+            reasons = [exc.message, *dict.fromkeys(errors)]
         p95 = reports["candidate"]["latency_ms"]["p95"]
         if p95 is None or p95 > r.limits.max_p95_ms:
             reasons.append("p95 지연 한도를 넘었거나 재지 못했어요")

@@ -186,6 +186,8 @@ def _eval_body(e: ExperimentRow, version_id: str, confirm_cost: bool) -> dict[st
         "k": e.k,
         "metrics": e.metrics,
         "limits": e.limits,
+        "execution_cache": bool(e.limits.get("execution_cache")),
+        "execution_cache_persistent": bool(e.limits.get("execution_cache")),
         "confirm_cost": confirm_cost,
         "judge": (e.limits.get("auto_approval") or {}).get("judge"),
     }

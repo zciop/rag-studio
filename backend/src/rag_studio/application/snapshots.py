@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import secrets
 from datetime import UTC, datetime
 from typing import Any
 
@@ -197,10 +198,14 @@ def ensure_chunks(s: Session, files: FileStore, rev: DocumentRevision, cfg: Chun
         BlockSpan(b["locator"]["char_start"], b["locator"]["char_end"], b.get("page"), b.get("kind", "text"))
         for b in blocks
     ]
+    document = s.get(Document, rev.document_id)
+    name = document.name if document is not None else ""
     for c in chunk(text, spans, cfg):
+        # 점수가 같은 조각은 ID 순서로 정렬될 수 있다. ID 앞을 문서 이름과 내용으로 정해 새 프로젝트에서도 순위를 지킨다.
+        order = hashlib.sha256(f"{c.content_hash}:{name}".encode()).hexdigest()[:12]
         s.add(
             Chunk(
-                id=jobs.new_id("chk"),
+                id=f"chk_{order}{c.seq:04x}{secrets.token_hex(4)}",
                 project_id=rev.project_id,
                 document_id=rev.document_id,
                 revision_id=rev.id,

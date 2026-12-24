@@ -1,0 +1,493 @@
+"""P1-01: 단계별 자동 최적화, 독립 최종 평가, 새 지표. 외부 호출 0회."""
+
+from __future__ import annotations
+
+import socket
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from rag_studio.app import create_app
+from rag_studio.application import auto_optimize, jobs, optimize_plan, pipelines, research
+from rag_studio.runtime import answer_metrics, engine, memory
+from rag_studio.settings import Settings
+from rag_studio.storage.models_data import Chunk, EvaluationRow, Job, ResearchRunRow
+
+ANIMALS = (
+    "수달 고래 여우 사슴 늑대 참새 부엉이 거북 문어 연어 토끼 고슴도치 두루미 황새 너구리 다람쥐 표범 물개 해마 가재"
+)
+TRAPS = ["제주", "포항", "목포", "속초", "군산", "통영", "동해", "태안"]
+CITIES = ["부산", "대구", "광주", "인천"]
+
+
+@pytest.fixture(autouse=True)
+def no_outside_network(monkeypatch: pytest.MonkeyPatch):
+    original = socket.socket.connect
+
+    def connect(self: socket.socket, address: Any) -> Any:
+        if self.family in (socket.AF_INET, socket.AF_INET6) and address[0] not in ("127.0.0.1", "::1", "localhost"):
+            raise AssertionError(f"외부 연결 시도: {address}")
+        return original(self, address)
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
+
+
+@pytest.fixture
+def app(tmp_path: Path, migrated_url: str):
+    return create_app(Settings(data_dir=tmp_path / "d", database_url=migrated_url, run_worker=False))
+
+
+@pytest.fixture
+def client(app) -> TestClient:
+    return TestClient(app)
+
+
+def data(response) -> Any:
+    assert response.status_code < 300, response.text
+    return response.json()["data"]
+
+
+def code(response) -> str:
+    assert response.status_code >= 400, response.text
+    return response.json()["error"]["code"]
+
+
+def drain(app) -> None:
+    while jobs.run_one(app.state.db, app.state.files):
+        pass
+
+
+def corpus() -> list[str]:
+    """도시마다 문서 하나. 같은 동물의 사실이 서로 다른 문서에 있다."""
+    names = ANIMALS.split()
+    return [
+        "\n\n".join(f"{city} {animal} 보호소의 정원은 {i * 10 + j + 3}마리다." for i, animal in enumerate(names))
+        for j, city in enumerate(CITIES)
+    ]
+
+
+def questions() -> list[dict[str, Any]]:
+    """두 도시를 함께 묻는다. 근거가 둘이라 결과를 하나만 남기는 구성은 반드시 하나를 놓친다."""
+    docs, out = corpus(), []
+    for a, b in (("부산", "대구"), ("광주", "인천"), ("부산", "인천"), ("대구", "광주")):
+        for i, animal in enumerate(ANIMALS.split()):
+            quotes = [
+                {"doc": f"doc{CITIES.index(c)}.md", "quote": docs[CITIES.index(c)].split("\n\n")[i]} for c in (a, b)
+            ]
+            out.append(
+                {
+                    "question": f"{a}와 {b}의 {animal} 보호소 정원은 몇 마리인가요?",
+                    "answerable": True,
+                    "reference_answer": " ".join(q["quote"] for q in quotes),
+                    "gold_quotes": quotes,
+                }
+            )
+    return out
+
+
+def dataset(client: TestClient, base: str, name: str, rows: list[dict[str, Any]], split: str) -> str:
+    did = data(client.post(f"{base}/datasets", json={"name": name}))["id"]
+    rows = [{"external_id": f"{name}{i}", **q} for i, q in enumerate(rows)]
+    data(client.post(f"{base}/datasets/{did}:commit-questions", json={"rows": rows, "official_split": split}))
+    for c in data(client.get(f"{base}/datasets/{did}/cases")):
+        data(client.patch(f"{base}/cases/{c['id']}", json={"review_status": "reviewed"}))
+    return data(client.post(f"{base}/datasets/{did}:freeze"))["frozen"]["id"]
+
+
+def setup(client: TestClient, app, *, k: int = 1, tests: int = 40, answer: bool = False) -> dict[str, Any]:
+    pid = data(client.post("/api/v1/projects", json={"name": "최적화", "language": "ko"}))["id"]
+    base = f"/api/v1/projects/{pid}"
+    for n, text in enumerate(corpus()):
+        client.post(f"{base}/sources", files={"files": (f"doc{n}.md", text.encode())}).raise_for_status()
+    drain(app)
+    data(
+        client.post(
+            f"{base}/snapshots", json={"chunk_config": {"method": "paragraph", "max_chars": 50, "overlap_chars": 0}}
+        )
+    )
+    drain(app)
+    nodes = [
+        {"id": "src", "type": "source.snapshot", "params": {}},
+        {"id": "ix", "type": "index.bm25", "params": {"tokenizer": "char_bigram"}},
+        {"id": "q", "type": "query.input", "params": {}},
+        {"id": "bm", "type": "retrieve.bm25", "params": {"k": k}},
+    ]
+    edges = [["src", "ix"], ["ix", "bm"], ["q", "bm"]]
+    online = ["q", "bm"]
+    if answer:
+        nodes.append({"id": "ans", "type": "answer.extractive", "params": {}})
+        edges += [["bm", "ans"], ["q", "ans"]]
+        online.append("ans")
+    spec = {"schema_version": 1, "nodes": nodes, "edges": edges, "lanes": {"offline": ["src", "ix"], "online": online}}
+    data(client.put(f"{base}/pipelines/default/draft", json=spec))
+    data(client.post(f"{base}/indexes", json={}))
+    drain(app)
+    vid = data(client.post(f"{base}/pipelines/default/versions", json={}))["id"]
+    data(client.post(f"{base}/pipelines/default/versions/{vid}:activate"))
+    rows = questions()
+    traps = [{"question": f"{x} 등대는 언제 세웠나요?", "answerable": False} for x in TRAPS] if answer else []
+    return {
+        "base": base,
+        "vid": vid,
+        "rows": rows,
+        "dev": dataset(client, base, "탐색", [*rows[:20], *traps[:4]], "dev"),
+        "test": dataset(client, base, "최종", [*rows[20 : 20 + tests], *traps[4:]], "test"),
+    }
+
+
+def body(x: dict[str, Any], **over: Any) -> dict[str, Any]:
+    return {"dataset_id": x["dev"], "final_dataset_id": x["test"], "confirmed": True, **over}
+
+
+def optimize(client: TestClient, app, x: dict[str, Any], **over: Any) -> dict[str, Any]:
+    run = data(client.post(f"{x['base']}/research:optimize", json=body(x, **over)))
+    drain(app)
+    return data(client.get(f"{x['base']}/research/{run['id']}"))
+
+
+def active(client: TestClient, x: dict[str, Any]) -> str:
+    return next(v["id"] for v in data(client.get(f"{x['base']}/pipelines/default/versions")) if v["active"])
+
+
+def force(monkeypatch: pytest.MonkeyPatch, change: dict[str, Any]) -> None:
+    """시험할 후보를 하나로 고정한다. 결과는 실제 색인과 실제 평가로 잰다."""
+
+    def offers(raw: dict[str, Any], stage: str, k: int, **_: Any) -> list[dict[str, Any]]:
+        node, params = change["node"], change["params"]
+        spec = optimize_plan._set(raw, node, **params)
+        return [{"label": change["label"], "spec": spec}] if spec != raw else []
+
+    monkeypatch.setattr(optimize_plan, "candidates", offers)
+
+
+WIDE = {"label": "후보 5개", "node": "bm", "params": {"k": 5}}
+
+
+# ---------------------------------------------------------------- 전체 흐름
+
+
+def test_stages_then_one_final_test_then_approval_and_rollback(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    pre = data(
+        client.post(
+            f"{x['base']}/research:optimize-preflight", json={k: v for k, v in body(x).items() if k != "confirmed"}
+        )
+    )
+    assert pre["ready"] and pre["dev_cases"] == 20 and pre["review_cases"] == 40 and pre["max_cost_estimate"] == 0
+    assert (
+        code(client.post(f"{x['base']}/research:optimize", json={**body(x), "confirmed": False})) == "CONFIRM_REQUIRED"
+    )
+    run = optimize(client, app, x, stages=["embedding", "search", "rerank"])
+    assert run["status"] == "awaiting_approval" and active(client, x) == x["vid"]  # 승인 전에는 바뀌지 않는다
+    first = run["rounds"][0]
+    assert [c["outcome"] for c in first["candidates"]] == ["baseline", "improved"]
+    assert first["accepted_version_id"] == run["recommended_version_id"]
+    paired = first["candidates"][1]["paired"]
+    assert paired["n"] == 20 and paired["better"] == 20 and paired["worse"] == 0 and paired["small_sample"]
+    final = run["review"]
+    assert final["passed"] and final["cases"] == 40 and final["paired"]["n"] == 40
+    assert final["paired"]["ci95"][0] > 0 and final["paired"]["diff"] == pytest.approx(
+        final["candidate"]["metrics"]["ndcg"]["value"] - final["baseline"]["metrics"]["ndcg"]["value"]
+    )
+    assert run["usage"]["external_calls"] == 0
+    url = f"{x['base']}/research/{run['id']}"
+    done = data(client.post(f"{url}:approve", json={"confirmed": True}))
+    assert done["status"] == "approved" and active(client, x) == run["recommended_version_id"]
+    data(client.post(f"{url}:rollback", json={"confirmed": True}))
+    assert active(client, x) == x["vid"]
+
+
+def test_final_questions_are_used_once_and_never_in_search(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    run = optimize(client, app, x, stages=["search"])
+    with app.state.db.session() as s:
+        rows = list(s.scalars(select(EvaluationRow)))
+        test = [ev for ev in rows if ev.split == "test"]
+        assert (
+            len(test) == 2
+            and test[0].case_ids == test[1].case_ids
+            and not test[0].preflight["conditions"]["execution_cache"]
+        )
+        assert all(ev.dataset_id == x["dev"] for ev in rows if ev.split == "dev")
+    data(client.post(f"{x['base']}/research/{run['id']}:cancel"))
+    assert code(client.post(f"{x['base']}/research:optimize", json=body(x, stages=["search"]))) in (
+        "RESEARCH_BUSY",
+        "FINAL_SET_REQUIRED",
+    )
+    # 평가 화면에서도 같은 test 문항을 다시 실행할 수 없다
+    again = {
+        "dataset_id": x["test"],
+        "version_id": x["vid"],
+        "split": "test",
+        "confirm_final": True,
+        "mode": "retrieve",
+    }
+    assert code(client.post(f"{x['base']}/evaluations", json=again)) == "EVAL_BLOCKED"
+
+
+def test_small_or_uncertain_final_result_keeps_baseline(client: TestClient, app, monkeypatch):
+    x = setup(client, app, tests=10)
+    force(monkeypatch, WIDE)
+    run = optimize(client, app, x, stages=["search"])
+    assert run["status"] == "completed" and not run["review"]["passed"]
+    assert any("적어요" in r for r in run["review"]["reasons"]) and active(client, x) == x["vid"]
+    url = f"{x['base']}/research/{run['id']}"
+    assert (
+        code(client.post(f"{url}:approve", json={"confirmed": True, "accept_unreviewed": True}))
+        == "RESEARCH_APPROVE_BLOCKED"
+    )
+
+
+def test_no_improvement_keeps_baseline_and_saves_final_questions(client: TestClient, app, monkeypatch):
+    x = setup(client, app, k=5)
+    force(monkeypatch, {"label": "후보 1개", "node": "bm", "params": {"k": 1}})
+    run = optimize(client, app, x, stages=["search"])
+    assert run["status"] == "completed" and "최종 문항은 쓰지 않았어요" in run["reason"]
+    assert run["rounds"][0]["candidates"][1]["outcome"] == "unchanged" and run["review"] is None
+    assert data(
+        client.post(
+            f"{x['base']}/research:optimize-preflight", json={k: v for k, v in body(x).items() if k != "confirmed"}
+        )
+    )["ready"]
+
+
+def test_real_stages_change_one_thing_at_a_time(client: TestClient, app):
+    """후보를 고정하지 않고 실제 단계 목록으로 끝까지 실행한다."""
+    x = setup(client, app, k=2)
+    run = optimize(client, app, x, limits={"max_candidates": 2, "max_evaluations": 12, "max_minutes": 10})
+    assert run["status"] in ("completed", "awaiting_approval")
+    stages = [r["stage"] for r in run["rounds"]]
+    assert stages == [s for s in ("chunking", "embedding", "search", "rerank") if s in stages] and "chunking" in stages
+    assert run["used_evaluations"] <= 12
+    chunk = run["rounds"][0]["candidates"][1]
+    assert {c["parameter"] for c in chunk["diff"]} <= {"max_chars", "overlap_chars"} and chunk["paired"]["n"] == 20
+    for r in run["rounds"][1:]:
+        assert all(c["diff"] for c in r["candidates"][1:])
+        assert r["repeat"]["diff"] == 0  # 같은 구성을 다시 재면 같은 값이다
+
+
+# ---------------------------------------------------------------- 안전·한도·중단
+
+
+def test_new_answers_to_unanswerable_questions_block_a_candidate(client: TestClient, app, monkeypatch):
+    """평균이 올라도 답이 없는 질문에 새로 답하면 채택하지 않는다."""
+    x = setup(client, app, k=5, answer=True)
+    real = auto_optimize.safety
+
+    def seen(before, after):
+        for row in after:
+            if not row.diagnosis["evaluated_input"]["answerable"] and row.evaluation_id != before[0].evaluation_id:
+                row.answer_status = "answered"
+        return real(before, after)
+
+    monkeypatch.setattr(auto_optimize, "safety", seen)
+    force(monkeypatch, {"label": "문장 5개", "node": "ans", "params": {"max_sentences": 1}})
+    run = optimize(client, app, x, mode="answer", stages=["generation"])
+    row = run["rounds"][0]["candidates"][1]
+    assert row["outcome"] == "rejected" and any("새로 답함" in r for r in row["reasons"])
+    assert run["status"] == "completed" and active(client, x) == x["vid"]
+
+
+def test_answer_mode_scores_abstention_and_answers_together(client: TestClient, app, monkeypatch):
+    x = setup(client, app, k=5, answer=True)
+    force(monkeypatch, {"label": "문장 1개", "node": "ans", "params": {"max_sentences": 1}})
+    run = optimize(client, app, x, mode="answer", stages=["generation"])
+    base = run["rounds"][0]["candidates"][0]
+    assert (
+        base["metrics"]["answer_overall_f1"]["eligible"] == 24 and base["metrics"]["answer_lang_f1"]["eligible"] == 20
+    )
+    assert base["metrics"]["key_fact_recall"]["eligible"] == 0  # 핵심 사실이 없으면 0점이 아니라 제외
+    assert base["peak_rss_mib"] and base["tokens_in"] is None
+
+
+def test_evaluation_limit_and_cancel(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    run = optimize(client, app, x, limits={"max_evaluations": 2}, stages=["embedding", "search"])
+    assert run["used_evaluations"] == 2 and len(run["rounds"]) == 1
+    assert any(s["detail"].get("skipped", "").startswith("평가 횟수") for s in run["steps"])
+
+
+def test_interrupted_optimization_resumes_with_same_result(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    run = data(client.post(f"{x['base']}/research:optimize", json=body(x, stages=["search"])))
+    url = f"{x['base']}/research/{run['id']}"
+    for _ in range(40):
+        with app.state.db.session() as s:
+            job = s.scalars(select(Job).where(Job.status == "queued", Job.kind == "evaluation.run")).first()
+            if job is not None:
+                job.status = "running"
+                break
+        jobs.run_one(app.state.db, app.state.files)
+    research.recover(app.state.db)
+    jobs.mark_interrupted(app.state.db)
+    drain(app)
+    assert data(client.get(url))["status"] == "interrupted"
+    data(client.post(f"{url}:resume"))
+    drain(app)
+    after = data(client.get(url))
+    assert after["status"] == "awaiting_approval" and after["review"]["passed"]
+    data(client.post(f"{url}:cancel"))
+
+
+def test_crashed_final_test_keeps_baseline(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    run = data(client.post(f"{x['base']}/research:optimize", json=body(x, stages=["search"])))
+    url = f"{x['base']}/research/{run['id']}"
+    for _ in range(60):
+        if data(client.get(url))["phase"] == "opt_final":
+            break
+        jobs.run_one(app.state.db, app.state.files)
+    with app.state.db.session() as s:
+        job = s.scalars(select(Job).where(Job.status == "queued", Job.kind == "evaluation.run")).first()
+        job.status, job.ended_at = "failed", jobs.now()
+    drain(app)
+    after = data(client.get(url))
+    assert (
+        after["status"] == "completed"
+        and "끝까지 실행하지 못했어요" in after["reason"]
+        and active(client, x) == x["vid"]
+    )
+
+
+def test_inputs_are_checked_before_anything_runs(client: TestClient, app):
+    x = setup(client, app, tests=5)
+    url = f"{x['base']}/research:optimize"
+    assert code(client.post(url, json=body(x, final_dataset_id=x["dev"]))) == "FINAL_SET_REQUIRED"
+    assert client.post(url, json=body(x, stages=["generation"])).status_code == 422
+    assert client.post(url, json=body(x, stages=["search", "search"])).status_code == 422
+    overlap = dataset(client, x["base"], "겹침", x["rows"][:3], "test")
+    assert code(client.post(url, json=body(x, final_dataset_id=overlap))) in ("FINAL_SET_REQUIRED", "REVIEW_OVERLAP")
+    with app.state.db.session() as s:
+        assert s.scalars(select(ResearchRunRow)).first() is None
+
+
+def test_report_files_reproduce_the_numbers(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    run = optimize(client, app, x, stages=["search"])
+    url = f"{x['base']}/research/{run['id']}"
+    report = data(client.get(f"{url}/report"))
+    assert report["review"] == run["review"] and report["recommended_spec"]["nodes"]
+    assert all(
+        v["case_sha256"] and v["seed" if "seed" in v else "k"] is not None for v in report["evaluations"].values()
+    )
+    lines = client.get(f"{url}/cases.csv").text.strip().splitlines()
+    assert len(lines) == 1 + 2 * 20 + 2 * 40 and lines[0].startswith("stage,candidate,version_id")
+    data(client.post(f"{url}:cancel"))
+
+
+# ---------------------------------------------------------------- 지표·결합·순위
+
+
+def test_language_f1_uses_words_for_english_and_characters_for_korean():
+    assert answer_metrics.language_f1("The Eiffel Tower!", "eiffel tower") == 1
+    assert answer_metrics.language_f1("in the tower", "eiffel tower") == pytest.approx(0.5)
+    assert answer_metrics.language_f1("서울특별시", "서울시") == pytest.approx(0.75)
+    assert answer_metrics.language_f1("", "서울") == 0
+
+
+@pytest.mark.parametrize(
+    ("answer", "answerable", "status", "error", "expected"),
+    [
+        (None, False, "abstained", None, ("excluded", 1.0)),
+        ("부산", False, "answered", None, ("excluded", 0.0)),
+        (None, True, "abstained", None, (0.0, 0.0)),
+        ("서울", True, "answered", None, (1.0, 1.0)),
+        (None, True, None, "TIMEOUT", ("failed", 0.0)),
+        (None, True, "answered", None, ("unsupported", None)),
+    ],
+)
+def test_overall_f1_counts_abstention(answer, answerable, status, error, expected):
+    got = answer_metrics.extra_values(answer, "서울", answerable, status, error)
+    lang, overall = got["answer_lang_f1"], got["answer_overall_f1"]
+    assert (lang.value if isinstance(expected[0], float) else lang.status) == expected[0]
+    assert overall.value == expected[1]
+
+
+def test_key_facts_are_literal_and_separate():
+    got = answer_metrics.extra_values("정원은 30 마리다", "30마리", True, "answered", None, ["30마리", "부산"])
+    assert got["key_fact_recall"].value == 0.5
+
+
+def test_human_score_is_stored_apart_from_automatic_metrics(client: TestClient, app):
+    x = setup(client, app, tests=2)
+    made = data(
+        client.post(f"{x['base']}/evaluations", json={"dataset_id": x["dev"], "split": "dev", "mode": "retrieve"})
+    )
+    drain(app)
+    url = f"{x['base']}/evaluations/{made['evaluation_id']}"
+    before = data(client.get(url))
+    case = data(client.get(f"{url}/cases"))[0]
+    data(client.put(f"{url}/cases/{case['id']}/human-score", json={"score": 0.5, "note": "일부만 맞음"}))
+    after = data(client.get(url))
+    assert after["human"] == {"rated": 1, "total": 20, "mean": 0.5} and after["metrics"] == before["metrics"]
+    assert code(client.put(f"{url}/cases/{case['id']}/human-score", json={"score": 0.7})) == "VALIDATION_ERROR"
+    data(client.put(f"{url}/cases/{case['id']}/human-score", json={"score": None}))
+    assert data(client.get(url))["human"]["mean"] is None
+
+
+def test_memory_is_measured_not_guessed():
+    value = memory.current_rss_mib()
+    assert value is not None and 10 < value < 64_000
+
+
+def test_tied_chunks_keep_the_same_order_in_a_new_project(client: TestClient, app):
+    """점수가 같은 조각의 순서는 내용으로 정해진다. 프로젝트를 새로 만들어도 순위가 같다."""
+    orders = []
+    for _ in range(3):
+        x = setup(client, app, tests=1)
+        with app.state.db.session() as s:
+            pid = x["base"].rsplit("/", 1)[1]
+            rows = s.scalars(select(Chunk).where(Chunk.project_id == pid).order_by(Chunk.id))
+            orders.append([c.text for c in rows])
+    assert orders[0] == orders[1] == orders[2]
+
+
+@pytest.mark.parametrize(
+    ("question", "mixed"), [("How many otters live there?", False), ("수달은 몇 마리인가요?", True)]
+)
+def test_cross_language_question_uses_dense_only(question: str, mixed: bool):
+    """질문과 자료의 언어가 다르면 단어 검색을 섞지 않는다. 같으면 지금처럼 섞는다."""
+    chunks = [
+        engine.ChunkRecord(f"c{i}", f"{a} 보호소의 정원은 {i}마리다. 물고기를 먹고 산다.")
+        for i, a in enumerate(ANIMALS.split())
+    ]
+    raw = {
+        "schema_version": 1,
+        "nodes": [
+            {"id": "src", "type": "source.snapshot", "params": {}},
+            {"id": "b", "type": "index.bm25", "params": {"tokenizer": "char_bigram"}},
+            {"id": "d", "type": "index.dense", "params": {"embedder": "hash"}},
+            {"id": "q", "type": "query.input", "params": {}},
+            {"id": "rb", "type": "retrieve.bm25", "params": {"k": 5}},
+            {"id": "rd", "type": "retrieve.dense", "params": {"k": 5}},
+            {"id": "f", "type": "fuse.rrf", "params": {"top": 5, "cross_language": "dense"}},
+        ],
+        "edges": [
+            ["src", "b"],
+            ["src", "d"],
+            ["b", "rb"],
+            ["d", "rd"],
+            ["q", "rb"],
+            ["q", "rd"],
+            ["rb", "f"],
+            ["rd", "f"],
+        ],
+        "lanes": {"offline": ["src", "b", "d"], "online": ["q", "rb", "rd", "f"]},
+    }
+    spec = pipelines.parse_spec(raw)
+    art = engine.build_offline(spec, chunks)
+    hits, stages, notes = engine.run_online(spec, art, question)
+    dense = [c.chunk_id for st in stages if st.name.startswith("rd:") for c in st.candidates]
+    used = [n for n in notes if n["kind"] == "cross_language"]
+    assert bool(used) is not mixed
+    if not mixed:
+        assert [h.chunk_id for h in hits] == dense

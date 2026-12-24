@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from ..domain.schemas import Citation, Locator, MetricResult, MetricStatus, MetricValue
 from ..errors import DomainError, NotFoundError
-from ..runtime import answer_metrics, diagnose, eval_compare, judge, llm
+from ..runtime import answer_metrics, diagnose, eval_compare, judge, llm, memory
 from ..runtime import metrics as M
 from ..runtime.execution_cache import ExecutionCache
 from ..runtime.generate import ANSWER_RULES_VERSION
@@ -34,6 +34,7 @@ from ..storage.files import LocalFileStore, StorageError
 from ..storage.models_data import (
     CaseResultRow,
     Chunk,
+    Dataset,
     EvalCaseRow,
     EvaluationRow,
     Pipeline,
@@ -51,6 +52,7 @@ METRIC_CATALOG: list[dict[str, Any]] = [
     {"id": "abstention_accuracy", "family": "answer", "available": True},
     {"id": "citation_validity", "family": "answer", "available": True},
     *({"id": m, "family": "answer", "available": True} for m in answer_metrics.ANSWER_TEXT_METRICS),
+    *({"id": m, "family": "answer", "available": True} for m in answer_metrics.EXTRA_TEXT_METRICS),
     {"id": "faithfulness_judge", "family": "judge", "available": True, "is_estimate": True},
 ]
 DEFAULT_SECONDS_PER_CASE = 0.3
@@ -161,7 +163,7 @@ def _block(code: str, message: str) -> dict[str, str]:
     return {"code": code, "message": message}
 
 
-def preflight(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
+def preflight(s: Session, pid: str, body: dict[str, Any], *, final_pair: EvaluationRow | None = None) -> dict[str, Any]:
     """{conditions, eligible_counts, est_time_s, est_cost, blockers[]}. 여기서 본 분모 = 결과 분모."""
     prior = None
     if body.get("repeat_of"):
@@ -237,7 +239,8 @@ def preflight(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
         if not d.frozen:
             blockers.append(_block("FINAL_DATASET_UNFROZEN", "최종 평가에는 잠긴 평가셋 버전이 필요해요"))
         state = final_test.status(s, d, cases)["state"]
-        if state in ("used", "exposed"):
+        shared = final_pair is not None and final_test.reserved_only_for(s, d, cases, final_pair)
+        if state in ("used", "exposed") and not shared:
             blockers.append(_block("FINAL_TEST_USED", "이미 접수·평가된 test 질문이에요 — 새로운 test 세트를 만드세요"))
     elif final_test.used_question_hashes(s, pid, final_test.hashes(cases)):
         blockers.append(_block("FINAL_TEST_USED", "최종 평가에 예약된 질문이 포함되어 있어요 — 다른 문항을 사용하세요"))
@@ -394,10 +397,16 @@ def _cost_check(
 
 
 def create(
-    s: Session, pid: str, body: dict[str, Any], *, auto_approval: dict[str, Any] | None = None
+    s: Session,
+    pid: str,
+    body: dict[str, Any],
+    *,
+    auto_approval: dict[str, Any] | None = None,
+    final_pair: EvaluationRow | None = None,
 ) -> tuple[EvaluationRow, str]:
+    """final_pair: 아직 실행하지 않은 최종 평가. 기준과 후보를 같은 test 문항에서 한 번에 잰다."""
     final_test.lock(s)
-    pf = preflight(s, pid, body)
+    pf = preflight(s, pid, body, final_pair=final_pair)
     if pf["blockers"]:
         raise DomainError(
             "EVAL_BLOCKED",
@@ -427,7 +436,7 @@ def create(
         ev.preflight = {**ev.preflight, "auto_approval": auto_approval}
     s.add(ev)
     s.flush()
-    if ev.split == "test":
+    if ev.split == "test" and final_pair is None:
         final_test.reserve(s, ev, set(pf["question_hashes"]))
     job = jobs.submit(
         s, pid, "evaluation.run", {"evaluation_id": ev.id, "confirm_cost": body.get("confirm_cost") is True}
@@ -611,6 +620,16 @@ def run_case(
                 sys_err or ((err_code or "GENERATION_ERROR") if answer_status == "error" else None),
             )
             values.update({m: v.model_dump(mode="json") for m, v in text_metrics.items()})
+        if any(m in ev.metrics for m in answer_metrics.EXTRA_TEXT_METRICS):
+            extra = answer_metrics.extra_values(
+                (out or {}).get("run", {}).get("answer"),
+                case.reference_answer,
+                case.answerable,
+                answer_status,
+                sys_err or ((err_code or "GENERATION_ERROR") if answer_status in (None, "error") else None),
+                _facts(s, case),
+            )
+            values.update({m: extra[m].model_dump(mode="json") for m in extra if m in ev.metrics})
         values["abstention_accuracy"] = abst.model_dump(mode="json")
         values["citation_validity"] = cite.model_dump(mode="json")
     if jv is not None:
@@ -634,11 +653,21 @@ def run_case(
             "generation_evidence": diagnose.evidence_coverage(trace),
             "execution_cache": (out or {}).get("execution_cache"),
             "evaluated_input": case_input_snapshot(case),
+            "tokens": (out or {}).get("run", {}).get("tokens"),
+            "rss_mib": memory.current_rss_mib(),
         },
         latency_ms=round(latency, 3),
     )
     s.add(row)
     return row
+
+
+def _facts(s: Session, case: EvalCaseRow) -> list[str]:
+    """등록한 원본 문항의 핵심 사실. 없으면 빈 목록(지표에서 제외)."""
+    d = s.get(Dataset, case.dataset_id)
+    rows = (d.import_manifest or {}).get("rows", []) if d is not None else []
+    found = next((r for i, r in enumerate(rows, 1) if str(r.get("external_id") or f"row-{i}") == case.external_id), {})
+    return list(found.get("key_facts") or [])
 
 
 def _judge(
@@ -821,6 +850,40 @@ def _cause(r: CaseResultRow) -> str | None:
     return r.confirmed_cause or r.cause
 
 
+def resources(rows: list[CaseResultRow]) -> dict[str, Any]:
+    """문항이 끝날 때마다 잰 메모리와 모델 토큰. 재지 못한 값은 0이 아니라 None이다."""
+    rss = [x for x in (r.diagnosis.get("rss_mib") for r in rows) if isinstance(x, int | float)]
+    tokens = [x for x in (r.diagnosis.get("tokens") for r in rows) if isinstance(x, dict)]
+    return {
+        "peak_rss_mib": max(rss) if rss else None,
+        "rss_samples": len(rss),
+        "tokens_in": sum(int(x.get("tokens_in") or 0) for x in tokens) if tokens else None,
+        "tokens_out": sum(int(x.get("tokens_out") or 0) for x in tokens) if tokens else None,
+        "token_cases": len(tokens),
+    }
+
+
+def human_scores(rows: list[CaseResultRow]) -> dict[str, Any]:
+    """사람이 매긴 점수. 자동 지표·LLM 판정과 섞지 않고 따로 낸다."""
+    found = [r.diagnosis["human"]["score"] for r in rows if r.diagnosis.get("human")]
+    return {"rated": len(found), "total": len(rows), "mean": sum(found) / len(found) if found else None}
+
+
+def set_human_score(s: Session, pid: str, eid: str, crid: str, body: dict[str, Any]) -> CaseResultRow:
+    ev = get_evaluation(s, pid, eid)
+    r = s.get(CaseResultRow, crid)
+    if r is None or r.evaluation_id != ev.id:
+        raise NotFoundError("문항 결과")
+    score, note = body.get("score"), str(body.get("note") or "").strip()
+    if score is not None and (isinstance(score, bool) or score not in (0, 0.5, 1)):
+        raise DomainError("VALIDATION_ERROR", "사람 점수는 0, 0.5, 1 가운데 하나예요", status_code=422)
+    if len(note) > 500:
+        raise DomainError("VALIDATION_ERROR", "메모는 500자까지예요", status_code=422)
+    human = None if score is None else {"score": float(score), "note": note or None, "at": jobs.now().isoformat()}
+    r.diagnosis = {**r.diagnosis, "human": human}
+    return r
+
+
 NEXT_CHECKS = {
     "system_error": ("manual", "실행 오류·시간 초과·색인 및 제공자 상태부터 확인"),
     "no_data": ("manual", "원본 리비전과 정답 근거 매핑을 확인"),
@@ -924,6 +987,8 @@ def summary(s: Session, ev: EvaluationRow) -> dict[str, Any]:
             for c, v in sorted(causes.items(), key=lambda kv: -kv[1]["count"])
         },
         "latency_ms": {"p50": M.percentile(lat, 0.5), "p95": M.percentile(lat, 0.95)},
+        "resources": resources(rows),
+        "human": human_scores(rows),
         "by_type": by_type,
         "by_turn": turn_breakdown(ev, rows),
         "interpretation": interpret(metrics, by_type, causes, len(rows), len(ev.case_ids)),

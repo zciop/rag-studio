@@ -9,8 +9,11 @@
 from __future__ import annotations
 
 import json
+from collections import OrderedDict
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from pydantic import ValidationError
@@ -24,7 +27,7 @@ from ..runtime.cross_encoder import CrossEncoder, cross_models_of, installed_cro
 from ..runtime.dense import Embedder, IndexMismatchError, get_embedder, index_from_bytes, index_to_bytes
 from ..runtime.incremental import PassageReuse
 from ..runtime.nodes import REGISTRY, SpecError, validate_spec
-from ..storage.files import BlobFileStore, FileStore, StorageError
+from ..storage.files import BlobFileStore, FileStore, LocalFileStore, StorageError
 from ..storage.models_data import (
     Chunk,
     Document,
@@ -296,10 +299,10 @@ def resolve_snapshot(s: Session, pid: str, spec: PipelineSpec, snapshot_id: str 
 def corpus_of(s: Session, snap: Snapshot) -> list[engine.ChunkRecord]:
     names = dict(s.execute(select(Document.id, Document.name).where(Document.project_id == snap.project_id)).all())
     rows = s.scalars(
-        select(Chunk)
-        .where(Chunk.revision_id.in_(snap.revision_ids), Chunk.config_hash == snap.chunk_config_hash)
-        .order_by(Chunk.revision_id, Chunk.seq)
-    )
+        select(Chunk).where(Chunk.revision_id.in_(snap.revision_ids), Chunk.config_hash == snap.chunk_config_hash)
+    ).all()
+    # 점수가 같으면 색인에 넣은 순서로 정렬된다. 임의로 만든 ID가 아니라 문서 이름과 위치로 순서를 정한다.
+    rows = sorted(rows, key=lambda c: (names.get(c.document_id) or "", c.document_id, c.seq))
     return [
         engine.ChunkRecord(
             c.id,
@@ -476,8 +479,55 @@ def save_artifacts(files: FileStore, pid: str, index_id: str, art: engine.Artifa
     return models
 
 
+KEEP_INDEXES = 2  # 비교하는 두 구성의 색인을 메모리에 둔다
+KEEP_BYTES = 256 * 1024 * 1024  # 이보다 큰 색인은 매번 파일에서 읽는다
+_loaded: OrderedDict[tuple[Any, ...], engine.Artifacts] = OrderedDict()
+_loaded_lock = Lock()
+
+
+def _file_state(files: LocalFileStore, row: IndexRow) -> tuple[Any, ...] | None:
+    """산출물 파일의 지금 상태. 내용이 바뀌거나 파일을 바꿔 놓으면 달라진다."""
+    names = [artifacts.file_name(m["node"], m["kind"]) for m in row.models] + ["corpus.json"]
+    try:
+        found = [files.stat(row.project_id, _key(row.id, n)) for n in names]
+    except (OSError, KeyError):
+        return None
+    return None if sum(x[1] for x in found) > KEEP_BYTES else tuple(found)
+
+
 def load_artifacts(files: FileStore, row: IndexRow, *, fingerprint: bool = False) -> engine.Artifacts:
-    """색인 산출물 읽기 — 내보낸 패키지와 같은 함수(runtime.artifacts.load)를 쓴다."""
+    """색인 산출물 읽기. 로컬에서는 파일이 그대로면 직전에 읽은 색인을 다시 쓴다(질문마다 다시 풀지 않는다)."""
+    state = _file_state(files, row) if isinstance(files, LocalFileStore) else None
+    if state is None or not isinstance(files, LocalFileStore):
+        return _read_artifacts(files, row, fingerprint)
+    models = json.dumps(row.models, sort_keys=True)
+    key = (str(files.root), row.project_id, row.id, row.offline_hash, models, fingerprint, state)
+    with _loaded_lock:
+        art = _loaded.get(key)
+        if art is not None:
+            _loaded.move_to_end(key)
+    if art is None:
+        art = _read_artifacts(files, row, fingerprint)
+        with _loaded_lock:
+            for old in [k for k in _loaded if k[:3] == key[:3] and k[5] == fingerprint]:
+                del _loaded[old]  # 파일이 바뀐 이전 상태
+            _loaded[key] = art
+            while len(_loaded) > KEEP_INDEXES:
+                _loaded.popitem(last=False)
+    # 받는 쪽이 묶음을 바꿔도(최적화가 색인을 갈아 끼울 때) 보관한 것은 그대로 둔다.
+    return replace(
+        art,
+        bm25=dict(art.bm25),
+        dense=dict(art.dense),
+        sparse=dict(art.sparse),
+        corpus=dict(art.corpus),
+        graphs=dict(art.graphs),
+        graph_titles={},
+    )
+
+
+def _read_artifacts(files: FileStore, row: IndexRow, fingerprint: bool) -> engine.Artifacts:
+    """내보낸 패키지와 같은 함수(runtime.artifacts.load)를 쓴다."""
     art = artifacts.load(
         lambda name: files.get(row.project_id, _key(row.id, name)),
         row.models,

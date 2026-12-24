@@ -106,7 +106,9 @@ def _dev_cases(s: Session, pid: str, did: str, mode: str, label: str) -> list[An
     return cases
 
 
-def _baseline(s: Session, pid: str, body: R.ResearchInput) -> tuple[str | None, dict[str, Any] | None, str]:
+def _baseline(
+    s: Session, pid: str, body: R.ResearchInput | R.OptimizeInput
+) -> tuple[str | None, dict[str, Any] | None, str]:
     """(활성 버전 ID, 기준 구성, 스냅샷 ID). 활성 버전이 없으면 기준 구성은 설계 단계에서 정한다."""
     pipeline = pipelines.get_pipeline(s, pid)
     version = s.get(PipelineVersion, pipeline.active_version_id) if pipeline.active_version_id else None
@@ -306,6 +308,8 @@ def out(s: Session, run: ResearchRunRow, *, detail: bool = True) -> dict[str, An
         return base
     steps = s.scalars(select(ResearchStepRow).where(ResearchStepRow.run_id == run.id).order_by(ResearchStepRow.seq))
     keys = ("used_evaluations", "rounds", "hypotheses", "recommended_version_id", "recommended_diff", "review")
+    if run.kind == "optimize":
+        keys += ("stages", "stage", "pareto")
     return {
         **base,
         "input": cfg["input"],
@@ -578,9 +582,10 @@ class _Run:
         with self.db.session() as s:
             run = _get(s, self.pid, self.rid)
             self.live = run.status == "running" and run.state.get("pending_step") == ctx.job_id
+            self.kind = run.kind
             self.cfg, self.state = copy.deepcopy(run.config), copy.deepcopy(run.state)
         self.input = self.cfg["input"]
-        self.limits = R.Limits.model_validate(self.input["limits"])
+        self.limits = (R.Limits if self.kind != "optimize" else R.OptimizeLimits).model_validate(self.input["limits"])
         left = (datetime.fromisoformat(self.state["deadline_at"]) - jobs.now()).total_seconds()
         self.deadline = time.monotonic() + left
         self._checked, self._cancelled = 0.0, False
@@ -665,8 +670,7 @@ def run_step(ctx: jobs.JobContext) -> None:
     r = _Run(ctx)
     if not r.live:
         return
-    phases = {"design": _design, "measure": _measure, "propose": _propose, "verify": _verify, "diagnose": _diagnose}
-    if ctx.params["phase"] in ("measure", "verify"):
+    if ctx.params["phase"] in ("measure", "verify", "opt_chunks", "opt_measure", "opt_final"):
         with r.session() as s:
             run = r.open(s)
             if any(j.status == "interrupted" for j in _waited(s, r.pid, run.state.get("wait") or {})):
@@ -674,7 +678,7 @@ def run_step(ctx: jobs.JobContext) -> None:
                 run.state = {**run.state, "paused": True}
                 return
     try:
-        phases[ctx.params["phase"]](r)
+        PHASES[ctx.params["phase"]](r)
     except DomainError as exc:
         with r.session() as s:
             final_test.lock(s)
@@ -1279,3 +1283,13 @@ def _diagnose(r: _Run) -> None:
         )
         reason = "실패 문항이 없어요" if not evidence["failed"] else "진단을 마쳤어요. 구성은 바꾸지 않았어요"
         _finish(s, run, state, "completed", reason)
+
+
+# 단계 이름 → 실행 함수. 자동 최적화(auto_optimize)도 같은 실행기에 자기 단계를 등록한다.
+PHASES: dict[str, Callable[[_Run], None]] = {
+    "design": _design,
+    "measure": _measure,
+    "propose": _propose,
+    "verify": _verify,
+    "diagnose": _diagnose,
+}

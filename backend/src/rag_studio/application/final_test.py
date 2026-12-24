@@ -11,7 +11,15 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..errors import DomainError
-from ..storage.models_data import Dataset, EvalCaseRow, EvaluationGate, EvaluationRow, FinalTestUse, OptimizationRow
+from ..storage.models_data import (
+    CaseResultRow,
+    Dataset,
+    EvalCaseRow,
+    EvaluationGate,
+    EvaluationRow,
+    FinalTestUse,
+    OptimizationRow,
+)
 
 
 def fingerprint(question: str) -> str:
@@ -86,6 +94,25 @@ def status(s: Session, d: Dataset, cases: list[EvalCaseRow]) -> dict[str, Any]:
     if used_question_hashes(s, d.project_id, qs) or prior_exposure(s, d.project_id, qs):
         return {"state": "exposed", "evaluation_id": None, "reserved_at": None}
     return {"state": "ready" if d.frozen else "unfrozen", "evaluation_id": None, "reserved_at": None}
+
+
+def reserved_only_for(s: Session, d: Dataset, cases: list[EvalCaseRow], ev: EvaluationRow) -> bool:
+    """이 test 문항이 ev 하나에만 예약돼 있고 아직 아무 결과도 나오지 않았는지."""
+    use = s.get(FinalTestUse, (d.project_id, "d:" + d.id))
+    ran = s.scalar(select(CaseResultRow.id).where(CaseResultRow.evaluation_id == ev.id).limit(1))
+    if use is None or use.evaluation_id != ev.id or ran is not None or {c.id for c in cases} != set(ev.case_ids):
+        return False
+    keys = ["q:" + h for h in hashes(cases)]
+    owners = {
+        x
+        for i in range(0, len(keys), 400)
+        for x in s.scalars(
+            select(FinalTestUse.evaluation_id).where(
+                FinalTestUse.project_id == d.project_id, FinalTestUse.key.in_(keys[i : i + 400])
+            )
+        )
+    }
+    return owners == {ev.id}
 
 
 def reserve(s: Session, ev: EvaluationRow, question_hashes: set[str]) -> None:

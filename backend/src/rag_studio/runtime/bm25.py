@@ -61,7 +61,7 @@ class BM25Index:
             raise ValueError(f"색인 토크나이저({self.tokenizer_name})와 질의 토크나이저({tok.name})가 달라요")
         avg = self.avgdl or 1.0
         out: dict[int, float] = {}
-        for t in set(tok(query)):
+        for t in dict.fromkeys(tok(query)):  # 더하는 순서가 실행마다 달라지면 끝자리가 달라져 동점이 뒤집힌다
             post = self.postings.get(t)
             if not post:
                 continue

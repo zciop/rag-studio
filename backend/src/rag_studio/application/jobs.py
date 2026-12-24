@@ -255,6 +255,7 @@ def _claim(db: Database) -> Job | None:
             if (candidate.kind, candidate.params.get("phase")) in (
                 ("learning.cycle_step", "select"),
                 ("research.step", "measure"),
+                ("research.step", "opt_measure"),
             ):
                 compare = candidate.params.get("compare_job_id")
                 eid = candidate.params.get("experiment_id")

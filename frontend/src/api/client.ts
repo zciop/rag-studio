@@ -857,6 +857,21 @@ export interface ResearchPreflight {
   max_case_runs?: number;
   baseline?: "active" | "recommended";
 }
+export interface OptimizePreflight extends ResearchPreflight {
+  stages?: { stage: string; candidates: string[] }[];
+  warnings?: string[];
+}
+export interface ResearchPaired {
+  metric: string;
+  n: number;
+  before: number;
+  after: number;
+  diff: number;
+  ci95: [number, number];
+  better: number;
+  worse: number;
+  small_sample: boolean;
+}
 export interface ResearchChange {
   op: "set" | "add_node" | "replace_node" | "remove_node";
   node: string;
@@ -890,8 +905,10 @@ export interface ResearchCandidate {
   p95_ms?: number | null;
   executed?: number;
   total?: number;
+  paired?: ResearchPaired;
 }
 export interface ResearchRound {
+  stage?: string;
   experiment_id: string;
   name: string;
   primary_metric: string;
@@ -910,8 +927,10 @@ export interface ResearchReview {
   passed: boolean;
   reasons: string[];
   cases: number;
-  baseline: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null };
-  candidate: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null };
+  baseline: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null; peak_rss_mib?: number | null };
+  candidate: { evaluation_id: string; metrics: ResearchMetrics; p95_ms: number | null; peak_rss_mib?: number | null };
+  paired?: ResearchPaired;
+  answers?: { before: number; after: number; lost: string[] };
 }
 export interface ResearchStep {
   seq: number;
@@ -923,7 +942,7 @@ export interface ResearchStep {
 }
 export interface ResearchListItem {
   id: string;
-  kind: "improve" | "diagnose";
+  kind: "improve" | "diagnose" | "optimize";
   status: ResearchStatus;
   reason: string | null;
   phase: string | null;
@@ -943,6 +962,7 @@ export interface ResearchRun extends ResearchListItem {
   recommended_version_id: string | null;
   recommended_diff: ResearchChange[] | null;
   review: ResearchReview | null;
+  pareto?: string[] | null;
   adoption: { status: "active" | "rolled_back"; previous_version_id: string | null; active_version_id: string } | null;
   deadline_at: string | null;
   usage: { model_calls: number; external_calls: number; tokens_in: number | null; tokens_out: number | null; cost: number | null };

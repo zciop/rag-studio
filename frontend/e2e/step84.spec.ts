@@ -69,3 +69,34 @@ test("로컬 인용 복구의 요청 계약과 준비 상태", async ({ page }) 
   await expect(page).toHaveURL(new RegExp(`/projects/${pid}/playground`));
   expect(requests[2]).toMatchObject({phase:"finish", ollama_model:"qwen2.5:1.5b", recover_missing_citation:true});
 });
+
+
+test("추천을 다시 불러오는 동안 입력한 로컬 모델 이름이 유지된다", async ({ page }) => {
+  const res = await page.request.post("/api/v1/projects", { data: { name: "추천 재로드 입력 유지 E2E" } });
+  expect(res.ok()).toBeTruthy();
+  const pid = (await res.json()).data.id;
+  await page.goto(`/projects/${pid}/sources`);
+  await page.getByLabel("자료 파일 선택").setInputFiles({
+    name: "manual.txt", mimeType: "text/plain",
+    buffer: Buffer.from("프린터 매뉴얼. 오류 E42가 발생하면 전원을 확인하세요."),
+  });
+  await page.getByRole("button", {name:"추천받고 시작하기"}).click();
+  await expect(page.getByText("이 자료로 만들 수 있는 것")).toBeVisible({timeout:30000});
+  await page.getByLabel("답변 방식").selectOption("ollama");
+  // 실제 서버 응답을 그대로 쓰되, 다음 추천 응답만 입력이 끝날 때까지 붙잡는다.
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**/api/v1/projects/${pid}/recommendations`, async route => { await held; await route.continue(); });
+  const model = page.getByLabel("설치된 Ollama 모델 이름");
+  await model.click();
+  await page.keyboard.type("qwen");
+  const reloading = page.waitForRequest(`**/api/v1/projects/${pid}/recommendations`);
+  // 키보드로 목적을 고르는 대신 클릭 이벤트만 보내 입력란의 포커스를 유지한다.
+  await page.getByRole("button", {name:"이 목적 사용하기"}).first().dispatchEvent("click");
+  await reloading;
+  await expect(page.getByText("스냅샷 통계 분석 중")).toBeVisible();
+  await page.keyboard.type("2.5:1.5b");
+  release();
+  await expect(page.getByRole("button", {name:"자료 준비하기", exact:true})).toBeEnabled();
+  await expect(model).toHaveValue("qwen2.5:1.5b");
+});

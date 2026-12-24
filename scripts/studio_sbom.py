@@ -18,7 +18,8 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-BLOCKED = re.compile(r"\b(AGPL|SSPL|(?<!L)GPL)", re.I)
+BLOCKED = re.compile(r"\b(AGPL|SSPL|(?<!L)GPL)|Affero|(?<!Lesser )(?<!Library )General Public|Server Side Public", re.I)
+UNKNOWN = re.compile(r"^(unknown|unlicensed|none|see license.*|)$", re.I)
 CLASSIFIER = "License :: OSI Approved :: "
 
 
@@ -117,6 +118,9 @@ def main() -> None:
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
     parts = sorted([*python_parts(), *frontend_parts()], key=lambda x: (x["ecosystem"], x["name"], x["version"]))
+    for x in parts:
+        if x["license"] and UNKNOWN.match(x["license"].strip()):
+            x["license"] = None
     bom = json.dumps(cyclonedx(parts), ensure_ascii=False, indent=1, sort_keys=True) + "\n"
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(bom, encoding="utf-8")

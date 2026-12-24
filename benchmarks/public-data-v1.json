@@ -1,7 +1,7 @@
 {
   "schema_version": "public-data-v1",
   "checked_at": "2026-12-25",
-  "note": "원본 문항과 문서는 저장소에 넣지 않는다. 받은 파일의 해시가 다르면 측정을 멈춘다.",
+  "note": "원본 문항과 문서는 저장소에 넣지 않는다. 이 목록에 적힌 파일의 해시가 다르면 측정을 멈춘다. ChartQA 그림은 기대 해시가 없어 받은 그림의 해시를 결과에 남긴다.",
   "sets": {
     "qa": {
       "license": "KorQuAD 1.0 CC BY-ND 2.0 KR · SQuAD 2.0 CC BY-SA 4.0",

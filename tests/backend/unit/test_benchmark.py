@@ -52,37 +52,86 @@ def test_ranking_scores_count_documents_once():
     assert bench.ranking_scores([[1, 2]], [2])["ndcg@10"] == 1.0
 
 
+def test_words_do_not_match_inside_other_words():
+    assert bench.chart_match("No, it fell.", "No") == (False, True)
+    assert bench.chart_match("I don't know.", "No") == (False, False)
+    assert bench.chart_match("Not enough information", "No") == (False, False)
+    assert bench.chart_match("2012 and 2014", "[2012, 2014]") == (True, True)
+    assert bench.chart_match("[2012, 2030]", "[2012, 2300]") == (False, False)
+    assert bench.chart_match("anything", "[2014]") == (False, False)
+    assert not bench.says("In November it rose.", ["no"], False)
+    assert not bench.says("The change was 0.", ["0.00412"], False) and bench.says("It was 0.41%.", ["0.00412"], False)
+
+
+def report(**more: object) -> dict[str, object]:
+    common = {"external_connections_tried": 0, "paid_api_calls": 0, "questions": ["a", "b"], "commit": "c1"}
+    common |= dict.fromkeys(("environment", "denominators", "seconds", "peak_rss_mib"), "")
+    return common | {"command": "studio_benchmark.py x", "systems": {}} | more
+
+
+def full(**changes: object) -> list[dict[str, object]]:
+    r = bench.ratio
+    good = {"citation_valid": r(10, 10), "key_fact": r(9, 10), "unsupported": r(0, 10)}
+    out = [
+        report(track="qa", language=x, systems={"후보": good | changes} | dict.fromkeys("abc", good))
+        for x in ("ko", "en")
+    ]
+    out += [report(track="cross", pair=x) for x in ("ko-en", "en-ko")] + [report(track="conversation")]
+    out += [report(track="table", systems={"후보(v4 권장, 추출형)": {"key_fact": r(9, 10)}})]
+    out += [report(track="image", data={"shard": f"{i}/4"}) for i in range(1, 5)]
+    return [*out, report(track="improve", cases=dict.fromkeys(bench.FAILURES, {"status": "성공"}))]
+
+
+def summarize(tmp_path: Path, rows: list[dict[str, object]]) -> dict[str, object]:
+    folder = tmp_path / str(len(list(tmp_path.iterdir())))
+    folder.mkdir()
+    for i, r in enumerate(rows):
+        (folder / f"{i}.json").write_text(json.dumps(r), encoding="utf-8")
+    out = folder / "없던 폴더" / "summary.json"
+    bench.summary(argparse.Namespace(file=folder, out=out))
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
 def test_summary_never_declares_success_when_a_goal_is_missed(tmp_path: Path):
-    def ratio(hit: int, total: int) -> dict[str, object]:
-        return bench.ratio(hit, total)
+    def success(rows: list[dict[str, object]]) -> object:
+        return summarize(tmp_path, rows)["declared_success"]
 
-    common = {"external_connections_tried": 0, "paid_api_calls": 0, "questions": ["a", "b"]}
-    common |= {k: "" for k in ("command", "commit", "environment", "denominators", "seconds", "peak_rss_mib")}
-    good = {"citation_valid": ratio(10, 10), "key_fact": ratio(9, 10), "unsupported": ratio(0, 10)}
-    qa = {**common, "track": "qa", "language": "ko", "systems": {"후보": good}}
-    done = dict.fromkeys(bench.FAILURES, {"status": "성공"})
-    improve = {**common, "track": "improve", "systems": {}, "cases": done}
-
-    def run(**changes: object) -> dict[str, object]:
-        folder = tmp_path / str(len(list(tmp_path.iterdir())))
-        folder.mkdir()
-        rows = [qa | {"systems": {"후보": good | changes}}, improve | {"cases": changes.get("cases", done)}]
-        for i, r in enumerate(rows):
-            (folder / f"{i}.json").write_text(json.dumps(r), encoding="utf-8")
-        out = folder / "out" / "summary.json"
-        out.parent.mkdir()
-        bench.summary(argparse.Namespace(file=folder, out=out))
-        return json.loads(out.read_text(encoding="utf-8"))
-
-    fine = run()
-    assert fine["declared_success"] is True and fine["questions"] == {"total": 4, "unique": 2}
-    assert run(key_fact=ratio(89, 100))["declared_success"] is False
-    assert run(unsupported=ratio(3, 100))["declared_success"] is False
-    assert run(unsupported=ratio(0, 0))["declared_success"] is False  # 재지 않은 것은 통과가 아니다
+    r = bench.ratio
+    fine = summarize(tmp_path, full())
+    assert fine["declared_success"] is True and fine["questions"] == {"total": 22, "unique": 2}
+    for miss in ({"key_fact": r(89, 100)}, {"unsupported": r(3, 100)}, {"unsupported": r(0, 0)}):
+        assert success(full(**miss)) is False
     partly = {k: {"status": "성공" if i < 6 else "실패"} for i, k in enumerate(bench.FAILURES)}
-    assert run(cases=partly)["declared_success"] is False
-    blocked = {k: {"status": "성공" if i < 9 else "BLOCKED"} for i, k in enumerate(bench.FAILURES)}
-    assert run(cases=blocked)["goals"][-1][-1] == "BLOCKED"  # type: ignore[index]
+    assert success([*full()[:-1], report(track="improve", cases=partly)]) is False
+
+
+def test_summary_reports_what_was_not_measured(tmp_path: Path):
+    for gone in range(len(full())):  # 어느 묶음이 빠져도 드러난다
+        out = summarize(tmp_path, [x for i, x in enumerate(full()) if i != gone])
+        assert out["declared_success"] is False and "BLOCKED" in [g[-1] for g in out["goals"]]  # type: ignore[union-attr]
+    r = bench.ratio
+    assert bench.judge(r(0, 40) | {"not_measured": 10}, "unsupported") == "BLOCKED"
+    assert bench.judge(r(20, 40) | {"not_measured": 10}, "unsupported") == "FAIL"
+    assert bench.judge(r(0, 990) | {"not_measured": 10}, "unsupported") == "PASS"
+    with pytest.raises(SystemExit, match="커밋"):
+        summarize(tmp_path, [*full(), report(track="table", commit="c2")])
+
+
+def test_model_errors_are_not_counted_as_declining():
+    class Down:
+        names: dict[str, str] = {}  # noqa: RUF012
+
+        def ask(self, question: str) -> dict[str, object]:
+            return {"error": {"code": question}, "answer_status": None}
+
+        def ranked(self, run: object) -> list[str]:
+            return []
+
+    rows = [{"id": "1", "question": "LLM_TIMEOUT"}, {"id": "2", "question": "CITATION_MISSING"}]
+    data = {"answerable": [r | {"context": 0, "answers": ["x"]} for r in rows], "absent": rows, "trap": []}
+    out = bench.measure_qa(Down(), data, 2, 2, False)  # type: ignore[arg-type]
+    assert out["unsupported"] == {"value": 0.0, "hit": 0, "total": 1, "not_measured": 1}
+    assert out["errors"] == {"LLM_TIMEOUT": 2, "CITATION_MISSING": 2} and out["latency_ms"]["p50"] is None
 
 
 def test_public_data_list_is_pinned_and_licensed():
@@ -94,9 +143,23 @@ def test_public_data_list_is_pinned_and_licensed():
 
 
 def test_sbom_marks_blocked_licenses():
-    names = ("AGPL-3.0", "GNU General Public License v3 (GPLv3)", "GPL-2.0-only", "SSPL-1.0")
+    names = (
+        "AGPL-3.0",
+        "GNU General Public License v3 (GPLv3)",
+        "GPL-2.0-only",
+        "SSPL-1.0",
+        "GNU Affero General Public License v3",
+    )
+    names += ("GNU AFFERO GENERAL PUBLIC LICENSE", "GNU General Public License", "Server Side Public License")
     assert all(sbom.BLOCKED.search(x) for x in names)
-    allowed = ("MIT", "GNU Lesser General Public License v3 (LGPLv3)", "LGPL-2.1", "Apache-2.0")
+    allowed = (
+        "MIT",
+        "GNU Lesser General Public License v3 (LGPLv3)",
+        "LGPL-2.1",
+        "Apache-2.0",
+        "GNU Library General Public License",
+    )
     assert not any(sbom.BLOCKED.search(x) for x in allowed)
+    assert all(sbom.UNKNOWN.match(x) for x in ("Unknown", "UNLICENSED", "")) and not sbom.UNKNOWN.match("Unlicense")
     bom = sbom.cyclonedx([{"ecosystem": "npm", "name": "@a/b", "version": "1", "license": "MIT"}])
     assert bom["components"][0]["purl"] == "pkg:npm/%40a/b@1"

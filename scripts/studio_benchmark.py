@@ -60,6 +60,16 @@ def norm(text: str) -> str:
     return re.sub(r"[^\w.%-]+|(?<!\d)\.|\.(?!\d)", "", re.sub(r"\[\d+\]", "", text))
 
 
+def words(text: str) -> list[str]:
+    return re.findall(r"\d+(?:\.\d+)?|[^\W\d_]+", unicodedata.normalize("NFKC", text).casefold())
+
+
+def has_words(text: str, part: str) -> bool:
+    """낱말 단위로 들어 있는지. 'know' 안의 'no'나 'November' 안의 'no'는 세지 않는다."""
+    a, b = words(text), words(part)
+    return bool(b) and any(a[i : i + len(b)] == b for i in range(len(a) - len(b) + 1))
+
+
 def ratio(hit: int, total: int) -> dict[str, Any]:
     return {"value": round(hit / total, 4) if total else None, "hit": hit, "total": total}
 
@@ -242,19 +252,28 @@ def load_qa(path: Path, docs: int, cases: int, unanswerable: int) -> dict[str, A
 
 
 def measure_qa(b: Lab, data: dict[str, Any], cases: int, unanswerable: int, verbatim: bool) -> dict[str, Any]:
-    ranks, ms, codes = [], [], Counter()
-    count = Counter()
+    ranks, ms = [], []
+    codes: Counter[str] = Counter()
+    count: Counter[str] = Counter()
+
+    def ask(question: str) -> tuple[dict[str, Any], str | None]:
+        run = b.ask(question)
+        error = run.get("error")
+        code = None if not error else str(error if isinstance(error, str) else error.get("code"))
+        if code:
+            codes[code] += 1
+        else:
+            ms.append(run.get("latency_ms") or 0.0)
+        return run, code
+
     failed: dict[str, list[str]] = {"search": [], "no_answer": [], "wrong_fact": [], "answered_without_evidence": []}
     digest = hashlib.sha256()
     for r in data["answerable"][:cases]:
-        run = b.ask(r["question"])
+        run, _ = ask(r["question"])
         gold = f"c{r['context']:04d}.txt"
         names = b.ranked(run)
         ranks.append([names.index(gold) + 1] if gold in names else [])
         digest.update(json.dumps([names, run.get("answer")], ensure_ascii=False).encode())
-        if run.get("error"):
-            codes[str(run["error"] if isinstance(run["error"], str) else run["error"].get("code"))] += 1
-        ms.append(run.get("latency_ms") or 0.0)
         count["cases"] += 1
         found = ranks[-1] and ranks[-1][0] <= 5
         if not found:
@@ -278,16 +297,18 @@ def measure_qa(b: Lab, data: dict[str, Any], cases: int, unanswerable: int, verb
     over: dict[str, dict[str, Any]] = {}
     for kind in ("absent", "trap"):
         rows = data[kind][:unanswerable]
-        answered = 0
+        answered = missed = 0
         for r in rows:
-            run = b.ask(r["question"])
+            run, code = ask(r["question"])
+            # 제품이 막은 가짜 인용은 답을 내보내지 않은 것이다. 모델 오류·시간 초과는 재지 못한 것이다.
+            missed += code is not None and not code.startswith("CITATION_")
             digest.update(json.dumps([b.ranked(run), run.get("answer")], ensure_ascii=False).encode())
             if run.get("answer_status") == "answered":
                 answered += 1
                 failed["answered_without_evidence"].append(r["id"])
                 check_citations(b, run, count)
         if rows:
-            over[kind] = ratio(answered, len(rows))
+            over[kind] = ratio(answered, len(rows) - missed) | {"not_measured": missed}
     n = count["cases"]
     asked = sum(x["total"] for x in over.values())
     return {
@@ -297,7 +318,8 @@ def measure_qa(b: Lab, data: dict[str, Any], cases: int, unanswerable: int, verb
         "cited_gold_document": ratio(count["cited_gold"], count["answered"]),
         "answer_is_verbatim_from_citation": ratio(count["verbatim"], count["answered"]) if verbatim else None,
         "citation_valid": ratio(count["citation_ok"], count["citations"]),
-        "unsupported": ratio(sum(x["hit"] for x in over.values()), asked),
+        "unsupported": ratio(sum(x["hit"] for x in over.values()), asked)
+        | {"not_measured": sum(x["not_measured"] for x in over.values())},
         "unsupported_by_kind": over,
         "errors": dict(codes),
         "latency_ms": {"p50": percentile(ms, 0.5), "p95": percentile(ms, 0.95)},
@@ -634,16 +656,22 @@ def load_tables(folder: Path, tat: int, fin: int) -> tuple[list[dict[str, Any]],
 
 
 def says(answer: str, gold: list[str], percent: bool) -> bool:
-    """답 안에 정답이 모두 있는지. 수는 표기(쉼표·$)를 떼고 소수 둘째 자리까지 같으면 맞다."""
+    """답 안에 정답이 모두 있는지. 수는 표기(쉼표·$)와 부호를 떼고 소수 둘째 자리까지 같으면 맞다.
+
+    1보다 작은 수는 차이가 5% 안이어야 한다(0.004의 답으로 0은 틀리다).
+    """
     numbers = [number(x) for x in re.findall(r"-?\(?[$€£]?\s?\d[\d,]*(?:\.\d+)?%?\)?", answer)]
     for g in gold:
         v = number(g)
         if v is None:
-            if norm(g) not in norm(answer):
+            if not has_words(answer, g):
                 return False
             continue
         wants = {abs(v), abs(v * 100)} if percent or abs(v) < 1 else {abs(v)}
-        if not any(x is not None and any(abs(abs(x) - w) < Decimal("0.0051") for w in wants) for x in numbers):
+        if not any(
+            x is not None and any(abs(abs(x) - w) <= min(Decimal("0.0051"), w * Decimal("0.05")) for w in wants)
+            for x in numbers
+        ):
             return False
     return bool(gold)
 
@@ -755,6 +783,7 @@ def calculate(b: Lab, cases: list[dict[str, Any]]) -> dict[str, Any]:
         if not (same and near):
             wrong.append(c["id"])
     return {
+        "measures": "표 계산 엔진의 산술만. 정답 계산식을 넣으므로 질문 이해는 재지 않음",
         "same_as_exact_arithmetic": ratio(count["engine_exact"], count["asked"]),
         "matches_dataset_answer": ratio(count["matches_gold"], count["asked"]),
         "no_table_cell_in_formula": count["no_cell"],
@@ -834,9 +863,17 @@ def track_image(a: argparse.Namespace) -> dict[str, Any]:
 
 def chart_match(said: str, gold: str) -> tuple[bool, bool]:
     """ChartQA의 느슨한 정답: 수는 5% 안, 글은 같아야 한다. 앞은 답 전체, 뒤는 답 안에 들어 있는지."""
+    if re.fullmatch(r"\[.*\]", gold.strip()):  # 답이 여러 개인 문항: 빠짐없이 있어야 한다
+        items = [x.strip() for x in gold.strip()[1:-1].split(",")]
+        parts = [x for x in re.split(r",\s*|\s+and\s+", said.strip(" []."), flags=re.I) if x]
+        whole = len(parts) == len(items) and all(any(chart_match(x, g)[0] for x in parts) for g in items)
+        return whole, all(chart_match(said, g)[1] for g in items)
     v = number(gold)
     if v is None:
-        return norm(said).strip(".") == norm(gold), norm(gold) in norm(said)
+        same = words(said) == words(gold)
+        if gold.strip().casefold() in ("yes", "no"):
+            return same, words(said)[:1] == words(gold)
+        return same, has_words(said, gold)
 
     def close(x: Decimal | None) -> bool:
         return x is not None and abs(x - v) <= abs(v) * Decimal("0.05")
@@ -990,43 +1027,77 @@ def fetch(a: argparse.Namespace) -> None:
 # ---------------------------------------------------------------- 모으기
 
 
+PARTS = {
+    "qa": ("ko", "en"),
+    "cross": ("ko-en", "en-ko"),
+    "conversation": ("",),
+    "table": ("",),
+    "image": ("1/4", "2/4", "3/4", "4/4"),
+}
+QA_SYSTEMS = 4  # 기준, 후보, 로컬 LLM 2개
+
+
+def judge(v: dict[str, Any], key: str) -> str:
+    """재지 못한 문항이 어느 쪽이든 판정이 같을 때만 PASS나 FAIL. 갈리면 BLOCKED."""
+    lost, total = v.get("not_measured", 0), v["total"] + v.get("not_measured", 0)
+    if not v["total"]:
+        return "BLOCKED"
+    if key == "unsupported":
+        worst, best = (v["hit"] + lost) / total, v["hit"] / total
+        return "PASS" if worst <= GOALS[key] else "FAIL" if best > GOALS[key] else "BLOCKED"
+    return "PASS" if v["hit"] / v["total"] >= GOALS[key] else "FAIL"
+
+
 def summary(a: argparse.Namespace) -> None:
     reports = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(a.file.rglob("*.json"))]
     reports = [r for r in reports if "track" in r and "systems" in r]
-    goals = []
-    for r in reports:
-        if r["track"] != "qa":
-            continue
-        for name, s in r["systems"].items():
-            for key, better in (("citation_valid", 1), ("key_fact", 1), ("unsupported", -1)):
-                v = s[key]["value"]
-                ok = v is not None and (v >= GOALS[key] if better > 0 else v <= GOALS[key])
-                goals.append([r["language"], name, key, s[key], GOALS[key], "PASS" if ok else "FAIL"])
-    tables = [r["systems"]["후보(v4 권장, 추출형)"]["key_fact"] for r in reports if r["track"] == "table"]
-    goals += [
-        ["표", "후보(v4 권장, 추출형)", "key_fact", t, 0.9, "PASS" if t["value"] >= 0.9 else "FAIL"] for t in tables
-    ]
+    if len({r["commit"] for r in reports}) > 1:
+        raise SystemExit("커밋이 다른 결과는 합치지 않아요: " + ", ".join(sorted({r["commit"][:7] for r in reports})))
+    found = {(r["track"], r.get("language") or r.get("pair") or r.get("data", {}).get("shard", "")): r for r in reports}
+    goals: list[list[Any]] = []
+    for track, names in PARTS.items():
+        for name in names:
+            where, r = " ".join(x for x in (track, name) if x), found.get((track, name))
+            if r is None:
+                goals.append([where, "", "측정", None, None, "BLOCKED"])
+                continue
+            if track == "qa":
+                for system, s in r["systems"].items():
+                    goals += [
+                        [where, system, k, s[k], GOALS[k], judge(s[k], k)]
+                        for k in ("citation_valid", "key_fact", "unsupported")
+                    ]
+                if len(r["systems"]) < QA_SYSTEMS:
+                    goals.append([where, "로컬 LLM 답변", "측정", None, None, "BLOCKED"])
+            if track == "table":
+                system = "후보(v4 권장, 추출형)"
+                fact = r["systems"][system]["key_fact"]
+                goals.append([where, system, "key_fact", fact, GOALS["key_fact"], judge(fact, "key_fact")])
     cases = {
         k: v for r in reports if r["track"] == "improve" for k, v in r["cases"].items() if v["status"] != "BLOCKED"
     }
     hit = ratio(sum(v["status"] == "성공" for v in cases.values()), len(cases))
-    state = "BLOCKED" if len(cases) < len(FAILURES) else "PASS" if hit["value"] >= GOALS["improve"] else "FAIL"
-    goals.append(["전체", "자동 최적화", "improve", hit, GOALS["improve"], state])
+    state = "BLOCKED" if len(cases) < len(FAILURES) else judge(hit, "improve")
+    goals.append(["improve", "자동 최적화", "improve", hit, GOALS["improve"], state])
     hashes = Counter(q for r in reports for q in r["questions"])
     out = {
+        "commit": reports[0]["commit"] if reports else None,
         "goals": goals,
         "declared_success": all(g[-1] == "PASS" for g in goals),
+        "not_covered": "인용 위치와 근거 없는 답은 qa에서만 쟀다. 언어 교차·대화는 검색만, 차트는 답만 쟀다",
         "questions": {"total": sum(hashes.values()), "unique": len(hashes)},
         "external_connections_tried": sum(r["external_connections_tried"] for r in reports),
         "paid_api_calls": sum(r["paid_api_calls"] for r in reports),
         "tracks": [
-            {k: r[k] for k in ("track", "command", "commit", "environment", "denominators", "seconds", "peak_rss_mib")}
+            {k: r[k] for k in ("track", "command", "environment", "denominators", "seconds", "peak_rss_mib", "systems")}
             for r in reports
         ],
     }
-    a.out.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     for g in goals:
         print(" | ".join(str(x) for x in g))
+    for r in reports:
+        for name, s in r["systems"].items():
+            print(r["command"].split(maxsplit=1)[1], "|", name, "|", json.dumps(s, ensure_ascii=False)[:1500])
     print(
         "성공 선언",
         out["declared_success"],
@@ -1035,6 +1106,8 @@ def summary(a: argparse.Namespace) -> None:
         "· 외부 연결",
         out["external_connections_tried"],
     )
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    a.out.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 TRACKS: dict[str, Callable[[argparse.Namespace], dict[str, Any]]] = {

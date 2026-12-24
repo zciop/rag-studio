@@ -8,7 +8,7 @@ import { Modal } from "../components/Modal";
 import { type Draft, type Spec, type NodeTypeInfo } from "../features/builder/types";
 import { translate, useI18n } from "../i18n";
 import { NewProjectModal } from "./NewProjectModal";
-import { sx, tx, txLang, useLang } from "../i18n/tx";
+import { sx, templateText, tx, txLang, useLang } from "../i18n/tx";
 
 export type TemplateInfo = { id: string; name: string; purpose: string; spec: Spec; config_hash: string; source: string;
   required_models: string[]; cost_est: number | null; use_count: number; warnings: string[];
@@ -29,8 +29,8 @@ function Preview({ t }: { t: TemplateInfo }) {
   const types = useQuery({ queryKey: ["node-types"], queryFn: () => api.get<NodeTypeInfo[]>("/node-types") });
   const model = useQuery({ queryKey: ["model-library"], queryFn: () => api.get<LibraryModel>("/models"), enabled: t.required_models.includes("onnx.e5_small_q8") });
   const m = t.recorded_metrics;
-  return <Card title={sx(t.name)}>
-    <p>{sx(t.purpose) || tx("용도 미입력")}</p>
+  return <Card title={templateText(t, t.name)}>
+    <p>{templateText(t, t.purpose) || tx("용도 미입력")}</p>
     <dl className="kv"><dt>{tx("출처")}</dt><dd>{sx(t.source)}</dd><dt>{tx("노드")}</dt><dd>{tx("{0}개", t.spec.nodes.length)}</dd><dt>{tx("구성 해시")}</dt><dd className="mono">{t.config_hash}</dd><dt>{tx("사용 중인 프로젝트")}</dt><dd>{tx("{0}개", t.use_count)}</dd><dt>{tx("예상 API 비용")}</dt><dd>{cost(t)}</dd></dl>
     <h3 className="section-title">{tx("저장 당시 검색 성능")}</h3>
     {m ? <><p>{tx("Recall@{0} {1} · 평가 {2}/{3}문항", m.k, m.value.toFixed(2), m.eligible, m.n)}</p><p className="muted">{m.dataset} v{m.version} · {m.split ?? tx("전체")}</p></> : <p className="muted">{tx("— 미측정")}</p>}
@@ -41,7 +41,7 @@ function Preview({ t }: { t: TemplateInfo }) {
     {model.isError && <Notice tone="warn">{tx("모델 설치 상태를 확인하지 못했어요.")}</Notice>}
     <h3 className="section-title">{tx("구성 미리보기")}</h3>
     {(["offline", "online"] as const).map((lane) => <div key={lane}><p className="muted">{lane === "offline" ? tx("구축 레인") : tx("질문 레인")}</p><div className="row wrap">{t.spec.nodes.filter((n) => t.spec.lanes[lane].includes(n.id)).map((n) => <Badge key={n.id}>{nodeLabel(n.type, types.data)} · {n.id}</Badge>)}</div></div>)}
-    <details><summary>{tx("연결 및 파라미터 (JSON)")}</summary><pre className="json">{JSON.stringify(t.spec, null, 2)}</pre></details>
+    <details><summary>{tx("연결 및 파라미터 (JSON)")}</summary><pre className="json" tabIndex={0}>{JSON.stringify(t.spec, null, 2)}</pre></details>
     {t.warnings.map((w) => <Notice key={w} tone="warn">{sx(w)}</Notice>)}
   </Card>;
 }
@@ -90,7 +90,7 @@ export function TemplatesPage() {
     <div className="grid-cols-2">
       <Card title={tx("구성 목록")}>
         {q.data.map((v) => <button type="button" key={v.id} className="template-choice choice" aria-pressed={v.id === t.id} onClick={() => setSelected(v.id)}>
-          <span className="choice__title">{sx(v.name)}</span><span className="choice__body">{sx(v.purpose) || tx("용도 미입력")}</span>
+          <span className="choice__title">{templateText(v, v.name)}</span><span className="choice__body">{templateText(v, v.purpose) || tx("용도 미입력")}</span>
           <span className="muted">{tx("{0} · {1}개 노드 ·", sx(v.source), v.spec.nodes.length)}{" "}{v.recorded_metrics ? `Recall ${v.recorded_metrics.value.toFixed(2)} (${v.recorded_metrics.eligible}/${v.recorded_metrics.n})` : tx("성능 —")}</span>
         </button>)}
         <div className="field"><TextField id="template-json" label={tx("템플릿 JSON 파일")} type="file" accept=".json,application/json" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setFileError(""); imp.reset(); }} /></div>
@@ -123,7 +123,7 @@ export function DefaultTemplatePanel() {
   if (!q.data || !def.data) return <Spinner />;
   const id = edit ?? def.data.template_id;
   const t = q.data.find((x) => x.id === id);
-  return <><Card title={tx("새 프로젝트 기본 템플릿")}><SelectField id="default-template" label={tx("기본 구성")} value={id} onChange={(e) => setEdit(e.target.value)} options={q.data.map((v) => ({ value: v.id, label: tx("{0} · 사용 {1}개", sx(v.name), v.use_count) }))} />
+  return <><Card title={tx("새 프로젝트 기본 템플릿")}><SelectField id="default-template" label={tx("기본 구성")} value={id} onChange={(e) => setEdit(e.target.value)} options={q.data.map((v) => ({ value: v.id, label: tx("{0} · 사용 {1}개", templateText(v, v.name), v.use_count) }))} />
     <Notice>{tx("새 프로젝트에만 복사돼요. 기존 초안이나 저장 버전에는 전파되지 않아요. 샘플 프로젝트는 비교 재현을 위해 고정 구성을 사용해요.")}</Notice>
     <div className="row"><Button variant="primary" disabled={save.isPending || id === def.data.template_id} onClick={() => save.mutate(id)}>{tx("기본값 저장")}</Button><Link to="/templates">{tx("템플릿 관리")}</Link></div>
     {save.isSuccess && <Notice tone="ok">{tx("기본 템플릿을 저장했어요.")}</Notice>}{save.isError && <Notice tone="err">{errorMessage(save.error)}</Notice>}</Card>{t && <Preview t={t} />}</>;

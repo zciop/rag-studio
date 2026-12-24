@@ -8,13 +8,18 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from rag_studio.app import create_app
 from rag_studio.application import export_verify, jobs
 from rag_studio.application import exports as xsvc
 from rag_studio.application import pipelines as plsvc
+from rag_studio.runtime import artifacts
+from rag_studio.runtime.dense import OnnxE5Embedder, VectorIndex
+from rag_studio.runtime.engine import Artifacts
 from rag_studio.settings import Settings
 from rag_studio.storage.models_data import ExportRow
 
@@ -107,7 +112,7 @@ print(json.dumps(out))
     assert said.returncode == 0 and "[1]" in said.stdout and data["results"][0]["citation"]["document"]
     refused = cli(root, "answer", "블루베리우주선")
     assert refused.returncode == 0 and refused.stdout.startswith("답하지 않았어요")
-    assert cli(root, "search", " ").returncode == 1
+    assert cli(root, "search", " ").returncode == cli(root, "answer", " ").returncode == 1
 
     # verify는 결과가 조금이라도 다르면 실패로 끝난다
     fine = cli(root, "verify", "--json")
@@ -132,6 +137,37 @@ print(json.dumps(out))
     (root / "fixtures" / "expected.json").write_text(original, encoding="utf-8")
     (root / "studio.db").write_bytes(b"")
     assert not json.loads(cli(root, "verify", "--json").stdout)["studio_free"]
+    # 색인을 읽지 못하면 "답하지 않았어요"가 아니라 오류로 끝난다
+    (root / "index" / "corpus.json").write_text("{", encoding="utf-8")
+    broken_package = cli(root, "answer", question)
+    assert broken_package.returncode == 1 and "PACKAGE_LOAD_FAILED" in broken_package.stderr
+    assert cli(root, "verify").returncode == 1
+
+
+def test_package_without_rag_py_is_not_reported_as_checked(client: TestClient, app, monkeypatch: pytest.MonkeyPatch):
+    root = package(client, app, text=False)
+    (root / "rag.py").unlink()
+    monkeypatch.setattr(export_verify, "integrity", lambda *_: "")
+    monkeypatch.setattr(export_verify, "install", lambda *_: "")
+    monkeypatch.setattr(export_verify, "serve_and_compare", lambda *_: ("", "", []))
+    with app.state.db.session() as s:
+        x = s.scalars(select(ExportRow)).one()
+        out = export_verify.run_verification(app.state.files, x, lambda _v: None)
+    assert {st["key"]: st["status"] for st in out["steps"]}["contract"] == "skipped"
+
+
+def test_package_uses_the_model_revision_that_built_the_index(monkeypatch: pytest.MonkeyPatch):
+    asked: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(artifacts, "get_embedder", lambda name, **kw: asked.append((name, kw)))
+
+    def index(model: str, revision: str) -> VectorIndex:
+        return VectorIndex(model, revision, 1, [], np.zeros((0, 1), np.float32))
+
+    art = Artifacts(offline_hash="")
+    art.dense = {"a": index(OnnxE5Embedder.MODEL_ID, "a" * 40), "b": index("hash-bigram", "v1-256")}
+    artifacts.package_embedder(art, "onnx.e5_small_q8")
+    artifacts.package_embedder(art, "hash")
+    assert asked == [("onnx.e5_small_q8", {"revision": "a" * 40}), ("hash", {})]
 
 
 def test_index_only_package_searches_and_declines(client: TestClient, app):

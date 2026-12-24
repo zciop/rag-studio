@@ -869,6 +869,8 @@ python rag.py verify
 
 이 폴더에서 실행하세요(다른 폴더의 코드에서는 `sys.path`에 이 폴더를 더하세요). HTTP·MCP와 같은 색인과 코드를
 쓰고, `--history "앞선 질문"`으로 대화 맥락을 줄 수 있어요. 외부 LLM 답변은 HTTP 서버에서만 실행해요.
+임베딩 모델을 쓰는 구성은 첫 실행 때 모델 파일을 huggingface.co에서 받고, 그 뒤에는 인터넷 없이 돌아요.
+질문과 자료는 보내지 않아요. 빈 질문이나 깨진 패키지는 오류(종료 코드 1)로 끝나요.
 `verify`는 `fixtures/expected.json`과 순위·근거 위치·답변·인용을 비교하고, 하나라도 다르면 종료 코드 1을 내요.
 
 ### EN — use without RAG Studio
@@ -882,8 +884,10 @@ python rag.py verify
 uvicorn server:app --port 8000   # GET /health, POST /query, POST /answer
 ```
 
-`from rag import Rag` gives the same results in Python. No RAG Studio install or database is needed, and nothing
-is sent out. When the evidence is not enough, `answer` returns `abstained: true` and `answer: null`. `verify`
+`from rag import Rag` gives the same results in Python. No RAG Studio install or database is needed, and your
+questions and sources stay on this computer. A setup that uses an embedding model downloads the model file from
+huggingface.co on the first run; after that it works offline. When the evidence is not enough, `answer` returns
+`abstained: true` and `answer: null`. An empty question or a broken package is an error (exit code 1). `verify`
 compares ranks, evidence locations, answers and citations with the results saved in Studio.
 
 ## MCP 서버로 쓰기 (Claude Code · Cursor · Claude Desktop)

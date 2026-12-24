@@ -1,5 +1,7 @@
 
-import { tx } from "../../i18n/tx";type Operation = "count" | "sum" | "avg" | "min" | "max";
+import { tx } from "../../i18n/tx";
+
+type Operation = "count" | "sum" | "avg" | "min" | "max";
 type Filter = { column: string; op: string; value: string };
 type Plan = { operation: Operation; column: string | null; group_by: string | null; filters: Filter[] };
 

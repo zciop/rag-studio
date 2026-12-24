@@ -4,7 +4,7 @@ import { useToast } from "../../components/Toast";
 import { Badge, Button, Card } from "../../components/ui";
 import { formatDelta, formatValue, winnerLabel, winnerTone } from "./format";
 import type { ComparePayload, CompareRunMeta } from "./types";
-import { tx, useLang, sx } from "../../i18n/tx";
+import { tx, useLang, sx, sxKeep } from "../../i18n/tx";
 
 function RunMeta({ tag, meta }: { tag: string; meta: CompareRunMeta }) {
   useLang();
@@ -29,7 +29,9 @@ function RunMeta({ tag, meta }: { tag: string; meta: CompareRunMeta }) {
 export function CompareCard({ payload, filename = "eval-ab-compare.md" }: { payload: ComparePayload; filename?: string }) {
   useLang();
   const { card } = payload;
-  const markdown = sx(payload.markdown);
+  // 구성 이름은 사용자가 붙인 글이라 번역에서 뺀다.
+  const names = [payload.card.left.label, payload.card.right.label];
+  const markdown = sxKeep(payload.markdown, names);
   const toast = useToast();
 
   const copy = async () => {
@@ -72,7 +74,7 @@ export function CompareCard({ payload, filename = "eval-ab-compare.md" }: { payl
         </div>
       }
     >
-      <p className="report__lead">{sx(card.summary.line)}</p>
+      <p className="report__lead">{sxKeep(card.summary.line, names)}</p>
 
       <div className="compare-meta">
         <RunMeta tag="Run A" meta={card.left} />
@@ -82,7 +84,7 @@ export function CompareCard({ payload, filename = "eval-ab-compare.md" }: { payl
       {card.warnings.length > 0 && (
         <ul className="compare-notes compare-notes--warn" aria-label={tx("비교 시 주의")}>
           {card.warnings.map((warning) => (
-            <li key={warning}>⚠️ {warning}</li>
+            <li key={warning}>⚠️ {sxKeep(warning, names)}</li>
           ))}
         </ul>
       )}
@@ -141,7 +143,7 @@ export function CompareCard({ payload, filename = "eval-ab-compare.md" }: { payl
       {card.notes.length > 0 && (
         <ul className="compare-notes" aria-label={tx("참고")}>
           {card.notes.map((note) => (
-            <li key={note}>{sx(note)}</li>
+            <li key={note}>{sxKeep(note, names)}</li>
           ))}
         </ul>
       )}

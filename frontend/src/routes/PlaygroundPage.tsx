@@ -372,7 +372,7 @@ function TraceDrawer({ r, onClose }: { r: QueryResult | null; onClose: () => voi
               </dl>
               <Segmented<"stages" | "json"> label={t("playground.trace.viewLabel")} value={json ? "json" : "stages"} onChange={(v) => setJson(v === "json")} options={[{ value: "stages", label: t("playground.trace.stages") }, { value: "json", label: t("playground.trace.rawJson") }]} />
               {json ? (
-                <pre className="json">{JSON.stringify(r.run, null, 1)}</pre>
+                <pre className="json" tabIndex={0}>{JSON.stringify(r.run, null, 1)}</pre>
               ) : (
                 <ol className="stage-list" aria-label={t("playground.trace.stagesAria")}>
                   {r.run.stages.map((st) => (

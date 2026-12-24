@@ -12,7 +12,7 @@ from typing import Any
 
 from . import evidence_graph
 from .bm25 import BM25Index
-from .dense import index_from_bytes
+from .dense import Embedder, OnnxE5Embedder, get_embedder, index_from_bytes
 from .engine import Artifacts, ChunkRecord
 from .sparse import SparseIndex
 
@@ -60,3 +60,15 @@ def load(
     if fingerprint:
         art.fingerprint = digest.hexdigest()
     return art
+
+
+def package_embedder(art: Artifacts, name: str) -> Embedder:
+    """내보낸 패키지의 질문 임베더. 색인을 만든 모델 리비전을 그대로 쓴다.
+
+    리비전을 정해 두면 한 번 받은 모델은 다시 확인하러 나가지 않아 인터넷 없이 켤 수 있고, 모델이 바뀌지도 않는다.
+    """
+    if name != "onnx.e5_small_q8":
+        return get_embedder(name)
+    own = (OnnxE5Embedder.MODEL_ID, OnnxE5Embedder.LEGACY_MODEL_ID)
+    revisions = {index.revision for index in art.dense.values() if index.model_id in own}
+    return get_embedder(name, revision=revisions.pop() if len(revisions) == 1 else None)

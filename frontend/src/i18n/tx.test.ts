@@ -1,7 +1,8 @@
 import { afterEach, expect, test } from "vitest";
 import { EN } from "./en";
+import { MESSAGES } from "./errors-en";
 import { ERRORS, SERVER } from "./server-en";
-import { errorText, setTxLang, sx, tx } from "./tx";
+import { errorText, setTxLang, sx, sxKeep, templateText, tx } from "./tx";
 
 const sources = import.meta.glob("../**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const code = Object.entries(sources).filter(([path]) => !path.includes(".test.") && !path.includes("/test/"));
@@ -56,10 +57,30 @@ test("서버 설명은 가장 자세한 꼴로 맞추고, 사용자가 쓴 글�
   expect(Object.values(SERVER).filter((text) => /[가-힣]/.test(text))).toEqual([]);
 });
 
-test("오류는 코드로 영어를 고르고, 모르는 코드는 서버 글을 보여 준다", () => {
-  const error = { code: "DATASET_FROZEN", message: "v1은 잠긴 버전이라 고칠 수 없어요" };
+test("사용자가 쓴 이름은 표에 비슷한 말이 있어도 바꾸지 않는다", () => {
+  setTxLang("en");
+  for (const name of ["무지개", "서울 병원", "신입 문항", "인사팀, 검색", "1팀, 2개"]) expect(sx(name)).toBe(name);
+  expect(sx("1,200원")).toBe("₩1,200");
+  expect(sx("12개")).toBe("12");
+  expect(sx("가장 많은 실패 원인은 '균형'(3건)예요.")).toBe('The most common failure is "균형" (3).');
+  expect(templateText({ source: "기본 제공" }, "균형")).toBe("Balanced");
+  expect(templateText({ source: "직접 저장" }, "균형")).toBe("균형");
+  const markdown = "- **Run A**: 균형 · 3문항\n| 정확도 | F1 | 균형 | 동률 |";
+  expect(sxKeep(markdown, ["균형", null])).toBe("- **Run A**: 균형 · 3 questions\n| Accuracy | F1 | 균형 | Tie |");
+  expect(sx("평가 조건이 달라요: 평가셋 버전 1 ≠ 2 · k 5 ≠ 10. 같은 조건의 평가끼리 비교하세요.")).toBe(
+    "The evaluation conditions differ: dataset version 1 ≠ 2 · k 5 ≠ 10. Compare evaluations with the same conditions.");
+});
+
+test("오류는 글에 맞는 영어를 먼저 고르고, 없으면 코드의 영어, 그것도 없으면 서버 글을 보여 준다", () => {
+  const error = { code: "DATASET_FROZEN", message: "v1은 잠긴 버전이라 고칠 수 없어요 — 편집용 다음 버전에서 고치세요" };
   expect(errorText(error)).toBe(error.message);
   setTxLang("en");
-  expect(errorText(error)).toBe(ERRORS.DATASET_FROZEN);
+  expect(errorText(error)).toBe("v1 is locked and cannot be edited. Edit the next version instead.");
+  // 같은 코드라도 뜻이 다르면 글도 다르다.
+  expect(errorText({ code: "EXTERNAL_KEY", message: "환경 변수 MY_KEY에 키가 없어요" })).toBe("The environment variable MY_KEY has no key.");
+  expect(errorText({ code: "EXTERNAL_KEY", message: "연결 키 환경 변수가 설정되지 않았어요" })).toBe("The environment variable for the connection key is not set.");
+  expect(errorText({ code: "NOT_FOUND", message: "평가셋를 찾을 수 없어요" })).toBe("The dataset could not be found.");
+  expect(errorText({ code: "DATASET_FROZEN", message: "새로 쓴 글이에요" })).toBe(ERRORS.DATASET_FROZEN);
   expect(errorText({ code: "NEW_CODE", message: "새 오류" })).toBe("새 오류");
+  expect(Object.values(MESSAGES).filter((text) => /[가-힣]/.test(text))).toEqual([]);
 });

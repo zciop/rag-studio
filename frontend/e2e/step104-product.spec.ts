@@ -96,6 +96,9 @@ test("P1-03: 모든 화면을 영어로 쓰고, 목표·독립 실행 결과가 
     evaluations.push((await post(`${base}/evaluations`, { dataset_id: did, version_id: version, split: "dev", mode: "answer", k: 3 })).evaluation_id);
     await idle();
   }
+  // 조건(k)이 다른 평가: 비교 화면의 주의 글도 영어여야 한다
+  evaluations.push((await post(`${base}/evaluations`, { dataset_id: did, version_id: versions[0], split: "dev", mode: "answer", k: 1 })).evaluation_id);
+  await idle();
   await post(`${base}/experiments`, { name: "Compare", dataset_id: did, split: "dev", k: 3, primary_metric: "recall", version_ids: versions });
   const exported = (await post(`${base}/exports`, { verify: true, data_policy: "include_text", confirm_include_text: true })).export_id;
   await idle();
@@ -111,7 +114,7 @@ test("P1-03: 모든 화면을 영어로 쓰고, 목표·독립 실행 결과가 
   const kase = (await get(`${base}/datasets/${did}/cases`))[0].id;
   const rows = await get(`${base}/evaluations/${evaluations[0]}/cases`);
   const experiment = (await get(`${base}/experiments`))[0].id;
-  const project = ["", "/settings", "/contract", "/sources", `/sources/${doc}/review`, "/jobs", "/export", "/builder", `/builder/versions?a=${versions[0]}&b=${versions[1]}`, "/playground", "/datasets", `/datasets/${did}/cases/${kase}`, "/evaluations", `/compare?a=${evaluations[0]}&b=${evaluations[1]}`, `/evaluations/${evaluations[0]}`, `/evaluations/${evaluations[0]}/cases/${rows.at(-1).id}`, "/experiments", `/experiments/${experiment}`, "/optimize", "/feeds", "/research", "/connections"].map((x) => base + x);
+  const project = ["", "/settings", "/contract", "/sources", `/sources/${doc}/review`, "/jobs", "/export", "/builder", `/builder/versions?a=${versions[0]}&b=${versions[1]}`, "/playground", "/datasets", `/datasets/${did}/cases/${kase}`, "/evaluations", `/compare?a=${evaluations[0]}&b=${evaluations[1]}`, `/compare?a=${evaluations[0]}&b=${evaluations[2]}`, `/evaluations/${evaluations[0]}`, `/evaluations/${evaluations[0]}/cases/${rows.at(-1).id}`, "/experiments", `/experiments/${experiment}`, "/optimize", "/feeds", "/research", "/connections"].map((x) => base + x);
   const paths = ["/", "/templates", ...project, ...SETTINGS.map((s) => `/settings/${s}`)];
   const wide = new Set(["/", base, `${base}/export`, `${base}/evaluations/${evaluations[0]}`]);
   for (const [n, path] of paths.entries()) {
@@ -119,8 +122,9 @@ test("P1-03: 모든 화면을 영어로 쓰고, 목표·독립 실행 결과가 
     await expect(page.locator("#main h1, #main h2").first()).toBeVisible();
     await audit(page, path, wide.has(path) ? [1280, 1440, 1920] : [1280]);
     await page.locator("details:not([open]) > summary").evaluateAll((all) => all.forEach((x) => ((x.parentElement as HTMLDetailsElement).open = true)));
-    // 시험 도중 다른 시험이 만든 프로젝트·템플릿 이름은 사용자가 쓴 글이므로 목록 화면에서는 세지 않는다
-    const own = path === "/" ? (await get("/projects")).map((p: { name: string }) => p.name) : path === "/templates" ? (await get("/templates")).flatMap((t: { name: string; purpose: string }) => [t.name, t.purpose]) : [];
+    // 시험 도중 다른 시험이 만든 프로젝트·템플릿 이름은 사용자가 쓴 글이므로 목록과 설정 화면에서는 세지 않는다
+    const projects = async () => [...await get("/projects?include_archived=true"), ...await get("/backups")].flatMap((x) => Object.values(x).filter((v) => typeof v === "string"));
+    const own = path === "/" || path.startsWith("/settings/") ? await projects() : path === "/templates" ? (await get("/templates")).flatMap((t: { name: string; purpose: string }) => [t.name, t.purpose]) : [];
     const left = (await hangul(page)).filter((x) => !own.some((name: string) => name && x.includes(name)));
     expect.soft(left, `${path} 남은 한국어`).toEqual([]);
     expect.soft(await page.getByText("Part of this page could not be loaded").count(), `${path} 불러오기 실패`).toBe(0);

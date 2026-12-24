@@ -117,8 +117,6 @@ def install(root: Path) -> str:
 
 def package_contract(root: Path, fixtures: list[dict[str, Any]]) -> str:
     """새 venv에서 rag.py를 실행해 순위·근거 위치·답변·인용이 Studio와 같은지, Studio 없이 도는지 확인한다."""
-    if not (root / "rag.py").is_file():
-        return "이 패키지에는 rag.py가 없어요(이전 버전에서 만듦)"
     python = str(venv_python(root / ".venv"))
     try:
         ran = subprocess.run(
@@ -295,7 +293,10 @@ def run_verification(files: LocalFileStore, x: ExportRow, save: Callable[[dict[s
             elif key == "venv":
                 done(key, "ok", install(root), time.monotonic() - t0)
             elif key == "contract":
-                done(key, "ok", package_contract(root, fixtures), time.monotonic() - t0)
+                if (root / "rag.py").is_file():
+                    done(key, "ok", package_contract(root, fixtures), time.monotonic() - t0)
+                else:  # 비교하지 않은 것을 통과로 적지 않는다
+                    done(key, "skipped", "이 패키지에는 rag.py가 없어요(이전 버전에서 만듦)", 0.0)
             elif key == "serve":
                 serve_msg, compare_msg, diffs = serve_and_compare(root, fixtures)
                 done("serve", "ok", serve_msg, time.monotonic() - t0)

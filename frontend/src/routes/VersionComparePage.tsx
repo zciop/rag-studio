@@ -186,7 +186,7 @@ export function VersionComparePage() {
               </Card>
 
               <Card title={tx("JSON 차이")}>
-                <pre className="json" aria-label={tx("바뀐 항목 JSON")}>
+                <pre className="json" tabIndex={0} role="region" aria-label={tx("바뀐 항목 JSON")}>
                   {JSON.stringify(
                     d.changes.map((c) => ({ [c.kind]: c.node + (c.path ? `.${c.path}` : ""), from: c.a, to: c.b })),
                     null,

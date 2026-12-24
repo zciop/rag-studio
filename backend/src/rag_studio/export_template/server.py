@@ -25,7 +25,7 @@ from rag_studio.runtime import (
     portable_llm,
 )
 from rag_studio.runtime.cross_encoder import CrossEncoder, installed_cross, load_cross
-from rag_studio.runtime.dense import Embedder, get_embedder
+from rag_studio.runtime.dense import Embedder
 from rag_studio.runtime.nodes import params_of
 
 ROOT = Path(__file__).resolve().parent
@@ -43,7 +43,7 @@ def _load() -> tuple[PipelineSpec, engine.Artifacts, dict[str, Any]]:
 
 @lru_cache(maxsize=4)
 def _embedder(name: str) -> Embedder:
-    return get_embedder(name)
+    return artifacts.package_embedder(_load()[1], name)
 
 
 @lru_cache(maxsize=1)

@@ -185,7 +185,7 @@ export function ExportPage() {
                   <li>{t("export.mcpToolInfo")}</li>
                 </ul>
                 <p className="field__hint">{t("export.mcpClients")} · {t("export.mcpOptional")}</p>
-                <pre className="json">uv run --with mcp python mcp_server.py</pre>
+                <pre className="json" tabIndex={0}>uv run --with mcp python mcp_server.py</pre>
                 <p className="field__hint">{t("export.mcpRunHint")}</p>
               </Card>
             )}
@@ -217,7 +217,7 @@ export function ExportPage() {
           <aside className="report__side">
             <Card title={tx("패키지 구성 · 미리보기")}>
               {p ? (
-                <pre className="json" aria-label={tx("패키지 파일 구성")}>
+                <pre className="json" tabIndex={0} role="region" aria-label={tx("패키지 파일 구성")}>
                   {[`${p.name}/`, ...p.files.map((f, i) => `${i === p.files.length - 1 ? "└" : "├"} ${f}`)].join("\n")}
                 </pre>
               ) : (

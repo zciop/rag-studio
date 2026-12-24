@@ -22,7 +22,7 @@ from typing import Any
 from rag_studio.domain.schemas import PipelineSpec
 from rag_studio.runtime import answer_evidence, artifacts, engine, generate, portable_llm
 from rag_studio.runtime.cross_encoder import CrossEncoder, installed_cross, load_cross
-from rag_studio.runtime.dense import Embedder, get_embedder
+from rag_studio.runtime.dense import Embedder
 from rag_studio.runtime.nodes import params_of
 
 ROOT = Path(__file__).resolve().parent
@@ -54,7 +54,7 @@ def _load() -> tuple[PipelineSpec, engine.Artifacts, dict[str, Any]]:
 
 @lru_cache(maxsize=4)
 def _embedder(name: str) -> Embedder:
-    return get_embedder(name)
+    return artifacts.package_embedder(_load()[1], name)
 
 
 @lru_cache(maxsize=1)
@@ -181,15 +181,15 @@ def answer_question(query: str, history: list[str] | None = None) -> dict[str, A
         return _abstain(
             q,
             "EXTERNAL_LLM_NOT_RUN",
-            "이 패키지는 외부 LLM 답변으로 내보내졌지만 MCP 도구는 유료·외부 호출을 하지 않아요. "
-            "외부 답변은 HTTP 서버의 /answer(소유자 인증)로 실행하고, 근거는 search_knowledge로 찾으세요.",
+            "이 패키지는 외부 LLM 답변으로 내보내졌지만 여기서는 유료·외부 호출을 하지 않아요. "
+            "외부 답변은 HTTP 서버의 /answer(소유자 인증)로 실행하고, 근거는 검색(search)으로 찾으세요.",
             capability,
         )
     if capability not in ("extractive", "local_llm") or manifest.get("data_policy") != "include_text":
         return _abstain(
             q,
             "NO_GROUNDED_TEXT",
-            "색인만 있는 패키지라 근거 문장이 없어 답할 수 없어요. search_knowledge로 후보와 인용을 찾으세요.",
+            "색인만 있는 패키지라 근거 문장이 없어 답할 수 없어요. 검색(search)으로 후보와 인용을 찾으세요.",
             capability,
         )
     kind = "answer.llm" if capability == "local_llm" else "answer.extractive"

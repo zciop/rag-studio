@@ -13,7 +13,8 @@
     python rag.py verify
 
 HTTP 서버(server.py)·MCP 서버(mcp_server.py)와 같은 색인과 같은 코드를 쓴다. 외부로 보내지 않고
-유료 모델도 부르지 않는다. verify는 Studio에서 저장한 결과(fixtures/expected.json)와 비교한다.
+유료 모델도 부르지 않는다. E5 같은 모델을 쓰는 구성은 처음 한 번
+모델 파일을 공개 저장소에서 내려받는다. verify는 Studio에서 저장한 결과(fixtures/expected.json)와 비교한다.
 """
 
 from __future__ import annotations
@@ -31,8 +32,12 @@ CONTRACT = "rag-studio-package/1"
 ROOT = Path(__file__).resolve().parent
 
 
+# 답을 보류한 이유. 이 밖의 코드는 보류가 아니라 실패(빈 질문, 깨진 패키지, 꺼진 모델 등)라 오류로 끝낸다.
+DECLINED = {"INSUFFICIENT_EVIDENCE", "NO_GROUNDED_TEXT", "CITATION_INVALID", "EXTERNAL_LLM_NOT_RUN"}
+
+
 class RagError(RuntimeError):
-    """검색하지 못했을 때. code로 원인을 구분한다."""
+    """검색하거나 답하지 못했을 때. code로 원인을 구분한다."""
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(f"{message} ({code})")
@@ -54,8 +59,12 @@ class Rag:
         """{contract, query, answer, citations, abstained, answer_status, abstain_code, reason, ...}
 
         근거가 부족하면 지어내지 않고 abstained=True, answer=None을 돌려준다.
+        질문이 비었거나 패키지·모델을 읽지 못하면 RagError를 낸다.
         """
-        return {"contract": CONTRACT, **mcp_server.answer_question(question, history)}
+        out = mcp_server.answer_question(question, history)
+        if out["abstain_code"] and out["abstain_code"] not in DECLINED:
+            raise RagError(out["abstain_code"], out["reason"])
+        return {"contract": CONTRACT, **out}
 
     def info(self) -> dict[str, Any]:
         """구성 해시, 검색 방식, 문서 수. 비밀값은 없다."""
@@ -96,7 +105,11 @@ def verify() -> dict[str, Any]:
         if "evidence" in row:
             compare("evidence", question, row["evidence"][: mcp_server.MAX_TOP_K], [r["citation"] for r in found])
         if "answer_result" in row:
-            out = rag.answer(question, history=history)
+            try:
+                out = rag.answer(question, history=history)
+            except RagError as exc:
+                differences.append({"question": question, "kind": "answer", "message": exc.message})
+                continue
             want = row["answer_result"]
             compare("answer", question, (want["answer"], want["answer_status"]), (out["answer"], out["answer_status"]))
             if "answer_citations" in row:

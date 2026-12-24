@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type BudgetSettings, type NameCheck, type Project, type ProjectLanguage, type ProjectMode } from "../api/client";
 import { Button, Notice, SelectField, TextField } from "../components/ui";
 import { Modal } from "../components/Modal";
-import { tx, useLang, sx } from "../i18n/tx";
+import { tx, useLang, sx, templateText } from "../i18n/tx";
 
 const CHOICES: { value: ProjectMode; title: string; body: string }[] = [
   { value: "build", get title() { return tx("자료 추가부터"); }, get body() { return tx("문서를 넣고 구성을 만들어요"); } },
@@ -31,7 +31,7 @@ function NewProjectDialog({ initialMode, onClose, templateId }: { initialMode: P
   const [name, setName] = useState("");
   const [start, setStart] = useState<ProjectMode>(initialMode);
   const [template, setTemplate] = useState(templateId ?? "");
-  const templates = useQuery({ queryKey: ["templates"], queryFn: () => api.get<{ id: string; name: string }[]>("/templates"), enabled: start === "template" });
+  const templates = useQuery({ queryKey: ["templates"], queryFn: () => api.get<{ id: string; name: string; source: string }[]>("/templates"), enabled: start === "template" });
   const [language, setLanguage] = useState<ProjectLanguage>("ko");
   const [budget, setBudget] = useState("0");
   const [created, setCreated] = useState<Project | null>(null);
@@ -132,7 +132,7 @@ function NewProjectDialog({ initialMode, onClose, templateId }: { initialMode: P
               ))}
             </div>
           </fieldset>
-          {start === "template" && <><SelectField id="project-template" label={tx("시작 템플릿")} value={template} onChange={(e) => setTemplate(e.target.value)} options={[{ value: "", label: tx("템플릿 선택") }, ...(templates.data ?? []).map((t) => ({ value: t.id, label: sx(t.name) }))]} hint={tx("구성만 복사하고 원문과 평가 결과는 가져오지 않아요.")} />{templates.isError && <Notice tone="err">{errorMessage(templates.error)}</Notice>}</>}
+          {start === "template" && <><SelectField id="project-template" label={tx("시작 템플릿")} value={template} onChange={(e) => setTemplate(e.target.value)} options={[{ value: "", label: tx("템플릿 선택") }, ...(templates.data ?? []).map((t) => ({ value: t.id, label: templateText(t, t.name) }))]} hint={tx("구성만 복사하고 원문과 평가 결과는 가져오지 않아요.")} />{templates.isError && <Notice tone="err">{errorMessage(templates.error)}</Notice>}</>}
           <div className="grid-3">
             <SelectField
               id="project-language"

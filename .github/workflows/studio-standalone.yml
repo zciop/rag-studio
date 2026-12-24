@@ -2,7 +2,7 @@ name: Studio standalone package
 # 내보낸 패키지를 새 가상환경에서 Studio 없이 실행한다. 세 운영체제의 실제 컴퓨터를 쓰고 외부 모델은 부르지 않는다.
 on:
   pull_request:
-    paths: ['scripts/studio_standalone.py','backend/src/rag_studio/export_template/**','backend/src/rag_studio/application/export*.py','backend/src/rag_studio/runtime/answer_evidence.py','.github/workflows/studio-standalone.yml']
+    paths: ['scripts/studio_standalone.py','backend/src/rag_studio/export_template/**','backend/src/rag_studio/application/export*.py','backend/src/rag_studio/runtime/**','backend/src/rag_studio/domain/**','uv.lock','.github/workflows/studio-standalone.yml']
   workflow_dispatch:
 permissions:
   contents: read

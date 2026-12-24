@@ -96,7 +96,7 @@ function Trace({ base, eid }: { base: string; eid: string }) {
       {p && <>
         <p>{t("share.runs", { questions: p.questions, runs: p.runs })}</p>
         <Hidden hidden={p.hidden} />
-        <details><summary>{t("share.sample")}</summary><pre className="mono review-preview">{JSON.stringify(p.sample[0], null, 2)}</pre></details>
+        <details><summary>{t("share.sample")}</summary><pre className="mono review-preview" tabIndex={0}>{JSON.stringify(p.sample[0], null, 2)}</pre></details>
         <p className="field__hint">{t("share.traceAll")}</p>
         <div className="row"><a className="btn btn--secondary" href={`/api/v1${base}/trace.jsonl?include_text=${text}`} download={`${eid}-trace.jsonl`}>{t("share.file")}</a></div>
         <SelectField id="trace-region" label={t("share.region")} value={region} onChange={(e) => { setRegion(e.target.value); setOk(false); }} options={[{ value: "us", label: "LangSmith US" }, { value: "eu", label: "LangSmith EU" }]} />

@@ -1,4 +1,5 @@
-/* 기본 컴포넌트 스타일. 색·글자 크기·간격·모서리는 design/tokens.css 변수만 쓴다(scripts/lint_tokens.py). */
+/* 기본 컴포넌트 스타일 — v2 Linear/Obsidian.
+   색·글자 크기·간격·모서리는 design/tokens.css 변수만 쓴다(scripts/lint_tokens.py로 강제). */
 
 .sr-only {
   position: absolute;
@@ -12,6 +13,11 @@
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+.icon {
+  flex: none;
+  vertical-align: middle;
 }
 
 /* ---------------------------------------------------------------- 버튼 */
@@ -28,39 +34,70 @@
   color: var(--color-ink);
   font: inherit;
   font-size: var(--fs-body);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow-xs);
   cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
 }
 .btn--sm {
   height: var(--control-sm);
   padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
   font-size: var(--fs-small);
 }
 .btn--primary {
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: var(--color-primary-ink);
+  box-shadow: var(--shadow-xs);
 }
 .btn--ghost {
   border-color: transparent;
   background: transparent;
   color: var(--color-ink-2);
+  box-shadow: none;
 }
 .btn--danger {
   border-color: var(--color-err);
+  background: var(--color-surface);
   color: var(--color-err);
 }
 .btn:hover:not(:disabled) {
   background: var(--color-surface-2);
+  border-color: var(--color-line-strong);
 }
 .btn--primary:hover:not(:disabled) {
-  background: var(--color-primary);
-  box-shadow: inset 0 0 0 2px var(--color-line-strong);
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+  box-shadow: var(--shadow-sm);
+}
+.btn--ghost:hover:not(:disabled) {
+  background: var(--color-surface-2);
+  border-color: transparent;
+}
+.btn--danger:hover:not(:disabled) {
+  background: var(--color-err-soft);
+  border-color: var(--color-err);
+}
+.btn:active:not(:disabled) {
+  box-shadow: none;
+}
+.btn--primary:active:not(:disabled) {
+  box-shadow: none;
 }
 .btn:disabled {
   cursor: not-allowed;
   color: var(--color-ink-3);
   border-color: var(--color-line);
   background: var(--color-surface-2);
+  box-shadow: none;
+  opacity: 0.8;
 }
 
 .icon-btn {
@@ -75,9 +112,11 @@
   color: var(--color-ink-2);
   font-size: var(--fs-section);
   cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
-.icon-btn:hover {
+.icon-btn:hover:not(:disabled) {
   background: var(--color-surface-2);
+  color: var(--color-ink);
 }
 
 /* ---------------------------------------------------------------- 입력 */
@@ -89,6 +128,7 @@
 }
 .field__label {
   font-size: var(--fs-small);
+  font-weight: 500;
   color: var(--color-ink-2);
 }
 .field__hint {
@@ -115,6 +155,23 @@
   color: var(--color-ink);
   font: inherit;
   font-size: var(--fs-body);
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    background var(--dur-fast) var(--ease);
+}
+.input::placeholder {
+  color: var(--color-ink-3);
+  opacity: 1;
+}
+.input:hover:not(:disabled) {
+  border-color: var(--color-accent-border);
+}
+.input:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
 }
 .input--error {
   border-color: var(--color-err);
@@ -126,17 +183,30 @@
   margin-bottom: var(--space-3);
 }
 
-/* ---------------------------------------------------------------- 배지·알림 */
+/* ---------------------------------------------------------------- 배지·알림 (soft pill + status dot) */
 .badge {
   display: inline-flex;
   align-items: center;
-  height: var(--control-sm);
+  gap: var(--space-1);
+  height: var(--badge-h);
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   font-size: var(--fs-caption);
+  font-weight: 600;
+  line-height: var(--lh-caption);
   white-space: nowrap;
   background: var(--color-surface-2);
   color: var(--color-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  opacity: 0.85;
+  flex: none;
 }
 .badge--progress {
   background: var(--color-accent-soft);
@@ -161,30 +231,50 @@
   background: var(--color-surface-2);
   color: var(--color-ink-2);
   margin-bottom: var(--space-4);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+.notice strong {
+  color: var(--color-ink);
 }
 .notice--warn {
   background: var(--color-warn-soft);
   color: var(--color-warn);
 }
+.notice--warn strong {
+  color: inherit;
+}
 .notice--err {
   background: var(--color-err-soft);
   color: var(--color-err);
 }
+.notice--err strong {
+  color: inherit;
+}
 .notice--ok {
   background: var(--color-ok-soft);
   color: var(--color-ok);
+}
+.notice--ok strong {
+  color: inherit;
+}
+.notice--progress {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
 
 /* ---------------------------------------------------------------- 카드·빈 상태 */
 .card {
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   padding: var(--space-5);
   margin-bottom: var(--space-5);
+  box-shadow: var(--shadow-sm);
 }
 .card--emphasis {
-  border-color: var(--color-accent);
+  border-color: var(--color-accent-border);
+  box-shadow: var(--shadow-glow);
 }
 .card__head {
   display: flex;
@@ -196,7 +286,10 @@
 .card__title {
   margin: 0;
   font-size: var(--fs-section);
+  font-weight: 600;
   line-height: var(--lh-section);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-ink);
 }
 .card__actions {
   display: flex;
@@ -211,6 +304,7 @@
 .empty__title {
   margin: 0 0 var(--space-2);
   font-size: var(--fs-section);
+  font-weight: 600;
   color: var(--color-ink);
 }
 .empty__body {
@@ -225,12 +319,17 @@
 /* ---------------------------------------------------------------- 세그먼트 */
 .segmented {
   display: inline-flex;
+  align-items: center;
   padding: var(--space-1);
   gap: var(--space-1);
+  border: 1px solid var(--color-line);
   border-radius: var(--radius);
   background: var(--color-surface-2);
 }
 .segmented__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: var(--control-sm);
   padding: 0 var(--space-3);
   border: 0;
@@ -239,33 +338,48 @@
   color: var(--color-ink-2);
   font: inherit;
   font-size: var(--fs-small);
+  font-weight: 500;
   cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.segmented__item:hover:not(.is-active) {
+  color: var(--color-ink);
 }
 .segmented__item.is-active {
   background: var(--color-surface);
   color: var(--color-ink);
+  box-shadow: var(--shadow-xs);
+  border-radius: var(--radius-sm);
 }
 
 /* ---------------------------------------------------------------- 표 */
 .table {
   width: 100%;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 .table th {
   text-align: left;
-  font-weight: normal;
+  font-weight: 500;
   font-size: var(--fs-small);
   color: var(--color-ink-3);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-line);
+  letter-spacing: var(--tracking-wide);
 }
 .table td {
   padding: var(--space-3);
   border-bottom: 1px solid var(--color-line);
   vertical-align: middle;
 }
+.table tbody tr {
+  transition: background var(--dur-fast) var(--ease);
+}
 .table tr:hover td {
   background: var(--color-surface-2);
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
 }
 .table__actions {
   text-align: right;
@@ -277,7 +391,7 @@
   position: fixed;
   inset: 0;
   background: var(--color-overlay);
-  opacity: 0.55;
+  opacity: 0.5;
   z-index: var(--layer-overlay);
 }
 .modal {
@@ -291,13 +405,17 @@
   max-height: calc(100vh - var(--space-8));
   overflow: auto;
   background: var(--color-surface);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-popover);
   padding: var(--space-6);
 }
 .modal__title {
   margin: 0 0 var(--space-2);
   font-size: var(--fs-lead);
+  font-weight: 600;
   line-height: var(--lh-lead);
+  letter-spacing: var(--tracking-tight);
 }
 .modal__desc {
   margin: 0 0 var(--space-4);
@@ -317,6 +435,7 @@
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-popover);
 }
 .menu__item {
   padding: var(--space-2) var(--space-3);
@@ -352,12 +471,14 @@
   border-radius: var(--radius);
   background: var(--color-primary);
   color: var(--color-primary-ink);
+  box-shadow: var(--shadow-popover);
 }
 .toast .btn--ghost {
   color: var(--color-primary-ink);
 }
 .toast--err {
   background: var(--color-err);
+  color: var(--color-surface);
 }
 
 .spinner {
@@ -368,7 +489,7 @@
 .learning-stack { display: flex; flex-direction: column; gap: var(--space-3); }
 .learning-param { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1); align-items: start; }
 .learning-help { align-self: start; }
-.learning-drawer { position: fixed; z-index: var(--layer-dialog); top: 0; right: 0; bottom: 0; width: 480px; max-width: 100vw; overflow: auto; padding: var(--space-6); background: var(--color-surface); border-left: 1px solid var(--color-line); }
+.learning-drawer { position: fixed; z-index: var(--layer-dialog); top: 0; right: 0; bottom: 0; width: 480px; max-width: 100vw; overflow: auto; padding: var(--space-6); background: var(--color-surface); border-left: 1px solid var(--color-line); box-shadow: var(--shadow-popover); }
 .learning-drawer-head { justify-content: space-between; }
 .learning-drawer section p { overflow-wrap: anywhere; }
 
@@ -376,10 +497,7 @@
 .input { min-width: 0; max-width: 100%; }
 .input:disabled, .icon-btn:disabled { cursor: not-allowed; opacity: 0.65; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent); }
-.segmented__item.is-active { border-radius: 0; box-shadow: inset 0 -2px 0 var(--color-accent); }
-.segmented__item:hover:not(.is-active), .choice:hover:not([aria-pressed="true"]) { background: var(--color-surface-2); }
 .modal__footer, .card__actions { flex-wrap: wrap; }
-.btn--primary:active:not(:disabled) { box-shadow: inset 0 0 0 3px var(--color-line-strong); }
 
 /* Native customizable selects: retain native semantics, keyboard navigation and form events.
    Chromium supports the styled top-layer picker; older engines retain their accessible native picker. */
@@ -392,15 +510,22 @@ select {
   padding-inline: var(--space-3);
   min-height: var(--control);
   max-width: 100%;
+  box-shadow: var(--shadow-xs);
   cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
 select:hover:not(:disabled), select:focus-visible {
   border-color: var(--color-accent);
+}
+select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 select:disabled {
   cursor: not-allowed;
   color: var(--color-ink-3);
   background: var(--color-surface-2);
+  box-shadow: none;
 }
 @supports (appearance: base-select) {
   select:not([multiple]), select:not([multiple])::picker(select) {
@@ -452,13 +577,13 @@ select:disabled {
 }
 @media (prefers-reduced-motion: reduce) {
   select:not([multiple])::picker-icon { transition: none; }
+  .btn, .icon-btn, .segmented__item, .table tbody tr, .input, select { transition: none; }
 }
 input[type="checkbox"] { accent-color: var(--color-accent); cursor: pointer; }
 input[type="checkbox"]:disabled { cursor: not-allowed; }
 .btn { text-decoration: none; }
 .menu__item { min-height: var(--control); padding-inline: var(--space-3); }
 .menu__item[data-highlighted] { outline: 2px solid var(--color-accent); outline-offset: -2px; }
-
 
 /* Foundation: shared sizing, text wrapping, nested layout rhythm and states. */
 button, input, textarea, select { font-family: var(--font-sans); }

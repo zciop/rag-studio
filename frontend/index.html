@@ -3,7 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>RAG Studio</title>
+    <script>
+      // 첫 페인트 전에 저장된 테마를 적용해 라이트→다크 깜박임을 막는다(키: rag-studio-theme).
+      (function () {
+        try {
+          var stored = window.localStorage.getItem("rag-studio-theme");
+          if (stored === "dark" || stored === "light") {
+            document.documentElement.dataset.theme = stored;
+            document.documentElement.style.colorScheme = stored;
+          }
+        } catch (e) {
+          /* 저장소를 쓸 수 없으면 기본(라이트)으로 둔다 */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

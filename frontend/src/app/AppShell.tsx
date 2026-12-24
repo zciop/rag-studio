@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink, Outlet, useParams } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { api, type Project } from "../api/client";
 import { I18nProvider, useI18n } from "../i18n";
@@ -7,20 +7,39 @@ import { LanguageSwitcher } from "../i18n/LanguageSwitcher";
 import { OwnerGate } from "./OwnerGate";
 import { CommandPalette } from "./CommandPalette";
 import { ThemeSync } from "./ThemeSync";
+import { ThemeToggle } from "./ThemeToggle";
+import { Icon, type IconName } from "./icons";
 import { PROJECT_NAV } from "./navigation";
 
-function Item({ to, label, step, stepTitle, end }: { to: string; label: string; step?: string; stepTitle?: string; end?: boolean }) {
+const PROJECT_ICONS: Record<string, IconName> = {
+  "nav.home": "home",
+  "nav.sources": "fileText",
+  "nav.builder": "workflow",
+  "nav.playground": "message",
+  "nav.datasets": "database",
+  "nav.evaluations": "clipboardCheck",
+  "nav.experiments": "flask",
+  "nav.optimize": "sparkles",
+  "nav.connections": "plug",
+  "nav.jobs": "history",
+  "nav.export": "download",
+  "nav.projectSettings": "settings",
+};
+
+function Item({ to, label, icon, step, stepTitle, end }: { to: string; label: string; icon: IconName; step?: string; stepTitle?: string; end?: boolean }) {
   if (step) {
     return (
       <span className="nav__item nav__item--disabled" aria-disabled="true" title={stepTitle}>
-        {label}
+        <Icon name={icon} />
+        <span className="nav__label">{label}</span>
         <span className="nav__step">{step}</span>
       </span>
     );
   }
   return (
     <NavLink to={to} end={end} className={({ isActive }) => `nav__item ${isActive ? "is-active" : ""}`}>
-      {label}
+      <Icon name={icon} />
+      <span className="nav__label">{label}</span>
     </NavLink>
   );
 }
@@ -32,6 +51,56 @@ export function AppShell({ children }: { children?: ReactNode }) {
         <DesktopShell>{children}</DesktopShell>
       </OwnerGate>
     </I18nProvider>
+  );
+}
+
+type Crumb = { label: string; to?: string };
+
+function useCrumbs(pid: string | undefined, projectName: string | undefined, t: (key: string) => string): Crumb[] {
+  const { pathname } = useLocation();
+  if (pid) {
+    const base = `/projects/${pid}`;
+    const rest = pathname.startsWith(base) ? pathname.slice(base.length).replace(/^\//, "") : "";
+    const first = rest.split("/")[0] ?? "";
+    const item = first ? PROJECT_NAV.flatMap((g) => g.items).find((it) => it.path === first) : undefined;
+    const name = projectName ?? t("nav.projectFallback");
+    if (!first) return [{ label: name }];
+    return [{ label: name, to: base }, { label: item ? t(item.labelKey) : first }];
+  }
+  if (pathname.startsWith("/templates")) return [{ label: t("nav.templates") }];
+  if (pathname.startsWith("/settings")) return [{ label: t("nav.appSettings") }];
+  return [{ label: t("nav.allProjects") }];
+}
+
+function Topbar({ pid, projectName }: { pid?: string; projectName?: string }) {
+  const { t } = useI18n();
+  const crumbs = useCrumbs(pid, projectName, t);
+  return (
+    <header className="topbar">
+      <nav className="topbar__crumbs" aria-label={t("nav.breadcrumb")}>
+        <NavLink to="/" className="topbar__brand" aria-label={t("nav.brandHome")}>
+          RAG Studio
+        </NavLink>
+        {crumbs.map((crumb, i) => {
+          const current = i === crumbs.length - 1;
+          return (
+            <span key={`${crumb.label}-${i}`} className="topbar__crumb-wrap">
+              <Icon name="chevronRight" size={13} className="topbar__sep" />
+              {crumb.to && !current ? (
+                <NavLink to={crumb.to} className="topbar__crumb">
+                  {crumb.label}
+                </NavLink>
+              ) : (
+                <span className={`topbar__crumb topbar__crumb--current ${crumb.to ? "topbar__crumb--project" : ""}`} aria-current={current ? "page" : undefined} title={crumb.label}>
+                  {crumb.label}
+                </span>
+              )}
+            </span>
+          );
+        })}
+      </nav>
+      <CommandPalette pid={pid} />
+    </header>
   );
 }
 
@@ -51,21 +120,27 @@ function DesktopShell({ children }: { children?: ReactNode }) {
       <a className="skip-link" href="#main">{t("app.skipToContent")}</a>
       <aside className="shell__sidebar" aria-label={t("nav.ariaSidebar")}>
         <div className="shell__head">
-          <NavLink to="/" className="shell__brand">
-            RAG Studio
+          <NavLink to="/" className="shell__brand" aria-label={t("nav.brandHome")}>
+            <span className="brand-mark">
+              <Icon name="spark" size={15} />
+            </span>
+            <span className="shell__brand-name">RAG Studio</span>
           </NavLink>
+        </div>
+        <div className="shell__controls">
           <LanguageSwitcher />
+          <ThemeToggle />
         </div>
         <nav className="nav" aria-label={t("nav.ariaGlobal")}>
-          <Item to="/" label={t("nav.allProjects")} end />
-          <Item to={pid ? `/templates?project=${encodeURIComponent(pid)}` : "/templates"} label={t("nav.templates")} />
-          <Item to="/settings" label={t("nav.appSettings")} />
-          <CommandPalette pid={pid} />
+          <Item to="/" label={t("nav.allProjects")} icon="folder" end />
+          <Item to={pid ? `/templates?project=${encodeURIComponent(pid)}` : "/templates"} label={t("nav.templates")} icon="template" />
+          <Item to="/settings" label={t("nav.appSettings")} icon="settings" />
         </nav>
         {pid && (
           <nav className="nav nav--project" aria-label={t("nav.ariaProject")}>
             <p className="nav__project" title={project.data?.name}>
-              {project.data?.name ?? t("nav.projectFallback")}
+              <span className="nav__project-dot" aria-hidden="true" />
+              <span className="nav__project-name">{project.data?.name ?? t("nav.projectFallback")}</span>
             </p>
             {PROJECT_NAV.map((g) => (
               <div key={g.groupKey} className="nav__group">
@@ -75,6 +150,7 @@ function DesktopShell({ children }: { children?: ReactNode }) {
                     key={it.path}
                     to={`/projects/${pid}/${it.path}`}
                     label={t(it.labelKey)}
+                    icon={PROJECT_ICONS[it.labelKey] ?? "box"}
                     step={it.step}
                     stepTitle={it.step ? t("nav.stepProvided", { step: it.step }) : undefined}
                     end={it.path === ""}
@@ -85,14 +161,17 @@ function DesktopShell({ children }: { children?: ReactNode }) {
           </nav>
         )}
       </aside>
-      <main className="shell__main" id="main" tabIndex={-1} aria-busy={initialFetches > 0}>
-        {project.data?.is_sample && (
-          <div className="sample-bar" role="note">
-            {t("sample.banner")}
-          </div>
-        )}
-        {children ?? <Outlet />}
-      </main>
+      <div className="shell__content">
+        <Topbar pid={pid} projectName={project.data?.name} />
+        <main className="shell__main" id="main" tabIndex={-1} aria-busy={initialFetches > 0}>
+          {project.data?.is_sample && (
+            <div className="sample-bar" role="note">
+              {t("sample.banner")}
+            </div>
+          )}
+          {children ?? <Outlet />}
+        </main>
+      </div>
     </div>
   );
 }

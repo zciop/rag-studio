@@ -122,7 +122,9 @@ def _exchange(
                 raise _error("EXTERNAL_SIZE", f"응답이 {max_bytes // 1024}KB를 넘었어요")
         if time.monotonic() > deadline:
             raise _error("EXTERNAL_TIMEOUT", "응답 시간 제한을 넘었어요")
-        if getattr(response, "length", None):  # 알려 준 길이보다 덜 왔다. 잘린 내용을 정상으로 다루지 않는다
+        # 알려 준 길이보다 덜 왔으면 잘린 내용이다. 표준 라이브러리는 버전마다 이를 다르게 다루므로 직접 센다.
+        told = str(response.getheader("Content-Length", "") or "").strip()
+        if told.isdecimal() and method != "HEAD" and response.status not in (204, 304) and len(data) < int(told):
             raise _error("EXTERNAL_CONNECT", "응답이 중간에 끊겼어요")
         names = ("Content-Type", "Location", "Retry-After")
         found = {n.lower(): response.getheader(n) for n in names}

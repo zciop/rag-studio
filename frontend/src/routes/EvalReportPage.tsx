@@ -8,6 +8,7 @@ import { QTYPE_LABEL } from "./DatasetsPage";
 import { METRIC_LABEL } from "./EvaluationsPage";
 import { formatMetric, HelpButton } from "../features/learning/Learning";
 import { RegressionPanel } from "./OperationsSettings";
+import { SharePanel } from "./SharePanel";
 
 const TERMINAL = new Set(["succeeded", "failed", "partial", "cancelled", "interrupted"]);
 
@@ -368,6 +369,7 @@ export function EvalReportPage() {
       {!running && !!s.diagnostic_priorities?.length && <Card title="실패 원인별 개선 우선순위"><p className="muted">데이터·실행·필터 문제를 먼저 검토하고, 실제 실패 건수를 기준으로 정렬해요. 자동 판정은 가설이며 원인 확정 및 비용 승인은 별도예요.</p>{s.diagnostic_priorities.map((p) => <div key={p.cause} className="stack"><strong>{p.label} · {p.count}건 (확정 {p.confirmed}건)</strong><p>{p.action}{p.stages.length ? ` · 관련 단계 ${p.stages.join(", ")}` : ""}</p><div className="row wrap">{p.case_result_ids.map((id, i) => <Link key={id} to={`${base}/cases/${id}`}>근거 문항 {i + 1}</Link>)}</div></div>)}</Card>}
       {!running && s.ended_at && <CompositePanel key={eid} pid={pid} eid={eid} metrics={s.metrics} />}
       {!running && s.ended_at && <RubricPanel pid={pid} eid={eid} />}
+      {!running && s.ended_at && <SharePanel key={`share-${eid}`} pid={pid} eid={eid} crowd={s.crowd} />}
       {!running && s.ended_at && <RegressionPanel pid={pid} eid={eid} comparable={s.comparable_with} />}
       </details>}
     </div>

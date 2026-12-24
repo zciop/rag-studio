@@ -15,6 +15,7 @@ const PROJECT_ICONS: Record<string, IconName> = {
   "nav.home": "home",
   "nav.contract": "compass",
   "nav.sources": "fileText",
+  "nav.feeds": "layers",
   "nav.builder": "workflow",
   "nav.playground": "message",
   "nav.datasets": "database",

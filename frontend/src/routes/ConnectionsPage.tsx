@@ -6,9 +6,9 @@ import { api, errorMessage, type DatasetInfo, type EvaluationSummary } from "../
 import { Button, Card, Checkbox, Notice, SelectField, TextField } from "../components/ui";
 import { OfficialScorerPanel } from "./OfficialScorerPanel";
 
-type Connection = { id: string; config: { name: string; url: string }; capability: Record<string, boolean> | null; tested_at: string | null };
+type Connection = { id: string; config: { name: string; kind?: "http" | "program"; url?: string | null; command?: string[] }; capability: Record<string, boolean> | null; tested_at: string | null };
 type TestResult = { capability: Record<string, boolean>; mapped: { answer: string | null; answer_status: string | null; candidates: unknown[] | null }; latency_ms: number };
-const labels: Record<string, string> = { answer: "답변", candidate_locators: "후보 원문 위치", answer_status: "답변 상태", generation_evidence: "생성 입력 근거", stage_trace: "단계 trace" };
+const labels: Record<string, string> = { answer: "답변", candidate_locators: "후보 원문 위치", candidate_documents: "후보 문서", answer_status: "답변 상태", generation_evidence: "생성 입력 근거", stage_trace: "단계 trace" };
 
 export function ConnectionsPage() {
   const { pid = "" } = useParams();
@@ -30,7 +30,12 @@ export function ConnectionsPage() {
   const valid = !!dataset && Number.isInteger(evalK) && evalK>=1 && evalK<=100 && (!repeatId || !!fixed);
   const conditions = {dataset_id:dataset,split:"dev",k:evalK,repeat_of:repeatId||null,revision_label:revision};
   const [name, setName] = useState("외부 RAG");
+  const [kind, setKind] = useState<"http" | "program">("http");
   const [url, setUrl] = useState("");
+  const [command, setCommand] = useState("");
+  const [timeoutS, setTimeoutS] = useState("60");
+  const [documentPath, setDocumentPath] = useState("");
+  const [quotePath, setQuotePath] = useState("");
   const [keyEnv, setKeyEnv] = useState("");
   const [questionField, setQuestionField] = useState("question");
   const [answerPath, setAnswerPath] = useState("answer");
@@ -59,41 +64,54 @@ export function ConnectionsPage() {
   const mapping = () => {
     const idMap: unknown = candidateMap.trim() ? JSON.parse(candidateMap) : {};
     if (!idMap || typeof idMap !== "object" || Array.isArray(idMap)) throw new Error("ID 매핑은 JSON 객체여야 해요.");
-    return { answer_path: answerPath.trim() || null, candidates_path: candidatesPath.trim() || null, status_path: statusPath.trim() || null, candidate_id_path: candidateIdPath.trim() || null, candidate_id_map: idMap };
+    return { answer_path: answerPath.trim() || null, candidates_path: candidatesPath.trim() || null, status_path: statusPath.trim() || null, candidate_id_path: candidateIdPath.trim() || null, candidate_id_map: idMap, candidate_document_path: documentPath.trim() || null, candidate_quote_path: quotePath.trim() || null };
   };
+  const isProgram = kind === "program";
+  const commandLines = command.split("\n").map((x) => x.trim()).filter(Boolean);
+  const envNames = keyEnv.split(",").map((x) => x.trim()).filter(Boolean);
+  const runsProgram = connection?.config.kind === "program";
   const reset = () => { setTransfer(false); setFree(false); };
-  const create = useMutation({ mutationFn: () => api.post<Connection>(`${base}/connections`, { name, url, question_field: questionField, api_key_env: keyEnv || null, mapping: mapping() }), onSuccess: (r) => { setCid(r.id); reset(); void qc.invalidateQueries({ queryKey: ["connections", pid] }); } });
+  const create = useMutation({ mutationFn: () => api.post<Connection>(`${base}/connections`, { name, kind, question_field: questionField, mapping: mapping(), ...(isProgram ? { command: commandLines, timeout_s: Number(timeoutS), env_names: envNames } : { url, api_key_env: keyEnv || null }) }), onSuccess: (r) => { setCid(r.id); reset(); void qc.invalidateQueries({ queryKey: ["connections", pid] }); } });
   const test = useMutation({ mutationFn: () => api.post<TestResult>(`${base}/connections/${connection?.id}:test`, { question, confirm_external: transfer, confirm_no_cost: free }), onSuccess: () => { reset(); void qc.invalidateQueries({ queryKey: ["connections", pid] }); } });
   const evaluate = useMutation({ mutationFn: () => api.post<{ evaluation_id: string }>(`${base}/connections/${connection?.id}:evaluate`, { ...conditions, confirm_external: transfer, confirm_no_cost: free }), onSuccess: (r) => nav(`${base}/evaluations/${r.evaluation_id}`) });
   const imp = useMutation({ mutationFn: () => api.post<{ evaluation_id: string }>(`${base}/imports`, { ...conditions, mapping: mapping(), text: jsonl }), onSuccess: (r) => nav(`${base}/evaluations/${r.evaluation_id}`) });
   return (
     <div className="page page--wide">
       <header className="page__head"><div><h1 className="page__title">외부 RAG</h1><p className="page__sub">외부 시스템을 변경하지 않고 응답을 검증해요. 없는 값은 N/A로 평가합니다.</p></div></header>
-      <Notice tone="neutral">외부 전송은 기본 차단이에요. <Link to="/settings/security">보안 설정</Link>에서 허용 호스트와 전송 설정을 먼저 확인하세요. HTTP는 무료 엔드포인트로 확인한 경우에만 실행할 수 있어요.</Notice>
+      <Notice tone="neutral">외부 전송은 기본 차단이에요. <Link to="/settings/security">보안 설정</Link>에서 허용 호스트와 전송 설정을 먼저 확인하세요. HTTP는 무료 엔드포인트로 확인한 경우에만 실행할 수 있어요. 내 PC의 프로그램은 같은 설정에서 따로 허용해야 해요.</Notice>
       {repeatId && <Notice tone={fixed?"neutral":"warn"}>{fixed?`기존 DEV ${repeatId} · 평가셋 v${fixed.dataset_version} · K=${fixed.k} 고정. 수정한 외부 RAG를 연결하거나 결과를 가져오세요.`:"기존 DEV 평가 조건 확인 중 또는 연결할 수 없는 평가예요."}{prior.isError && errorMessage(prior.error)}</Notice>}
       <Card title="연결 및 응답 매핑">
         <div className="grid-cols-2">
           <TextField id="ext-name" label="연결 이름" value={name} onChange={(e) => setName(e.target.value)} />
-          <TextField id="ext-url" label="HTTPS 엔드포인트" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/query" />
-          <TextField id="ext-key" label="키 환경 변수 이름 (선택)" value={keyEnv} onChange={(e) => setKeyEnv(e.target.value)} hint="RS_EXT_RAG_로 시작하는 이름만 입력하세요. 키 값은 넣지 마세요." />
+          <SelectField id="ext-kind" label="연결 방식" value={kind} onChange={(e) => { setKind(e.target.value as "http" | "program"); setKeyEnv(""); }} options={[{ value: "http", label: "HTTP 주소" }, { value: "program", label: "내 PC의 Python·CLI 프로그램" }]} />
+          {isProgram ? <TextField id="ext-timeout" label="문항당 제한 시간(초)" type="number" min={1} max={300} value={timeoutS} onChange={(e) => setTimeoutS(e.target.value)} hint="처음 켤 때 모델을 읽는 시간도 포함해요." /> : <TextField id="ext-url" label="HTTPS 엔드포인트" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/query" />}
+          {isProgram ? <TextField id="ext-key" label="넘겨줄 환경 변수 이름 (선택, 쉼표로 구분)" value={keyEnv} onChange={(e) => setKeyEnv(e.target.value)} hint="RS_EXT_RAG_로 시작하는 이름만 넘겨요. 다른 키는 프로그램에 보이지 않아요." /> : <TextField id="ext-key" label="키 환경 변수 이름 (선택)" value={keyEnv} onChange={(e) => setKeyEnv(e.target.value)} hint="RS_EXT_RAG_로 시작하는 이름만 입력하세요. 키 값은 넣지 마세요." />}
           <TextField id="ext-question" label="요청 질문 필드" value={questionField} onChange={(e) => setQuestionField(e.target.value)} />
           <TextField id="ext-answer" label="응답 답변 경로" value={answerPath} onChange={(e) => setAnswerPath(e.target.value)} />
           <TextField id="ext-candidates" label="후보 배열 경로 (선택)" value={candidatesPath} onChange={(e) => setCandidatesPath(e.target.value)} hint="없으면 검색 지표 N/A" />
+          <TextField id="ext-document" label="후보 안의 문서 이름 경로 (선택)" value={documentPath} onChange={(e) => setDocumentPath(e.target.value)} hint="자료 화면의 문서 이름과 같아야 연결돼요." />
+          <TextField id="ext-quote" label="후보 안의 원문 문장 경로 (선택)" value={quotePath} onChange={(e) => setQuotePath(e.target.value)} hint="원문과 똑같고 한 곳에만 있어야 위치로 연결돼요. 비우면 문서 단위로만 평가해요." />
           <TextField id="ext-status" label="명시적 답변 상태 경로 (선택)" value={statusPath} onChange={(e) => setStatusPath(e.target.value)} />
         </div>
+        {isProgram && <div className="field">
+          <label className="field__label" htmlFor="ext-command">실행할 명령 (한 줄에 하나씩)</label>
+          <textarea id="ext-command" className="input mono" rows={3} value={command} aria-describedby="ext-command-hint" onChange={(e) => setCommand(e.target.value)} placeholder={"C:\\내RAG\\.venv\\Scripts\\python.exe\nC:\\내RAG\\answer.py"} />
+          <p id="ext-command-hint" className="field__hint">첫 줄은 프로그램, 다음 줄부터는 인자예요. 질문 한 줄(JSON)을 받아 답 한 줄(JSON)을 내면 돼요. 예시는 scripts/external_rag_template.py에 있어요.</p>
+        </div>}
         <TextField id="ext-candidate-id" label="후보 객체 안의 외부 ID 경로 (선택)" value={candidateIdPath} onChange={(e) => setCandidateIdPath(e.target.value)} hint="문자열 ID 배열이면 비워 두세요. 기존 locator 배열은 아래 매핑도 비워 두세요." />
         <label htmlFor="ext-id-map">외부 후보 ID → 검수된 원문 위치 (선택 JSON)</label>
         <textarea id="ext-id-map" className="input" rows={4} value={candidateMap} onChange={(e) => setCandidateMap(e.target.value)} placeholder={'{"external-1":{"document_id":"doc_...","revision_id":"rev_...","page":null,"char_start":0,"char_end":100}}'} />
         <p className="field__hint">외부 후보 ID가 실제 가리키는 정확한 원문 범위를 연결하세요. 모르는 ID는 자동 추측하지 않아요. 문서 단위와 청크 단위 평가는 구분해야 해요.</p>
-        <Button disabled={!name.trim() || !url.trim() || create.isPending} onClick={() => create.mutate()}>연결 저장</Button>
+        <Button disabled={!name.trim() || (isProgram ? !commandLines.length : !url.trim()) || create.isPending} onClick={() => create.mutate()}>연결 저장</Button>
         {create.isError && <Notice tone="err">{errorMessage(create.error)}</Notice>}
       </Card>
-      <Card title="연결 테스트 및 HTTP 평가">
+      <Card title="연결 테스트 및 평가">
         {list.isError && <Notice tone="err">{errorMessage(list.error)}</Notice>}
         <SelectField id="ext-connection" label="저장된 연결" value={connection?.id ?? ""} onChange={(e) => { setCid(e.target.value); reset(); test.reset(); }} options={(list.data ?? []).map((c) => ({ value: c.id, label: c.config.name }))} />
+        {runsProgram && <p className="muted mono">{connection.config.command?.join(" ")}</p>}
         <TextField id="ext-sample" label="테스트 질문" value={question} onChange={(e) => { setQuestion(e.target.value); reset(); }} />
-        <Checkbox id="ext-transfer" label="선택한 외부 서버로 질문을 전송하는 데 동의해요" checked={transfer} onChange={(e) => setTransfer(e.target.checked)} />
-        <Checkbox id="ext-free" label="이 엔드포인트 호출에 비용이 발생하지 않음을 확인했어요" checked={free} onChange={(e) => setFree(e.target.checked)} />
+        <Checkbox id="ext-transfer" label={runsProgram ? "이 프로그램을 내 PC에서 실행하는 데 동의해요" : "선택한 외부 서버로 질문을 전송하는 데 동의해요"} checked={transfer} onChange={(e) => setTransfer(e.target.checked)} />
+        <Checkbox id="ext-free" label={runsProgram ? "이 프로그램이 유료 API를 부르지 않는 것을 확인했어요" : "이 엔드포인트 호출에 비용이 발생하지 않음을 확인했어요"} checked={free} onChange={(e) => setFree(e.target.checked)} />
         <Button disabled={!connection || !question.trim() || !transfer || !free || test.isPending} onClick={() => test.mutate()}>다시 테스트</Button>
         {test.isError && <Notice tone="err">{errorMessage(test.error)}</Notice>}
         {test.data && <p>연결·매핑 성공 · {test.data.latency_ms.toFixed(0)}ms · {test.data.mapped.answer ?? "답변 미지원"}</p>}
@@ -101,7 +119,7 @@ export function ConnectionsPage() {
         <SelectField id="ext-dataset" label="평가셋(잠긴 dev)" value={dataset} disabled={!!repeatId} onChange={(e) => { setDid(e.target.value); reset(); }} options={frozen.map((d) => ({ value: d.id, label: `${d.name} v${d.version} · dev ${d.splits.dev}` }))} />
         <TextField id="ext-k" label="평가 K" type="number" min={1} max={100} value={evalK} disabled={!!repeatId} onChange={e=>{setK(Number(e.target.value));reset();}} />
         <TextField id="ext-version" label="외부 RAG 버전 또는 변경 내역" value={revision} onChange={e=>{setRevision(e.target.value);reset();}} />
-        <Button variant="primary" disabled={!connection?.capability || !valid || !transfer || !free || evaluate.isPending} onClick={() => evaluate.mutate()}>HTTP 평가 실행</Button>
+        <Button variant="primary" disabled={!connection?.capability || !valid || !transfer || !free || evaluate.isPending} onClick={() => evaluate.mutate()}>{runsProgram ? "프로그램으로 평가 실행" : "HTTP 평가 실행"}</Button>
         {evaluate.isError && <Notice tone="err">{errorMessage(evaluate.error)}</Notice>}
       </Card>
       <Card title="JSONL로 대신 평가">

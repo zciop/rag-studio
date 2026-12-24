@@ -71,6 +71,11 @@ test("사용자가 쓴 이름은 표에 비슷한 말이 있어도 바꾸지 않
   expect(templateText({ source: "직접 저장" }, "균형")).toBe("균형");
   const markdown = "- **Run A**: 균형 · 3문항\n| 정확도 | F1 | 균형 | 동률 |";
   expect(sxKeep(markdown, ["균형", null])).toBe("- **Run A**: 균형 · 3 questions\n| Accuracy | F1 | 균형 | Tie |");
+  // 비교 카드 Markdown 전체: 첫 줄의 값 자리가 다음 줄을 삼키지 않는다
+  const card = ["### A/B 평가 비교 카드 — 균형 vs ev_2", "", "- **Run A**: 균형 · 3문항", "", "- ⚠️ 평가 조건이 달라요: k 3 ≠ 1. 같은 조건의 평가끼리 비교하세요."];
+  expect(sxKeep(card.join("\n"), ["균형"]).split("\n")).toEqual([
+    "### A/B comparison card: 균형 vs ev_2", "", "- **Run A**: 균형 · 3 questions", "",
+    "- ⚠️ The evaluation conditions differ: k 3 ≠ 1. Compare evaluations with the same conditions."]);
   expect(sx("평가 조건이 달라요: 평가셋 버전 1 ≠ 2 · k 5 ≠ 10. 같은 조건의 평가끼리 비교하세요.")).toBe(
     "The evaluation conditions differ: dataset version 1 ≠ 2 · k 5 ≠ 10. Compare evaluations with the same conditions.");
 });

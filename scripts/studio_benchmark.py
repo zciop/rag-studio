@@ -799,7 +799,14 @@ def track_image(a: argparse.Namespace) -> dict[str, Any]:
                 wrong.append(r["imgname"])
     errors = {k: v for k, v in count.items() if k.startswith("error")}
     return {
-        "data": {**file_info(a.file / "test_human.json"), "images": len(cases), "shard": a.shard},
+        "data": {
+            **file_info(a.file / "test_human.json"),
+            "images": len(cases),
+            "images_sha256": hashlib.sha256(
+                b"".join(hashlib.sha256((a.file / "png" / r["imgname"]).read_bytes()).digest() for r in cases)
+            ).hexdigest(),
+            "shard": a.shard,
+        },
         "denominators": {"cases": count["cases"]},
         "models": ollama_models(["qwen2.5vl:3b"]),
         "systems": {

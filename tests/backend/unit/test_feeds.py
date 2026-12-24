@@ -55,9 +55,8 @@ class Site:
                 data = text if isinstance(text, bytes) else text.encode()
                 self.send_response(status)
                 self.send_header("Content-Type", kind)
-                self.send_header("Content-Length", str(len(data)))
-                for k, v in (more[0] if more else {}).items():
-                    self.send_header(k, v)
+                for k, v in ({"Content-Length": len(data)} | (more[0] if more else {})).items():
+                    self.send_header(k, str(v))
                 self.end_headers()
                 self.wfile.write(data)
 
@@ -446,9 +445,11 @@ def test_cut_off_responses_are_not_stored(client: TestClient, app, site: Site):
     site.pages["/a"] = html("<p>1조</p><p>2조</p>")
     fid = web(client, base, "/a")
     sync(client, app, base, fid)
-    site.pages["/a"] = (200, "text/html", "<p>1조</p>", {"Content-Length": "500"})
-    out = sync(client, app, base, fid)
-    assert out["last_sync"]["counts"] == {"error": 1} and out["entries"][0]["error"]["code"] == "EXTERNAL_CONNECT"
+    # 알려 준 길이보다 짧은 응답, 길이를 두 가지로 알려 준 응답
+    for extra in ({"Content-Length": "500"}, {"content-length": "500"}):
+        site.pages["/a"] = (200, "text/html", "<p>1조</p>", extra)
+        out = sync(client, app, base, fid)
+        assert out["last_sync"]["counts"] == {"error": 1} and out["entries"][0]["error"]["code"] == "EXTERNAL_CONNECT"
     assert "2조" in "".join(texts(app, base).values())
 
 

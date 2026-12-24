@@ -181,6 +181,7 @@ function Security() {
 function SecurityForm({ initial, m }: { initial: SecuritySettings; m: SectionMutation<SecuritySettings> }) {
   const [v, setV] = useState<SecuritySettings>(initial);
   const [hosts, setHosts] = useState(initial.url_allowlist.join(String.fromCharCode(10)));
+  const [folders, setFolders] = useState(initial.folder_roots.join("\n"));
   return (
     <Card title="보안·개인정보">
       <dl className="kv">
@@ -199,8 +200,16 @@ function SecurityForm({ initial, m }: { initial: SecuritySettings; m: SectionMut
           외부 RAG 연결 허용 host (한 줄에 하나)
         </label>
         <textarea id="s-hosts" className="input" rows={4} value={hosts} onChange={(e) => setHosts(e.target.value)} />
-        <p className="field__hint">스킴·경로 없이 api.example.com 형태. 사설·로컬 주소는 넣을 수 없어요.</p>
+        <p className="field__hint">스킴·경로 없이 api.example.com 형태. 사설·로컬 주소는 넣을 수 없어요. 외부 자료의 웹 주소도 여기에 있는 것만 읽어요.</p>
       </div>
+      <div className="field">
+        <label className="field__label" htmlFor="s-folders">외부 자료로 읽을 수 있는 폴더 (한 줄에 하나)</label>
+        <textarea id="s-folders" className="input" rows={3} value={folders} aria-describedby="s-folders-hint" onChange={(e) => setFolders(e.target.value)} />
+        <p id="s-folders-hint" className="field__hint">전체 경로로 적으세요. 이 폴더 밖의 파일은 바로가기로 연결돼 있어도 읽지 않아요.</p>
+      </div>
+      <SelectField id="s-programs" label="내 PC의 외부 RAG 프로그램" value={v.local_programs} onChange={(e) => setV({ ...v, local_programs: e.target.value as SecuritySettings["local_programs"] })}
+        hint="허용하면 연결에 적은 명령을 이 PC에서 내 권한으로 실행해요. 직접 만들었거나 믿을 수 있는 프로그램만 연결하세요."
+        options={[{ value: "block", label: "실행 안 함 (기본)" }, { value: "ask", label: "실행할 때마다 묻기" }]} />
       <Checkbox id="s-stats" label="익명 사용 통계 보내기" checked={v.usage_stats} onChange={(e) => setV({ ...v, usage_stats: e.target.checked })} />
       {m.isError && <Notice tone="err">{errorMessage(m.error)}</Notice>}
       <Button
@@ -212,6 +221,8 @@ function SecurityForm({ initial, m }: { initial: SecuritySettings; m: SectionMut
             log_scope: v.log_scope,
             usage_stats: v.usage_stats,
             url_allowlist: hosts.split("\n").map((h) => h.trim()).filter(Boolean),
+            folder_roots: folders.split("\n").map((f) => f.trim()).filter(Boolean),
+            local_programs: v.local_programs,
           })
         }
       >

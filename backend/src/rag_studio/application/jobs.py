@@ -187,6 +187,7 @@ def retry(s: Session, job_id: str, *, final_of_research: bool = False) -> Job:
         "learning.chunk_compare",
         "learning.cycle_step",
         "research.step",
+        "feed.sync",
     ):
         raise DomainError("JOB_NOT_RETRYABLE", "새 실행으로 시작하세요 — 기존 결과는 보존돼요", status_code=409)
     if old.kind == "evaluation.run":

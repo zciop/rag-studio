@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -44,6 +45,19 @@ class SecuritySettings(_Section):
     log_scope: Literal["codes_only", "with_inputs"] = "codes_only"
     url_allowlist: list[str] = Field(default_factory=list, description="외부 RAG 연결 허용 host")
     usage_stats: bool = False
+    folder_roots: list[str] = Field(default_factory=list, max_length=20, description="동기화를 허용한 내 PC 폴더")
+    local_programs: Literal["block", "ask"] = "block"
+
+    @field_validator("folder_roots")
+    @classmethod
+    def _folders(cls, v: list[str]) -> list[str]:
+        out = []
+        for f in v:
+            path = Path(f.strip())
+            if not path.is_absolute() or ".." in path.parts or path == Path(path.anchor):
+                raise ValueError(f"드라이브 전체가 아닌 폴더의 전체 경로를 적으세요: {f!r}")
+            out.append(str(path))
+        return sorted(set(out))
 
     @field_validator("url_allowlist")
     @classmethod

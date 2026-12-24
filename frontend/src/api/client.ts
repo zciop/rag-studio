@@ -166,6 +166,8 @@ export interface SecuritySettings {
   log_scope: "codes_only" | "with_inputs";
   url_allowlist: string[];
   usage_stats: boolean;
+  folder_roots: string[];
+  local_programs: "block" | "ask";
   bind: string;
   bind_editable: boolean;
   mode: "local" | "vercel";
@@ -221,6 +223,7 @@ export interface SourceDoc {
   name: string;
   revision_count: number;
   current_revision: Revision | null;
+  origin?: { feed_id: string; provider: FeedProvider; origin: string; state: FeedItemState; fetched_at: string | null } | null;
   status: ParseStatus;
   created_at: string;
   updated_at: string;
@@ -530,6 +533,7 @@ export interface EvaluationSummary {
     metric_def_version: string;
     revision_label?: string;
     repeat_of?: string | null;
+    candidate_level?: "document";
   } | null;
   preflight_counts: PreflightInfo["eligible_counts"] | null;
   job_id: string | null;
@@ -553,6 +557,7 @@ export interface EvaluationSummary {
   latency_ms: { p50: number | null; p95: number | null };
   resources?: { peak_rss_mib: number | null; tokens_in: number | null; tokens_out: number | null; token_cases: number };
   human?: { rated: number; total: number; mean: number | null };
+  crowd?: CrowdScores;
   by_type: TypeBreakdown[];
   by_turn?: { turn: number; n: number; metrics: Record<string, MetricResultInfo> }[];
   interpretation: { sentences: string[]; next_actions: string[] };
@@ -972,4 +977,54 @@ export interface ResearchRun extends ResearchListItem {
   deadline_at: string | null;
   usage: { model_calls: number; external_calls: number; tokens_in: number | null; tokens_out: number | null; cost: number | null };
   steps: ResearchStep[];
+}
+
+// ---------------------------------------------------------------- P1-02 외부 자료 · 여러 명의 평가 · 실행 기록
+
+export type FeedProvider = "folder" | "web" | "tavily" | "composio";
+export type FeedItemState = "pending" | "current" | "missing" | "removed" | "error";
+export type FeedChangeKind = "new" | "changed" | "returned" | "reverted" | "missing" | "error";
+export type FeedOutcome = "new" | "changed" | "duplicate" | "returned" | "reverted" | "unchanged" | "missing" | "removed" | "error";
+
+export interface Feed {
+  id: string;
+  provider: FeedProvider;
+  name: string;
+  config: { folder?: string; urls?: string[]; connected_account_id?: string };
+  status: "active" | "disconnected" | "permission";
+  external: boolean;
+  uses_credits: boolean;
+  last_sync: { ended_at: string; counts: Partial<Record<FeedOutcome, number>>; error: { code: string; message: string } | null } | null;
+  items: Partial<Record<FeedItemState, number>>;
+  job_id: string | null;
+}
+
+export interface FeedDetail extends Feed {
+  entries: { id: string; origin: string; title: string | null; sha256: string | null; document_id: string | null; state: FeedItemState; error: { code: string; message: string } | null; fetched_at: string | null }[];
+  changes: { id: string; origin: string | null; kind: FeedChangeKind; created_at: string }[];
+}
+
+export interface CrowdScores {
+  rated: number;
+  total: number;
+  mean: number | null;
+  agreement: number | null;
+  single_rater: number;
+}
+
+export interface CrowdPreview {
+  tasks: number;
+  skipped: number;
+  hidden: Record<string, number>;
+  rows: Record<string, string>[];
+  sha256: string;
+}
+
+export interface TracePreview {
+  questions: number;
+  runs: number;
+  include_text: boolean;
+  hidden: Record<string, number>;
+  sample: Record<string, unknown>[];
+  sha256: string;
 }

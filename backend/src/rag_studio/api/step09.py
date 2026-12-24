@@ -21,11 +21,13 @@ from ..domain.step09 import (
     OptimizationInput,
     TestConnectionInput,
 )
+from ..storage.files import FileStore
 from ..storage.models_data import ExternalConnection, OptimizationRow
-from .deps import db_session
+from .deps import db_session, file_store
 
 router = APIRouter(prefix="/api/v1", tags=["optimization", "external-rag"])
 DB = Annotated[Session, Depends(db_session, scope="function")]
+FS = Annotated[FileStore | None, Depends(file_store)]
 
 
 @router.post("/projects/{pid}/optimizations:preview")
@@ -70,8 +72,8 @@ def connection(pid: str, s: DB, body: ConnectionInput) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/connections/{cid}:test")
-def connection_test(pid: str, cid: str, s: DB, body: TestConnectionInput) -> dict[str, Any]:
-    return {"data": ext.test(s, pid, cid, body)}
+def connection_test(pid: str, cid: str, s: DB, fs: FS, body: TestConnectionInput) -> dict[str, Any]:
+    return {"data": ext.test(s, fs, pid, cid, body)}
 
 
 @router.post("/projects/{pid}/connections/{cid}:evaluate", status_code=202)
@@ -81,9 +83,9 @@ def connection_eval(pid: str, cid: str, s: DB, body: ExternalEvaluationInput) ->
 
 
 @router.post("/projects/{pid}/imports", status_code=201)
-def import_results(pid: str, s: DB, body: ImportInput) -> dict[str, Any]:
+def import_results(pid: str, s: DB, fs: FS, body: ImportInput) -> dict[str, Any]:
     get_project(s, pid)
-    ev = ext.import_jsonl(s, pid, body)
+    ev = ext.import_jsonl(s, fs, pid, body)
     return {"data": {"evaluation_id": ev.id}}
 
 

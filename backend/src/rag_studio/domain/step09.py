@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ..secret_patterns import PATTERNS, SERVICES
 from .schemas import Locator
 
 
@@ -47,6 +48,8 @@ class ResponseMapping(_Input):
     status_path: str | None = Field(default=None, max_length=120)
     candidate_id_path: str | None = Field(default=None, min_length=1, max_length=120)
     candidate_id_map: dict[str, Locator] = Field(default_factory=dict, max_length=2000)
+    candidate_document_path: str | None = Field(default=None, min_length=1, max_length=120)
+    candidate_quote_path: str | None = Field(default=None, min_length=1, max_length=120)
 
     @model_validator(mode="after")
     def validate_id_mapping(self) -> ResponseMapping:
@@ -54,18 +57,39 @@ class ResponseMapping(_Input):
             raise ValueError("ID 매핑에는 후보 배열 경로가 필요해요")
         if self.candidate_id_path and not self.candidate_id_map:
             raise ValueError("ID 경로에는 검수된 원문 위치 매핑이 필요해요")
+        if self.candidate_document_path and (not self.candidates_path or self.candidate_id_map):
+            raise ValueError("문서 이름 매핑에는 후보 배열 경로가 필요하고 ID 매핑과 함께 쓸 수 없어요")
+        if self.candidate_quote_path and not self.candidate_document_path:
+            raise ValueError("인용문 경로에는 문서 이름 경로가 필요해요")
         if any(not key.strip() or len(key) > 200 for key in self.candidate_id_map):
             raise ValueError("외부 후보 ID는 1~200자예요")
         return self
 
 
 class ConnectionInput(_Input):
+    kind: Literal["http", "program"] = "http"
     name: str = Field(min_length=1, max_length=100)
-    url: str = Field(min_length=8, max_length=500)
+    url: str = Field(default="", max_length=500)
+    command: list[Annotated[str, Field(min_length=1, max_length=1000)]] = Field(default_factory=list, max_length=20)
+    env_names: list[Annotated[str, Field(pattern=r"^RS_EXT_RAG_[A-Z0-9_]{1,40}$")]] = Field(
+        default_factory=list, max_length=10
+    )
     question_field: str = Field(default="question", pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
     api_key_env: str | None = Field(default=None, pattern=r"^RS_EXT_RAG_[A-Z0-9_]{1,40}$")
     mapping: ResponseMapping = Field(default_factory=ResponseMapping)
-    timeout_s: float = Field(default=20, gt=0, le=30)
+    timeout_s: float = Field(default=20, gt=0, le=300)
+
+    @model_validator(mode="after")
+    def validate_target(self) -> ConnectionInput:
+        if self.kind == "http" and (len(self.url) < 8 or self.command or self.env_names):
+            raise ValueError("HTTP 연결에는 주소만 필요해요")
+        if self.kind == "program" and (not self.command or self.url or self.api_key_env):
+            raise ValueError("프로그램 연결에는 실행할 명령만 필요해요")
+        if any(p.search(arg) for arg in self.command for p in (*PATTERNS.values(), *SERVICES.values())):
+            raise ValueError("명령에 키를 넣지 마세요. 환경 변수로 넘기고 이름만 적으세요")
+        if self.kind == "http" and self.timeout_s > 30:
+            raise ValueError("HTTP 제한 시간은 30초까지예요")
+        return self
 
 
 class TestConnectionInput(_Input):

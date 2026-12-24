@@ -238,6 +238,7 @@ export function SourcesPage() {
                         <button type="button" className="link" onClick={() => setSelected(d.id)}>
                           {d.name}
                         </button>
+                        {d.origin && <div className="muted">{t("feeds.from", { origin: d.origin.origin })}{d.origin.state !== "current" && ` · ${t(`feeds.state.${d.origin.state}`)}`}</div>}
                       </td>
                       <td>v{r?.seq ?? "—"}</td>
                       <td>{r?.kind.toUpperCase() ?? "—"}</td>

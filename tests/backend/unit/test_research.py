@@ -573,6 +573,14 @@ def test_timeout_and_connection_errors_are_reported(client: TestClient, app, mon
     assert steps(run, "goal")[0]["model"]["error"]["code"] == want
 
 
+def test_call_timeout_setting_is_used(client: TestClient, app, monkeypatch):
+    """로컬 CPU 모델은 한 번에 1분 넘게 걸린다. 사용자가 정한 제한이 60초로 줄어들면 안 된다."""
+    x = setup(client, app)
+    model = use(monkeypatch, lambda req, sent, n: ollama_stream(good(sent)))
+    study(client, app, x, planner=OLLAMA, limits={"max_rounds": 1, "call_timeout_s": 300})
+    assert 290 < model.requests[0].extensions["timeout"]["read"] <= 300
+
+
 def test_retry_then_success_and_repair_once(client: TestClient, app, monkeypatch):
     x = setup(client, app)
 

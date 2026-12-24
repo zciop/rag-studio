@@ -489,7 +489,9 @@ def call(
     if response_format is not None:
         chat_kwargs["response_format"] = response_format
     send = llm.chat
+    longest = 60.0
     if cancel is not None:
+        longest = 600.0  # 취소할 수 있는 호출은 호출자가 정한 마감까지 기다린다
         send = llm.stream
         chat_kwargs |= {"cancel": cancel, "context_tokens": context_tokens}
     # 지원하지 않는 기능은 예산을 예약하기 전에 막는다.
@@ -500,7 +502,7 @@ def call(
     llm.check_deadline(deadline)
     if not p.paid:
         info = gate(s, project_id, p, model, prompt, max_tokens, confirmed, extra_input_tokens=extra_input_tokens)
-        cfg.timeout = llm.remaining_timeout(deadline)
+        cfg.timeout = llm.remaining_timeout(deadline, longest)
         reply = send(cfg, messages, max_tokens, temperature, transport=transport, **chat_kwargs)
         llm.check_deadline(deadline)
         return reply, None, info
@@ -519,7 +521,7 @@ def call(
         extra_input_tokens=extra_input_tokens,
     )
     try:
-        cfg.timeout = llm.remaining_timeout(deadline)
+        cfg.timeout = llm.remaining_timeout(deadline, longest)
     except llm.LLMError:
         # 예약 후 마감됐지만 네트워크 전송은 아직 하지 않았다.
         settle(s, rid, None, None, not_sent=True)

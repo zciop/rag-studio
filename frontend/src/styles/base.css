@@ -135,6 +135,22 @@ a {
   max-width: 1200px;
 }
 
+/* 소유자 확인·모바일 읽기 전용처럼 셸 바깥에 단독으로 서는 화면의 여백. */
+.owner-gate {
+  max-width: 560px;
+  padding: var(--space-7) var(--space-8);
+}
+
+.owner-gate h1 {
+  margin: var(--space-5) 0 var(--space-3);
+}
+
+.owner-gate form {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
 .page__head {
   display: flex;
   align-items: flex-start;

@@ -44,7 +44,8 @@ export function ProjectsPage() {
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["projects"] });
   const sample = useMutation({
-    mutationFn: () => api.post<Project>("/projects:sample"),
+    // 영어 UI에서는 영문 샘플 규정이 함께 든 샘플 프로젝트를 만든다(기본 ko는 기존 6개 그대로).
+    mutationFn: () => api.post<Project>(lang === "en" ? "/projects:sample?lang=en" : "/projects:sample"),
     onSuccess: (p) => {
       refresh();
       nav(`/projects/${p.id}`);

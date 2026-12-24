@@ -65,8 +65,8 @@ def create_project(
 
 
 @router.post("/projects:sample", status_code=201)
-def create_sample(s: DB, fs: FS) -> dict[str, ProjectOut]:
-    return {"data": svc.to_out(svc.create_sample(s, fs))}
+def create_sample(s: DB, fs: FS, lang: str = Query("ko", pattern="^(ko|en)$")) -> dict[str, ProjectOut]:
+    return {"data": svc.to_out(svc.create_sample(s, fs, lang=lang))}
 
 
 @router.get("/projects/{pid}")

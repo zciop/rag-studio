@@ -1,11 +1,16 @@
 // UI 문구 카탈로그(ko 기본, en 준비). 새 키는 ko에 먼저 넣고 en에도 같은 키를 채운다.
 // en이 비면 translate()가 ko로 폴백한다. DESIGN: PLAN PART 07 "문구는 i18n 키로 관리(ko 기본, en 준비)".
 
+import { builderEn, builderKo } from "./catalog.builder";
+import { nodeEn } from "./catalog.nodes";
+import { ownerEn, ownerKo } from "./catalog.owner";
+import { playgroundEn, playgroundKo } from "./catalog.playground";
+
 export type Lang = "ko" | "en";
 
 export const LANGS: readonly Lang[] = ["ko", "en"];
 
-export const ko = {
+const baseKo = {
   "lang.label": "언어",
   "lang.ko": "KO",
   "lang.en": "EN",
@@ -162,9 +167,7 @@ export const ko = {
   "export.mcpCheck": "MCP 서버(mcp_server.py) 포함 · stdio · 선택 의존성 mcp(설치할 때만 동작) · 외부 전송 없음",
 } as const;
 
-export type MessageKey = keyof typeof ko;
-
-export const en: Record<MessageKey, string> = {
+const baseEn: Record<keyof typeof baseKo, string> = {
   "lang.label": "Language",
   "lang.ko": "KO",
   "lang.en": "EN",
@@ -220,15 +223,15 @@ export const en: Record<MessageKey, string> = {
   "home.startEvaluate.body": "Connect the API of a RAG you already built and evaluate it with the same metrics. Needed: API URL.",
   "home.startEvaluate.cta": "Evaluate an existing RAG",
   "home.startSample.title": "Open the sample project",
-  "home.startSample.body": "Explore six fictional company policies and 20 evaluation questions. Created only when you click.",
+  "home.startSample.body": "Explore fictional company policies and 20 evaluation questions. Created only when you click.",
   "home.startSample.cta": "Open the sample project",
   "home.startSample.pending": "Creating…",
 
   "walkthrough.eyebrow": "1-minute tour · No API key",
   "walkthrough.title": "Tour RAG in one minute with sample data",
-  "walkthrough.body": "Follow the core loop — ingest, compare retrieval, then export — using only local sample data (six fictional company policies).",
+  "walkthrough.body": "Follow the core loop — ingest, compare retrieval, then export — using only local sample data (fictional company policies, with English editions).",
   "walkthrough.step1.title": "① Ingest",
-  "walkthrough.step1.body": "Load six sample policies and inspect sources and chunks",
+  "walkthrough.step1.body": "Load the sample policies (including English editions) and inspect sources and chunks",
   "walkthrough.step2.title": "② Compare retrieval",
   "walkthrough.step2.body": "Compare candidate configs on 20 questions under identical conditions",
   "walkthrough.step3.title": "③ Export · MCP",
@@ -319,6 +322,19 @@ export const en: Record<MessageKey, string> = {
   "export.mcpClients": "Claude Code · Cursor · Claude Desktop",
   "export.mcpOptional": "mcp is an optional dependency and is not installed by default.",
   "export.mcpCheck": "MCP server (mcp_server.py) included · stdio · optional mcp dependency (runs only when installed) · no network egress",
+};
+
+// 화면별 카탈로그(소유자 확인·Builder·Playground)와 백엔드 노드 영문 라벨을 한 카탈로그로 합친다.
+export const ko = { ...baseKo, ...ownerKo, ...builderKo, ...playgroundKo } as const;
+
+export type MessageKey = keyof typeof ko;
+
+export const en: Record<MessageKey, string> = {
+  ...baseEn,
+  ...ownerEn,
+  ...builderEn,
+  ...playgroundEn,
+  ...nodeEn,
 };
 
 export type Catalog = Readonly<Record<string, string | undefined>>;

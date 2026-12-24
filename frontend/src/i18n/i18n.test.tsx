@@ -13,7 +13,7 @@ function setBrowserLanguage(value: string) {
 }
 
 function Probe() {
-  const { lang, t } = useI18n();
+  const { lang, t, tOr } = useI18n();
   // 전환 때 다시 마운트되지 않는다는 것을 확인하려고 마운트마다 번호를 하나씩 받는다.
   const [mountId] = useState(() => {
     mountSeq += 1;
@@ -27,6 +27,10 @@ function Probe() {
       <p data-testid="mcp">{t("export.mcpSectionTitle")}</p>
       <p data-testid="count">{t("home.archivedSummary", { count: 3 })}</p>
       <p data-testid="missing">{t("no.such.key")}</p>
+      <p data-testid="node-label">{tOr("node.retrieve.bm25.label", "백엔드 라벨")}</p>
+      <p data-testid="builder-draft">{t("builder.action.saveDraft")}</p>
+      <p data-testid="playground-run">{t("playground.run")}</p>
+      <p data-testid="owner-submit">{t("owner.submit")}</p>
     </div>
   );
 }
@@ -104,6 +108,10 @@ describe("I18nProvider: 즉시 전환·저장·문서 언어", () => {
     expect(screen.getByTestId("mcp")).toHaveTextContent("MCP 서버 내보내기");
     expect(screen.getByTestId("count")).toHaveTextContent("보관된 프로젝트 3개");
     expect(screen.getByTestId("missing")).toHaveTextContent("no.such.key");
+    expect(screen.getByTestId("node-label")).toHaveTextContent("백엔드 라벨");
+    expect(screen.getByTestId("builder-draft")).toHaveTextContent("초안 저장");
+    expect(screen.getByTestId("playground-run")).toHaveTextContent("실행");
+    expect(screen.getByTestId("owner-submit")).toHaveTextContent("소유자 확인");
 
     await userEvent.click(screen.getByRole("radio", { name: "EN" }));
 
@@ -111,6 +119,10 @@ describe("I18nProvider: 즉시 전환·저장·문서 언어", () => {
     expect(screen.getByTestId("cta")).toHaveTextContent("Start the 1-minute tour");
     expect(screen.getByTestId("mcp")).toHaveTextContent("MCP server export");
     expect(screen.getByTestId("count")).toHaveTextContent("Archived projects (3)");
+    expect(screen.getByTestId("node-label")).toHaveTextContent("BM25 retrieval");
+    expect(screen.getByTestId("builder-draft")).toHaveTextContent("Save draft");
+    expect(screen.getByTestId("playground-run")).toHaveTextContent("Run");
+    expect(screen.getByTestId("owner-submit")).toHaveTextContent("Verify owner");
     expect(screen.getByTestId("mounts")).toHaveTextContent("1");
     expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe("en");
     await waitFor(() => expect(document.documentElement.lang).toBe("en"));

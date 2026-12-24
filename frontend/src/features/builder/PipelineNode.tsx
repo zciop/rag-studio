@@ -1,6 +1,7 @@
 // 가이드 모드 파이프라인 노드 카드: 아이콘 + 굵은 노드명 + 상태/레인 배지, 한 줄 설명, 실제 파라미터 칩, 좌우 port 도트.
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { Icon, iconForNodeType } from "../../app/icons";
+import { useI18n } from "../../i18n";
 
 export type PipelineNodeData = {
   label: string;
@@ -18,7 +19,8 @@ export type PipelineNodeData = {
 export type PipelineFlowNode = Node<PipelineNodeData, "pipeline">;
 
 export function PipelineNode({ data }: NodeProps<PipelineFlowNode>) {
-  const laneLabel = data.lane === "offline" ? "구축" : "질문";
+  const { t } = useI18n();
+  const laneLabel = t(data.lane === "offline" ? "builder.node.laneOffline" : "builder.node.laneOnline");
   return (
     <div
       className={`pnode ${data.lane === "offline" ? "pnode--offline" : "pnode--online"} ${data.active ? "is-selected" : ""} ${data.hasIssue ? "is-error" : ""}`}

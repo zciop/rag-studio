@@ -6,6 +6,7 @@ import { api, errorMessage, type Project } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, SelectField, Spinner, TextField } from "../components/ui";
 import { Modal } from "../components/Modal";
 import { type Draft, type Spec, type NodeTypeInfo } from "../features/builder/types";
+import { useI18n } from "../i18n";
 import { NewProjectModal } from "./NewProjectModal";
 
 export type TemplateInfo = { id: string; name: string; purpose: string; spec: Spec; config_hash: string; source: string;
@@ -38,15 +39,16 @@ function Preview({ t }: { t: TemplateInfo }) {
 }
 
 export function SaveTemplateButton({ pid, vid, seq }: { pid: string; vid: string; seq: number }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false), [name, setName] = useState(""), [purpose, setPurpose] = useState("");
   const m = useMutation({ mutationFn: () => api.post<TemplateInfo>(`/projects/${pid}/templates`, { version_id: vid, name, purpose }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["templates"] }); } });
-  return <><Button size="sm" onClick={() => { m.reset(); setName(""); setPurpose(""); setOpen(true); }}>템플릿 저장</Button>
-    <Modal open={open} onOpenChange={(v) => !m.isPending && setOpen(v)} title={`v${seq} 템플릿 저장`} description="스냅샷·리비전 연결, 문서별 필터, 외부 제공자 참조를 제거할 수 있어요. 원문·문항·평가 실행 이력은 복사하지 않아요."
-      footer={<><Button onClick={() => setOpen(false)} disabled={m.isPending}>닫기</Button>{!m.data && <Button variant="primary" disabled={!name.trim() || m.isPending} onClick={() => m.mutate()}>저장</Button>}</>}>
-      {m.data ? <><Notice tone="ok">템플릿을 저장했어요.</Notice>{m.data.warnings.map((w) => <Notice tone="warn" key={w}>{w}</Notice>)}<Link to="/templates" onClick={() => setOpen(false)}>템플릿 라이브러리 보기</Link></> :
-        <><TextField id={`tpl-name-${vid}`} label="템플릿 이름" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /><TextField id={`tpl-purpose-${vid}`} label="사용 목적" value={purpose} maxLength={400} onChange={(e) => setPurpose(e.target.value)} />{m.isError && <Notice tone="err">{errorMessage(m.error)}</Notice>}</>}
+  return <><Button size="sm" onClick={() => { m.reset(); setName(""); setPurpose(""); setOpen(true); }}>{t("builder.template.save")}</Button>
+    <Modal open={open} onOpenChange={(v) => !m.isPending && setOpen(v)} title={t("builder.template.modalTitle", { seq })} description={t("builder.template.modalDesc")}
+      footer={<><Button onClick={() => setOpen(false)} disabled={m.isPending}>{t("builder.template.close")}</Button>{!m.data && <Button variant="primary" disabled={!name.trim() || m.isPending} onClick={() => m.mutate()}>{t("builder.template.submit")}</Button>}</>}>
+      {m.data ? <><Notice tone="ok">{t("builder.template.saved")}</Notice>{m.data.warnings.map((w) => <Notice tone="warn" key={w}>{w}</Notice>)}<Link to="/templates" onClick={() => setOpen(false)}>{t("builder.template.viewLibrary")}</Link></> :
+        <><TextField id={`tpl-name-${vid}`} label={t("builder.template.name")} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /><TextField id={`tpl-purpose-${vid}`} label={t("builder.template.purpose")} value={purpose} maxLength={400} onChange={(e) => setPurpose(e.target.value)} />{m.isError && <Notice tone="err">{errorMessage(m.error)}</Notice>}</>}
     </Modal></>;
 }
 

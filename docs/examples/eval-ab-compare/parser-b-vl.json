@@ -1,0 +1,18 @@
+{
+  "label": "Nemotron 3.5 Super VL (vision slot)",
+  "id": "nemotron-vl-slot",
+  "n": 24,
+  "mode": "parse + grounded answer",
+  "metrics": {
+    "em": 0.7083,
+    "char_f1": 0.7708,
+    "hit_at_1": 0.9167,
+    "ndcg_at_5": 0.9432
+  },
+  "citation_precision_answered": 0.97,
+  "citation_accuracy_all": 0.9167,
+  "latency": { "p95_ms": 640 },
+  "tokens": { "input": 120000, "output": 18000 },
+  "pricing": { "input_per_1m_usd": 0.2, "output_per_1m_usd": 0.6 },
+  "notes": ["문서 예시용 가상 수치 — 실제 측정값이 아니다"]
+}

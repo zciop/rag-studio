@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from ..domain.schemas import Locator, MetricResult, MetricStatus, MetricValue
 from ..errors import DomainError, NotFoundError
-from ..runtime import answer_metrics, diagnose, judge, llm
+from ..runtime import answer_metrics, diagnose, eval_compare, judge, llm
 from ..runtime import metrics as M
 from ..runtime.execution_cache import ExecutionCache
 from ..runtime.nodes import params_of
@@ -1104,6 +1104,46 @@ def report_md(s: Session, ev: EvaluationRow) -> str:
         val = "—" if not r or r["value"] is None else f"{r['value']:.3f}"
         out.append(f"- {t['type']}: {val} (n={t['n']})")
     return "\n".join(out) + "\n"
+
+
+COMPARE_CONDITION_FIELDS = (
+    ("dataset_id", "평가셋"),
+    ("dataset_version", "평가셋 버전"),
+    ("split", "split"),
+    ("k", "k"),
+    ("metric_def_version", "지표 정의"),
+    ("snapshot_id", "스냅샷"),
+)
+
+
+def compare_evaluations(s: Session, pid: str, a: str, b: str) -> dict[str, Any]:
+    """두 평가 결과의 A/B 비교 카드(Shareable Eval Card)와 Markdown. 조건이 다르면 경고를 붙인다."""
+    if a == b:
+        raise DomainError(
+            "VALIDATION_ERROR", "같은 평가끼리는 비교할 수 없어요 — 서로 다른 두 평가를 고르세요", status_code=422
+        )
+    sm_a = summary(s, get_evaluation(s, pid, a))
+    sm_b = summary(s, get_evaluation(s, pid, b))
+    card = eval_compare.compare_runs(
+        eval_compare.run_from_studio_summary(sm_a), eval_compare.run_from_studio_summary(sm_b)
+    )
+    cond_a, cond_b = sm_a.get("conditions") or {}, sm_b.get("conditions") or {}
+    diffs = [
+        f"{label} {cond_a.get(key)} ≠ {cond_b.get(key)}"
+        for key, label in COMPARE_CONDITION_FIELDS
+        if cond_a.get(key) != cond_b.get(key)
+    ]
+    warnings: list[str] = card["warnings"]
+    if diffs:
+        warnings.append("평가 조건이 달라요: " + " · ".join(diffs) + ". 같은 조건의 평가끼리 비교하세요.")
+    elif b not in (sm_a.get("comparable_with") or []):
+        warnings.append("같은 비교 조건으로 등록된 평가가 아니에요(부분 실행 등). 조건 차이를 확인하세요.")
+    for step, sm in (("A", sm_a), ("B", sm_b)):
+        if sm.get("partial"):
+            warnings.append(
+                f"Run {step}가 부분 실행이에요({sm['executed']}/{sm['total']}문항) — 남은 문항을 채운 뒤 비교하세요."
+            )
+    return {"card": card, "markdown": eval_compare.to_markdown(card)}
 
 
 def cases_csv(s: Session, ev: EvaluationRow) -> str:

@@ -31,6 +31,8 @@ export interface I18nValue {
   lang: Lang;
   setLang: (lang: Lang) => void;
   t: (key: string, params?: Record<string, string | number>) => string;
+  /** 키가 현재 언어 카탈로그에 없으면 fallback(보통 백엔드가 내려 준 한국어)을 돌려준다. */
+  tOr: (key: string, fallback: string, params?: Record<string, string | number>) => string;
 }
 
 const I18nContext = createContext<I18nValue | null>(null);
@@ -61,7 +63,15 @@ export function I18nProvider({
   }, []);
 
   const value = useMemo<I18nValue>(
-    () => ({ lang, setLang, t: (key, params) => translate(lang, key, params, catalogs) }),
+    () => ({
+      lang,
+      setLang,
+      t: (key, params) => translate(lang, key, params, catalogs),
+      tOr: (key, fallback, params) => {
+        const text = translate(lang, key, params, catalogs);
+        return text === key ? fallback : text;
+      },
+    }),
     [lang, setLang, catalogs],
   );
 

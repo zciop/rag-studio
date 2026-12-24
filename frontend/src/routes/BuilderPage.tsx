@@ -13,17 +13,19 @@ import { PipelineEdge, type EdgeDetour } from "../features/builder/PipelineEdge"
 import { PipelineNode, type PipelineNodeData } from "../features/builder/PipelineNode";
 import { nodeParamChips } from "../features/builder/nodeChips";
 import { RecommendationWizard } from "../features/learning/Learning";
-import { COL_GAP, layout, NODE_H, NODE_W, toggleReasoning, type ReasoningKind, type Draft, type DryRun, type NodeTypeInfo, type Spec, type VersionInfo } from "../features/builder/types";
+import { COL_GAP, layout, NODE_H, NODE_W, toggleReasoning, type ReasoningKind, type Draft, type DryRun, type Issue, type NodeTypeInfo, type Spec, type VersionInfo } from "../features/builder/types";
+import { useI18n } from "../i18n";
 
 import { addNode, connectionError, deleteNode, duplicateNode, historyChange, historyRedo, historyUndo, type SpecHistory } from "../features/builder/freeGraph";
 import { SaveTemplateButton } from "./TemplatesPage";
 
 type PortNode = Node<{ label: string; inputs: string[]; output: string }, "ports">;
 function PortCard({ data }: NodeProps<PortNode>) {
+  const { t } = useI18n();
   return <div className="port-card">
     {data.inputs.map((port, i) => <Handle key={port} type="target" id={port} position={Position.Left} style={{ top: `${(i + 1) * 100 / (data.inputs.length + 1)}%` }} title={port} />)}
     <strong>{data.label}</strong>
-    <span className="muted">{data.inputs.join(" · ") || "입력 없음"} → {data.output}</span>
+    <span className="muted">{data.inputs.join(" · ") || t("builder.free.portNoInputs")} → {data.output}</span>
     <Handle type="source" id={data.output} position={Position.Right} title={data.output} />
   </div>;
 }
@@ -63,17 +65,27 @@ function detourFor(pos: Record<string, XYPosition>, spec: Spec, a: string, b: st
   return { x0, x1, y: bottom + 22 };
 }
 
+/** 검증 이슈: 영어에서는 코드로 안내를 만들고, 모르는 코드는 서버 메시지를 그대로 보여 준다. */
+function issueText(t: (key: string, params?: Record<string, string | number>) => string, lang: string, issue: Issue): string {
+  if (lang !== "en") return issue.message;
+  const key = `builder.issue.${issue.code}`;
+  const text = t(key, { node: issue.node ?? "", param: issue.param ?? "" });
+  return text === key ? issue.message : text;
+}
+
 export function BuilderPage() {
+  const { t } = useI18n();
   const { pid = "" } = useParams();
   const qc = useQueryClient();
   const draft = useQuery({ queryKey: ["draft", pid], queryFn: () => api.get<Draft>(`/projects/${pid}/pipelines/default/draft`) });
   const types = useQuery({ queryKey: ["node-types"], queryFn: () => api.get<NodeTypeInfo[]>("/node-types"), staleTime: Infinity });
-  if (draft.isLoading || types.isLoading) return <Spinner />;
+  if (draft.isLoading || types.isLoading) return <Spinner label={t("builder.spinner.loading")} />;
   if (draft.isError || types.isError || !draft.data || !types.data) return <Notice tone="err">{errorMessage(draft.error ?? types.error)}</Notice>;
   return <BuilderEditor key={`${pid}:${draft.data.etag}`} pid={pid} draft={draft.data} types={types.data} onSaved={() => qc.invalidateQueries({ queryKey: ["draft", pid] })} />;
 }
 
 function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Draft; types: NodeTypeInfo[]; onSaved: () => void }) {
+  const { t, tOr, lang } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
   const [history, setHistory] = useState<SpecHistory>({ past: [], current: draft.spec, future: [] });
@@ -118,11 +130,11 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
   const save = useMutation({
     mutationFn: () => api.put<Draft>(`/projects/${pid}/pipelines/default/draft`, spec, draft.etag),
     onSuccess: () => {
-      toast({ tone: "ok", message: "초안을 저장했어요 — 활성 버전은 그대로예요. 버전으로 저장해야 평가·내보내기에 쓸 수 있어요." });
+      toast({ tone: "ok", message: t("builder.toast.saved") });
       onSaved();
     },
     onError: (e) =>
-      toast({ tone: "err", message: e instanceof ApiError && e.body.code === "DRAFT_CONFLICT" ? "다른 창에서 초안이 바뀌었어요 — 새로고침해 차이를 확인하세요." : errorMessage(e) }),
+      toast({ tone: "err", message: e instanceof ApiError && e.body.code === "DRAFT_CONFLICT" ? t("builder.toast.conflict") : errorMessage(e) }),
   });
   const run = useMutation({
     mutationFn: () => api.post<DryRun>(`/projects/${pid}/pipelines/default:dry-run`, { question, spec }),
@@ -132,10 +144,10 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
   const buildIndex = useMutation({
     mutationFn: () => api.post<{ index_id: string; job_id: string | null; reused: boolean }>(`/projects/${pid}/indexes`, { spec }),
     onSuccess: (r) => {
-      if (r.reused) toast({ tone: "neutral", message: "같은 설정의 색인이 이미 있어요 — 그대로 써요." });
+      if (r.reused) toast({ tone: "neutral", message: t("builder.toast.indexReused") });
       else {
         setIndexJob(r.job_id);
-        toast({ tone: "neutral", message: "색인을 만드는 중이에요 — 그동안 다른 설정을 바꿔도 돼요." });
+        toast({ tone: "neutral", message: t("builder.toast.indexBuilding") });
       }
     },
     onError: (e) => toast({ tone: "err", message: errorMessage(e) }),
@@ -144,7 +156,7 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
     mutationFn: () => api.post<VersionInfo>(`/projects/${pid}/pipelines/default/versions`, { note: null }),
     onSuccess: (v) => {
       qc.invalidateQueries({ queryKey: ["versions", pid] });
-      toast({ tone: "ok", message: `v${v.seq}로 저장했어요 — 활성화하면 이 구성으로 평가해요.` });
+      toast({ tone: "ok", message: t("builder.toast.versionSaved", { seq: v.seq }) });
     },
     onError: (e) => toast({ tone: "err", message: errorMessage(e) }),
   });
@@ -158,10 +170,10 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
 
   const pos = useMemo(() => layout(spec), [spec]);
   const nodes: Node[] = spec.nodes.map((n) => {
-    const t = types.find((x) => x.type === n.type);
+    const info = types.find((x) => x.type === n.type);
     const bad = issues.some((i) => i.node === n.id);
     const lane = spec.lanes.offline.includes(n.id) ? "offline" : "online";
-    const label = `${t?.label ?? n.type}${bad ? " · 오류" : ""}`;
+    const label = `${info ? tOr(`node.${info.type}.label`, info.label) : n.type}${bad ? t("builder.nodeErrorSuffix") : ""}`;
     const common = {
       id: n.id,
       position: free ? positions[n.id] ?? pos[n.id] : pos[n.id],
@@ -174,7 +186,7 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
       return {
         ...common,
         type: "ports",
-        data: { label, inputs: t?.inputs ?? [], output: t?.output ?? "" },
+        data: { label, inputs: info?.inputs ?? [], output: info?.output ?? "" },
         className: `flow-node flow-node--${lane} ${n.id === selected ? "is-selected" : ""} ${bad ? "is-error" : ""}`,
       };
     }
@@ -182,19 +194,19 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
       label,
       nodeType: n.type,
       lane,
-      description: t?.description ?? n.type,
+      description: info ? tOr(`node.${info.type}.desc`, info.description) : n.type,
       id: n.id,
       hasIssue: bad,
       active: n.id === selected,
-      chips: nodeParamChips(n.params, t?.params_schema.properties ?? {}),
+      chips: nodeParamChips(n.params, info?.params_schema.properties ?? {}),
       hasEntry: lane === "online" && spec.edges.some(([a, b]) => b === n.id && spec.lanes.offline.includes(a)),
     };
     return { ...common, type: "pipeline", data, className: `pnode-wrap ${n.id === selected ? "is-selected" : ""}` };
   });
-  const outputOf = (id: string) => types.find((t) => t.type === spec.nodes.find((n) => n.id === id)?.type)?.output;
+  const outputOf = (id: string) => types.find((x) => x.type === spec.nodes.find((n) => n.id === id)?.type)?.output;
   const edges: Edge[] = spec.edges.map(([a, b]) => {
     const output = outputOf(a);
-    const port = types.find((t) => t.type === spec.nodes.find((n) => n.id === b)?.type)?.inputs.find((p) => p.replace(/\*$/, "") === output);
+    const port = types.find((x) => x.type === spec.nodes.find((n) => n.id === b)?.type)?.inputs.find((p) => p.replace(/\*$/, "") === output);
     const id = JSON.stringify([a, b]);
     // 구축 레인(색인) → 질문 레인(검색) 연결은 같은 컬럼에서 윗면 포트로 내려온다.
     const entry = !free && spec.lanes.offline.includes(a) && !spec.lanes.offline.includes(b);
@@ -218,13 +230,13 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
   const updateNode = (id: string, patch: Partial<{ type: string; params: Record<string, unknown> }>) =>
     setSpec((s) => ({ ...s, nodes: s.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)) }));
   const swap = (id: string, type: string) => {
-    const t = types.find((x) => x.type === type);
-    const defaults = Object.fromEntries(Object.entries(t?.params_schema.properties ?? {}).filter(([, p]) => p.default !== undefined).map(([k, p]) => [k, p.default]));
+    const info = types.find((x) => x.type === type);
+    const defaults = Object.fromEntries(Object.entries(info?.params_schema.properties ?? {}).filter(([, p]) => p.default !== undefined).map(([k, p]) => [k, p.default]));
     updateNode(id, { type, params: defaults });
   };
   const active = versions.data?.find((v) => v.active);
   const connect = (a: string, b: string, handle?: string | null) => {
-    const error = connectionError(spec, types, a, b, handle);
+    const error = connectionError(spec, types, a, b, handle, t);
     setGraphError(error);
     if (!error) { setSpec((s) => ({ ...s, edges: [...s.edges, [a, b]] })); setResult(null); }
   };
@@ -243,9 +255,9 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
     if (next) { setSpec(next.spec); setSelected(next.id); setResult(null); }
   };
   const addFromType = (type: string) => {
-    const t = types.find((n) => n.type === type);
-    if (!t) return;
-    const next = addNode(spec, t);
+    const info = types.find((n) => n.type === type);
+    if (!info) return;
+    const next = addNode(spec, info);
     setSpec(next.spec); setSelected(next.id); setEdgeSelected(null); setResult(null);
   };
   // 캔버스 크기가 바뀌면(뷰포트 리사이즈) 그래프가 잘리지 않게 다시 맞춘다.
@@ -293,115 +305,127 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
     return () => window.removeEventListener("keydown", key);
   }, [free, selected, edgeSelected, spec]);
 
+  const validationLabel = validation.isError
+    ? t("builder.sub.validationFailed")
+    : validation.isFetching
+      ? t("builder.sub.validating")
+      : issues.length
+        ? t("builder.sub.errorCount", { count: issues.length })
+        : t("builder.sub.validationPassed");
+
   return (
     <div className="page page--wide">
       <header className="page__head">
         <div>
-          <h1 className="page__title">Builder</h1>
+          <h1 className="page__title">{t("builder.title")}</h1>
           <p className="page__sub">
-            {free ? "자유 모드" : "가이드 모드"} · 노드 {spec.nodes.length}개 · {validation.isError ? "검증 실패" : validation.isFetching ? "검증 중" : issues.length ? `오류 ${issues.length}건` : "검증 통과"} · 활성 버전 {active ? `v${active.seq}` : "없음"}
-            {dirty && " · 저장하지 않은 변경 있음"}
+            {free ? t("builder.sub.free") : t("builder.sub.guide")} · {t("builder.sub.nodes", { count: spec.nodes.length })} · {validationLabel} · {t("builder.sub.activeVersion", { version: active ? `v${active.seq}` : t("builder.sub.noVersion") })}
+            {dirty && ` · ${t("builder.sub.unsaved")}`}
           </p>
         </div>
         <div className="row wrap page__actions">
-          <Button onClick={() => setWizard(true)}>추천 구성</Button>
+          <Button onClick={() => setWizard(true)}>{t("builder.action.recommend")}</Button>
           <Link className="btn btn--secondary btn--md" to={`/projects/${pid}/builder/versions`}>
-            버전 비교
+            {t("builder.action.compareVersions")}
           </Link>
           <Button onClick={() => setSpec(draft.spec)} disabled={!dirty}>
-            되돌리기
+            {t("builder.action.revert")}
           </Button>
           <Button variant="primary" onClick={() => save.mutate()} disabled={!dirty || save.isPending}>
-            초안 저장
+            {t("builder.action.saveDraft")}
           </Button>
-          <Button onClick={() => freeze.mutate()} disabled={dirty || !valid || freeze.isPending} title={dirty ? "초안을 먼저 저장하세요" : undefined}>
-            버전으로 저장
+          <Button onClick={() => freeze.mutate()} disabled={dirty || !valid || freeze.isPending} title={dirty ? t("builder.action.saveDraftHint") : undefined}>
+            {t("builder.action.saveVersion")}
           </Button>
         </div>
       </header>
 
       {wizard && <RecommendationWizard pid={pid} open={wizard} dirty={dirty} onClose={closeWizard} onApply={(next) => { setSpec(next); setSelected(next.nodes.find((n) => n.type === "fuse.rrf")?.id ?? next.nodes[0]?.id ?? null); setResult(null); closeWizard(); }} />}
-      {offlineChanged && <Notice tone="warn">구축 레인 설정을 바꿨어요 — 이 설정으로 실행하려면 색인을 새로 만들어야 해요. 질문 레인 설정은 재색인 없이 바로 반영돼요.</Notice>}
+      {offlineChanged && <Notice tone="warn">{t("builder.notice.offlineChanged")}</Notice>}
 
       <div className="row wrap builder-toolbar">
-        <Segmented label="구성 모드" value={mode} onChange={(next) => { setMode(next); setGraphError(null); setEdgeSelected(null); }} options={[{ value: "guide", label: "가이드" }, { value: "free", label: "자유 구성" }]} />
-        <span className="muted">전환해도 노드·설정·연결은 그대로 유지돼요.</span>
+        <Segmented label={t("builder.mode.label")} value={mode} onChange={(next) => { setMode(next); setGraphError(null); setEdgeSelected(null); }} options={[{ value: "guide", label: t("builder.mode.guide") }, { value: "free", label: t("builder.mode.free") }]} />
+        <span className="muted">{t("builder.mode.hint")}</span>
       </div>
-      {free && <Card title="자유 구성 도구">
+      {free && <Card title={t("builder.free.title")}>
         <div className="row wrap">
-          <Button size="sm" disabled={!history.past.length} onClick={undo}>실행 취소</Button>
-          <Button size="sm" disabled={!history.future.length} onClick={redo}>다시 실행</Button>
-          <Button size="sm" disabled={!selected || !spec.nodes.some((n) => n.id === selected)} onClick={duplicate}>노드 복제</Button>
-          <Button size="sm" variant="danger" disabled={!edgeSelected && !sel} onClick={removeSelected}>선택 삭제</Button>
-          <Button size="sm" onClick={() => setPositions({})}>자동 정렬</Button>
+          <Button size="sm" disabled={!history.past.length} onClick={undo}>{t("builder.free.undo")}</Button>
+          <Button size="sm" disabled={!history.future.length} onClick={redo}>{t("builder.free.redo")}</Button>
+          <Button size="sm" disabled={!selected || !spec.nodes.some((n) => n.id === selected)} onClick={duplicate}>{t("builder.free.duplicate")}</Button>
+          <Button size="sm" variant="danger" disabled={!edgeSelected && !sel} onClick={removeSelected}>{t("builder.free.delete")}</Button>
+          <Button size="sm" onClick={() => setPositions({})}>{t("builder.free.autoLayout")}</Button>
         </div>
         <div className="grid-cols-2">
-          <SelectField id="free-library" label="추가할 노드" value={library} onChange={(e) => setLibrary(e.target.value)} options={[{ value: "", label: "노드 종류 선택" }, ...types.map((t) => ({ value: t.type, label: (t.lane === "offline" ? "구축 · " : "질문 · ") + t.label }))]} />
-          <div className="row"><Button disabled={!library} onClick={() => { const t = types.find((n) => n.type === library); if (!t) return; const next = addNode(spec, t); setSpec(next.spec); setSelected(next.id); setEdgeSelected(null); setResult(null); }}>노드 추가</Button></div>
-          <SelectField id="free-from" label="연결 출발 노드" value={connectFrom} onChange={(e) => setConnectFrom(e.target.value)} options={[{ value: "", label: "출발 선택" }, ...spec.nodes.map((n) => ({ value: n.id, label: n.id + " · " + n.type }))]} />
-          <SelectField id="free-to" label="연결 도착 노드" value={connectTo} onChange={(e) => setConnectTo(e.target.value)} options={[{ value: "", label: "도착 선택" }, ...spec.nodes.map((n) => ({ value: n.id, label: n.id + " · " + n.type }))]} />
+          <SelectField id="free-library" label={t("builder.free.addNodeLabel")} value={library} onChange={(e) => setLibrary(e.target.value)} options={[{ value: "", label: t("builder.free.addNodePlaceholder") }, ...types.map((info) => ({ value: info.type, label: (info.lane === "offline" ? t("builder.free.laneOfflinePrefix") : t("builder.free.laneOnlinePrefix")) + tOr(`node.${info.type}.label`, info.label) }))]} />
+          <div className="row"><Button disabled={!library} onClick={() => { const info = types.find((n) => n.type === library); if (!info) return; const next = addNode(spec, info); setSpec(next.spec); setSelected(next.id); setEdgeSelected(null); setResult(null); }}>{t("builder.free.addNode")}</Button></div>
+          <SelectField id="free-from" label={t("builder.free.fromLabel")} value={connectFrom} onChange={(e) => setConnectFrom(e.target.value)} options={[{ value: "", label: t("builder.free.fromPlaceholder") }, ...spec.nodes.map((n) => ({ value: n.id, label: n.id + " · " + n.type }))]} />
+          <SelectField id="free-to" label={t("builder.free.toLabel")} value={connectTo} onChange={(e) => setConnectTo(e.target.value)} options={[{ value: "", label: t("builder.free.toPlaceholder") }, ...spec.nodes.map((n) => ({ value: n.id, label: n.id + " · " + n.type }))]} />
         </div>
         <div className="row wrap">
-          <Button disabled={!spec.nodes.some((n) => n.id === connectFrom) || !spec.nodes.some((n) => n.id === connectTo)} onClick={() => connect(connectFrom, connectTo)}>연결 추가</Button>
-          <SelectField id="free-edge" label="연결 선택" value={edgeSelected ?? ""} onChange={(e) => { setEdgeSelected(e.target.value || null); setSelected(null); }} options={[{ value: "", label: "연결 선택" }, ...edges.map((e) => ({ value: e.id, label: e.source + " → " + e.target }))]} />
+          <Button disabled={!spec.nodes.some((n) => n.id === connectFrom) || !spec.nodes.some((n) => n.id === connectTo)} onClick={() => connect(connectFrom, connectTo)}>{t("builder.free.addEdge")}</Button>
+          <SelectField id="free-edge" label={t("builder.free.edgeLabel")} value={edgeSelected ?? ""} onChange={(e) => { setEdgeSelected(e.target.value || null); setSelected(null); }} options={[{ value: "", label: t("builder.free.edgeLabel") }, ...edges.map((e) => ({ value: e.id, label: e.source + " → " + e.target }))]} />
         </div>
-        <p className="muted">포트 끌기 또는 출발·도착 선택으로 연결하세요. Ctrl/⌘+Z 실행 취소, Shift+Ctrl/⌘+Z 다시 실행, Ctrl/⌘+D 복제, Delete 삭제. 위치는 현재 편집 화면에서만 유지돼요.</p>
+        <p className="muted">{t("builder.free.hint")}</p>
         {graphError && <Notice tone="err">{graphError}</Notice>}
       </Card>}
       {validation.isError && <Notice tone="err">{errorMessage(validation.error)}</Notice>}
       <div className="builder">
-        <section className="builder__canvas card" aria-label="파이프라인 캔버스" ref={canvasRef}>
-          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onInit={(instance) => { flowRef.current = instance; }} onNodeClick={(_, n) => { setSelected(n.id); setEdgeSelected(null); }} onEdgeClick={(_, e) => { if (free) { setEdgeSelected(e.id); setSelected(null); } }} onNodeDragStop={(_, n) => setPositions((p) => ({ ...p, [n.id]: n.position }))} onNodesChange={(changes) => { if (!free) return; const moved = Array.from(changes).filter((change) => change.type === "position" && change.position); if (moved.length) setPositions((p) => { const next = { ...p }; for (const change of moved) if (change.type === "position" && change.position) next[change.id] = change.position; return next; }); }} isValidConnection={(c: Connection | Edge) => free && !connectionError(spec, types, c.source, c.target, c.targetHandle)} onConnect={(c) => connect(c.source, c.target, c.targetHandle)} fitView fitViewOptions={FIT_VIEW_OPTIONS} minZoom={0.4} maxZoom={1.6} nodesDraggable={free} nodesConnectable={free} deleteKeyCode={null} proOptions={{ hideAttribution: true }}>
+        <section className="builder__canvas card" aria-label={t("builder.canvas.aria")} ref={canvasRef}>
+          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onInit={(instance) => { flowRef.current = instance; }} onNodeClick={(_, n) => { setSelected(n.id); setEdgeSelected(null); }} onEdgeClick={(_, e) => { if (free) { setEdgeSelected(e.id); setSelected(null); } }} onNodeDragStop={(_, n) => setPositions((p) => ({ ...p, [n.id]: n.position }))} onNodesChange={(changes) => { if (!free) return; const moved = Array.from(changes).filter((change) => change.type === "position" && change.position); if (moved.length) setPositions((p) => { const next = { ...p }; for (const change of moved) if (change.type === "position" && change.position) next[change.id] = change.position; return next; }); }} isValidConnection={(c: Connection | Edge) => free && !connectionError(spec, types, c.source, c.target, c.targetHandle, t)} onConnect={(c) => connect(c.source, c.target, c.targetHandle)} fitView fitViewOptions={FIT_VIEW_OPTIONS} minZoom={0.4} maxZoom={1.6} nodesDraggable={free} nodesConnectable={free} deleteKeyCode={null} proOptions={{ hideAttribution: true }}>
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} color="var(--color-canvas-dot)" />
             <LaneLegend />
             <CanvasControls free={free} types={types} onAddNode={addFromType} onAutoLayout={() => setPositions({})} />
           </ReactFlow>
         </section>
-        <aside className="builder__inspector" aria-label="노드 인스펙터">
+        <aside className="builder__inspector" aria-label={t("builder.inspector.aria")}>
           <div className="inspector__head">
             <span className="inspector__title">Inspector</span>
-            <span className="inspector__hint">노드 {spec.nodes.length}개</span>
+            <span className="inspector__hint">{t("builder.sub.nodes", { count: spec.nodes.length })}</span>
           </div>
           <SelectField
             id="node-pick"
-            label="노드 선택"
+            label={t("builder.nodeSelect.label")}
             value={selected ?? ""}
             onChange={(e) => { setSelected(e.target.value || null); setEdgeSelected(null); }}
-            options={[{ value: "", label: "노드 선택" }, ...spec.nodes.map((n) => ({ value: n.id, label: `${types.find((t) => t.type === n.type)?.label ?? n.type} (${n.id})` }))]}
-            hint="캔버스에서 눌러도 되고, 키보드로는 여기서 고르세요."
+            options={[{ value: "", label: t("builder.nodeSelect.label") }, ...spec.nodes.map((n) => { const info = types.find((x) => x.type === n.type); return { value: n.id, label: `${info ? tOr(`node.${info.type}.label`, info.label) : n.type} (${n.id})` }; })]}
+            hint={t("builder.nodeSelect.hint")}
           />
           {sel ? (
-            <Inspector key={sel.id + sel.type} node={sel} types={types} issues={issues} comparisonEtag={dirty || issues.length ? undefined : draft.etag} onChange={(params) => updateNode(sel.id, { params })} onSwap={(t) => swap(sel.id, t)} />
+            <Inspector key={sel.id + sel.type} node={sel} types={types} issues={issues} comparisonEtag={dirty || issues.length ? undefined : draft.etag} onChange={(params) => updateNode(sel.id, { params })} onSwap={(type) => swap(sel.id, type)} />
           ) : (
             <Card>
-              <EmptyState title="노드를 고르세요" body="캔버스에서 노드를 누르면 설정이 여기 나와요." />
+              <EmptyState title={t("builder.empty.title")} body={t("builder.empty.body")} />
             </Card>
           )}
           {issues.filter((i) => !i.node).map((i) => (
             <Notice key={i.code} tone="err">
-              {i.message}
+              {issueText(t, lang, i)}
             </Notice>
           ))}
         </aside>
       </div>
 
-      {!free && <Card title="맥락·추론 구성 (실험적)">
-        <p className="muted">가이드 구성에 필요한 노드만 추가하세요. 적응형·Multi-hop 검색은 BM25 노드의 ‘노드 바꾸기’에서 선택해요. 실제 데이터의 성능 향상은 아직 검증되지 않았어요.</p>
+      {!free && <Card title={t("builder.reasoning.title")}>
+        <p className="muted">{t("builder.reasoning.body")}</p>
         <div className="row wrap">
-          {([["query.context", "대화 맥락"], ["query.decompose", "질문 분해"], ["filter.temporal", "시간 필터"]] as [ReasoningKind, string][]).map(([kind, label]) => {
+          {([
+            ["query.context", t("builder.reasoning.context")],
+            ["query.decompose", t("builder.reasoning.decompose")],
+            ["filter.temporal", t("builder.reasoning.temporal")],
+          ] as [ReasoningKind, string][]).map(([kind, label]) => {
             const existing = spec.nodes.find((n) => n.type === kind);
             const next = toggleReasoning(spec, kind, types);
             return <Button key={kind} size="sm" disabled={!next} onClick={() => {
               if (!next) return;
               setSpec(next);
               setSelected(existing ? next.nodes.find((n) => n.type === "query.input")?.id ?? null : next.nodes.find((n) => n.type === kind)?.id ?? null);
-            }}>{label} {existing ? "제거" : "추가"}</Button>;
+            }}>{t(existing ? "builder.reasoning.removeLabel" : "builder.reasoning.addLabel", { label })}</Button>;
           })}
         </div>
-        <p className="field__hint">연결이 모호한 구성에서는 추가·제거를 제한해요. 시간 필터의 유효기간은 노드 설정에서 입력하세요.</p>
+        <p className="field__hint">{t("builder.reasoning.hint")}</p>
       </Card>}
 
-      <Card title="시험 실행 (dry-run)" actions={<span className="muted mono">config {(validation.data?.config_hash ?? draft.config_hash).slice(0, 8)}</span>}>
+      <Card title={t("builder.dry.title")} actions={<span className="muted mono">config {(validation.data?.config_hash ?? draft.config_hash).slice(0, 8)}</span>}>
         <form
           className="row console"
           onSubmit={(e) => {
@@ -409,30 +433,30 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
             if (question.trim() && valid) run.mutate();
           }}
         >
-          <input className="input console__q" aria-label="시험 질문" placeholder="예: 연차 휴가는 1년에 며칠인가요?" value={question} onChange={(e) => setQuestion(e.target.value)} />
+          <input className="input console__q" aria-label={t("builder.dry.questionAria")} placeholder={t("builder.dry.questionPlaceholder")} value={question} onChange={(e) => setQuestion(e.target.value)} />
           <Button type="submit" variant="primary" disabled={!question.trim() || run.isPending || !valid}>
-            {run.isPending ? "실행 중…" : "시험 실행"}
+            {run.isPending ? t("builder.dry.running") : t("builder.dry.run")}
           </Button>
           <Button onClick={() => buildIndex.mutate()} disabled={buildIndex.isPending || !!indexing || !valid}>
-            {indexing ? `색인 중 ${job.data?.progress_done}/${job.data?.progress_total || "—"}` : "색인 만들기"}
+            {indexing ? t("builder.dry.indexing", { done: job.data?.progress_done ?? "—", total: job.data?.progress_total || "—" }) : t("builder.dry.buildIndex")}
           </Button>
         </form>
-        {job.data?.status === "failed" && <Notice tone="err">색인을 만들지 못했어요 — {job.data.error?.message}</Notice>}
-        {job.data?.status === "succeeded" && <Notice tone="ok">색인을 만들었어요 — 시험 실행을 누르면 이 색인으로 실행해요.</Notice>}
-        {result?.status === "needs_index" && <Notice tone="warn">{result.message}</Notice>}
-        {result?.status === "invalid" && <Notice tone="err">검증 오류가 있어 실행하지 않았어요.</Notice>}
+        {job.data?.status === "failed" && <Notice tone="err">{t("builder.dry.indexFailed", { message: job.data.error?.message ?? "" })}</Notice>}
+        {job.data?.status === "succeeded" && <Notice tone="ok">{t("builder.dry.indexSucceeded")}</Notice>}
+        {result?.status === "needs_index" && <Notice tone="warn">{lang === "en" ? t("builder.dry.needsIndex") : result.message}</Notice>}
+        {result?.status === "invalid" && <Notice tone="err">{t("builder.dry.invalid")}</Notice>}
         {result?.status === "ok" && <DryRunView r={result} />}
       </Card>
 
       {(versions.data?.length ?? 0) > 0 && (
-        <Card title="버전">
+        <Card title={t("builder.versions.title")}>
           <table className="table">
             <thead>
               <tr>
-                <th>버전</th>
-                <th>config</th>
-                <th>저장</th>
-                <th className="table__actions">상태</th>
+                <th>{t("builder.versions.colVersion")}</th>
+                <th>{t("builder.versions.colConfig")}</th>
+                <th>{t("builder.versions.colSaved")}</th>
+                <th className="table__actions">{t("builder.versions.colStatus")}</th>
               </tr>
             </thead>
             <tbody>
@@ -440,9 +464,9 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
                 <tr key={v.id}>
                   <td>v{v.seq}</td>
                   <td className="mono">{v.config_hash.slice(0, 8)}</td>
-                  <td className="muted">{new Date(v.created_at).toLocaleString("ko-KR")}</td>
+                  <td className="muted">{new Date(v.created_at).toLocaleString(lang === "ko" ? "ko-KR" : "en-US")}</td>
                   <td className="table__actions">
-                    <div className="row wrap">{v.active ? <Badge tone="ok">활성</Badge> : <Button size="sm" onClick={() => activate.mutate(v.id)}>활성화</Button>}<SaveTemplateButton pid={pid} vid={v.id} seq={v.seq} /></div>
+                    <div className="row wrap">{v.active ? <Badge tone="ok">{t("builder.versions.active")}</Badge> : <Button size="sm" onClick={() => activate.mutate(v.id)}>{t("builder.versions.activate")}</Button>}<SaveTemplateButton pid={pid} vid={v.id} seq={v.seq} /></div>
                   </td>
                 </tr>
               ))}
@@ -455,23 +479,24 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
 }
 
 function DryRunView({ r }: { r: DryRun }) {
+  const { t } = useI18n();
   return (
     <div className="dryrun">
-      {r.queries && r.queries.length > 1 && <p className="muted">확장 질의: {r.queries.join(" / ")}</p>}
-      <ol className="stage-list" aria-label="단계별 결과">
+      {r.queries && r.queries.length > 1 && <p className="muted">{t("builder.dry.expandedQueries", { queries: r.queries.join(" / ") })}</p>}
+      <ol className="stage-list" aria-label={t("builder.dry.stagesAria")}>
         {r.stages?.map((st) => (
           <li key={st.name} className="stage">
             <div className="row">
               <strong>{st.name}</strong>
               <span className="muted">
-                후보 {st.candidates.length}개 · {st.latency_ms.toFixed(1)} ms
+                {t("builder.dry.candidatesMeta", { count: st.candidates.length, latency: st.latency_ms.toFixed(1) })}
               </span>
             </div>
           </li>
         ))}
       </ol>
-      <h3 className="section-title">최종 후보 {r.candidates?.length ?? 0}개</h3>
-      <ol className="result-list" aria-label="최종 후보">
+      <h3 className="section-title">{t("builder.dry.finalCandidates", { count: r.candidates?.length ?? 0 })}</h3>
+      <ol className="result-list" aria-label={t("builder.dry.finalCandidatesAria")}>
         {r.stages?.at(-1)?.candidates.map((c) => (
           <li key={c.chunk_id}>
             <Badge>#{c.rank}</Badge> <span className="muted mono">{c.score_type} {c.score.toFixed(4)}</span> · <span className="muted">{String(c.meta.document ?? "")}</span>
@@ -479,7 +504,7 @@ function DryRunView({ r }: { r: DryRun }) {
           </li>
         ))}
       </ol>
-      {(r.filter_dropped?.length ?? 0) > 0 && <p className="muted">필터로 제외: {r.filter_dropped!.length}개</p>}
+      {(r.filter_dropped?.length ?? 0) > 0 && <p className="muted">{t("builder.dry.excludedByFilter", { count: r.filter_dropped!.length })}</p>}
     </div>
   );
 }

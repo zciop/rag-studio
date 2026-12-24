@@ -3,6 +3,7 @@ import { useState, type CSSProperties } from "react";
 import { Icon, iconForNodeType } from "../../app/icons";
 import { HelpButton } from "../learning/Learning";
 import { Badge, Card, Notice, SelectField } from "../../components/ui";
+import { useI18n } from "../../i18n";
 import { enumOf, type Issue, type JsonSchemaProp, type NodeTypeInfo, type SpecNode } from "./types";
 
 export function Inspector({ node, types, issues, onChange, onSwap, comparisonEtag }: {
@@ -13,11 +14,14 @@ export function Inspector({ node, types, issues, onChange, onSwap, comparisonEta
   onSwap: (type: string) => void;
   comparisonEtag?: number;
 }) {
-  const t = types.find((x) => x.type === node.type);
-  if (!t) return <Notice tone="err">알 수 없는 노드 타입이에요: {node.type}</Notice>;
-  const props = t.params_schema.properties ?? {};
+  const { t, tOr } = useI18n();
+  const info = types.find((x) => x.type === node.type);
+  if (!info) return <Notice tone="err">{t("builder.inspector.unknownType", { type: node.type })}</Notice>;
+  const label = tOr(`node.${info.type}.label`, info.label);
+  const description = tOr(`node.${info.type}.desc`, info.description);
+  const props = info.params_schema.properties ?? {};
   // 같은 레인·같은 입출력 포트의 노드로만 바꿀 수 있다(가이드 모드 슬롯 교체)
-  const swaps = types.filter((x) => x.lane === t.lane && x.output === t.output && x.inputs.join() === t.inputs.join());
+  const swaps = types.filter((x) => x.lane === info.lane && x.output === info.output && x.inputs.join() === info.inputs.join());
   const mine = issues.filter((i) => i.node === node.id);
 
   return (
@@ -27,43 +31,43 @@ export function Inspector({ node, types, issues, onChange, onSwap, comparisonEta
           <span className="inspector__node-icon">
             <Icon name={iconForNodeType(node.type)} size={16} />
           </span>
-          <span>{t.label}</span>
+          <span>{label}</span>
         </span>
       }
       actions={
         <>
           <Badge tone="ok">ACTIVE</Badge>
-          <Badge tone={t.lane === "offline" ? "neutral" : "progress"}>{t.lane === "offline" ? "구축 레인" : "질문 레인"}</Badge>
+          <Badge tone={info.lane === "offline" ? "neutral" : "progress"}>{info.lane === "offline" ? t("builder.inspector.laneOffline") : t("builder.inspector.laneOnline")}</Badge>
         </>
       }
     >
-      <p className="inspector__desc">{t.description}</p>
+      <p className="inspector__desc">{description}</p>
       <dl className="kv inspector__kv">
-        <dt>노드 ID</dt>
+        <dt>{t("builder.inspector.nodeId")}</dt>
         <dd className="mono">{node.id}</dd>
-        <dt>입력 → 출력</dt>
+        <dt>{t("builder.inspector.io")}</dt>
         <dd>
-          {t.inputs.length ? t.inputs.join(", ") : "없음"} → {t.output}
+          {info.inputs.length ? info.inputs.join(", ") : t("builder.inspector.none")} → {info.output}
         </dd>
-        <dt>개념</dt>
-        <dd><HelpButton term={`node.${node.type}`} label={t.label} /></dd>
+        <dt>{t("builder.inspector.concept")}</dt>
+        <dd><HelpButton term={`node.${node.type}`} label={label} /></dd>
       </dl>
       {swaps.length > 1 && (
         <SelectField
           id={`swap-${node.id}`}
-          label="노드 바꾸기"
+          label={t("builder.inspector.swap")}
           value={node.type}
           onChange={(e) => onSwap(e.target.value)}
-          options={swaps.map((x) => ({ value: x.type, label: x.label }))}
-          hint="같은 자리에 들어갈 수 있는 노드만 보여요. 바꾸면 파라미터는 기본값으로 시작해요."
+          options={swaps.map((x) => ({ value: x.type, label: tOr(`node.${x.type}.label`, x.label) }))}
+          hint={t("builder.inspector.swapHint")}
         />
       )}
-      {Object.keys(props).length === 0 && <p className="muted">설정할 파라미터가 없어요.</p>}
-      {Object.keys(props).length > 0 && <h3 className="inspector__section-title">파라미터</h3>}
+      {Object.keys(props).length === 0 && <p className="muted">{t("builder.inspector.noParams")}</p>}
+      {Object.keys(props).length > 0 && <h3 className="inspector__section-title">{t("builder.inspector.params")}</h3>}
       {Object.entries(props).map(([key, p]) => (
         <div className="learning-param" key={`${node.id}-${key}`}>
-          <ParamField id={`p-${node.id}-${key}`} name={key} prop={p} value={node.params[key] ?? p.default} onChange={(v) => onChange({ ...node.params, [key]: v })} />
-          <HelpButton term={`param.${node.type}.${key}`} label={p.title ?? key} parameter={comparisonEtag !== undefined && ["number", "integer"].includes(p.type ?? "") && !node.type.startsWith("answer.") ? { node_id: node.id, parameter: key, etag: comparisonEtag } : undefined} />
+          <ParamField id={`p-${node.id}-${key}`} nodeType={node.type} name={key} prop={p} value={node.params[key] ?? p.default} onChange={(v) => onChange({ ...node.params, [key]: v })} />
+          <HelpButton term={`param.${node.type}.${key}`} label={tOr(`param.${node.type}.${key}.title`, p.title ?? key)} parameter={comparisonEtag !== undefined && ["number", "integer"].includes(p.type ?? "") && !node.type.startsWith("answer.") ? { node_id: node.id, parameter: key, etag: comparisonEtag } : undefined} />
         </div>
       ))}
       {mine.map((i) => (
@@ -75,11 +79,13 @@ export function Inspector({ node, types, issues, onChange, onSwap, comparisonEta
   );
 }
 
-function ParamField({ id, name, prop, value, onChange }: { id: string; name: string; prop: JsonSchemaProp; value: unknown; onChange: (v: unknown) => void }) {
-  const label = prop.title ?? name;
+function ParamField({ id, nodeType, name, prop, value, onChange }: { id: string; nodeType: string; name: string; prop: JsonSchemaProp; value: unknown; onChange: (v: unknown) => void }) {
+  const { t, tOr } = useI18n();
+  const label = tOr(`param.${nodeType}.${name}.title`, prop.title ?? name);
+  const description = prop.description ? tOr(`param.${nodeType}.${name}.desc`, prop.description) : undefined;
   const options = enumOf(prop);
   if (options) {
-    return <SelectField id={id} label={label} hint={prop.description} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} options={options.map((o) => ({ value: o, label: o }))} />;
+    return <SelectField id={id} label={label} hint={description} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} options={options.map((o) => ({ value: o, label: o }))} />;
   }
   if (prop.type === "integer" || prop.type === "number") {
     const min = prop.minimum;
@@ -111,7 +117,7 @@ function ParamField({ id, name, prop, value, onChange }: { id: string; name: str
               max={max}
               step={step}
               value={clamped}
-              aria-label={`${label} 슬라이더`}
+              aria-label={t("builder.inspector.slider", { label })}
               onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
               style={{ "--fill": `${pct}%` } as CSSProperties}
             />
@@ -129,7 +135,7 @@ function ParamField({ id, name, prop, value, onChange }: { id: string; name: str
           />
         </div>
         <p id={`${id}-hint`} className="field__hint">
-          {[prop.description, min !== undefined || max !== undefined ? `최소 ${min ?? "—"} · 최대 ${max ?? "—"}` : ""].filter(Boolean).join(" · ")}
+          {[description, min !== undefined ? t("builder.inspector.min", { value: min }) : "", max !== undefined ? t("builder.inspector.max", { value: max }) : ""].filter(Boolean).join(" · ")}
         </p>
       </div>
     );
@@ -141,14 +147,15 @@ function ParamField({ id, name, prop, value, onChange }: { id: string; name: str
           {label}
         </label>
         <input id={id} className="input" value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />
-        {prop.description && <p className="field__hint">{prop.description}</p>}
+        {description && <p className="field__hint">{description}</p>}
       </div>
     );
   }
-  return <JsonField id={id} label={label} hint={prop.description} value={value} onChange={onChange} />;
+  return <JsonField id={id} label={label} hint={description} value={value} onChange={onChange} />;
 }
 
 function JsonField({ id, label, hint, value, onChange }: { id: string; label: string; hint?: string; value: unknown; onChange: (v: unknown) => void }) {
+  const { t } = useI18n();
   const [text, setText] = useState(() => JSON.stringify(value ?? {}, null, 1));
   const [err, setErr] = useState<string | null>(null);
   return (
@@ -167,7 +174,7 @@ function JsonField({ id, label, hint, value, onChange }: { id: string; label: st
             onChange(JSON.parse(e.target.value || "{}"));
             setErr(null);
           } catch {
-            setErr("JSON 형식이 올바르지 않아요");
+            setErr(t("builder.inspector.invalidJson"));
           }
         }}
       />

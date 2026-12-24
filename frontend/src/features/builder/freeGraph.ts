@@ -12,25 +12,32 @@ export function historyRedo(h: SpecHistory): SpecHistory {
   return h.future.length ? { past: [...h.past, h.current], current: h.future[0], future: h.future.slice(1) } : h;
 }
 
-export function connectionError(spec: Spec, types: NodeTypeInfo[], a: string, b: string, port?: string | null): string | null {
-  if (a === b) return "순환 연결은 만들 수 없어요.";
+export type GraphTranslator = (key: string) => string;
+function message(t: GraphTranslator | undefined, key: string, fallback: string): string {
+  if (!t) return fallback;
+  const text = t(key);
+  return text === key ? fallback : text;
+}
+
+export function connectionError(spec: Spec, types: NodeTypeInfo[], a: string, b: string, port?: string | null, t?: GraphTranslator): string | null {
+  if (a === b) return message(t, "builder.graph.cycle", "순환 연결은 만들 수 없어요.");
   const source = spec.nodes.find((n) => n.id === a);
   const target = spec.nodes.find((n) => n.id === b);
-  const from = types.find((t) => t.type === source?.type);
-  const to = types.find((t) => t.type === target?.type);
-  if (!from || !to) return "연결할 노드를 선택하세요.";
+  const from = types.find((x) => x.type === source?.type);
+  const to = types.find((x) => x.type === target?.type);
+  if (!from || !to) return message(t, "builder.graph.selectNodes", "연결할 노드를 선택하세요.");
   const input = to.inputs.find((p) => p.replace(/\*$/, "") === from.output && (!port || p === port));
-  if (!input || (from.lane === "online" && to.lane === "offline")) return "입출력 포트 타입이 맞지 않아요.";
-  if (spec.edges.some(([x, y]) => x === a && y === b)) return "이미 연결되어 있어요.";
+  if (!input || (from.lane === "online" && to.lane === "offline")) return message(t, "builder.graph.portMismatch", "입출력 포트 타입이 맞지 않아요.");
+  if (spec.edges.some(([x, y]) => x === a && y === b)) return message(t, "builder.graph.alreadyConnected", "이미 연결되어 있어요.");
   const stack = [b], seen = new Set<string>();
   while (stack.length) {
     const x = stack.pop()!;
-    if (x === a) return "순환 연결은 만들 수 없어요.";
+    if (x === a) return message(t, "builder.graph.cycle", "순환 연결은 만들 수 없어요.");
     if (seen.has(x)) continue;
     seen.add(x);
-    stack.push(...spec.edges.filter(([s]) => s === x).map(([, t]) => t));
+    stack.push(...spec.edges.filter(([s]) => s === x).map(([, t2]) => t2));
   }
-  if (!input.endsWith("*") && spec.edges.some(([s, t]) => t === b && types.find((x) => x.type === spec.nodes.find((n) => n.id === s)?.type)?.output === input)) return "이 입력 포트에는 하나만 연결할 수 있어요.";
+  if (!input.endsWith("*") && spec.edges.some(([s2, t2]) => t2 === b && types.find((x) => x.type === spec.nodes.find((n) => n.id === s2)?.type)?.output === input)) return message(t, "builder.graph.singleInput", "이 입력 포트에는 하나만 연결할 수 있어요.");
   return null;
 }
 

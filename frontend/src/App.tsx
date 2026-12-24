@@ -14,6 +14,7 @@ import { CaseReviewPage } from "./routes/CaseReviewPage";
 import { DatasetsPage } from "./routes/DatasetsPage";
 import { EvalReportPage } from "./routes/EvalReportPage";
 import { EvaluationsPage } from "./routes/EvaluationsPage";
+import { ComparePage } from "./routes/ComparePage";
 import { ExperimentsPage } from "./routes/ExperimentsPage";
 import { ExportPage } from "./routes/ExportPage";
 import { FailureCasePage } from "./routes/FailureCasePage";
@@ -59,6 +60,7 @@ export function routes() {
         { path: "/projects/:pid/datasets", element: <DatasetsPage /> },
         { path: "/projects/:pid/datasets/:did/cases/:cid", element: <CaseReviewPage /> },
         { path: "/projects/:pid/evaluations", element: <EvaluationsPage /> },
+        { path: "/projects/:pid/compare", element: <ComparePage /> },
         { path: "/projects/:pid/evaluations/:eid", element: <EvalReportPage /> },
         { path: "/projects/:pid/evaluations/:eid/cases/:crid", element: <FailureCasePage /> },
         { path: "/projects/:pid/experiments", element: <ExperimentsPage /> },

@@ -52,9 +52,14 @@ export function EvaluationsPage() {
           <h1 className="page__title">평가</h1>
           <p className="page__sub">검수한 평가셋으로 구성 버전을 평가해요. 실행 전에 분모·색인·시간·비용을 점검하고, 결과에는 항상 분모가 붙어요.</p>
         </div>
-        <Button variant="primary" onClick={() => setParams({ new: "1" })}>
-          새 평가
-        </Button>
+        <div className="row">
+          <Link className="btn btn--secondary" to={`/projects/${pid}/compare`}>
+            A/B 비교 카드
+          </Link>
+          <Button variant="primary" onClick={() => setParams({ new: "1" })}>
+            새 평가
+          </Button>
+        </div>
       </header>
       <Card title="평가 기록">
         {evals.isLoading ? (

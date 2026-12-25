@@ -375,9 +375,7 @@ export function EvalReportPage() {
               <a className="btn btn--secondary btn--sm" href={`/api/v1${base}/cases.csv`} download={`${eid}-cases.csv`}>
                 {tx("문항별 CSV")}
               </a>
-              <a className="btn btn--secondary btn--sm" href={`/api/v1${base}/report.md`} download={`${eid}-report.md`}>
-                {tx("Markdown 보고서")}
-              </a>
+              <ReportDownload href={`/api/v1${base}/report.md`} name={`${eid}-report.md`} />
             </div>
           </Card>
         </aside>
@@ -406,6 +404,23 @@ type CompositeResult = {
   notes: string[];
 };
 
+/** 보고서 내려받기. 서버는 한국어로 쓰므로 영어 화면에서는 줄마다 번역한 파일을 만들어 준다. */
+export function ReportDownload({ href, name }: { href: string; name: string }) {
+  const english = useLang() === "en";
+  const save = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(href);
+      if (!res.ok) throw new Error(String(res.status));
+      const url = URL.createObjectURL(new Blob([sx(await res.text())], { type: "text/markdown" }));
+      const link = Object.assign(document.createElement("a"), { href: url, download: name });
+      link.click();
+      URL.revokeObjectURL(url);
+    },
+  });
+  if (!english) return <a className="btn btn--secondary btn--sm" href={href} download={name}>{tx("Markdown 보고서")}</a>;
+  return <Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>{save.isError ? tx("다시 시도") : tx("Markdown 보고서")}</Button>;
+}
+
 function CompositePanel({pid,eid,metrics}:{pid:string;eid:string;metrics:Record<string,MetricResultInfo>}) {
   useLang();
   const options=Object.keys(metrics).map(id=>({value:id,label:METRIC_LABEL[id]??id}));
@@ -432,7 +447,7 @@ function RubricPanel({pid,eid}:{pid:string;eid:string}) {
   const [evidence,setEvidence]=useState(30);
   const run=useMutation({mutationFn:()=>api.post<RubricResult>(`/projects/${pid}/evaluations/${eid}/rubric-score`,{answer_weight:answer,evidence_weight:evidence})});
   return <Card title={tx("사용자 채점 기준 대조")} actions={<Button size="sm" onClick={()=>setOpen(!open)}>{open?tx("접기"):tx("열기")}</Button>}>
-    {open && <><p className="muted">{tx("공식 문항 원본에 제공된 key_facts와 gold_pages만 사용해요. 예시 가중치는 공식 규칙이 아닙니다. 핵심 사실 문자열 포함률과 검색 후보 페이지 일치율을 계산하며 주최 측 점수는 계산하지 않아요.")}</p>
+    {open && <><p className="muted">{tx("공식 문항 원본에 제공된 key_facts와 gold_pages만 사용해요. 예시 가중치는 공식 규칙이 아니에요. 핵심 사실 문자열 포함률과 검색 후보 페이지 일치율을 계산하며 주최 측 점수는 계산하지 않아요.")}</p>
       <div className="row"><TextField id="rubric-answer" label={tx("핵심 사실 비중 (%)")} type="number" min={0} max={100} value={answer} onChange={(e)=>{setAnswer(Number(e.target.value));run.reset();}}/><TextField id="rubric-evidence" label={tx("검색 페이지 비중 (%)")} type="number" min={0} max={100} value={evidence} onChange={(e)=>{setEvidence(Number(e.target.value));run.reset();}}/><Button disabled={run.isPending || answer<0 || evidence<0 || answer+evidence!==100} onClick={()=>run.mutate()}>{tx("대조 점수 계산")}</Button></div>
       {run.isError && <Notice tone="warn">{errorMessage(run.error)}</Notice>}
       {run.data && <><p>{tx("자체 가중 점수:")}{" "}{run.data.weighted_proxy===null?"N/A":run.data.weighted_proxy.toFixed(2)}{" "}{tx("/ 100 · 공식 점수 미측정")}</p><p>{tx("핵심 사실")}{" "}{run.data.answer.value===null?"N/A":(run.data.answer.value*100).toFixed(1)+"%"}{" "}{tx("({0}/{1}) · 페이지", run.data.answer.scored, run.data.answer.eligible)}{" "}{run.data.evidence.value===null?"N/A":(run.data.evidence.value*100).toFixed(1)+"%"} ({run.data.evidence.scored}/{run.data.evidence.eligible})</p>{run.data.notes.map((n)=><p key={n} className="field__hint">{n}</p>)}</>}
@@ -457,7 +472,7 @@ function RepeatAndImprove({pid,eid,target,mode}:{pid:string;eid:string;target:st
   const compare=useMutation({mutationFn:()=>api.post<{experiment_id:string}>(`/projects/${pid}/evaluations/${eid}/improvement`,{confirmed:true,plan_hash:preview.data?.plan_hash,strategy,max_cost:maxCost,confirm_paid:confirmPaid}),onSuccess:r=>navigate(`/projects/${pid}/experiments/${r.experiment_id}`)});
   return <Card title={tx("같은 DEV로 다시 평가 및 개선 실험")}>
     <p className="field__hint">{tx("잠긴 DEV 평가셋의 문항·자료·K·지표·모드·제한·판정 조건을 유지하고 RAG 버전만 선택해요. 조건이 다르면 차단해요.")}</p>
-    <SelectField id="repeat-version" label={tx("비교할 RAG 버전")} value={version} options={(versions.data??[]).map(v=>({value:v.id,label:`v${v.seq} ${v.note??""}`}))} onChange={e=>{setVersion(e.target.value);pf.reset();setConfirmed(false);}} />
+    <SelectField id="repeat-version" label={tx("비교할 RAG 버전")} value={version} options={(versions.data??[]).map(v=>({value:v.id,label:`v${v.seq} ${sx(v.note)??""}`}))} onChange={e=>{setVersion(e.target.value);pf.reset();setConfirmed(false);}} />
     <label className="checkbox"><input type="checkbox" checked={confirmed} onChange={e=>{setConfirmed(e.target.checked);pf.reset();}}/>{tx("외부 전송과 비용이 필요한 경우 실행 전 확인")}</label>
     <Button disabled={pf.isPending||run.isPending} onClick={()=>pf.mutate()}>{tx("동일 조건 확인")}</Button>
     {pf.data&&<><p>{tx("예상 비용 {0}원 · {1}문항", pf.data.est_cost??tx("미측정"), pf.data.eligible_counts.total)}</p>{pf.data.blockers.map(b=><Notice key={b.code} tone="warn">{sx(b.message)}</Notice>)}<Button disabled={!!pf.data.blockers.length||run.isPending} onClick={()=>run.mutate()}>{tx("재평가 실행")}</Button></>}

@@ -177,8 +177,11 @@ def test_unwired_preset_paths_are_reported_not_applied():
         "edges": [["src", "bm25_idx"], ["q", "bm25"], ["bm25_idx", "bm25"]],
         "lanes": {"offline": ["src", "bm25_idx"], "online": ["q", "bm25"]},
     }
+    ok, nodes, blockers = ffsvc._applicability(spec, [{"path": "table_recovery.enabled", "to": True}])
+    assert ok is False and nodes == [] and blockers == [{"code": "PRESET_NOT_WIRED", "path": "table_recovery.enabled"}]
+    # Reader Gate는 이제 답변 노드의 설정이다. 답변 노드가 없으면 바꿀 단계가 없다고 알린다.
     ok, nodes, blockers = ffsvc._applicability(spec, [{"path": "reader_gate.enabled", "to": True}])
-    assert ok is False and nodes == [] and blockers == [{"code": "PRESET_NOT_WIRED", "path": "reader_gate.enabled"}]
+    assert ok is False and nodes == [] and blockers == [{"code": "NODE_MISSING", "path": "reader_gate.enabled"}]
     ok, nodes, blockers = ffsvc._applicability(spec, [{"path": "retrieve.k", "to": 40}])
     assert ok is True and nodes == ["bm25"] and blockers == []
     ok, nodes, blockers = ffsvc._applicability(spec, [{"path": "answer.evidence_k", "to": 10}])

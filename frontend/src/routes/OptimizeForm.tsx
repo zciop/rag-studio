@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type DatasetInfo, type OptimizePreflight, type ResearchRun } from "../api/client";
 import { Button, Card, Checkbox, Notice, SelectField, TextField } from "../components/ui";
 import { useI18n } from "../i18n";
-import { errorText } from "../i18n/tx";
+import { errorText, sx } from "../i18n/tx";
 
 const STAGES = ["chunking", "embedding", "search", "rerank", "generation"] as const;
 const LIMITS = [
@@ -78,7 +78,7 @@ export function OptimizeForm({ pid, datasets, actions }: { pid: string; datasets
         <Checkbox id="optimize-cache" label={t("optimize.cache")} checked={cache} onChange={(e) => setCache(e.target.checked)} />
       </details>
       {checked?.blocker && <Notice tone="warn">{errorText(checked.blocker)}</Notice>}
-      {checked?.warnings?.map((w) => <Notice key={w} tone="warn">{w}</Notice>)}
+      {checked?.warnings?.map((w) => <Notice key={w} tone="warn">{sx(w)}</Notice>)}
       {checked?.ready && (
         <Notice>
           {t("optimize.ready", { dev: checked.dev_cases ?? 0, final: checked.review_cases ?? 0, runs: checked.max_case_runs ?? 0 })}

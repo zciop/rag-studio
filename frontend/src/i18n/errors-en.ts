@@ -578,4 +578,12 @@ export const MESSAGES: Readonly<Record<string, string>> = {
   "아직 읽지 않은 쪽이 {}개 있어요 — 다시 누르면 이어서 읽어요. 이미 읽은 쪽은 다시 보내지 않아요.": "{0} pages are still unread. Run it again to continue. Pages already read are not sent again.",
   "{} — 앞서 읽은 {}쪽은 저장했어요. 다시 누르면 이어서 읽어요": "{0} The {1} pages read before this were saved. Run it again to continue.",
   "연결됐어요 — 짧은 한도라 답은 받지 못했어요": "Connected. The limit was short, so no answer came back.",
+  "이 비교는 약 {}원(추정)이 들어요. 남은 한도 {}원 — 확인 후 다시 실행하세요": "This comparison costs about ₩{0} (estimated). ₩{1} is left in the budget. Confirm, then run it again.",
+  "이 수정은 지금 적용할 수 없어요: {}": "This fix can't be applied now: {0}",
+  "{}번째 문항의 answerable은 true 또는 false로 적어 주세요": "Question {0}: write true or false for answerable.",
+  "Reader Gate 모델이 없어요 — 설정 > 모델 라이브러리에서 설치하거나 Reader Gate를 끄세요": "The Reader Gate model is missing. Install it in Settings > Model library, or turn Reader Gate off.",
+  "아직 지원하지 않는 수정이에요": "This fix isn't supported yet",
+  "이 구성에는 바꿀 단계가 없어요": "This pipeline has no step to change",
+  "제안한 값이 허용 범위를 넘어요": "The suggested value is out of range",
+  "후보를 더 찾아도 상위 결과가 바뀌지 않아요": "Retrieving more candidates doesn't change the top results",
 };

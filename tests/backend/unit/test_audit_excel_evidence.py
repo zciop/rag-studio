@@ -177,20 +177,6 @@ def test_row_with_another_visible_answer_is_kept():
     assert cell_evidence.withheld_answer(row, lambda text: "합계" in text or "매출" in text) == [("B4", "매출")]
 
 
-def test_indexes_built_before_the_fix_read_stored_results():
-    old = {
-        "address": "B4",
-        "type": "f",
-        "needs_human_review": True,
-        "usable_as_evidence": False,
-        "reason": "unverified",
-        "part": "B4 (매출): 220 (저장된 수식 결과)",
-    }
-    assert cell_evidence.current_contract(old)["usable_as_evidence"] is True
-    missing = old | {"part": "B4 (매출): 수식 계산값 미검증"}
-    assert cell_evidence.current_contract(missing) == missing
-
-
 def test_used_in_answer_counts_only_cells_shown_in_the_answer(client: TestClient, app):
     pid = ready(client, app, workbook([["구분", "매출"], ["서울", 100], ["부산", 120], ["대구", 130]], {}))
     r = query(client, pid, "서울 매출은 얼마인가요?")

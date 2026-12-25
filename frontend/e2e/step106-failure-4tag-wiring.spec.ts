@@ -212,11 +212,43 @@ test("평가 화면: 4태그 진단 → diff 미리보기 → 같은 질문셋 �
   const enCounts = page.getByRole("group", { name: "Failures by cause" });
   await expect(enCounts.locator(".failure-tag").filter({ hasText: "Missed by search" })).toContainText("1");
   await expect(enCounts.locator(".failure-tag").filter({ hasText: "Misread table" })).toBeVisible();
-  await expect(enCounts.locator(".failure-tag").filter({ hasText: "No evidence" })).toBeVisible();
+  await expect(enCounts.locator(".failure-tag").filter({ hasText: "Answered without evidence" })).toBeVisible();
   await expect(enCounts.locator(".failure-tag").filter({ hasText: "Threshold too strict" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Before and after" })).toBeVisible({ timeout: 30_000 });
   await capture(page, outDir, "failure-receipt-en-1440");
   await page.getByRole("radio", { name: "KO" }).click();
   await page.getByRole("radio", { name: "라이트 모드" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
+test("기본 구성: 효과 없는 수정과 모델이 없는 수정은 이유를 보여 주고, 영어 화면에 한글이 남지 않는다", async ({ page }) => {
+  const api = page.request;
+  const base = `/api/v1/projects/${pid}`;
+  const draft = (await (await api.get(`${base}/pipelines/default/draft`)).json()).data;
+  const spec = draft.spec;
+  for (const node of spec.nodes) if (node.type === "retrieve.bm25") node.params = { k: 20 };
+  expect((await api.put(`${base}/pipelines/default/draft`, { data: spec })).ok()).toBe(true);
+  const vid = (await (await api.post(`${base}/pipelines/default/versions`, { data: { note: "기본 k=20" } })).json()).data.id;
+  const did = (await (await api.post(`${base}/datasets`, { data: { name: "함정" } })).json()).data.id;
+  const text = "question,answerable,type,gold_doc,gold_quote\n연차 휴가를 다른 직원에게 줄 수 있나요?,false,fact,,\n사내 카페 영업 시간은 언제인가요?,true,fact,휴가.md,직원은 매년 15일의 연차 유급휴가를 받는다.\n";
+  await api.post(`${base}/datasets/${did}:import`, { data: { format: "csv", text } });
+  for (const c of (await (await api.get(`${base}/datasets/${did}/cases`)).json()).data) {
+    await api.patch(`${base}/cases/${c.id}`, { data: { review_status: "reviewed" } });
+  }
+  const eid = (await (await api.post(`${base}/evaluations`, { data: { dataset_id: did, version_id: vid, mode: "answer", k: 5 } })).json()).data.evaluation_id;
+  await expect
+    .poll(async () => (await (await api.get(`${base}/evaluations/${eid}`)).json()).data.ended_at, { timeout: 120_000 })
+    .toBeTruthy();
+
+  await page.goto(`/projects/${pid}/evaluations/${eid}`);
+  const panel = page.locator("section.card").filter({ has: page.getByRole("heading", { name: "실패 원인 진단" }) });
+  await expect(panel.getByText("지금 구성에서는 후보를 더 찾아도 상위 결과가 바뀌지 않아요.")).toBeVisible({ timeout: 30_000 });
+  await expect(panel.getByText("Reader Gate 모델이 필요해요.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "같은 질문으로 다시 평가" })).toHaveCount(0);
+  await page.getByRole("radio", { name: "EN" }).click();
+  const english = page.locator("section.card").filter({ has: page.getByRole("heading", { name: "Failure diagnosis" }) });
+  await expect(english.getByText("Answered without evidence").first()).toBeVisible();
+  expect(await english.innerText()).not.toMatch(/[가-힣]/);
+  await axeAudit(page, "효과 없는 수정 안내 (EN)");
+  await page.getByRole("radio", { name: "KO" }).click();
 });

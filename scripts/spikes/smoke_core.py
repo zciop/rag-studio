@@ -21,7 +21,7 @@ def health() -> dict:
     return {"ok": True}
 
 
-client_ok = TestClient(app).get("/health").json() == {"ok": True}
+client_ok = TestClient(app, base_url="http://127.0.0.1").get("/health").json() == {"ok": True}
 
 db = Path(tempfile.mkdtemp()) / "app.db"
 eng = sa.create_engine(f"sqlite:///{db}")

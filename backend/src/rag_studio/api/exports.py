@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -16,21 +16,20 @@ from ..application import exports as svc
 from ..application.projects import get_project
 from ..errors import DomainError
 from ..storage.files import FileStore, LocalFileStore
-from .deps import db_session, file_store
+from .deps import JsonBody, db_session, file_store
 
 router = APIRouter(prefix="/api/v1", tags=["exports"])
 DB = Annotated[Session, Depends(db_session, scope="function")]
 FS = Annotated[FileStore | None, Depends(file_store)]
-BODY = Annotated[dict[str, Any], Body()]
 
 
 @router.post("/projects/{pid}/exports:preview")
-def preview(pid: str, s: DB, body: BODY) -> dict[str, Any]:
+def preview(pid: str, s: DB, body: JsonBody) -> dict[str, Any]:
     return {"data": svc.preview(s, pid, body)}
 
 
 @router.post("/projects/{pid}/exports", status_code=202)
-def create(pid: str, s: DB, fs: FS, body: BODY) -> dict[str, Any]:
+def create(pid: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
     x = svc.create(s, fs, pid, body)
     return {"data": {"export_id": x.id, "job_id": x.job_id}}
 

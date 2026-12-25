@@ -20,10 +20,11 @@ from pathlib import Path
 from typing import Any
 
 from rag_studio.domain.schemas import PipelineSpec
-from rag_studio.runtime import answer_evidence, artifacts, engine, generate, portable_llm
+from rag_studio.runtime import answer_evidence, answering, artifacts, engine, generate, portable_llm
 from rag_studio.runtime.cross_encoder import CrossEncoder, installed_cross, load_cross
 from rag_studio.runtime.dense import Embedder
 from rag_studio.runtime.nodes import params_of
+from rag_studio.runtime.reader_onnx import PolicyReader
 
 ROOT = Path(__file__).resolve().parent
 INDEX = ROOT / "index"
@@ -63,6 +64,12 @@ def _cross(model: str = CrossEncoder.MODEL) -> CrossEncoder:
     if installed_cross(ROOT / "models", model=model) != manifest.get("cross_model"):
         raise ValueError("Cross-Encoder model does not match export manifest")
     return load_cross(ROOT / "models", model)
+
+
+@lru_cache(maxsize=1)
+def _reader(language: str) -> PolicyReader:
+    _, _, manifest = _load()
+    return answering.packaged_reader(ROOT / "models", manifest.get("reader_models") or {}, language)
 
 
 def _citation(chunk_id: str, rec: engine.ChunkRecord | None) -> dict[str, Any]:
@@ -204,16 +211,11 @@ def answer_question(query: str, history: list[str] | None = None) -> dict[str, A
         rewritten = next((n["question"] for n in notes if n["kind"] == "answer_query"), q)
         evidence = answer_evidence.collect(cands, art, notes, p.evidence_k)
         if capability == "local_llm":
-            result = portable_llm.answer(rewritten, evidence, p)
-        else:
-            result = generate.extractive(
-                rewritten,
-                evidence,
-                p.max_sentences,
-                p.min_overlap,
-                deduplicate=p.deduplicate,
-                rare_terms=p.rare_terms,
+            result = answering.portable(
+                rewritten, evidence, p, _reader, lambda: portable_llm.answer(rewritten, evidence, p)
             )
+        else:
+            result = answering.portable(rewritten, evidence, p, _reader)
     except Exception as exc:
         return _abstain(q, "ANSWER_FAILED", str(exc)[:500], capability)
     if result.status == "error":

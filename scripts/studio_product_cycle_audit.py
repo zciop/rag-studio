@@ -35,7 +35,7 @@ def run(cache: Path, baseline_k: int = 1, offset: int = 0, adoption: bool = Fals
         url = f"sqlite:///{(root / 'app.db').as_posix()}"
         upgrade(url)
         app = create_app(Settings(data_dir=root / "data", database_url=url, static_dir=root, run_worker=False))
-        with TestClient(app) as client:
+        with TestClient(app, base_url="http://127.0.0.1") as client:
 
             def data(method: str, path: str, **kwargs: Any) -> Any:
                 response = client.request(method, "/api/v1" + path, **kwargs)

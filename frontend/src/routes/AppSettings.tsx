@@ -11,6 +11,7 @@ import { DeploySettings } from "./DeploySettings";
 import { ModelsSettings } from "./ModelsSettings";
 import { OperationsSettings } from "./OperationsSettings";
 import { DefaultTemplatePanel } from "./TemplatesPage";
+import { useUsd } from "../components/useUsd";
 import { localeTag, tx, useLang } from "../i18n/tx";
 
 const SECTIONS: { key: string; label: string; step?: string }[] = [
@@ -124,18 +125,22 @@ function Budget() {
   useLang();
   const { q, m } = useSection<BudgetSettings>("budget");
   const usage = useQuery({ queryKey: ["usage"], queryFn: () => api.get<Usage>("/usage") });
+  const usd = useUsd();
   const [edit, setLimit] = useState<string | null>(null);
+  const [rateEdit, setRate] = useState<string | null>(null);
   if (q.isError) return <Notice tone="err">{errorMessage(q.error)} <Button size="sm" onClick={() => void q.refetch()}>{tx("다시 시도")}</Button></Notice>;
   if (!q.data) return <Spinner />;
   const limit = edit ?? String(q.data.app_limit);
   const n = Number(limit);
   const err = Number.isNaN(n) || n < 0 ? tx("0 이상의 숫자를 입력하세요") : null;
+  const rate = rateEdit ?? (q.data.krw_per_usd ? String(q.data.krw_per_usd) : "");
+  const rateErr = Number.isNaN(Number(rate)) || Number(rate) < 0 ? tx("0 이상의 숫자를 입력하세요") : null;
   const u = usage.data;
   return (
     <>
       <LoadProblems queries={[usage]} />
       <Card title={tx("이번 달 사용액 ({0})", u?.month ?? "—")} actions={<Badge tone="warn">{tx("추정")}</Badge>}>
-        <p className="stat">{u ? tx("{0}원", u.total_cost_est.toLocaleString("ko-KR")) : "—"}</p>
+        <p className="stat">{u ? tx("{0}원", u.total_cost_est.toLocaleString("ko-KR")) + usd(u.total_cost_est) : "—"}</p>
         <p className="muted">
           {tx("유료 호출 {0}회 · 단가 미상 {1}회 · 앱 한도 {2}원", u?.calls ?? "—", u?.unpriced_calls ?? "—", q.data.app_limit.toLocaleString("ko-KR"))}
         </p>
@@ -172,7 +177,9 @@ function Budget() {
           hint={tx("0원이면 유료 API를 한 번도 부르지 않아요. 프로젝트 한도는 이 값을 넘을 수 없어요.")} />
         <p className="muted">{tx("한도 도달 시: 부분 결과를 저장하고 멈춰요.")}</p>
         {m.isError && <Notice tone="err">{errorMessage(m.error)}</Notice>}
-        <Button variant="primary" disabled={!!err || m.isPending} onClick={() => m.mutate({ app_limit: n })}>
+        <TextField id="b-rate" label={tx("환율(1달러당 원)")} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} error={rateErr}
+          hint={tx("적으면 원화 옆에 달러를 함께 보여 줘요. 비우면 원화만 보여 줘요. 계산과 한도는 원화로 해요.")} />
+        <Button variant="primary" disabled={!!err || !!rateErr || m.isPending} onClick={() => m.mutate({ app_limit: n, krw_per_usd: Number(rate) })}>
           {tx("저장")}
         </Button>
       </Card>

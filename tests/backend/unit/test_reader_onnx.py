@@ -452,7 +452,8 @@ def test_missing_optional_dependency_raises_import_error_with_install_hint(
     with pytest.raises(ImportError) as exc_info:
         ronnx.load_onnx_session(model)
     message = str(exc_info.value)
-    assert 'pip install "rag-studio[reader]"' in message and "license: None" in message and "onnxruntime" in message
+    assert "pip install onnxruntime tokenizers" in message and "license: None" in message
+    assert "rag-studio[reader]" not in message  # pyproject에 없는 extra를 안내하지 않는다
     with pytest.raises(ImportError):
         ronnx.build_policy_reader(
             "ko",
@@ -464,7 +465,7 @@ def test_missing_optional_dependency_raises_import_error_with_install_hint(
     tokenizer = tmp_path / "tokenizer.json"
     with pytest.raises(ImportError) as exc_info:
         ronnx.load_tokenizer(tokenizer)
-    assert 'pip install "rag-studio[reader]"' in str(exc_info.value) and "tokenizers" in str(exc_info.value)
+    assert "pip install onnxruntime tokenizers" in str(exc_info.value)
 
 
 def test_local_loaders_never_download(tmp_path: Path):

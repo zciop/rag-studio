@@ -36,6 +36,7 @@ class BudgetSettings(_Section):
     currency: Literal["KRW"] = "KRW"
     on_limit: Literal["stop_save_partial"] = "stop_save_partial"
     warn_ratio: float = Field(0.7, gt=0, lt=1)
+    krw_per_usd: float = Field(0.0, ge=0, le=100_000, description="달러 병기용 환율. 0이면 원화만 보여 준다")
 
 
 class SecuritySettings(_Section):

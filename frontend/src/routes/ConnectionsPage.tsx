@@ -80,7 +80,7 @@ export function ConnectionsPage() {
   const imp = useMutation({ mutationFn: () => api.post<{ evaluation_id: string }>(`${base}/imports`, { ...conditions, mapping: mapping(), text: jsonl }), onSuccess: (r) => nav(`${base}/evaluations/${r.evaluation_id}`) });
   return (
     <div className="page page--wide">
-      <header className="page__head"><div><h1 className="page__title">{tx("외부 RAG")}</h1><p className="page__sub">{tx("외부 시스템을 변경하지 않고 응답을 검증해요. 없는 값은 N/A로 평가합니다.")}</p></div></header>
+      <header className="page__head"><div><h1 className="page__title">{tx("외부 RAG")}</h1><p className="page__sub">{tx("외부 시스템을 변경하지 않고 응답을 검증해요. 없는 값은 N/A로 표시해요.")}</p></div></header>
       <LoadProblems queries={[datasets]} />
       <Notice tone="neutral">{tx("외부 전송은 기본 차단이에요.")}{" "}<Link to="/settings/security">{tx("보안 설정")}</Link>{tx("에서 허용 호스트와 전송 설정을 먼저 확인하세요. HTTP는 무료 엔드포인트로 확인한 경우에만 실행할 수 있어요. 내 PC의 프로그램은 같은 설정에서 따로 허용해야 해요.")}</Notice>
       {repeatId && <Notice tone={fixed?"neutral":"warn"}>{fixed?tx("기존 DEV {0} · 평가셋 v{1} · K={2} 고정. 수정한 외부 RAG를 연결하거나 결과를 가져오세요.", repeatId, fixed.dataset_version, fixed.k):tx("기존 DEV 평가 조건 확인 중 또는 연결할 수 없는 평가예요.")}{prior.isError && errorMessage(prior.error)}</Notice>}

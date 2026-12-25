@@ -228,7 +228,7 @@ function EvalDrawer({ open, onClose, pid, datasets, initialDs, initialSplit }: {
               {split === "test" && (
                 <>
                   <Notice tone="warn">{tx("최종 평가는 잠긴 평가셋에서만 실행해요. 실행하는 즉시 사용 기록이 남고, 취소하거나 실패해도 같은 test로 다시 실행할 수 없어요.")}</Notice>
-                  <Checkbox id="ev-final" label={tx("최종 후보와 평가 조건을 확인했어요 — test를 한 번만 사용합니다")} checked={confirmFinal} onChange={(e) => setConfirmFinal(e.target.checked)} />
+                  <Checkbox id="ev-final" label={tx("최종 후보와 평가 조건을 확인했어요 — test는 한 번만 써요")} checked={confirmFinal} onChange={(e) => setConfirmFinal(e.target.checked)} />
                 </>
               )}
 

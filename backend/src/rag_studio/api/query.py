@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from ..application import budget, jobs, visual_search
@@ -15,7 +17,8 @@ from ..domain.providers import NEBIUS_BASE_URL, NEBIUS_MODELS
 from ..errors import DomainError
 from ..runtime import llm
 from ..storage.files import FileStore
-from .deps import db_session, file_store
+from ..storage.models_data import RunRow
+from .deps import JsonBody, db_session, file_store
 
 router = APIRouter(prefix="/api/v1", tags=["query"])
 DB = Annotated[Session, Depends(db_session, scope="function")]
@@ -40,7 +43,7 @@ def _history(body: dict[str, Any]) -> list[str]:
 
 
 @router.post("/projects/{pid}/query")
-def query(pid: str, s: DB, fs: FS, body: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
+def query(pid: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
     get_project(s, pid)
     mode = body.get("mode", "answer")
     if mode not in ("answer", "retrieve"):
@@ -62,7 +65,7 @@ def query(pid: str, s: DB, fs: FS, body: Annotated[dict[str, Any], Body()]) -> d
 
 
 @router.post("/projects/{pid}/query:compare")
-def compare(pid: str, s: DB, fs: FS, body: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
+def compare(pid: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
     """같은 질문을 두 구성으로 실행. 한쪽이 실패해도 다른 쪽 결과는 유지한다."""
     get_project(s, pid)
     versions = body.get("version_ids") or []
@@ -70,10 +73,14 @@ def compare(pid: str, s: DB, fs: FS, body: Annotated[dict[str, Any], Body()]) ->
         raise DomainError("VALIDATION_ERROR", "비교할 버전 두 개를 고르세요", status_code=422)
     history = _history(body)
     group = jobs.new_id("grp")
+    confirmed = body.get("confirm_cost") is True
+    asks: list[DomainError] = []
     out: list[dict[str, Any]] = []
     for v in versions:
         try:
-            with s.begin_nested():
+            # 확인한 유료 비교는 구성마다 따로 저장한다. 한 거래로 묶으면 독립 예산 원장이 쓰는 동안
+            # 이 거래의 읽기 시점이 낡아 SQLite가 실행 기록을 저장하지 못한다.
+            with nullcontext() if confirmed else s.begin_nested():
                 out.append(
                     {
                         "ok": True,
@@ -84,13 +91,34 @@ def compare(pid: str, s: DB, fs: FS, body: Annotated[dict[str, Any], Body()]) ->
                             str(body.get("question", "")),
                             version_id=v,
                             mode=body.get("mode", "answer"),
+                            confirm_cost=confirmed,
                             group_id=group,
                             history=history,
                         ),
                     }
                 )
+            if confirmed:
+                s.commit()
         except DomainError as e:
+            if confirmed:
+                s.rollback()
+            if e.code == "COST_CONFIRM_REQUIRED" and not confirmed:
+                asks.append(e)
             out.append({"ok": False, "version_id": v, "error": {"code": e.code, "message": e.message}})
+    if asks:
+        # 한쪽이라도 유료면 실행하기 전에 두 구성의 비용을 합쳐 한 번만 묻는다. 먼저 끝난 무료 쪽의 실행 기록은
+        # 지운다. SQLite는 저장 지점을 풀 때 이미 저장하므로 되돌리기만으로는 남는다.
+        s.execute(delete(RunRow).where(RunRow.project_id == pid, RunRow.group_id == group))
+        s.commit()
+        estimate = sum(float((e.details or {}).get("estimate") or 0) for e in asks)
+        remaining = min(float((e.details or {}).get("remaining") or 0) for e in asks)
+        raise DomainError(
+            "COST_CONFIRM_REQUIRED",
+            f"이 비교는 약 {estimate:,.0f}원(추정)이 들어요. 남은 한도 {remaining:,.0f}원 — 확인 후 다시 실행하세요",
+            status_code=409,
+            stage="generate",
+            details={"estimate": round(estimate, 2), "remaining": remaining},
+        )
     snaps = {o.get("snapshot_id") for o in out if o.get("ok")}
     return {
         "data": {
@@ -115,7 +143,7 @@ def trace(pid: str, run_id: str, s: DB) -> dict[str, Any]:
 
 
 @router.post("/providers/{provider_id}:test")
-def test_provider(provider_id: str, s: DB, body: Annotated[dict[str, Any], Body()] = {}) -> dict[str, Any]:  # noqa: B006
+def test_provider(provider_id: str, s: DB, body: JsonBody = {}) -> dict[str, Any]:  # noqa: B006
     """연결 테스트(최소 토큰 1회). 유료 제공자는 확인(confirm)과 예산 통과가 있어야 호출한다."""
     p = budget.provider(s, provider_id)
     model = str(body.get("model") or "")
@@ -206,12 +234,12 @@ def provider_models(provider_id: str, s: DB) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/visual-search")
-def search_visual(pid: str, s: DB, fs: FS, body: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
+def search_visual(pid: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
     get_project(s, pid)
     return {"data": visual_search.search(s, _fs(fs), pid, body)}
 
 
 @router.post("/projects/{pid}/visual-search:answer")
-def answer_visual(pid: str, s: DB, fs: FS, body: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
+def answer_visual(pid: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
     get_project(s, pid)
     return {"data": visual_search.answer_page(s, _fs(fs), pid, body)}

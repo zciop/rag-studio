@@ -285,7 +285,7 @@ function Step({ step }: { step: ResearchStep }) {
     <li>
       <strong>{t(`research.step.${step.kind}`)}</strong> <Badge tone={SOURCE_TONE[step.source]}>{t(`research.source.${step.source}`)}</Badge>
       {step.kind === "goal" && <div className="muted">{d.rationale}</div>}
-      {step.kind === "profile" && <div className="muted">{t("research.profileLine", { documents: d.documents, chunks: d.chunks })}{((d.warnings ?? []) as string[]).map((w) => ` · ${w}`)}</div>}
+      {step.kind === "profile" && <div className="muted">{t("research.profileLine", { documents: d.documents, chunks: d.chunks })}{((d.warnings ?? []) as string[]).map((w) => ` · ${sx(w)}`)}</div>}
       {step.kind === "design" && <div className="muted">{t("research.designReady", { picked: candidates.filter((c) => c.picked).length, total: candidates.length })}{candidates.filter((c) => c.status === "blocked").map((c) => ` · ${t("research.designBlocked", { label: c.label, reason: sx(c.blocked_reason ?? "") })}`)}</div>}
       {step.kind === "evidence" && <div className="muted">{t("research.evidenceLine", { total: d.total, failed: d.failed })}</div>}
       {step.kind === "stage" && <div className="muted">{t(`optimize.stage.${d.stage}`)}: {d.skipped}</div>}

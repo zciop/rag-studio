@@ -161,6 +161,7 @@ export interface BudgetSettings {
   currency: "KRW";
   on_limit: "stop_save_partial";
   warn_ratio: number;
+  krw_per_usd: number;
 }
 
 export interface SecuritySettings {

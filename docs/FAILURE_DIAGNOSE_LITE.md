@@ -3,6 +3,17 @@
 평가에서 실패·보류한 문항을 **4가지 원인 태그**로 결정론 분류하고, 태그마다 **원클릭 수정 프리셋(1줄 설명 + 파라미터 diff)**을 내고, 같은 질문셋으로 다시 실행한 결과와 비교해 **Before/After 영수증**을 돌려주는 경량 모듈이다.
 모델·DB·네트워크를 쓰지 않는 **순수 함수**만 있고, 유료 외부 호출은 0회다. 모든 수치는 호출자가 넘긴 관측값에서만 계산하며 현재 값·변화량을 지어내지 않는다.
 
+**지금 상태 (2026-12-26).** 아래 본문은 처음 모듈을 만들 때의 설계 기록이다. 제품에서는 이렇게 동작한다.
+
+| 태그 | 분류 | 화면에서 다시 평가 |
+|---|---|---|
+| 근거 없이 답함 | 됨 | 됨. 답변 노드의 Reader Gate를 켠다. 모델이 없으면 설치하라고 안내한다 |
+| 검색 누락 | 됨 | 후보를 더 찾아 상위 결과가 달라질 수 있는 구성에서만 된다. BM25나 의미 검색 하나만 쓰면 효과가 없다고 알린다 |
+| 기준이 너무 엄격 | 됨. Reader Gate를 켠 평가에서만 나온다 | 됨. Reader Gate 문턱을 낮춘다 |
+| 표를 잘못 읽음 | 됨 | **아직 지원하지 않는다.** 원인만 알려 준다 |
+
+재실행을 취소하면 `stopped`로 표시하고 다시 누를 수 있다. 최종 test 평가처럼 다시 실행할 수 없는 평가에서는 버튼을 끄고 이유를 보여 준다.
+
 | 파일 | 역할 |
 |---|---|
 | `backend/src/rag_studio/runtime/failure_diagnose.py` | 4태그 분류(`classify_case`, `classify_cases`), 원클릭 프리셋(`preset_for`, `build_fix_plan`), 재실행 비교(`compare_runs`) |
@@ -176,7 +187,7 @@ unsupported_trap  >  table_parse_broken  >  retrieval_miss  >  threshold_too_str
   "fix_plan": [
     {
       "tag": "unsupported_trap", "label": "근거 부족·함정", "count": 1, "case_ids": ["q-103"],
-      "preset": {"id": "failure_fix_unsupported_trap", "tag": "unsupported_trap", "label": "Reader Gate 활성화", "description": "근거 없는 함정·무근거 질문에 답하지 않도록 독해 게이트(reader_gate.enabled)를 켭니다.", "changes": [{"path": "reader_gate.enabled", "from": false, "from_known": true, "to": true}]}
+      "preset": {"id": "failure_fix_unsupported_trap", "tag": "unsupported_trap", "label": "Reader Gate 활성화", "description": "근거가 없는 질문에는 답하지 않도록 Reader Gate(reader_gate.enabled)를 켜요.", "changes": [{"path": "reader_gate.enabled", "from": false, "from_known": true, "to": true}]}
     },
     {
       "tag": "table_parse_broken", "label": "표 깨짐", "count": 1, "case_ids": ["q-101"],
@@ -184,11 +195,11 @@ unsupported_trap  >  table_parse_broken  >  retrieval_miss  >  threshold_too_str
     },
     {
       "tag": "retrieval_miss", "label": "검색 누락", "count": 1, "case_ids": ["q-102"],
-      "preset": {"id": "failure_fix_retrieval_miss", "tag": "retrieval_miss", "label": "top_k 상향", "description": "검색 후보 수(retrieve.k)와 근거 수(answer.evidence_k)를 늘려 top-k 밖으로 밀린 기대 근거를 회수합니다.", "changes": [{"path": "retrieve.k", "from": 20, "from_known": true, "to": 40}, {"path": "answer.evidence_k", "from": 5, "from_known": true, "to": 10}]}
+      "preset": {"id": "failure_fix_retrieval_miss", "tag": "retrieval_miss", "label": "top_k 상향", "description": "검색 후보 수(retrieve.k)와 근거 수(answer.evidence_k)를 늘려 순위 밖으로 밀린 정답 근거를 다시 찾아요.", "changes": [{"path": "retrieve.k", "from": 20, "from_known": true, "to": 40}, {"path": "answer.evidence_k", "from": 5, "from_known": true, "to": 10}]}
     },
     {
       "tag": "threshold_too_strict", "label": "문턱 과민", "count": 1, "case_ids": ["q-104"],
-      "preset": {"id": "failure_fix_threshold_too_strict", "tag": "threshold_too_strict", "label": "문턱 완화", "description": "게이트가 닫혀 보류된 문항이 통과하도록 독해 게이트 문턱을 P2-01B 실측 한 단계 아래 값으로 낮춥니다.", "changes": [{"path": "reader_gate.threshold", "from": 1.026, "from_known": true, "to": 0.867}]}
+      "preset": {"id": "failure_fix_threshold_too_strict", "tag": "threshold_too_strict", "label": "문턱 완화", "description": "기준이 엄격해 보류된 문항이 통과하도록 Reader Gate 문턱을 재어 둔 한 단계 아래 값으로 낮춰요.", "changes": [{"path": "reader_gate.threshold", "from": 1.026, "from_known": true, "to": 0.867}]}
     }
   ]
 }

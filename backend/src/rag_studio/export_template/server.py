@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from rag_studio.domain.schemas import PipelineSpec
 from rag_studio.runtime import (
     answer_evidence,
+    answering,
     artifacts,
     engine,
     generate,
@@ -28,8 +29,9 @@ from rag_studio.runtime import (
 )
 from rag_studio.runtime.cross_encoder import CrossEncoder, installed_cross, load_cross
 from rag_studio.runtime.dense import Embedder
-from rag_studio.runtime.local_host import local_host
+from rag_studio.runtime.local_host import host_name, local_host
 from rag_studio.runtime.nodes import params_of
+from rag_studio.runtime.reader_onnx import PolicyReader
 
 ROOT = Path(__file__).resolve().parent
 INDEX = ROOT / "index"
@@ -55,6 +57,12 @@ def _cross(model: str = CrossEncoder.MODEL) -> CrossEncoder:
     if installed_cross(ROOT / "models", model=model) != manifest.get("cross_model"):
         raise ValueError("Cross-Encoder model does not match export manifest")
     return load_cross(ROOT / "models", model)
+
+
+@lru_cache(maxsize=1)
+def _reader(language: str) -> PolicyReader:
+    _, _, manifest = _load()
+    return answering.packaged_reader(ROOT / "models", manifest.get("reader_models") or {}, language)
 
 
 def search(question: str, history: list[str] | None = None) -> list[dict[str, Any]]:
@@ -91,7 +99,8 @@ app = FastAPI(title="RAG Studio 내보내기 — 검색 서버")
 @app.middleware("http")
 async def this_pc_only(request: Request, call_next: Any) -> Any:
     """로그인이 없는 서버라 이 PC의 주소로 온 요청만 받는다. 다른 이름은 RS_EXPORT_ALLOWED_HOSTS에 직접 적는다."""
-    allowed = {h.strip().lower() for h in os.environ.get("RS_EXPORT_ALLOWED_HOSTS", "").split(",") if h.strip()}
+    names = os.environ.get("RS_EXPORT_ALLOWED_HOSTS", "").split(",")
+    allowed = {name for h in names if (name := host_name(h.strip()))}  # 포트까지 적어도 이름으로 견준다
     if not local_host(request, allowed):
         return JSONResponse({"detail": "Host not allowed"}, status_code=403)
     return await call_next(request)
@@ -144,22 +153,23 @@ def answer(q: Query, owner: Annotated[str | None, Header(alias="X-Export-Owner")
         config = manifest.get("external_config")
         if not isinstance(config, dict):
             raise HTTPException(status_code=409, detail="External configuration unavailable")
-        result = portable_external.answer(rewritten, evidence, p, config, owner, q.confirm_paid)
+        result = answering.portable(
+            rewritten,
+            evidence,
+            p,
+            _reader,
+            lambda: portable_external.answer(rewritten, evidence, p, config, owner, q.confirm_paid),
+        )
         if result.status == "error":
             raise HTTPException(status_code=503, detail=(result.error or {}).get("code", "EXTERNAL_MODEL_FAILED"))
     elif capability == "local_llm":
-        result = portable_llm.answer(rewritten, evidence, p)
+        result = answering.portable(
+            rewritten, evidence, p, _reader, lambda: portable_llm.answer(rewritten, evidence, p)
+        )
         if result.status == "error":
             raise HTTPException(status_code=503, detail=(result.error or {}).get("code", "LOCAL_MODEL_FAILED"))
     else:
-        result = generate.extractive(
-            rewritten,
-            evidence,
-            p.max_sentences,
-            p.min_overlap,
-            deduplicate=p.deduplicate,
-            rare_terms=p.rare_terms,
-        )
+        result = answering.portable(rewritten, evidence, p, _reader)
     if generate.verify_citations(result.citations, [item.chunk_id for item in evidence]):
         raise HTTPException(status_code=500, detail="Invalid citation")
     out: dict[str, Any] = {

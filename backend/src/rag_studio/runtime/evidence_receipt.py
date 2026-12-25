@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import math
 import re
-import time
 import unicodedata
 from collections.abc import Collection, Sequence
+from decimal import Decimal
 from typing import Any
 
 from . import generate as gen
@@ -155,6 +155,18 @@ def _numbers(text: str) -> list[str]:
     return [n.replace(",", "") for n in _NUMBER.findall(plain)]
 
 
+def _missing_numbers(quote: str, source: str) -> list[str]:
+    """답에만 있는 숫자. 날짜의 앞 0과 50%·0.5처럼 적는 법만 다른 값은 같은 숫자로 본다."""
+    have = {Decimal(n) for n in _numbers(source)}
+    percent = set(re.findall(r"(\d[\d,]*(?:\.\d+)?)\s?%", unicodedata.normalize("NFKC", f"{quote} {source}")))
+    scaled = {Decimal(p.replace(",", "")) for p in percent}
+
+    def known(n: Decimal) -> bool:
+        return n in have or (n in scaled and n / 100 in have) or (n * 100 in scaled and n * 100 in have)
+
+    return [n for n in _numbers(quote) if not known(Decimal(n))]
+
+
 def _cit_fields(c: Any) -> tuple[str, str, int | None, int | None]:
     loc = _field(c, "locator", None)
     return (
@@ -285,7 +297,7 @@ def verify_quotes(
         else:
             unmatched.append(quote)
             if generated:
-                missing_numbers += [n for n in _numbers(quote) if n not in set(_numbers(cited_text(targets)))]
+                missing_numbers += _missing_numbers(quote, cited_text(targets))
 
     for idx, row in per.items():
         if row["checked_sentences"] == 0:
@@ -389,6 +401,43 @@ def disabled_gate() -> dict[str, Any]:
     }
 
 
+NO_READER_SCORE = "독해 점수가 없어 게이트를 열지 못했어요 — 모델 라이브러리에서 Reader Gate 모델을 설치하세요"
+
+
+def gate_view(
+    policy: gate.ReaderPolicy,
+    decision: gate.GateDecision | None,
+    *,
+    source: str,
+    reason: str | None = None,
+    reader_sentence: bool = False,
+) -> dict[str, Any]:
+    """화면·평가 기록에 남기는 게이트 판정. decision이 없으면 점수가 없어 닫힌 것이다."""
+    scored = decision is not None and decision.best_index is not None
+    return {
+        "enabled": True,
+        "language": policy.language,
+        "policy_model": policy.model,
+        "score_kind": policy.score,
+        "threshold": policy.threshold,
+        "source": source,
+        "open": bool(decision and decision.open),
+        "score": round(decision.score, 4) if decision is not None and scored else None,
+        "scored": scored,
+        "best_index": decision.best_index if decision is not None else None,
+        "reason": reason,
+        "reader_sentence": reader_sentence,
+    }
+
+
+def _injected(options: dict[str, Any], evidence_count: int) -> tuple[gate.ReaderPolicy, str, list[float] | None]:
+    policy = gate.policy_for(str(options.get("language") or "ko"))
+    scores = options.get("scores")
+    if scores is not None and len(scores) != evidence_count:
+        raise ValueError("reader_gate.scores 개수가 근거 개수와 달라요")
+    return policy, str(options.get("source", "none")), scores
+
+
 def apply_reader_gate(
     question: str,
     evidence: Sequence[gen.EvidenceItem],
@@ -397,91 +446,39 @@ def apply_reader_gate(
     max_sentences: int = 3,
     min_overlap: float = 0.34,
 ) -> tuple[gen.GenResult, dict[str, Any]]:
-    """독해 게이트 판정 + (열리면) 선택 문장·추출 근거를 만든다.
+    """요청이 직접 준 점수로 판정하고 답을 만든다. 점수가 없으면 닫힌 것으로 본다.
 
-    닫힘 → 보류(GenResult.status='abstained', notes.reason에 사유).
-    열림 → 게이트 1등 근거의 문장 + 추출형 문장을 합친 답(notes.reader_sentence).
-    점수가 없으면 닫힌 것으로 판정하고 '독해 점수 없음' 사유를 돌려준다(모델 다운로드 없음).
+    닫힘 → 보류(notes.reason에 사유). 열림 → 게이트 1등 근거의 문장 + 추출형 문장(notes.reader_sentence).
+    모델로 점수를 내는 길은 runtime/answering.py가 맡는다.
     """
-    language = str(options.get("language") or "ko")
-    policy = gate.policy_for(language)
-    base: dict[str, Any] = {
-        "enabled": True,
-        "language": language,
-        "policy_model": policy.model,
-        "score_kind": policy.score,
-        "threshold": policy.threshold,
-        "source": options.get("source", "none"),
-    }
-    scores = options.get("scores")
+    policy, source, scores = _injected(options, len(evidence))
     if scores is None:
-        decision = gate.GateDecision(False, float("-inf"), policy.threshold, None)
-        reason = "독해 점수가 없어 게이트를 열지 못했어요 — 점수 입력이 필요해요"
-        res = gen.GenResult(None, [], "abstained", notes={**decision.note(), "reason": reason})
-        return res, {
-            **base,
-            "open": False,
-            "score": None,
-            "scored": False,
-            "best_index": None,
-            "reason": reason,
-            "reader_sentence": False,
-        }
-    if len(scores) != len(evidence):
-        raise ValueError("reader_gate.scores 개수가 근거 개수와 달라요")
+        note = gate.decide([], policy.threshold).note()
+        res = gen.GenResult(None, [], "abstained", notes={**note, "reason": NO_READER_SCORE})
+        return res, gate_view(policy, None, source=source, reason=NO_READER_SCORE)
     spans = options.get("spans")
     if spans is not None and len(spans) != len(evidence):
         raise ValueError("reader_gate.spans 개수가 근거 개수와 달라요")
     res, decision = gate.gated_extractive(
-        question,
-        evidence,
-        scores,
-        policy,
-        spans,
-        max_sentences=max_sentences,
-        min_overlap=min_overlap,
+        question, evidence, scores, policy, spans, max_sentences=max_sentences, min_overlap=min_overlap
     )
-    info = {
-        **base,
-        "open": decision.open,
-        "score": None if math.isinf(decision.score) else round(decision.score, 4),
-        "scored": True,
-        "best_index": decision.best_index,
-        "reason": res.notes.get("reason"),
-        "reader_sentence": bool(res.notes.get("reader_sentence")),
-    }
-    return res, info
+    return res, gate_view(
+        policy,
+        decision,
+        source=source,
+        reason=res.notes.get("reason"),
+        reader_sentence=bool(res.notes.get("reader_sentence")),
+    )
 
 
 def gate_decision_only(options: dict[str, Any], evidence_count: int) -> tuple[bool, dict[str, Any]]:
-    """LLM 답변 노드 앞에서 게이트만 판정한다(열리면 LLM 호출 진행, 닫히면 보류)."""
-    language = str(options.get("language") or "ko")
-    policy = gate.policy_for(language)
-    scores = options.get("scores")
-    base: dict[str, Any] = {
-        "enabled": True,
-        "language": language,
-        "policy_model": policy.model,
-        "score_kind": policy.score,
-        "threshold": policy.threshold,
-        "source": options.get("source", "none"),
-        "reader_sentence": False,
-    }
+    """LLM 답변 노드 앞에서 요청이 준 점수로 판정만 한다(열리면 LLM 호출 진행, 닫히면 보류)."""
+    policy, source, scores = _injected(options, evidence_count)
     if scores is None:
-        reason = "독해 점수가 없어 게이트를 열지 못했어요 — 점수 입력이 필요해요"
-        return False, {**base, "open": False, "score": None, "scored": False, "best_index": None, "reason": reason}
-    if len(scores) != evidence_count:
-        raise ValueError("reader_gate.scores 개수가 근거 개수와 달라요")
+        return False, gate_view(policy, None, source=source, reason=NO_READER_SCORE)
     decision = gate.decide(scores, policy.threshold)
     reason = None if decision.open else "독해 점수가 문턱보다 낮아 보류했어요"
-    return decision.open, {
-        **base,
-        "open": decision.open,
-        "score": None if math.isinf(decision.score) else round(decision.score, 4),
-        "scored": True,
-        "best_index": decision.best_index,
-        "reason": reason,
-    }
+    return decision.open, gate_view(policy, decision, source=source, reason=reason)
 
 
 # ---------------------------------------------------------------- 4. Evidence DNA 영수증
@@ -559,18 +556,3 @@ def build_evidence_dna(
         "cost": cost_info,
         "stage_total_ms": timings_total(timings) if timings is not None else None,
     }
-
-
-class Timer:
-    """perf_counter 구간 측정. 단계를 돌지 않으면 None."""
-
-    def __init__(self) -> None:
-        self._start: float | None = None
-
-    def start(self) -> None:
-        self._start = time.perf_counter()
-
-    def ms(self) -> float | None:
-        if self._start is None:
-            return None
-        return round((time.perf_counter() - self._start) * 1000, 3)

@@ -5,8 +5,10 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from rag_studio.storage import db
@@ -28,6 +30,17 @@ def close_test_engines(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     yield
     for engine in engines:
         engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def local_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    """로컬 서버는 이 PC의 주소만 받는다. 주소를 따로 정하지 않은 TestClient는 실제 사용자처럼 127.0.0.1로 접속한다."""
+    original = TestClient.__init__
+
+    def init(self: TestClient, app: Any, base_url: str = "http://127.0.0.1", **kwargs: Any) -> None:
+        original(self, app, base_url, **kwargs)
+
+    monkeypatch.setattr(TestClient, "__init__", init)
 
 
 @pytest.fixture

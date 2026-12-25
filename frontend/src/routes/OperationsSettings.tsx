@@ -40,7 +40,8 @@ async function checkedResponse(res: Response) {
 
 function Library() {
   return <><ModelCard endpoint="/models" /><ModelCard endpoint="/models/cross" />
-    <ModelCard endpoint="/models/optional/onnx.bge_m3_q8" /><ModelCard endpoint="/models/optional/onnx.bge_reranker_v2_m3_q8" /></>;
+    <ModelCard endpoint="/models/optional/onnx.bge_m3_q8" /><ModelCard endpoint="/models/optional/onnx.bge_reranker_v2_m3_q8" />
+    {["ko_gate", "ko_span", "en"].map((key) => <ModelCard key={key} endpoint={`/models/optional/reader.${key}`} />)}</>;
 }
 
 function ModelCard({endpoint}:{endpoint:string}) {

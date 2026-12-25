@@ -54,7 +54,8 @@ def main(argv: list[str] | None = None) -> None:
     print(f"RAG Studio: {url}  (데이터 폴더: {settings.data_dir})")
     if not args.no_browser:
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="info")
+    # 로컬 서버 앞에는 프록시가 없다. 요청이 적어 온 X-Forwarded-*를 믿지 않는다.
+    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="info", proxy_headers=False)
 
 
 if __name__ == "__main__":

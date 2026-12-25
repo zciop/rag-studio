@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Depends
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
@@ -12,11 +12,10 @@ from ..application import evaluations as svc
 from ..application import failure_fix, improvement_cycle, learning, rubric_scoring
 from ..application.projects import get_project
 from ..errors import DomainError
-from .deps import db_session
+from .deps import JsonBody, db_session
 
 router = APIRouter(prefix="/api/v1", tags=["evaluations"])
 DB = Annotated[Session, Depends(db_session, scope="function")]
-BODY = Annotated[dict[str, Any], Body()]
 
 
 @router.get("/evaluation-metrics")
@@ -25,14 +24,14 @@ def metric_catalog() -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/evaluations:preflight")
-def preflight(pid: str, s: DB, body: BODY) -> dict[str, Any]:
+def preflight(pid: str, s: DB, body: JsonBody) -> dict[str, Any]:
     get_project(s, pid)
     pf = svc.preflight(s, pid, body)
     return {"data": {k: v for k, v in pf.items() if k not in ("case_ids", "conversation", "case_input_hashes")}}
 
 
 @router.post("/projects/{pid}/evaluations", status_code=202)
-def create(pid: str, s: DB, body: BODY) -> dict[str, Any]:
+def create(pid: str, s: DB, body: JsonBody) -> dict[str, Any]:
     get_project(s, pid)
     ev, job_id = svc.create(s, pid, body)
     return {"data": {"evaluation_id": ev.id, "job_id": job_id}}
@@ -85,12 +84,12 @@ def case_detail(pid: str, eid: str, crid: str, s: DB) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/evaluations/{eid}/cases/{crid}/diagnosis")
-def diagnosis(pid: str, eid: str, crid: str, s: DB, body: BODY) -> dict[str, Any]:
+def diagnosis(pid: str, eid: str, crid: str, s: DB, body: JsonBody) -> dict[str, Any]:
     return {"data": svc.case_result_out(svc.set_diagnosis(s, pid, eid, crid, body))}
 
 
 @router.put("/projects/{pid}/evaluations/{eid}/cases/{crid}/human-score")
-def human_score(pid: str, eid: str, crid: str, s: DB, body: BODY) -> dict[str, Any]:
+def human_score(pid: str, eid: str, crid: str, s: DB, body: JsonBody) -> dict[str, Any]:
     return {"data": svc.case_result_out(svc.set_human_score(s, pid, eid, crid, body))}
 
 
@@ -102,7 +101,7 @@ def failure_diagnosis(pid: str, eid: str, s: DB) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/evaluations/{eid}/failure-fix", status_code=202)
-def failure_fix_rerun(pid: str, eid: str, s: DB, body: BODY) -> dict[str, Any]:
+def failure_fix_rerun(pid: str, eid: str, s: DB, body: JsonBody) -> dict[str, Any]:
     """승인한 diff를 새 파이프라인 버전에 적용해 같은 질문셋으로 재실행 Job을 제출한다."""
     get_project(s, pid)
     return {"data": failure_fix.rerun(s, pid, eid, body)}
@@ -142,7 +141,7 @@ def improvement_preview(pid: str, eid: str, s: DB, strategy: str = "parameter", 
 
 
 @router.post("/projects/{pid}/evaluations/{eid}/improvement", status_code=202)
-def improvement_submit(pid: str, eid: str, s: DB, body: BODY) -> dict[str, Any]:
+def improvement_submit(pid: str, eid: str, s: DB, body: JsonBody) -> dict[str, Any]:
     if body.get("confirmed") is not True:
         raise DomainError("CONFIRM_REQUIRED", "비교할 설정을 먼저 확인하세요", status_code=422)
     try:
@@ -163,7 +162,7 @@ def improvement_submit(pid: str, eid: str, s: DB, body: BODY) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/evaluations/{eid}/improvement-cycle", status_code=202)
-def cycle_start(pid: str, eid: str, s: DB, body: BODY) -> dict[str, Any]:
+def cycle_start(pid: str, eid: str, s: DB, body: JsonBody) -> dict[str, Any]:
     if body.get("confirmed") is not True:
         raise DomainError("CONFIRM_REQUIRED", "반복 실행 한도를 승인하세요", status_code=422)
     try:
@@ -191,7 +190,7 @@ def cycle_resume(pid: str, root_id: str, s: DB) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/improvement-cycles/{root_id}:adopt")
-def cycle_adopt(pid: str, root_id: str, s: DB, body: BODY) -> dict[str, Any]:
+def cycle_adopt(pid: str, root_id: str, s: DB, body: JsonBody) -> dict[str, Any]:
     left, right = body.get("baseline_evaluation_id"), body.get("candidate_evaluation_id")
     if not isinstance(left, str) or not isinstance(right, str):
         raise DomainError("VALIDATION_ERROR", "기준·후보 평가를 선택하세요", status_code=422)
@@ -199,5 +198,5 @@ def cycle_adopt(pid: str, root_id: str, s: DB, body: BODY) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/improvement-cycles/{root_id}:rollback")
-def cycle_rollback(pid: str, root_id: str, s: DB, body: BODY) -> dict[str, Any]:
+def cycle_rollback(pid: str, root_id: str, s: DB, body: JsonBody) -> dict[str, Any]:
     return {"data": improvement_cycle.rollback(s, pid, root_id, body.get("confirmed") is True)}

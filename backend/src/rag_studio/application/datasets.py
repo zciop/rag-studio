@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from ..domain.schemas import Locator
 from ..errors import DomainError, NotFoundError
 from ..runtime import qgen
+from ..runtime.question_import import answerable_of
 from ..storage.files import FileStore
 from ..storage.models_data import Chunk, Dataset, Document, DocumentRevision, EvalCaseRow, Job, Snapshot
 from . import final_test, jobs, similarity
@@ -650,13 +651,19 @@ def import_rows(
         if not q:
             missing_q += 1
             continue
+        try:
+            answerable = answerable_of(r.get("answerable", True))
+        except ValueError as exc:
+            raise DomainError(
+                "VALIDATION_ERROR", f"{i}번째 문항의 answerable은 true 또는 false로 적어 주세요", status_code=422
+            ) from exc
         c = add_case(
             s,
             pid,
             did,
             {
                 "question": q,
-                "answerable": r.get("answerable", True),
+                "answerable": answerable,
                 "qtype": r.get("type"),
                 "group_id": r.get("group") or r.get("group_id"),
                 "reference_answer": r.get("reference_answer"),

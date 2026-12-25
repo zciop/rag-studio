@@ -159,6 +159,10 @@ export const nodeEn: Record<string, string> = {
   "param.answer.extractive.deduplicate.title": "Remove duplicate evidence sentences",
   "param.answer.extractive.rare_terms.title": "Prioritize rare keywords (experimental)",
   "param.answer.extractive.rare_terms.desc": "Weight question words that are rare within the input evidence",
+  "param.answer.extractive.reader_gate.title": "Reader Gate",
+  "param.answer.extractive.reader_gate.desc": "When on, a local model first checks whether the evidence holds an answer and declines if not. Install the model in settings",
+  "param.answer.extractive.reader_threshold.title": "Reader Gate threshold",
+  "param.answer.extractive.reader_threshold.desc": "0 uses the value measured for that language",
 
   "param.answer.llm.provider_id.title": "Provider",
   "param.answer.llm.provider_id.desc": "Provider ID from App settings > AI models & APIs",
@@ -168,6 +172,10 @@ export const nodeEn: Record<string, string> = {
   "param.answer.llm.temperature.title": "Temperature",
   "param.answer.llm.prompt_profile.title": "Grounded answer prompt",
   "param.answer.llm.recover_missing_citation.title": "Local retry when citation is missing (experimental)",
+  "param.answer.llm.reader_gate.title": "Reader Gate",
+  "param.answer.llm.reader_gate.desc": "When on, a local model first checks whether the evidence holds an answer and declines if not. Install the model in settings",
+  "param.answer.llm.reader_threshold.title": "Reader Gate threshold",
+  "param.answer.llm.reader_threshold.desc": "0 uses the value measured for that language",
 
   "param.filter.meta.expr.title": "Condition",
   "param.filter.meta.expr.desc": "e.g. {\"year\": {\"gte\": 2025}}",

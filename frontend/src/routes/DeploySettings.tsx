@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { advanceUntilStopped, type ChunkProgress } from "./remoteChunks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../api/client";
-import { tx, useLang } from "../i18n/tx";
+import { sx, tx, useLang } from "../i18n/tx";
 import { LoadProblems } from "../components/LoadProblems";
 
 interface Usage { metric: string; used: number | null; limit: number | null; unit: string; source: string; warning: string }
@@ -50,7 +50,7 @@ export function DeploySettings() {
       <LoadProblems queries={[sessions, events]} />
     <p>{deploy.data?.url ?? tx("배포 URL 미확인")}</p>
     <h3>{tx("배포 보호 확인")}</h3><p>{tx("All Deployments 보호 및 익명 접근 차단을 Vercel 콘솔과 curl로 확인해야 해요. 앱이 자동 인증하지 않아요.")}</p>
-    <h3>{tx("사용량·한도")}</h3><div className="table-scroll" tabIndex={0}><table><thead><tr><th>{tx("항목")}</th><th>{tx("측정")}</th><th>{tx("한도")}</th><th>{tx("상태")}</th></tr></thead><tbody>{usage.data?.map((u) => <tr key={u.metric}><td>{u.metric}</td><td>{u.used ?? "—"} {u.unit} · {u.source}</td><td>{u.limit ?? "—"}</td><td>{u.warning}</td></tr>)}</tbody></table></div>
+    <h3>{tx("사용량·한도")}</h3><div className="table-scroll" tabIndex={0}><table><thead><tr><th>{tx("항목")}</th><th>{tx("측정")}</th><th>{tx("한도")}</th><th>{tx("상태")}</th></tr></thead><tbody>{usage.data?.map((u) => <tr key={u.metric}><td>{u.metric}</td><td>{u.used ?? "—"} {u.unit} · {u.source}</td><td>{u.limit ?? "—"}</td><td>{sx(u.warning)}</td></tr>)}</tbody></table></div>
     {usage.isError && <p role="alert">{errorMessage(usage.error)}</p>}
     <h3>{tx("백업")}</h3><pre tabIndex={0}>{JSON.stringify(deploy.data?.backup ?? tx("미확인"), null, 2)}</pre>
     <h3>{tx("로컬 프로젝트 가져오기")}</h3><p>{tx("32 MiB 이하 .rsproj 파일을 Private Blob에 직접 올리고 해시를 확인해요.")}</p><input aria-label={tx("프로젝트 파일")} type="file" accept=".rsproj" disabled={!!finishTicket || upload.isPending} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /><button disabled={(!file && !finishTicket) || upload.isPending} onClick={() => upload.mutate()}>{finishTicket ? tx("가져오기 완료 확인") : tx("가져오기")}</button>{finishTicket && !upload.isPending && <p>{tx("이미 업로드한 파일의 가져오기 결과만 다시 확인해요. 새 업로드 전 프로젝트 목록을 확인하세요.")}{" "}<button onClick={() => { rememberTicket(null); setFile(null); upload.reset(); }}>{tx("확인 중단")}</button></p>}{upload.isSuccess && <p>{tx("가져오기 완료")}</p>}{upload.isError && <p role="alert">{upload.error instanceof Error ? upload.error.message : tx("가져오기 실패")}</p>}

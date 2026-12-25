@@ -93,7 +93,7 @@ function GateRow({ gate }: { gate: GateInfo }) {
   if (!gate.enabled) return null;
   return (
     <div className="dna-receipt__row">
-      <strong>{tx("독해 게이트")}</strong>
+      <strong>{tx("독해 게이트(Reader Gate)")}</strong>
       <Badge tone={gate.open ? "ok" : "warn"}>{gate.open ? tx("열림") : tx("닫힘")}</Badge>
       {gate.score !== null && gate.threshold !== null && (
         <span className="mono">
@@ -184,7 +184,7 @@ export function EvaluationReceiptCard({ receipt }: { receipt: EvaluationEvidence
         </Badge>
       </div>
       <div className="dna-receipt__row">
-        <strong>{tx("독해 게이트")}</strong>
+        <strong>{tx("독해 게이트(Reader Gate)")}</strong>
         {gate.enabled > 0 ? (
           <Badge tone="neutral">{tx("켬 {0} · 열림 {1} · 닫힘 {2}", gate.enabled, gate.open, gate.closed)}</Badge>
         ) : (

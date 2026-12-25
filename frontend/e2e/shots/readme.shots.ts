@@ -56,7 +56,13 @@ test("README 영어 화면", async ({ page }) => {
     await ok(await api.put(`${root}/pipelines/default/draft`, { data: draft.spec, headers: { "If-Match": String(draft.etag) } }));
     return note;
   };
-  await save((n) => { if (n.type === "index.dense") n.params.embedder = "hash"; }, "");
+  // 새 프로젝트의 기본 구성에는 답변 노드가 없어서 추출형 답변을 더한다. 의미 검색은 시험용 해시 임베딩이다.
+  const first = await ok(await api.get(`${root}/pipelines/default/draft`));
+  for (const n of first.spec.nodes) if (n.type === "index.dense") n.params.embedder = "hash";
+  first.spec.nodes.push({ id: "ans", type: "answer.extractive", params: {} });
+  first.spec.edges.push(["q", "ans"], ["fuse", "ans"]);
+  first.spec.lanes.online.push("ans");
+  await ok(await api.put(`${root}/pipelines/default/draft`, { data: first.spec, headers: { "If-Match": String(first.etag) } }));
   await ok(await api.post(`${root}/indexes`, { data: {} }));
   await expect
     .poll(async () => ((await ok(await api.get(`${root}/jobs`))) as { kind: string; status: string }[]).find((j) => j.kind === "index.build")?.status, { timeout: 90_000 })

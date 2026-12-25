@@ -210,18 +210,27 @@ from huggingface_hub import hf_hub_download
 from rag_studio.runtime import reader_onnx
 
 root = Path("models/reader")
+
+
 def fetch(repo: str, revision: str, file: str) -> Path:
     folder = root / repo.replace("/", "__")
     hf_hub_download(repo_id=repo, filename=file, revision=revision, local_dir=folder)
     hf_hub_download(repo_id=repo, filename="tokenizer.json", revision=revision, local_dir=folder)
     return folder / file
 
+
 ko = reader_onnx.build_policy_reader(
     "ko",
-    gate_model=fetch("onnx-community/bge-reranker-v2-m3-ONNX", "6f5ff65298512715a1e669753bc754d2bc8f367b", "onnx/model_quantized.onnx"),
-    sentence_model=fetch("onnx-community/mdeberta-v3-base-squad2-ONNX", "2ff2ab03627f6f3e83c3570d8c937caee33b47b5", "onnx/model.onnx"),
+    gate_model=fetch(
+        "onnx-community/bge-reranker-v2-m3-ONNX",
+        "6f5ff65298512715a1e669753bc754d2bc8f367b",
+        "onnx/model_quantized.onnx",
+    ),
+    sentence_model=fetch(
+        "onnx-community/mdeberta-v3-base-squad2-ONNX", "2ff2ab03627f6f3e83c3570d8c937caee33b47b5", "onnx/model.onnx"
+    ),
 )
-result, decision = ko.answer("연차 휴가는 1년에 며칠인가요?", evidence)   # evidence: list[generate.EvidenceItem]
+result, decision = ko.answer("연차 휴가는 1년에 며칠인가요?", evidence)  # evidence: list[generate.EvidenceItem]
 ```
 
 (라이선스 확인 전에는 내려받지 않는다. 이 스니펫은 API 모양 설명용이며 이 PR에서 실행·검증하지 않았다.)

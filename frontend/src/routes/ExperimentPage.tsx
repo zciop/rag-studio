@@ -197,7 +197,7 @@ export function ExperimentPage() {
                         </td>
                         <td>
                           v{c.version_seq ?? "?"} {c.version_id === e.active_version_id && <Badge tone="progress">{tx("활성")}</Badge>}
-                          {f.chunking_snapshots?.length && c.snapshot_id && <div className="muted mono">{c.snapshot_id}</div>}
+                          {!!f.chunking_snapshots?.length && c.snapshot_id && <div className="muted mono">{c.snapshot_id}</div>}
                           {c.runs > 1 && <span className="muted">{" "}{tx("· 실행 {0}회", c.runs)}</span>}
                         </td>
                         <td>

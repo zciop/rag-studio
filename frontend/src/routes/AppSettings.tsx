@@ -146,7 +146,7 @@ function Budget() {
           <Notice tone="warn">{tx("비용이 확인되지 않은 호출이 있어 추가 유료 호출을 차단해요. 제공자 실제 사용량 확인이 필요해요. 무료 검색·답변은 계속 사용할 수 있어요.")}</Notice>
         )}
         {u && u.by_project.length > 0 && (
-          <div className="table-scroll"><table className="table">
+          <div className="table-scroll" tabIndex={0}><table className="table">
             <thead>
               <tr>
                 <th>{tx("프로젝트")}</th>

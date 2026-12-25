@@ -92,7 +92,7 @@ export function OfficialScorerPanel({ pid }: { pid: string }) {
         <SelectField id="score-history" label={tx("채점 이력")} value={result.id} onChange={(e) => setSelected(e.target.value)} options={(history.data ?? []).map((r) => ({ value: r.id, label: `${r.release} · ${r.subtrack} · ${r.split} · ${r.id}` }))} />
         <p><strong>{tx("입력 도메인 macro nDCG@10: {0}", result.macro.toFixed(4))}</strong> · {result.engine} {result.engine_version}</p>
         {result.scoring_policy === "reteco_release_input" && <Notice tone="neutral">{tx("릴리스 처리 규칙 · 사용자 입력 도메인 범위만 계산했어요.")}</Notice>}
-        <div className="table-scroll"><table className="table"><thead><tr><th>{tx("도메인")}</th><th>{tx("topic 수")}</th><th>nDCG@10</th></tr></thead><tbody>{result.domains.map((d) => <tr key={d.domain}><td>{d.domain}</td><td>{d.topics}</td><td>{d.ndcg_at_10.toFixed(4)}</td></tr>)}</tbody></table></div>
+        <div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("도메인")}</th><th>{tx("topic 수")}</th><th>nDCG@10</th></tr></thead><tbody>{result.domains.map((d) => <tr key={d.domain}><td>{d.domain}</td><td>{d.topics}</td><td>{d.ndcg_at_10.toFixed(4)}</td></tr>)}</tbody></table></div>
         {result.domains.some((d) => d.warnings && Object.values(d.warnings).some((n) => n > 0)) && <div>{result.domains.map((d) => d.warnings && <p key={d.domain}>{d.domain}: {Object.entries(d.warnings).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(" · ")}</p>)}</div>}
       </>}
     </Card>

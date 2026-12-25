@@ -71,7 +71,7 @@ export function ModelsSettings() {
               checked={paidConfirmed} onChange={(e) => setPaidConfirmed(e.target.checked)} />
           </>
         )}
-        <div className="table-scroll"><table className="table">
+        <div className="table-scroll" tabIndex={0}><table className="table">
           <thead>
             <tr>
               <th>ID</th>
@@ -144,7 +144,7 @@ export function ModelsSettings() {
         {prices.length === 0 ? (
           <Notice>{tx("아직 단가가 없어요 — 유료 제공자는 단가를 넣어야 쓸 수 있어요.")}</Notice>
         ) : (
-          <div className="table-scroll"><table className="table">
+          <div className="table-scroll" tabIndex={0}><table className="table">
             <thead>
               <tr>
                 <th>{tx("종류")}</th>

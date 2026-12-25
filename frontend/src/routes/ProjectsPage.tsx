@@ -166,7 +166,7 @@ export function ProjectsPage() {
             {filtered.length === 0 ? (
               <EmptyState title={t("home.searchEmptyTitle")} body={t("home.searchEmptyBody")} />
             ) : (
-              <div className="table-scroll"><table className="table">
+              <div className="table-scroll" tabIndex={0}><table className="table">
                 <thead>
                   <tr>
                     <th>{t("home.colName")}</th>

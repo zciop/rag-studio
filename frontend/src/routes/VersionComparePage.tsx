@@ -95,7 +95,7 @@ export function VersionComparePage() {
                 {d.changes.length === 0 ? (
                   <p className="muted">{tx("설정이 같아요")}{d.same_config ? tx(" (구성 해시 동일)") : ""}.</p>
                 ) : (
-                  <div className="table-scroll"><table className="table">
+                  <div className="table-scroll" tabIndex={0}><table className="table">
                     <thead>
                       <tr>
                         <th>{tx("변경")}</th>
@@ -141,7 +141,7 @@ export function VersionComparePage() {
                       <p className="muted">
                         {tx("조건: 평가셋 {0} · split {1} · 스냅샷 {2} · k={3} · 지표 정의 v{4}", r.condition.dataset_id, r.condition.split ?? tx("전체"), r.condition.snapshot_id, r.condition.k, r.condition.metric_def_version)}
                       </p>
-                      <div className="table-scroll"><table className="table">
+                      <div className="table-scroll" tabIndex={0}><table className="table">
                         <thead>
                           <tr>
                             <th>{tx("지표")}</th>

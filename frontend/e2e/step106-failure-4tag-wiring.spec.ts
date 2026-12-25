@@ -212,7 +212,7 @@ test("평가 화면: 4태그 진단 → diff 미리보기 → 같은 질문셋 �
   const enCounts = page.getByRole("group", { name: "Failures by cause" });
   await expect(enCounts.locator(".failure-tag").filter({ hasText: "Missed by search" })).toContainText("1");
   await expect(enCounts.locator(".failure-tag").filter({ hasText: "Misread table" })).toBeVisible();
-  await expect(enCounts.locator(".failure-tag").filter({ hasText: "Answered without evidence" })).toBeVisible();
+  await expect(enCounts.locator(".failure-tag").filter({ hasText: "No evidence" })).toBeVisible();
   await expect(enCounts.locator(".failure-tag").filter({ hasText: "Threshold too strict" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Before and after" })).toBeVisible({ timeout: 30_000 });
   await capture(page, outDir, "failure-receipt-en-1440");

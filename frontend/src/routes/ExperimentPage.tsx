@@ -169,7 +169,7 @@ export function ExperimentPage() {
             {cands.length === 0 ? (
               <EmptyState title={tx("아직 후보가 없어요")} body={tx("비교할 구성 버전을 2개 이상 추가하세요. 추가하면 고정 조건으로 바로 평가해요.")} />
             ) : (
-              <div className="table-scroll"><table className="table">
+              <div className="table-scroll" tabIndex={0}><table className="table">
                 <thead>
                   <tr>
                     <th>{tx("후보")}</th>
@@ -263,7 +263,7 @@ export function ExperimentPage() {
                     {cmp.data.counts.improved + cmp.data.counts.worsened === 0 ? (
                       <p className="muted">{tx("점수가 달라진 문항이 없어요.")}</p>
                     ) : (
-                    <div className="table-scroll"><table className="table">
+                    <div className="table-scroll" tabIndex={0}><table className="table">
                       <thead>
                         <tr>
                           <th>{tx("문항")}</th>

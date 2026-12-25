@@ -162,7 +162,7 @@ function FeedEntries({ pid, feed }: { pid: string; feed: Feed }) {
   return (
     <div className="stack" role="group" aria-label={t("feeds.detail", { name: feed.name })}>
       {!entries.length ? <p className="muted">{t("feeds.noEntries")}</p> : (
-        <div className="table-scroll"><table className="table">
+        <div className="table-scroll" tabIndex={0}><table className="table">
           <thead><tr><th>{t("feeds.origin")}</th><th>{t("feeds.state")}</th><th>{t("feeds.fetched")}</th><th>{t("feeds.hash")}</th></tr></thead>
           <tbody>{entries.map((e) => (
             <tr key={e.id}>

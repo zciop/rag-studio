@@ -190,7 +190,7 @@ export function EvalReportPage() {
             {s.by_type.length === 0 ? (
               <EmptyState title={tx("아직 결과가 없어요")} />
             ) : (
-              <div className="table-scroll"><table className="table">
+              <div className="table-scroll" tabIndex={0}><table className="table">
                 <thead>
                   <tr>
                     <th>{tx("유형")}</th>
@@ -221,10 +221,10 @@ export function EvalReportPage() {
             <p className="field__hint">{tx("실행에 실패한 문항은 0점으로 계산해요. 정답 근거가 없거나 답이 없는 문항은 검색 지표에서 빼고 따로 표시해요.")}</p>
           </Card>
 
-          {!!s.by_turn?.length && <Card title={tx("대화 턴별 Recall@{0}", k)}><div className="table-scroll"><table className="table"><thead><tr><th>{tx("턴")}</th><th className="num">{tx("문항")}</th><th className="num">Recall</th><th className="num">{tx("평가 / 실패")}</th></tr></thead><tbody>{s.by_turn.map((t) => <tr key={t.turn}><td>{t.turn}</td><td className="num">{t.n}</td><td className="num">{metricValue(t.metrics.recall)}</td><td className="num">{t.metrics.recall ? `${t.metrics.recall.eligible} / ${t.metrics.recall.failed}` : "—"}</td></tr>)}</tbody></table></div><p className="field__hint">{tx("같은 split·그룹 안의 이전 사용자 질문만 사용하고, 이전 답변은 이어받지 않아요.")}</p></Card>}
+          {!!s.by_turn?.length && <Card title={tx("대화 턴별 Recall@{0}", k)}><div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("턴")}</th><th className="num">{tx("문항")}</th><th className="num">Recall</th><th className="num">{tx("평가 / 실패")}</th></tr></thead><tbody>{s.by_turn.map((t) => <tr key={t.turn}><td>{t.turn}</td><td className="num">{t.n}</td><td className="num">{metricValue(t.metrics.recall)}</td><td className="num">{t.metrics.recall ? `${t.metrics.recall.eligible} / ${t.metrics.recall.failed}` : "—"}</td></tr>)}</tbody></table></div><p className="field__hint">{tx("같은 split·그룹 안의 이전 사용자 질문만 사용하고, 이전 답변은 이어받지 않아요.")}</p></Card>}
 
           <Card title={tx("모든 지표")}>
-            <div className="table-scroll"><table className="table">
+            <div className="table-scroll" tabIndex={0}><table className="table">
               <thead>
                 <tr>
                   <th>{tx("지표")}</th>
@@ -287,7 +287,7 @@ export function EvalReportPage() {
             {shown.length === 0 ? (
               <EmptyState title={tx("해당 문항이 없어요")} />
             ) : (
-              <div className="table-scroll"><table className="table">
+              <div className="table-scroll" tabIndex={0}><table className="table">
                 <thead>
                   <tr>
                     <th>ID</th>

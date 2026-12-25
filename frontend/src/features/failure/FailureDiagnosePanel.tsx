@@ -297,7 +297,7 @@ export function FailureDiagnosePanel({
                       )}
                     </header>
                     <p className="failure-fix__desc">{preset.description()}</p>
-                    <div className="table-scroll"><table className="table failure-diff">
+                    <div className="table-scroll" tabIndex={0}><table className="table failure-diff">
                       <thead>
                         <tr>
                           <th>{tx("설정")}</th>

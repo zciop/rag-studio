@@ -221,7 +221,7 @@ export function SourcesPage() {
           ) : shown.length === 0 ? (
             <EmptyState title={tx("조건에 맞는 자료가 없어요")} />
           ) : (
-            <div className="table-scroll"><table className="table">
+            <div className="table-scroll" tabIndex={0}><table className="table">
               <thead>
                 <tr>
                   <th>{tx("이름")}</th>
@@ -402,7 +402,7 @@ function StructuredTable({ pid, docId, revisionId, kind }: { pid: string; docId:
           {result && <div className="stack" aria-live="polite">
             <dl className="kv"><dt>{tx("계산 결과")}</dt><dd className="mono" style={{overflowWrap:"anywhere"}}>{result.value ?? (mixedTotal ? "—" : tx("해당하는 레코드 없음"))}</dd><dt>{tx("일치 레코드")}</dt><dd>{tx("{0}개", result.matched_rows.toLocaleString("ko-KR"))}</dd><dt>{tx("원문 지문")}</dt><dd className="mono">{result.sha256.slice(0,16)}…</dd></dl>
             <ResultNotes layout={result.layout} measure={result.measure} mixed={mixedTotal} />
-            {result.groups && <div className="stack"><p className="muted">{tx("{0} 기준 {1}개 그룹", result.group_by, result.groups.length)}</p><div className="table-scroll"><table className="table"><thead><tr><th>{tx("그룹")}</th><th>{tx("계산값")}</th><th>{tx("행 수")}</th></tr></thead><tbody>{result.groups.map(group=><tr key={group.key}><td>{group.key || tx("(빈 값)")}</td><td className="mono">{group.value ?? tx("없음")}{group.currency ? ` ${group.currency}` : ""}</td><td>{group.matched_rows}</td></tr>)}</tbody></table></div>{result.groups.map(group=><details key={group.key}><summary>{group.key || tx("(빈 값)")}{" "}{tx("근거 보기")}</summary><p className="mono review-preview">{(excel ? group.value_cells?.length ? group.value_cells : group.group_cells : group.record_numbers)?.slice(0,200).join(", ") || tx("없음")}{" "}{tx("· 전체 {0}행", group.matched_rows)}</p></details>)}</div>}
+            {result.groups && <div className="stack"><p className="muted">{tx("{0} 기준 {1}개 그룹", result.group_by, result.groups.length)}</p><div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("그룹")}</th><th>{tx("계산값")}</th><th>{tx("행 수")}</th></tr></thead><tbody>{result.groups.map(group=><tr key={group.key}><td>{group.key || tx("(빈 값)")}</td><td className="mono">{group.value ?? tx("없음")}{group.currency ? ` ${group.currency}` : ""}</td><td>{group.matched_rows}</td></tr>)}</tbody></table></div>{result.groups.map(group=><details key={group.key}><summary>{group.key || tx("(빈 값)")}{" "}{tx("근거 보기")}</summary><p className="mono review-preview">{(excel ? group.value_cells?.length ? group.value_cells : group.group_cells : group.record_numbers)?.slice(0,200).join(", ") || tx("없음")}{" "}{tx("· 전체 {0}행", group.matched_rows)}</p></details>)}</div>}
             {result.operation === "avg" && <p className="muted">{tx("평균은 Decimal 120자리 정밀도로 계산돼요.")}</p>}
             <Button size="sm" onClick={() => setExpanded(v => !v)}>{expanded ? tx("레코드 번호 닫기") : tx("근거 레코드 번호 보기")}</Button>
             {expanded && <div className="mono review-preview" style={{overflowWrap:"anywhere"}}>{result.record_numbers.slice(0,200).join(", ") || tx("없음")}{result.record_numbers.length > 200 && tx(" … (전체 {0}개 중 200개 표시)", result.record_numbers.length)}</div>}
@@ -487,9 +487,9 @@ function ExcelJoin({endpoint,leftSheet,leftOptions,leftColumns,sheets}: {
       {joinMixed&&<ResultNotes mixed/>}
       {result.groups?.some(g=>g.currency_missing)&&<Notice tone="warn">{t("excel.joinCurrencyMissing")}</Notice>}
       {result.layouts?.map(l=><ResultNotes key={l.sheet} sheet={l.sheet} layout={l} mixed={false}/>)}
-      {result.groups&&<div className="table-scroll"><table className="table"><thead><tr><th>{tx("그룹")}</th><th>{tx("계산값")}</th><th>{tx("행 수")}</th></tr></thead><tbody>{result.groups.map(g=><tr key={g.key}><td>{g.key||tx("(빈 값)")}</td><td>{g.value??tx("없음")}{g.currency?` ${g.currency}${g.currency_missing?"?":""}`:""}</td><td>{g.matched_rows}</td></tr>)}</tbody></table></div>}
+      {result.groups&&<div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("그룹")}</th><th>{tx("계산값")}</th><th>{tx("행 수")}</th></tr></thead><tbody>{result.groups.map(g=><tr key={g.key}><td>{g.key||tx("(빈 값)")}</td><td>{g.value??tx("없음")}{g.currency?` ${g.currency}${g.currency_missing?"?":""}`:""}</td><td>{g.matched_rows}</td></tr>)}</tbody></table></div>}
       <Button size="sm" onClick={()=>setShowEvidence(v=>!v)}>{showEvidence?tx("연결 근거 닫기"):tx("연결 근거 보기")}</Button>
-      {showEvidence&&<div className="stack"><p className="muted">{tx("양쪽 시트의 실제 키 셀 · 처음 200건 표시")}</p><div className="table-scroll"><table className="table"><thead><tr><th>{tx("기준 시트 셀")}</th><th>{tx("연결 시트 셀")}</th></tr></thead><tbody>{result.join_pairs.slice(0,200).map(p=><tr key={p.left_row}><td>{p.left_key_cell.sheet}!{p.left_key_cell.cell}</td><td>{p.right_key_cell.sheet}!{p.right_key_cell.cell}</td></tr>)}</tbody></table></div><p className="mono review-preview">{tx("계산 셀:")}{" "}{result.value_cells.slice(0,200).map(c=>c.sheet+"!"+c.cell).join(", ")||tx("행 개수 집계")}</p></div>}
+      {showEvidence&&<div className="stack"><p className="muted">{tx("양쪽 시트의 실제 키 셀 · 처음 200건 표시")}</p><div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("기준 시트 셀")}</th><th>{tx("연결 시트 셀")}</th></tr></thead><tbody>{result.join_pairs.slice(0,200).map(p=><tr key={p.left_row}><td>{p.left_key_cell.sheet}!{p.left_key_cell.cell}</td><td>{p.right_key_cell.sheet}!{p.right_key_cell.cell}</td></tr>)}</tbody></table></div><p className="mono review-preview">{tx("계산 셀:")}{" "}{result.value_cells.slice(0,200).map(c=>c.sheet+"!"+c.cell).join(", ")||tx("행 개수 집계")}</p></div>}
     </div>}
   </Card>;
 }
@@ -525,6 +525,6 @@ function FormulaCell({pid,docId,revisionId}:{pid:string;docId:string;revisionId:
     <TextField id="formula-cell" label={tx("셀 주소 (예: D12)")} value={cell} disabled={run.isPending} onChange={e=>{setCell(e.target.value);run.reset();}}/>
     <Button disabled={!sheet||!/^[$]?[A-Za-z]{1,3}[$]?[1-9][0-9]{0,5}$/.test(cell.trim())||run.isPending} onClick={()=>run.mutate()}>{run.isPending?tx("계산 중…"):tx("수식 계산 및 근거 확인")}</Button>
     {(run.isError||sheets.isError)&&<Notice tone="warn">{errorMessage(run.error??sheets.error)}</Notice>}
-    {run.data&&<div className="stack" aria-live="polite"><p><strong>{run.data.sheet}!{run.data.cell} = {run.data.value}</strong></p><p className="muted">{tx("원본 해시 {0} · 참조 {1}셀", run.data.sha256.slice(0,16), run.data.dependencies.length)}</p><details><summary>{tx("계산에 사용한 셀과 수식")}</summary><div className="table-scroll"><table className="table"><thead><tr><th>{tx("셀")}</th><th>{tx("원본")}</th><th>{tx("계산값")}</th></tr></thead><tbody>{run.data.dependencies.map(d=><tr key={d.cell}><td>{d.cell}</td><td>{d.source}</td><td>{d.value}</td></tr>)}</tbody></table></div></details></div>}
+    {run.data&&<div className="stack" aria-live="polite"><p><strong>{run.data.sheet}!{run.data.cell} = {run.data.value}</strong></p><p className="muted">{tx("원본 해시 {0} · 참조 {1}셀", run.data.sha256.slice(0,16), run.data.dependencies.length)}</p><details><summary>{tx("계산에 사용한 셀과 수식")}</summary><div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("셀")}</th><th>{tx("원본")}</th><th>{tx("계산값")}</th></tr></thead><tbody>{run.data.dependencies.map(d=><tr key={d.cell}><td>{d.cell}</td><td>{d.source}</td><td>{d.value}</td></tr>)}</tbody></table></div></details></div>}
   </Card>;
 }

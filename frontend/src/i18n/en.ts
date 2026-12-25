@@ -1760,7 +1760,7 @@ export const EN: Readonly<Record<string, string>> = {
   "Evidence DNA 영수증": "Evidence DNA receipt",
   "원문 {0}–{1}자 일치": "Matches source chars {0}–{1}",
   "선택됨": "Selected",
-  "근거 없이 답함": "Answered without evidence",
+  "근거 없이 답함": "No evidence",
   "표를 잘못 읽음": "Misread table",
   "기준이 너무 엄격": "Threshold too strict",
   "찾는 문서 수 늘리기": "Find more sources",

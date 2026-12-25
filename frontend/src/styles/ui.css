@@ -364,6 +364,7 @@
 /* ---------------------------------------------------------------- 표 */
 /* 좁은 화면에서 표가 문서를 밀어내지 않도록 표만 가로로 스크롤한다. */
 .table-scroll {
+  position: relative; /* sr-only 같은 절대 위치 자식도 스크롤 영역 안에 가둔다 */
   width: 100%;
   max-width: 100%;
   overflow-x: auto;
@@ -633,15 +634,24 @@ select:not([multiple]) option { font-family: var(--font-sans); }
 }
 .failure-tag {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
   min-height: var(--control-lg);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-line);
   border-radius: var(--radius);
   background: var(--color-surface-2);
+}
+/* 라벨이 길어도 칩 밖으로 잘리지 않고 줄을 바꾼다. 숫자는 줄지 않는다. */
+.failure-tag .badge {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--badge-h);
+  white-space: normal;
+  text-align: left;
 }
 .failure-tag--has {
   border-color: var(--color-line-strong);
@@ -818,5 +828,26 @@ select:not([multiple]) option { font-family: var(--font-sans); }
   }
   .failure-receipt__arrow {
     display: none;
+  }
+}
+
+/* v6.2 좁은 화면 표: 표가 너무 좁아져 글자가 한 자씩 세로로 깨지지 않게 최소 폭을 주고,
+   숫자 열·머리글은 줄을 바꾸지 않는다. 긴 설명 칸은 그대로 줄바꿈해서 읽는다. */
+@media (max-width: 768px) {
+  /* 머리글·숫자·식별자 칸이 한 글자씩 세로로 꺾이지 않게 한다. 칸이 모자라면 표가 자연히 넓어져 .table-scroll 안에서 가로로 스크롤된다. */
+  .table th,
+  .table td.num,
+  .table td.mono,
+  .table td .mono,
+  .table td a,
+  .table .table__actions {
+    white-space: nowrap;
+  }
+  /* 설명이 긴 칸은 그대로 줄바꿈하되 너무 좁아지지 않게 최소 폭을 준다. */
+  .table td {
+    min-width: 64px;
+  }
+  .table td:first-child {
+    min-width: 92px;
   }
 }

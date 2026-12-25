@@ -43,7 +43,7 @@ function Changes({ rows }: { rows: ResearchChange[] }) {
 function Table({ label, head, children }: { label: string; head: string[]; children: ReactNode }) {
   return (
     <div className="compare-table-wrap" role="region" aria-label={label} tabIndex={0}>
-      <div className="table-scroll"><table className="table">
+      <div className="table-scroll" tabIndex={0}><table className="table">
         <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>{children}</tbody>
       </table></div>

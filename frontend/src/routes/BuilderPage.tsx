@@ -454,7 +454,7 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
 
       {(versions.data?.length ?? 0) > 0 && (
         <Card title={t("builder.versions.title")}>
-          <div className="table-scroll"><table className="table">
+          <div className="table-scroll" tabIndex={0}><table className="table">
             <thead>
               <tr>
                 <th>{t("builder.versions.colVersion")}</th>

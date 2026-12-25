@@ -153,7 +153,7 @@ function FailureCase() {
             {d.gold_locators.length === 0 ? (
               <p className="muted">{tx("정답 근거가 없는 문항이에요.")}</p>
             ) : (
-              <div className="table-scroll"><table className="table">
+              <div className="table-scroll" tabIndex={0}><table className="table">
                 <thead>
                   <tr>
                     <th>{tx("정답 근거")}</th>
@@ -188,7 +188,7 @@ function FailureCase() {
             {stageNames.length === 0 ? (
               <p className="muted">{tx("추적이 없어요(실행 실패).")}</p>
             ) : (
-              <div className="table-scroll"><table className="table">
+              <div className="table-scroll" tabIndex={0}><table className="table">
                 <thead>
                   <tr>
                     <th>{tx("단계")}</th>

@@ -192,7 +192,7 @@ export function ExportPage() {
 
             {p && (
               <Card title={tx("의존성 · 라이선스")}>
-                <div className="table-scroll"><table className="table">
+                <div className="table-scroll" tabIndex={0}><table className="table">
                   <thead>
                     <tr>
                       <th>{tx("패키지")}</th>

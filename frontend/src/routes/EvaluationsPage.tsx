@@ -76,7 +76,7 @@ export function EvaluationsPage() {
         ) : !evals.data?.length ? (
           <EmptyState title={tx("아직 평가가 없어요")} body={tx("‘새 평가’에서 조건을 고르고, 실행 전 점검을 확인한 뒤 실행해요.")} />
         ) : (
-          <div className="table-scroll"><table className="table">
+          <div className="table-scroll" tabIndex={0}><table className="table">
             <thead>
               <tr>
                 <th>{tx("평가")}</th>

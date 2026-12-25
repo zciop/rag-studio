@@ -36,7 +36,15 @@ async function audit(page: Page, label: string) {
       if (card.scrollWidth - card.clientWidth > 1) overflowingCards.push(String(card.className).slice(0, 48));
     }
     const scrollers = document.querySelectorAll("main .table-scroll").length;
+    // 실패 진단 4태그 칩의 라벨이 칩 밖으로 잘리지 않는지 확인한다.
+    const clippedChips: string[] = [];
+    for (const tag of document.querySelectorAll(".failure-tag")) {
+      const badge = tag.querySelector(".badge") as HTMLElement | null;
+      if (!badge) continue;
+      if (badge.scrollWidth - badge.clientWidth > 1 || tag.scrollWidth - tag.clientWidth > 1) clippedChips.push(badge.textContent ?? "");
+    }
     return {
+      clippedChips,
       docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       vw,
       accent: accent.slice(0, 6),
@@ -50,6 +58,7 @@ async function audit(page: Page, label: string) {
   expect(res.accent, `${label} 좌/상단 컬러 강조선`).toEqual([]);
   expect(res.overflowingCards, `${label} 카드 가로 넘침`).toEqual([]);
   expect(res.fileInputs, `${label} 생짜 file input`).toBe(0);
+  expect(res.clippedChips, `${label} 4태그 칩 라벨 잘림`).toEqual([]);
   const axe = await new AxeBuilder({ page }).analyze();
   const bad = axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
   expect(bad.map((v) => `${label}: ${v.id} (${v.nodes.length}) ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(" | ")}: ${(v.nodes[0]?.failureSummary ?? "").replace(/\n/g, " ").slice(0, 160)}`), label + " 접근성").toEqual([]);

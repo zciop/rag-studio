@@ -714,6 +714,8 @@ def _judge(
                 transport=query.TRANSPORT,
                 evaluation_id=ev.id,
                 deadline=deadline,
+                retries=2 if prov.paid else 0,
+                stage="judge",
             )
     except DomainError as e:
         if e.code in budget.STOP_CODES:

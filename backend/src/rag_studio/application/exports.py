@@ -892,6 +892,9 @@ python -m venv .venv
 macOS·Linux는 `.venv/bin/python`을 쓰세요.
 Docker: `docker build -t {x.name.lower()} .` 후 `docker run -p 127.0.0.1:8000:8000 {x.name.lower()}`.
 
+이 서버에는 로그인이 없어서 이 컴퓨터의 주소(127.0.0.1, localhost)로 온 요청만 받아요.
+다른 컴퓨터에 열려면 로그인을 확인하는 프록시를 앞에 두고, 그 이름을 `RS_EXPORT_ALLOWED_HOSTS`에 쉼표로 적으세요.
+
 ## 사용
 
 - `GET /health` — 상태와 구성 해시
@@ -939,7 +942,9 @@ uvicorn server:app --port 8000   # GET /health, POST /query, POST /answer
 `from rag import Rag` gives the same results in Python. No RAG Studio install or database is needed, and your
 questions and sources stay on this computer. A setup that uses an embedding model downloads the model file from
 huggingface.co on the first run; after that it works offline. When the evidence is not enough, `answer` returns
-`abstained: true` and `answer: null`. An empty question or a broken package is an error (exit code 1). `verify`
+`abstained: true` and `answer: null`. The HTTP server has no sign-in, so it accepts only requests sent to this computer
+(127.0.0.1 or localhost). To open it to others, put a proxy with sign-in in front and list its name in
+`RS_EXPORT_ALLOWED_HOSTS`. An empty question or a broken package is an error (exit code 1). `verify`
 compares ranks, evidence locations, answers and citations with the results saved in Studio.
 
 ## MCP 서버로 쓰기 (Claude Code · Cursor · Claude Desktop)

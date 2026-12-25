@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from ..application import budget, jobs, visual_search
 from ..application import query as svc
 from ..application.projects import get_project
+from ..application.settings_service import get_section
+from ..domain.providers import NEBIUS_BASE_URL, NEBIUS_MODELS
 from ..errors import DomainError
 from ..runtime import llm
 from ..storage.files import FileStore
@@ -135,11 +137,33 @@ def test_provider(provider_id: str, s: DB, body: Annotated[dict[str, Any], Body(
                 status_code=422,
             )
         get_project(s, project_id)
+    # 답까지 확인하는 첫 실호출(smoke)도 앱 안에서 한다. 앱 밖 curl은 예산 원장에 남지 않는다.
+    sample = body.get("sample") is True
+    messages = [{"role": "user", "content": "Reply with one word: what is the capital of Korea?" if sample else "ping"}]
     try:
-        r, cost, _info = budget.call(
-            s, project_id, p, model, [{"role": "user", "content": "ping"}], 1, confirmed, transport=svc.TRANSPORT
+        r, cost, info = budget.call(
+            s,
+            project_id,
+            p,
+            model,
+            messages,
+            64 if sample else 1,
+            confirmed,
+            transport=svc.TRANSPORT,
+            stage="smoke",
         )
     except llm.LLMError as e:
+        if e.code == "LLM_OUTPUT_TRUNCATED" and e.tokens is not None:
+            # 추론하는 모델은 1토큰 안에 답을 내지 못한다. 요청을 받고 사용량까지 알려 줬으므로 연결은 된 것이다.
+            return {
+                "data": {
+                    "ok": True,
+                    "message": "연결됐어요 — 짧은 한도라 답은 받지 못했어요",
+                    "tokens_in": e.tokens[0],
+                    "tokens_out": e.tokens[1],
+                    "cost": None,
+                }
+            }
         return {"data": {"ok": False, "code": e.code, "message": e.message}}
     return {
         "data": {
@@ -148,8 +172,37 @@ def test_provider(provider_id: str, s: DB, body: Annotated[dict[str, Any], Body(
             "tokens_in": r.tokens_in,
             "tokens_out": r.tokens_out,
             "cost": cost,
+            "sample": r.text[:200] if sample else None,
+            "request_id": r.meta.get("request_id"),
+            "reservation_id": info.get("reservation_id"),
         }
     }
+
+
+@router.post("/providers/{provider_id}:models")
+def provider_models(provider_id: str, s: DB) -> dict[str, Any]:
+    """제공자가 지금 주는 모델 ID를 쓰려는 이름과 견준다. 토큰은 쓰지 않지만 외부 접속이라 차단 설정을 따른다."""
+    p = budget.provider(s, provider_id)
+    if get_section(s, "security").get("external_transfer", "block") == "block":
+        raise DomainError(
+            "EXTERNAL_BLOCKED",
+            "외부 전송이 차단돼 있어요 — 앱 설정 > 보안에서 '실행할 때마다 묻기'로 바꿔야 외부 API를 쓸 수 있어요",
+            status_code=403,
+            stage="generate",
+        )
+    try:
+        ids = llm.list_models(llm.ProviderConfig(p.kind, p.base_url, "", p.api_key_env), transport=svc.TRANSPORT)
+    except llm.LLMError as e:
+        return {"data": {"ok": False, "code": e.code, "message": e.message}}
+
+    def plain(name: str) -> str:
+        return name.lower().replace("_", ".")
+
+    expected = [
+        {"id": want, "found": want in ids, "similar": [x for x in ids if x != want and plain(x) == plain(want)]}
+        for want in (NEBIUS_MODELS if p.base_url == NEBIUS_BASE_URL else ())
+    ]
+    return {"data": {"ok": True, "models": ids, "expected": expected}}
 
 
 @router.post("/projects/{pid}/visual-search")

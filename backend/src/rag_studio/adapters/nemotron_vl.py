@@ -15,22 +15,27 @@ import json
 import math
 import os
 from collections.abc import Callable
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ..domain.protocols import AdapterMeta
-from ..domain.providers import NEBIUS_API_KEY_ENV
+from ..domain.providers import NEBIUS_API_KEY_ENV, NEBIUS_VL_MODEL
 from ..runtime import llm
 from . import image_vision
 from .parsers import ParsedBlock, ParseError, ParseResult, assemble, parse_pdf
 
-MODEL = "nvidia/Nemotron-3.5-Super-VL"
+MODEL = NEBIUS_VL_MODEL
 PROFILE = "nebius-nemotron-vl"  # parse options의 ocr_profile / image_engine 값
 ENDPOINT_HOST = "api.tokenfactory.nebius.com"
-MAX_TOKENS = 2048
-MAX_PAGES = 10
+# 셀이 많은 표 한 쪽이 JSON으로 3,000토큰을 넘는다. 잘린 표를 쓰지 않도록 넉넉히 두고, 잘리면 오류로 알린다.
+MAX_TOKENS = 8192
+MAX_PAGES = 10  # 한 번에 보내는 쪽. 나머지는 다음 실행에서 이어 읽는다
+# NVIDIA 안내: 추론은 기본으로 켜져 있고 추론 토큰도 max_tokens에 들어간다. 옮겨 적기에는 필요 없어 끈다.
+# Token Factory가 이 필드를 받는지는 실제 호출 전이라 확인하지 못했다.
+NO_THINKING: dict[str, Any] = {"chat_template_kwargs": {"enable_thinking": False}}
+PROMPT_VERSION = 1  # 지시문이나 스키마를 바꾸면 올린다. 저장한 쪽을 다시 쓰지 않게 한다
 MAX_OUTPUT_CHARS = 200_000
 PAGE_PIXEL_BUDGET = 2_000_000  # 쪽 이미지 렌더링 상한(픽셀) — 이미지 토큰 추정을 통제한다
 SCHEMA_NAME = "nemotron_vl_page"
@@ -46,6 +51,22 @@ META = AdapterMeta(
 # read(messages, extra_input_tokens) -> LLMReply. 게이트·예약·정산은
 # 이 콜백을 만든 쪽(application.vision_parse) 책임이다.
 Read = Callable[[list[dict[str, Any]], int], llm.LLMReply]
+
+
+class SavedPages(Protocol):
+    """이미 돈을 내고 읽은 쪽의 응답. 뒤쪽이 실패해도 앞쪽 결과를 다시 사지 않게 한다."""
+
+    def load(self, page: int) -> str | None: ...
+
+    def store(self, page: int, text: str) -> None: ...
+
+
+class NoSaved:
+    def load(self, page: int) -> str | None:
+        return None
+
+    def store(self, page: int, text: str) -> None:
+        return None
 
 
 class Span(BaseModel):
@@ -226,8 +247,40 @@ def render_pdf_pages(data: bytes, pages: list[int]) -> list[tuple[int, bytes]]:
     return rendered
 
 
-def _warnings() -> list[dict[str, Any]]:
-    return [
+def _read_page(read: Read, saved: SavedPages, page: int, image: bytes, total: int | None = None) -> list[ParsedBlock]:
+    """쪽 하나를 읽는다. 쓸 수 있는 응답만 저장한다."""
+    reply = read(page_messages(page, image, total=total), estimate_image_tokens(image))
+    if reply.finish == "length":
+        raise ParseError(
+            "VISION_OUTPUT_TRUNCATED",
+            f"{page}쪽의 결과가 출력 한도({MAX_TOKENS:,}토큰)에서 잘려 쓰지 않았어요 — 쪽을 나눠 다시 읽으세요",
+            retryable=False,
+        )
+    blocks = parse_page_output(reply.text, page=page)
+    saved.store(page, reply.text)
+    return blocks
+
+
+def pages_to_read(selected: list[int], saved: SavedPages) -> tuple[list[int], list[int], list[int]]:
+    """(저장해 둔 쪽, 이번에 보낼 쪽, 다음 실행으로 남길 쪽)."""
+    kept = [n for n in selected if saved.load(n) is not None]
+    left = [n for n in selected if n not in kept]
+    return kept, left[:MAX_PAGES], left[MAX_PAGES:]
+
+
+def _warnings(remaining: int = 0) -> list[dict[str, Any]]:
+    more = (
+        [
+            {
+                "code": "VISION_PAGES_REMAINING",
+                "message": f"아직 읽지 않은 쪽이 {remaining}개 있어요"
+                " — 다시 누르면 이어서 읽어요. 이미 읽은 쪽은 다시 보내지 않아요.",
+            }
+        ]
+        if remaining
+        else []
+    )
+    return more + [
         {
             "code": "OCR_UNVERIFIED",
             "message": "NVIDIA Nemotron 3.5 Super VL(Nebius Token Factory)로 읽은 결과예요."
@@ -236,13 +289,13 @@ def _warnings() -> list[dict[str, Any]]:
     ]
 
 
-def parse_image_nemotron_vl(kind: str, data: bytes, *, read: Read) -> ParseResult:
+def parse_image_nemotron_vl(kind: str, data: bytes, *, read: Read, saved: SavedPages | None = None) -> ParseResult:
     """PNG/JPG 한 장을 Nemotron VL로 구조화 파싱한다. read가 budget.call 경계다."""
     if kind not in ("png", "jpg", "jpeg"):
         raise ParseError("VISION_UNSUPPORTED", "Nebius Nemotron VL 이미지 파싱은 PNG·JPG만 지원해요")
-    image = prepare_image(data)
-    reply = read(page_messages(1, image), estimate_image_tokens(image))
-    blocks = parse_page_output(reply.text, page=1)
+    saved = saved or NoSaved()
+    kept = saved.load(1)
+    blocks = parse_page_output(kept, page=1) if kept is not None else _read_page(read, saved, 1, prepare_image(data))
     return assemble(
         blocks,
         "image.nebius_nemotron_vl",
@@ -252,12 +305,8 @@ def parse_image_nemotron_vl(kind: str, data: bytes, *, read: Read) -> ParseResul
     )
 
 
-def parse_pdf_nemotron_vl(data: bytes, *, pages: list[int] | None = None, read: Read) -> ParseResult:
-    """PDF를 쪽 이미지로 렌더링해 Nemotron VL로 구조화 파싱한다.
-
-    pages=None이면 pypdf가 텍스트를 찾지 못한 쪽(needs_ocr_pages)만 보낸다. 보낼 쪽이 없으면 외부 호출 없이
-    기존 pypdf 결과를 그대로 돌려준다. pages를 주면 그 쪽들만 VL로 바꾼다(표·스캔 쪽 지정용).
-    """
+def select_pages(data: bytes, pages: list[int] | None) -> tuple[ParseResult, list[int]]:
+    """기본 파서 결과와 VL로 읽을 쪽. pages를 주지 않으면 글자 층이 없는 쪽만 고른다."""
     original = parse_pdf(data)
     total = original.page_count or 0
     if total <= 0:
@@ -265,15 +314,41 @@ def parse_pdf_nemotron_vl(data: bytes, *, pages: list[int] | None = None, read: 
     selected = sorted(set(pages)) if pages is not None else sorted(original.needs_ocr_pages)
     if any(not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= total for n in selected):
         raise ParseError("VISION_OPTION_INVALID", f"쪽 번호는 1~{total} 범위의 정수여야 해요")
+    return original, selected
+
+
+def parse_pdf_nemotron_vl(
+    data: bytes, *, pages: list[int] | None = None, read: Read, saved: SavedPages | None = None
+) -> ParseResult:
+    """PDF를 쪽 이미지로 렌더링해 Nemotron VL로 구조화 파싱한다.
+
+    pages=None이면 pypdf가 텍스트를 찾지 못한 쪽(needs_ocr_pages)만 보낸다. 보낼 쪽이 없으면 외부 호출 없이
+    기존 pypdf 결과를 그대로 돌려준다. pages를 주면 그 쪽들만 VL로 바꾼다(표·스캔 쪽 지정용).
+
+    한 번에 MAX_PAGES쪽까지만 보내고, 읽은 쪽은 saved에 바로 저장한다. 저장한 쪽은 다시 보내지 않으므로
+    20쪽 문서는 두 번 실행하면 한 문서로 완성되고, 중간에 실패해도 앞에서 읽은 쪽이 남는다.
+    """
+    saved = saved or NoSaved()
+    original, selected = select_pages(data, pages)
+    total = original.page_count or 0
     if not selected:
         return original
-    if len(selected) > MAX_PAGES:
-        raise ParseError("OCR_PAGE_LIMIT", f"한 번에 {MAX_PAGES}쪽까지 Nemotron VL로 보낼 수 있어요")
-    rendered = render_pdf_pages(data, selected)
-    by_page: dict[int, list[ParsedBlock]] = {}
-    for number, png in rendered:
-        reply = read(page_messages(number, png, total=total), estimate_image_tokens(png))
-        by_page[number] = parse_page_output(reply.text, page=number)
+    kept, now, remaining = pages_to_read(selected, saved)
+    by_page = {n: parse_page_output(saved.load(n) or "", page=n) for n in kept}
+    read_now = 0
+    try:
+        for number, png in render_pdf_pages(data, now) if now else []:
+            by_page[number] = _read_page(read, saved, number, png, total)
+            read_now += 1
+    except ParseError as exc:
+        done = len(kept) + read_now
+        if not done or isinstance(saved, NoSaved):
+            raise
+        raise ParseError(
+            exc.code,
+            f"{exc.message} — 앞서 읽은 {done}쪽은 저장했어요. 다시 누르면 이어서 읽어요",
+            retryable=exc.retryable,
+        ) from exc
     ordered: list[ParsedBlock] = []
     for page_no in range(1, total + 1):
         if page_no in by_page:
@@ -285,6 +360,6 @@ def parse_pdf_nemotron_vl(data: bytes, *, pages: list[int] | None = None, read: 
         ordered,
         "pdf.nebius_nemotron_vl",
         page_count=total,
-        needs_ocr_pages=empty,
-        warnings=_warnings(),
+        needs_ocr_pages=sorted(set(empty)),
+        warnings=_warnings(len(remaining)),
     )

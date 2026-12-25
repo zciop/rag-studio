@@ -188,6 +188,19 @@ export interface Usage {
   by_project: { project_id: string; name: string; calls: number; cost_est: number; unpriced_calls: number }[];
 }
 
+/** 추가 유료 호출을 막고 있는, 금액이 확인되지 않은 호출 */
+export interface UnresolvedCall {
+  id: string;
+  project_id: string;
+  provider: string;
+  model: string;
+  state: "unknown" | "reserved";
+  estimate: number | null;
+  created_at: string;
+  error: string | null;
+  request_id: string | null;
+}
+
 export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
   let res: Response;
   try {

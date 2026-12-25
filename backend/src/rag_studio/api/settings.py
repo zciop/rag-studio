@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
@@ -39,6 +40,25 @@ def patch_settings(section: str, s: DB, body: Annotated[dict[str, Any], Body()],
         pipelines.configure_models(request.app.state.settings.data_dir / "models", value["embedding_batch"])
         return {"data": value}
     return {"data": svc.patch_section(s, section, body)}
+
+
+class Resolution(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cost: float = Field(ge=0, allow_inf_nan=False, description="제공자 화면에서 확인한 실제 청구 금액(원). 없으면 0")
+    confirmed: Literal[True]
+
+
+@router.get("/usage/unresolved")
+def unresolved(s: DB) -> dict[str, Any]:
+    return {"data": ledger.open_items(s)}
+
+
+@router.post("/usage/unresolved/{item_id}:resolve")
+def resolve(item_id: str, s: DB, body: Resolution) -> dict[str, Any]:
+    ledger.resolve(s, item_id, body.cost)
+    s.expire_all()
+    return {"data": ledger.open_items(s)}
 
 
 @router.get("/usage")

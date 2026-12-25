@@ -17,6 +17,16 @@ PATTERNS = {
     "Vercel 토큰": re.compile(r"\bvercel_blob_rw_[A-Za-z0-9_]{20,}"),
     "개인 키": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
     "Slack 토큰": re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}"),
+    "NVIDIA 키": re.compile(r"\bnvapi-[A-Za-z0-9_-]{20,}"),
+    "PyPI 토큰": re.compile(r"\bpypi-[A-Za-z0-9_-]{16,}"),
+    # Nebius Token Factory 키는 JWT 또는 'v1.' 꼴로 알려져 있다. 실제 형식은 키를 받은 뒤 확인한다.
+    "JWT": re.compile(r"(?<![\w-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),
+    "Nebius 키": re.compile(r"(?<![\w.-])v1\.[A-Za-z0-9_-]{40,}"),
+    # 형식을 몰라도 이름이 키라고 말하는 대입문. 값이 변수 참조·자리표시면 잡지 않는다.
+    "키 환경 변수 값": re.compile(
+        r"\b[A-Z][A-Z0-9_]*(?:API_KEY|SECRET_KEY|ACCESS_TOKEN|AUTH_TOKEN)[\"']?\s*[=:]\s*[\"']?"
+        r"(?=[A-Za-z0-9._~+/-]*\d)[A-Za-z0-9._~+/-]{16,}"
+    ),
     "비밀번호가 든 DB URL": re.compile(r"\b(?:postgres(?:ql)?|mysql)(?:\+\w+)?://[^:\s/]+:[^@\s/]{3,}@"),
 }
 # 저장소 검사(PATTERNS)에는 없지만 밖으로 내보낼 때는 가려야 하는 것
@@ -32,6 +42,8 @@ SERVICES = {
 }
 FORBIDDEN = re.compile(
     r"(^|/)\.env(\..+)?$|\.db$|\.db-wal$|\.sqlite3?$|\.(onnx|safetensors|pt|pth|ckpt|gguf)$|(^|/)models/"
+    r"|\.(pem|p12|pfx|jks|keystore)$|(^|/)(credentials|service[-_]account[^/]*|client_secret[^/]*)\.json$"
+    r"|(^|/)(id_rsa|id_ed25519|id_ecdsa|\.pypirc|\.netrc|\.npmrc)$"
 )
 ALLOW_FILE = re.compile(r"(^|/)\.env\.example$")
 ALLOW_LINE = "check-secrets: allow"  # 테스트 fixture 등 의도된 가짜 값 표시

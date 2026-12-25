@@ -16,6 +16,7 @@ import { LoadProblems } from "../components/LoadProblems";
 import { parseTableQuestion } from "../features/tables/questionPlan";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
+import { VisionReader } from "../features/vision/VisionReader";
 import { DEFAULT_OPTIONS, ExcelOptionsPanel, ExcelSql, optionsProblem, optionsQuery, ResultNotes, type ExcelLayout, type ExcelOptions, type Measure, type ResultLayout, type SheetNotes } from "./ExcelTools";
 import { formatBytes, PARSE_STATUS } from "../components/status";
 import { tx, useLang } from "../i18n/tx";
@@ -301,6 +302,9 @@ export function SourcesPage() {
                 )}
                 {sel.current_revision && ["png","jpg","jpeg"].includes(sel.current_revision.kind) && <><Notice>{tx("이미지 OCR은 글자 추출만 지원해요. 손글씨·숫자·표는 원문과 대조하세요. Tesseract 및 한국어 언어팩, Pillow가 필요해요.")}</Notice><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_psm:11,image_engine:"tesseract"}})}>{tx("이미지 다시 읽기 (흩어진 글자)")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_psm:6,image_engine:"tesseract"}})}>{tx("이미지 다시 읽기 (한 블록)")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_engine:"paddle"}})}>{tx("한국어 PaddleOCR로 다시 읽기 (실험)")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_engine:"paddle-contrast"}})}>{tx("명암 보정 후 다시 읽기 (실험)")}</Button><p className="muted">{tx("로컬 모델을 따로 설치해야 해요. 기존 리비전은 그대로 남고, 결과는 원문과 대조해 보세요.")}</p></>}
                 {sel.current_revision?.kind === "pdf" && <><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { pdf_layout: true } })}>{t("pdf.layout")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { pdf_layout: false, ocr: false } })}>{t("pdf.plain")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { ocr: true, ocr_profile: "default" } })}>{tx("OCR로 다시 읽기")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { ocr: true, ocr_profile: "ko-tesseract" } })}>{tx("한국어 OCR 실험 (로컬 Tesseract)")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{ocr:true,ocr_profile:"ko-paddle"}})}>{tx("스캔 쪽 PaddleOCR (실험)")}</Button></>}
+                {sel.current_revision && ["pdf", "png", "jpg", "jpeg"].includes(sel.current_revision.kind) && (
+                  <VisionReader key={`vision-${sel.id}`} pid={pid} docId={sel.id} kind={sel.current_revision.kind} disabled={reparse.isPending || sel.status === "pending"} onRun={(options) => reparse.mutate({ doc: sel.id, options })} />
+                )}
               </div>
             </>
           )}

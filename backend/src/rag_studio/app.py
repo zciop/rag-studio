@@ -95,6 +95,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Request-ID"] = rid
         return response
 
+    from .api import local_guard
+
+    local_guard.install(app)  # 가장 바깥에서 먼저 검사한다
+
     @app.exception_handler(DomainError)
     async def domain_error(request: Request, exc: DomainError) -> JSONResponse:
         return _error(

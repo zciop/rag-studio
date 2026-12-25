@@ -52,6 +52,17 @@ export function ModelsSettings() {
     onError: (e, v) => setTestResult((x) => ({ ...x, [v.id]: errorMessage(e) })),
   });
 
+  const [models, setModels] = useState<Record<string, { ok: boolean; text: string }>>({});
+  const listModels = useMutation({
+    mutationFn: (id: string) => api.post<{ ok: boolean; message?: string; code?: string; models?: string[]; expected?: { id: string; found: boolean; similar: string[] }[] }>(`/providers/${id}:models`),
+    onSuccess: (r, id) => {
+      const wanted = (r.expected ?? []).map((x) => x.found ? tx("{0} 있음", x.id) : x.similar.length > 0 ? tx("{0} 없음 · 비슷한 이름 {1}", x.id, x.similar.join(", ")) : tx("{0} 없음", x.id));
+      const text = r.ok ? [tx("모델 {0}개", r.models?.length ?? 0), ...wanted].join(" · ") : `${sx(r.message)} (${r.code})`;
+      setModels((x) => ({ ...x, [id]: { ok: r.ok, text } }));
+    },
+    onError: (e, id) => setModels((x) => ({ ...x, [id]: { ok: false, text: errorMessage(e) } })),
+  });
+
   if (providers.isError || pricing.isError) return <Notice tone="err">{errorMessage(providers.error ?? pricing.error)} <Button size="sm" onClick={() => { void providers.refetch(); void pricing.refetch(); }}>{tx("다시 시도")}</Button></Notice>;
   if (!providers.data || !pricing.data) return <Spinner />;
   const items = providers.data.items;
@@ -106,6 +117,10 @@ export function ModelsSettings() {
                       {tx("테스트")}
                     </Button>
                   </div>
+                  {p.kind === "openai_compat" && (
+                    <Button size="sm" disabled={!p.enabled || listModels.isPending} onClick={() => listModels.mutate(p.id)}>{tx("모델 확인 (무료)")}</Button>
+                  )}
+                  {models[p.id] && <p className="field__hint" role="status">{models[p.id].text}</p>}
                   {testResult[p.id] && (
                     <p className="field__hint" role="status">
                       {testResult[p.id]}

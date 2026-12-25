@@ -1,0 +1,33 @@
+name: exp en screenshots
+on:
+  push:
+    branches: [exp/en-screenshots]
+    paths: ['.github/workflows/exp-en-screenshots.yml', 'frontend/e2e/shots/**', 'frontend/playwright.shots.config.ts']
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env: {PYTHONUTF8: "1"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - uses: pnpm/action-setup@v4
+        with: {version: 9}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml}
+      - run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          pnpm build
+          pnpm exec playwright test --config playwright.shots.config.ts
+        working-directory: frontend
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots/en
+          git commit -m "docs: README 영어 화면 그림"
+          git push

@@ -31,7 +31,7 @@ from ..runtime.cross_encoder import cross_model_of, cross_models_of
 from ..runtime.nodes import params_of
 from ..storage.files import FileStore, LocalFileStore
 from ..storage.models_data import Chunk, EvalCaseRow, ExportRow, IndexRow, PipelineVersion, Snapshot
-from . import budget, final_test, jobs, pipelines
+from . import budget, final_test, jobs, pipelines, snapshots
 from .projects import get_project
 
 PKG_ROOT = Path(__file__).resolve().parents[1]  # backend/src/rag_studio
@@ -49,6 +49,10 @@ MODEL_INFO = {
 }
 FIXTURE_LIMIT = 10
 POLICIES = ("index_only", "include_text")
+# '원문 제외' 패키지의 청크 메타. 여기 없는 키는 넣지 않는다 — 새 메타가 생겨도 원문이 따라 나가지 않게 한다.
+INDEX_ONLY_META = frozenset(
+    {"document_id", "document", "page", "revision_id", "seq", "char_start", "char_end", "machine_read"}
+)
 MCP_DEPENDENCY = "mcp>=1.30,<3"
 MCP_TOOLS = ("search_knowledge", "answer_question", "package_info")
 
@@ -445,7 +449,14 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
         _write(root, f"index/{name}", files.get(x.project_id, f"indexes/{row.id}/{name}"))
     corpus = json.loads(files.get(x.project_id, f"indexes/{row.id}/corpus.json"))
     if not include_text:
-        corpus = [{"id": c["id"], "text": "", "meta": c.get("meta", {})} for c in corpus]
+        corpus = [
+            {
+                "id": c["id"],
+                "text": "",
+                "meta": {k: v for k, v in (c.get("meta") or {}).items() if k in INDEX_ONLY_META},
+            }
+            for c in corpus
+        ]
     # 인용(문서·리비전·쪽·문자 위치)용 원문 범위. 글 내용이 아니라 숫자 좌표만 더한다.
     snap = s.get(Snapshot, x.snapshot_id)
     spans: dict[str, tuple[int, int]] = {}
@@ -608,8 +619,40 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
     return manifest
 
 
-def scan_package(s: Session, root: Path, x: ExportRow) -> list[dict[str, Any]]:
-    """비밀값 패턴·금지 파일 · (색인만 정책이면) 원문 문장 포함 여부."""
+def _inside(raw: str, hay: str) -> bool:
+    return raw in hay or json.dumps(raw, ensure_ascii=False)[1:-1] in hay
+
+
+def _cell_parts(files: FileStore, snap: Snapshot) -> set[str]:
+    """스냅샷 원문의 엑셀 셀 조각('B2 (매출): 100'). 짧아서 문장 검사로는 찾지 못한다."""
+    parts: set[str] = set()
+    for rev_id in snap.revision_ids:
+        for block in snapshots.read_blocks(files, snap.project_id, rev_id):
+            meta = block.get("meta")
+            cells = meta.get("cells") if isinstance(meta, dict) else None
+            for cell in cells if isinstance(cells, list) else []:
+                part = cell.get("part") if isinstance(cell, dict) else None
+                if isinstance(part, str) and part.strip():
+                    parts.add(part)
+    return parts
+
+
+def _corpus_extras(raw: str) -> list[str]:
+    """'원문 제외' corpus.json에 있으면 안 되는 것: 비우지 않은 글과 허용 목록 밖의 메타 키."""
+    try:
+        corpus = json.loads(raw)
+    except json.JSONDecodeError:
+        return ["corpus.json"]
+    found: set[str] = set()
+    for item in corpus if isinstance(corpus, list) else []:
+        if item.get("text"):
+            found.add("text")
+        found |= {f"meta.{k}" for k in (item.get("meta") or {}) if k not in INDEX_ONLY_META}
+    return sorted(found)
+
+
+def scan_package(s: Session, files: FileStore, root: Path, x: ExportRow) -> list[dict[str, Any]]:
+    """비밀값 패턴·금지 파일 · (색인만 정책이면) 원문 문장과 표 셀 포함 여부."""
     results: list[dict[str, Any]] = []
     found: list[str] = []
     texts: dict[str, str] = {}
@@ -646,14 +689,21 @@ def scan_package(s: Session, root: Path, x: ExportRow) -> list[dict[str, Any]]:
         ):
             sentences |= {seg.strip() for seg in re.split(r"[.!?。\n]", t) if len(seg.strip()) >= 15}
         hay = "\n".join(v for k, v in texts.items() if not k.startswith("rag_studio/"))
-        leaked = [seg for seg in sentences if seg in hay]
+        cells = _cell_parts(files, snap)
+        # JSON 안의 따옴표·역슬래시는 바뀐 모양으로 들어 있으므로 두 모양을 모두 찾는다.
+        leaked = [seg for seg in sentences if _inside(seg, hay)]
+        leaked_cells = [part for part in cells if _inside(part, hay)]
+        extra = _corpus_extras(texts.get("index/corpus.json", "[]"))
+        found_raw = [*leaked, *leaked_cells]
         results.append(
             {
                 "key": "raw_text",
-                "status": "fail" if leaked else "ok",
-                "message": f"원문 문장 0개 포함(검사 {len(sentences)}문장)"
-                if not leaked
-                else f"원문 문장 {len(leaked)}개가 패키지에 있어요: {leaked[0][:40]}…",
+                "status": "fail" if found_raw or extra else "ok",
+                "message": f"원문 문장 0개 · 표 셀 0개 포함(검사 {len(sentences)}문장 · {len(cells)}셀)"
+                if not found_raw and not extra
+                else f"원문 {len(found_raw)}건이 패키지에 있어요: {found_raw[0][:40]}…"
+                if found_raw
+                else f"허용하지 않은 청크 정보가 있어요: {', '.join(extra[:5])}",
             }
         )
     else:
@@ -679,7 +729,7 @@ def _build(ctx: jobs.JobContext) -> None:
                 "detail": f"파일 {len(manifest['files']) + 1}개",
             }
         )
-        scans = scan_package(s, package_dir(files, x), x)
+        scans = scan_package(s, files, package_dir(files, x), x)
         for r in scans:
             steps.append({"key": r["key"], "label": "비밀값 검사" if r["key"] == "secrets" else "원문 포함 검사", **r})
         failed = any(r["status"] == "fail" for r in scans)

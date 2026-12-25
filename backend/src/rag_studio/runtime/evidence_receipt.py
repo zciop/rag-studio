@@ -11,7 +11,7 @@ import math
 import re
 import time
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any
 
 from . import generate as gen
@@ -130,18 +130,29 @@ def _fold(text: str) -> tuple[str, list[int]]:
     return "".join(chars), origin
 
 
-def find_span(chunk_text: str, quote: str) -> tuple[int, int] | None:
-    """인용 문장이 근거 글 안에 그대로 있는가. 있으면 원문 [start, end) 위치."""
-    folded_chunk, origin = _fold(chunk_text)
-    folded_quote, _ = _fold(quote)
-    if not folded_quote:
-        return None
-    pos = folded_chunk.find(folded_quote)
+def _span_in(folded: tuple[str, list[int]], size: int, quote: str) -> tuple[int, int] | None:
+    """접어 둔 글에서 인용을 찾아 원문 [start, end) 위치로 되돌린다."""
+    text, origin = folded
+    wanted, _ = _fold(quote)
+    pos = text.find(wanted) if wanted else -1
     if pos < 0:
         return None
-    start = origin[pos]
-    end = origin[pos + len(folded_quote) - 1] + 1
-    return start, min(end, len(chunk_text))
+    return origin[pos], min(origin[pos + len(wanted) - 1] + 1, size)
+
+
+def find_span(chunk_text: str, quote: str) -> tuple[int, int] | None:
+    """인용 문장이 근거 글 안에 그대로 있는가. 있으면 원문 [start, end) 위치."""
+    return _span_in(_fold(chunk_text), len(chunk_text), quote)
+
+
+_PER_ONE = re.compile(r"(?<![\d.,])1(?=\s?(?:년|회|번|인)(?:에|당|\s))")
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def _numbers(text: str) -> list[str]:
+    """쉼표를 뗀 숫자 목록. 바꿔 쓴 문장도 숫자만은 근거와 같아야 한다. '매년'을 '1년에'로 쓴 1은 세지 않는다."""
+    plain = _PER_ONE.sub(" ", unicodedata.normalize("NFKC", text))
+    return [n.replace(",", "") for n in _NUMBER.findall(plain)]
 
 
 def _cit_fields(c: Any) -> tuple[str, str, int | None, int | None]:
@@ -160,17 +171,25 @@ def verify_quotes(
     texts: dict[str, str],
     *,
     support: dict[str, list[str]] | None = None,
+    generated: bool = False,
+    machine_read: Collection[str] = (),
 ) -> dict[str, Any]:
     """답 문장마다 인용한 근거 청크 글 안에 그대로 존재하는지 결정론 대조한다.
 
     - 답에 [n]이 있으면 그 번호의 인용만, 없으면(추출형) 인용된 모든 근거를 본다.
     - 인용 하나라도 대조에 실패하면 전체 quote_verified=false. 답·인용이 없으면 None(미측정).
+    - quote_verified는 글자가 같은지만 뜻한다. generated=True(LLM이 쓴 답)면 글자가 다르다는 이유로 틀렸다고 하지 않고
+      quote_state로 구분한다: exact(글자 일치) · paraphrased(바꿔 씀, 뜻은 확인 안 함) ·
+      numbers_missing(인용한 근거에 없는 숫자가 답에 있음) · mismatch(옮겨 적은 답인데 원문에 없음).
+    - machine_read는 OCR·비전 모델이 읽은 청크다. 글자가 같아도 원본 이미지와 같다는 뜻은 아니어서 따로 표시한다.
     """
     citations = list(citations)
     entries: list[dict[str, Any]] = []
     if not answer or not citations:
         return {
             "quote_verified": None,
+            "quote_state": None,
+            "machine_read": False,
             "checked": 0,
             "verified": 0,
             "checked_sentences": 0,
@@ -202,20 +221,16 @@ def verify_quotes(
             return None
         if chunk_id not in folded_cache:
             folded_cache[chunk_id] = _fold(text)
-        folded_chunk, origin = folded_cache[chunk_id]
-        folded_quote, _ = _fold(quote)
-        if not folded_quote:
-            return None
-        pos = folded_chunk.find(folded_quote)
-        if pos < 0:
-            return None
-        start = origin[pos]
-        end = origin[pos + len(folded_quote) - 1] + 1
-        return start, min(end, len(text))
+        return _span_in(folded_cache[chunk_id], len(text), quote)
 
     checked_sentences = 0
     matched_sentences = 0
     unmatched: list[str] = []
+    missing_numbers: list[str] = []
+
+    def cited_text(rows: Sequence[int]) -> str:
+        ids = [i for idx in rows for i in (support or {}).get(per[idx]["chunk_id"]) or [per[idx]["chunk_id"]]]
+        return "\n".join(texts.get(i, "") for i in dict.fromkeys(ids))
 
     def match_in(row: dict[str, Any], quote: str) -> tuple[str, int, int] | None:
         chunk_ids = (support or {}).get(row["chunk_id"]) or [row["chunk_id"]]
@@ -269,6 +284,8 @@ def verify_quotes(
             matched_sentences += 1
         else:
             unmatched.append(quote)
+            if generated:
+                missing_numbers += [n for n in _numbers(quote) if n not in set(_numbers(cited_text(targets)))]
 
     for idx, row in per.items():
         if row["checked_sentences"] == 0:
@@ -278,14 +295,28 @@ def verify_quotes(
                 row["matched_sentences"] == row["checked_sentences"] and row["matched_sentences"] > 0
             )
         page = _cit_fields(citations[idx])[3]
+        sources = (support or {}).get(row["chunk_id"]) or [row["chunk_id"]]
+        row["machine_read"] = any(cid in machine_read for cid in sources)
         if row["match_span"] is not None and page is not None:
             row["match_span"]["page"] = page
         entries.append(row)
     verified = sum(1 for row in entries if row["quote_verified"] is True)
     checked = sum(1 for row in entries if row["quote_verified"] is not None)
     overall = (verified == checked) if checked > 0 else None
+    read_by_model = any(row["machine_read"] for row in entries)
+    if overall is None:
+        state = None
+    elif overall:
+        state = "exact"
+    elif not generated:
+        state = "mismatch"
+    else:
+        state = "numbers_missing" if missing_numbers else "paraphrased"
     return {
         "quote_verified": overall,
+        "quote_state": state,
+        "machine_read": read_by_model,
+        "missing_numbers": list(dict.fromkeys(missing_numbers))[:20],
         "checked": checked,
         "verified": verified,
         "checked_sentences": checked_sentences,
@@ -476,10 +507,20 @@ def build_evidence_dna(
     if cells.get("needs_human_review", 0) > 0:
         review_reasons.append("low_confidence_cells")
     quote_state = quote.get("quote_verified")
+    match = quote.get("quote_state")
+    notices: list[str] = []
     if answer_status == "answered" and quote_state is False:
-        review_reasons.append("quote_unverified")
+        if match == "paraphrased":
+            # 바꿔 쓴 답은 글자 대조로 맞고 틀림을 가릴 수 없다. 틀렸다고 표시하지 않고 확인하지 못했다고 밝힌다.
+            notices.append("meaning_unchecked")
+        else:
+            review_reasons.append("quote_numbers_missing" if match == "numbers_missing" else "quote_unverified")
     if answer_status == "answered" and quote_state is None:
         review_reasons.append("quote_not_checked")
+    if answer_status == "answered" and quote.get("machine_read"):
+        review_reasons.append("machine_read_source")
+    if cells.get("stored_formula_used", 0) > 0:
+        notices.append("stored_formula_used")
     required = bool(review_reasons) and answer_status == "answered"
     if answer_status == "error":
         status = "error"
@@ -510,6 +551,7 @@ def build_evidence_dna(
         "cells": cells,
         "abstain_reason": abstain_reason,
         "human_review": {"required": required, "reasons": review_reasons},
+        "notices": notices,
         "tokens": tokens,
         "cost": cost_info,
         "stage_total_ms": timings_total(timings) if timings is not None else None,

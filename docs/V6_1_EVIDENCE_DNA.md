@@ -75,7 +75,14 @@ Builder dry-run(`POST …/pipelines/default:dry-run`), 평가 문항 기록(`dia
   있는지 대조한다.
 - 적용 지점
   - `adapters/xlsx_parser.py`: 블록 `meta.cells[]`에 `cell_ref·confidence·verified·needs_human_review·usable_as_evidence·reason·part`를 붙인다.
-    리터럴 셀 = `verified=true, confidence=1.0`. 수식 셀(저장 결과 포함)·Excel 오류 셀 = 미검증(사람 검토 보류).
+    셀마다 `value_basis`를 남긴다(2026-12-26 수정).
+    - `literal`: 셀에 적힌 값. `verified=true, confidence=1.0`.
+    - `recalculated`: 저장된 수식 결과를 지원하는 산술 범위에서 다시 계산해 같았다. `verified=true, confidence=1.0`.
+    - `stored_formula`: 다시 계산하지 못했지만 Excel이 파일에 저장한 결과가 있다. 답에 쓰되 `verified=false`로 두고
+      "저장된 수식 결과"라고 밝힌다.
+    - 비어 있음: 저장된 결과가 없거나, 다시 계산한 값과 다르거나, 다른 파일을 가리키는 수식, Excel 오류값. 사람 검토 보류.
+  - `runtime/generate.extractive`: 질문이 묻는 칸이 보류 셀이면 그 행을 답으로 쓰지 않는다. 쓸 행이 없으면 답을 보류하고
+    어느 셀 때문인지 사유에 적는다(`notes.withheld_cells`).
   - `application/pipelines.py corpus_of`: 블록 메타의 셀 계약을 청크 `meta.cells`로 색인(`corpus.json`)에 옮긴다.
   - `runtime/answer_evidence.collect`: 답변 근거 글에서 검토 보류 셀의 값 부분을 `검토 보류(사람 확인 필요)`로 바꾼다 → 추출형·LLM 어느 쪽도 그 값을 답에 쓰지 못한다.
   - `runtime/structured_xlsx.execute_table`: `value_cells`마다 `cell_evidence`와 `cell_evidence_summary`를 추가(검증 안 된 수식 결과는 보류).
@@ -104,7 +111,14 @@ Builder dry-run(`POST …/pipelines/default:dry-run`), 평가 문항 기록(`dia
 
 - `tokens`·`cost`: 추출형처럼 LLM을 부르지 않았으면 0(실측: 호출 없음). 로컬 무료 LLM(Ollama)은 `cost 0원 · paid_call false`.
   제공자가 사용량을 주지 않으면 `measured: false`, `input/output/amount: null`(미측정 —, 0 아님).
-- `human_review.reasons`: `low_confidence_cells` / `quote_unverified` / `quote_not_checked`. 답한 문항에서만 `required=true`.
+- `quote_verified`는 **글자가 같은지**만 뜻한다. 답이 맞다는 뜻이 아니다. `quote.quote_state`가 나머지를 구분한다:
+  `exact`(글자 일치) / `paraphrased`(LLM이 바꿔 씀, 뜻은 확인 안 함) / `numbers_missing`(인용한 근거에 없는 숫자) /
+  `mismatch`(옮겨 적은 답인데 원문에 없음).
+- `quote.machine_read=true`는 OCR·비전 모델이 읽은 글과 대조했다는 뜻이다. 원본 이미지와는 대조하지 않았으므로 사람 검토로 남긴다.
+- `human_review.reasons`: `low_confidence_cells` / `quote_unverified` / `quote_not_checked` / `quote_numbers_missing` /
+  `machine_read_source`. 답한 문항에서만 `required=true`. `notices`는 검토를 요구하지 않는 알림이다
+  (`meaning_unchecked`, `stored_formula_used`).
+- `cells.used_in_answer`는 답 글에 실제로 나온 셀만 센다. `cells.review_in_answer`는 답에 필요했지만 가려진 셀이다.
 - `cells`는 **답이 인용한 근거 청크**의 셀만 센다. 보류 셀이 인용 근거에 있으면 `human_review.required=true`.
 
 ## 6. 화면 (`v6.1` 실프런트)

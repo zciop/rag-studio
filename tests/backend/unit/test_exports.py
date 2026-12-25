@@ -161,7 +161,7 @@ def test_scan_catches_secret_and_raw_text(client: TestClient, app):
         sample = json.loads(app.state.files.get(pid, f"indexes/{x.index_id}/corpus.json"))[0]["text"]
         sentence = max(sample.split("."), key=len).strip()
         (root / "leak.md").write_text(sentence, encoding="utf-8")
-        res = {r["key"]: r for r in xsvc.scan_package(s, root, x)}
+        res = {r["key"]: r for r in xsvc.scan_package(s, app.state.files, root, x)}
     assert res["secrets"]["status"] == "fail" and "notes.txt" in res["secrets"]["message"]
     assert res["raw_text"]["status"] == "fail"
 

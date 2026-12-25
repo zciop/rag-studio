@@ -201,6 +201,27 @@ def _verify(
     return verified, bad
 
 
+def judge_formulas(
+    formulas: dict[str, Any], values: dict[str, Any], cached: dict[str, Any], errors: set[str]
+) -> tuple[dict[str, bool], dict[str, str]]:
+    """수식 칸마다 (다시 계산해 확인했는가, 쓰면 안 되는 이유). 표 계산과 검색용 글이 같은 규칙을 쓴다."""
+    problems: dict[str, str] = {}
+    usable: list[str] = []
+    for name, value in formulas.items():
+        # 배열 수식 등은 openpyxl이 별도 객체로 준다. 글자 수식만 외부 참조를 검사하고 나머지는 원문을 꺼낸다.
+        source = str(getattr(value, "text", value) or "")
+        if name in errors:
+            problems[name] = "Excel 오류값이에요"
+        elif re.search(r"\[[^\]]+\][^!]*!|\[\d+\]", source):
+            problems[name] = "다른 파일을 참조하는 수식이라 확인할 수 없어요"
+        elif cached.get(name) is None:
+            problems[name] = "저장된 수식 결과가 없어요 — Excel에서 다시 계산해 저장하세요"
+        else:
+            usable.append(name)
+    verified, bad = _verify(formulas, values, cached, usable)
+    return verified, problems | bad
+
+
 _TOTAL = re.compile(r"(?:총|소|누)?\s*합\s*계|[총소누]\s*계|계|(?:grand |sub)?-?\s?totals?", re.I)
 
 
@@ -283,21 +304,9 @@ def _formulas(
     }
     names = {address(r, c): (r, c) for r, c in kinds}
     formulas = {name: values[name] for name, at in names.items() if kinds[at] == "f"}
-    problems: dict[tuple[int, int], str] = {}
-    usable: list[str] = []
-    for name, at in names.items():
-        # 배열 수식 등은 openpyxl이 별도 객체로 준다. 글자 수식만 외부 참조를 검사하고 나머지는 원문을 꺼낸다.
-        source = str(getattr(formulas.get(name), "text", formulas.get(name)) or "")
-        if name in errors or kinds[at] == "e":
-            problems[at] = "Excel 오류값이에요"
-        elif re.search(r"\[[^\]]+\][^!]*!|\[\d+\]", source):
-            problems[at] = "다른 파일을 참조하는 수식이라 확인할 수 없어요"
-        elif cached.get(name) is None:
-            problems[at] = "저장된 수식 결과가 없어요 — Excel에서 다시 계산해 저장하세요"
-        else:
-            usable.append(name)
-    verified, bad = _verify(formulas, values, cached, usable)
-    problems.update({names[name]: reason for name, reason in bad.items()})
+    verified, bad = judge_formulas(formulas, values, cached, errors)
+    problems = {at: "Excel 오류값이에요" for at in kinds if kinds[at] == "e"}
+    problems |= {names[name]: reason for name, reason in bad.items()}
     for name, (r, c) in names.items():
         grid[r - 1][c - 1] = None if (r, c) in problems else cached[name]
         if name in formulas:

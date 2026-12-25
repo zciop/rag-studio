@@ -12,10 +12,10 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
-from ..domain.evidence import CONFIDENCE_THRESHOLD, CellEvidence, CellRef, review_reason
+from ..domain.evidence import CONFIDENCE_THRESHOLD, CellEvidence, CellRef, ValueBasis, review_reason
 
 REVIEW_PLACEHOLDER = "검토 보류(사람 확인 필요)"
 _NUMBER = re.compile(r"[+-]?\d[\d,]*(?:\.\d+)?%?")
@@ -83,18 +83,20 @@ def judge_cell(
     field: str | None = None,
     source_text: str | None = None,
     used_in_answer: bool = False,
+    value_basis: ValueBasis | None = None,
 ) -> dict[str, Any]:
     """셀 하나의 결정론 판정 결과(CellEvidence)를 dict로 돌려준다.
 
     source_text를 주면 '같은 값이 원문에 있는가' 대조를 통과할 때만 verified=true가 된다.
     confidence가 0~1 밖이거나 유한하지 않으면 ValueError.
+    value_basis="stored_formula"는 파일에 저장된 수식 결과다: 답에 쓰지만 verified로 올리지 않는다.
     """
     if confidence is not None and (not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0):
         raise ValueError("셀 신뢰도는 0~1 사이의 유한한 수여야 해요")
     if row < 1 or col < 1:
         raise ValueError("셀 좌표는 1 이상이어야 해요")
     ok = bool(verified) or same_value_in_source(value, source_text)
-    reason = review_reason(confidence, ok)
+    reason = review_reason(confidence, ok, value_basis)
     evidence = CellEvidence(
         cell_ref=CellRef(sheet=_clip(sheet, 200), row=row, col=col, address=address or f"{column_letter(col)}{row}"),
         field=_clip(field, 200),
@@ -105,6 +107,7 @@ def judge_cell(
         usable_as_evidence=reason is None,
         reason=reason,
         used_in_answer=used_in_answer and reason is None,
+        value_basis=value_basis,
     )
     return evidence.model_dump(mode="json")
 
@@ -120,6 +123,10 @@ def summarize(cells: Iterable[dict[str, Any]]) -> dict[str, Any]:
         "needs_human_review": len(review),
         "usable": len(usable),
         "used_in_answer": sum(1 for c in items if c.get("used_in_answer")),
+        "stored_formula_used": sum(
+            1 for c in items if c.get("used_in_answer") and c.get("value_basis") == "stored_formula"
+        ),
+        "review_in_answer": sum(1 for c in items if c.get("review_in_answer")),
         "unverified_used_in_answer": sum(1 for c in items if c.get("used_in_answer") and c.get("needs_human_review")),
         "review_items": [
             {
@@ -149,6 +156,79 @@ def sanitize_text(text: str, cells: Sequence[dict[str, Any]]) -> str:
         if part in out and head:
             out = out.replace(part, f"{head}: {REVIEW_PLACEHOLDER}")
     return out
+
+
+_STORED_MARK = "(저장된 수식 결과)"
+
+
+def current_contract(cell: dict[str, Any]) -> dict[str, Any]:
+    """v6.1 색인은 저장된 수식 결과까지 보류로 적었다. 다시 색인하지 않아도 지금 규칙으로 읽는다."""
+    part = cell.get("part")
+    if (
+        cell.get("type") == "f"
+        and "value_basis" not in cell
+        and cell.get("reason") == "unverified"
+        and isinstance(part, str)
+        and part.endswith(_STORED_MARK)
+    ):
+        return {
+            **cell,
+            "needs_human_review": False,
+            "usable_as_evidence": True,
+            "reason": None,
+            "value_basis": "stored_formula",
+        }
+    return cell
+
+
+def appears_in(cell: dict[str, Any], answer: str | None) -> bool:
+    """이 셀이 답 글에 나왔는가. 원문을 옮긴 답은 셀 조각으로, 바꿔 쓴 답은 값으로 찾는다."""
+    part = cell.get("part")
+    if not answer or not isinstance(part, str) or ": " not in part:
+        return False
+    head, value = part.split("): ", 1) if "): " in part else part.split(": ", 1)
+    if cell.get("needs_human_review"):
+        return f"{head}): {REVIEW_PLACEHOLDER}" in answer or f"{head}: {REVIEW_PLACEHOLDER}" in answer
+    if part in answer:
+        return True
+    if re.search(r"[A-Z]{1,3}\d+ \(", answer):
+        return False  # 행을 그대로 옮긴 답이다. 다른 행에 같은 값이 있어도 이 셀을 쓴 것은 아니다.
+    needle = normalize_value(value.removesuffix(_STORED_MARK))
+    pattern = rf"(?<![\w.]){re.escape(needle)}(?![\d.]*\d)"
+    return bool(needle) and re.search(pattern, normalize_value(answer)) is not None
+
+
+_ROW_CELL = re.compile(r"(?P<address>[A-Z]{1,3}\d+) \((?P<label>.*)\): (?P<value>.*)", re.S)
+
+
+def row_cells(sentence: str) -> list[tuple[str, str, str]]:
+    """엑셀 행 글('시트 S / 행 4 | A4 (구분): 합계 | B4 (매출): …')에서 (주소, 열 이름, 값)을 읽는다."""
+    out = []
+    for piece in sentence.split(" | "):
+        match = _ROW_CELL.fullmatch(piece.strip())
+        if match:
+            out.append((match["address"], match["label"], match["value"]))
+    return out
+
+
+def withheld_answer(sentence: str, asked: Callable[[str], bool]) -> list[tuple[str, str]]:
+    """질문이 묻는 값이 이 행에서 가려졌으면 그 셀들의 (주소, 열 이름). 답할 값이 남아 있으면 빈 목록.
+
+    asked(글)은 그 글에 질문의 핵심어가 있는지 알려 준다. 가린 열을 물었는데 가리지 않은 다른 열은 묻지 않았거나,
+    남은 값이 모두 질문에 이미 있는 이름표뿐이면 이 행으로는 답할 수 없다.
+    """
+    if REVIEW_PLACEHOLDER not in sentence:
+        return []
+    cells = row_cells(sentence)
+    hidden = [(address, label) for address, label, value in cells if REVIEW_PLACEHOLDER in value]
+    shown = [(label, value) for _, label, value in cells if REVIEW_PLACEHOLDER not in value]
+    if not hidden:
+        return []
+    wants_hidden = any(asked(label) for _, label in hidden)
+    wants_shown = any(asked(label) for label, _ in shown)
+    if (wants_hidden and not wants_shown) or all(asked(value) for _, value in shown):
+        return hidden
+    return []
 
 
 def threshold() -> float:

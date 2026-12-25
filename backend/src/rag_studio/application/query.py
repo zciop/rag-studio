@@ -439,6 +439,8 @@ def run_query(
             citations,
             evidence_texts,
             support={e.chunk_id: e.member_ids() for e in evidence},
+            generated=answer_node.type == "answer.llm",
+            machine_read={cid for cid, rec in art.corpus.items() if rec.meta.get("machine_read")},
         )
         verify_ms = round((time.perf_counter() - t_verify) * 1000, 3)
         stages.append(
@@ -487,7 +489,7 @@ def run_query(
     }
     format_ms = round((time.perf_counter() - t_format) * 1000, 3)
     timings = evidence_receipt.stage_timings(stages, gate_ms=gate_ms, verify_ms=verify_ms, format_ms=format_ms)
-    cells_summary = _evidence_cells(evidence, citations, art)
+    cells_summary = _evidence_cells(evidence, citations, art, answer, gen_notes.get("withheld_cells"))
     abstain_reason = gen_notes.get("reason") if ans_status == AnswerStatus.ABSTAINED else None
     evidence_dna = evidence_receipt.build_evidence_dna(
         mode=mode,
@@ -617,11 +619,20 @@ def _graph_source_locations(s: Session, pid: str, revision_ids: list[str], notes
 
 
 def _evidence_cells(
-    evidence: list[gen.EvidenceItem], citations: list[Citation], art: engine.Artifacts
+    evidence: list[gen.EvidenceItem],
+    citations: list[Citation],
+    art: engine.Artifacts,
+    answer: str | None,
+    withheld: Any = None,
 ) -> dict[str, Any]:
-    """답이 실제로 인용한 근거 청크의 표·필드 셀을 모아 검증·사람 검토 보류 수를 센다."""
+    """답이 인용한 근거 청크의 표·필드 셀을 모아 검증·사람 검토 보류 수를 센다.
+
+    used_in_answer는 인용한 청크의 셀 전부가 아니라 답 글에 실제로 나온 셀만 센다.
+    review_in_answer는 답 글에 가려진 채 나왔거나, 그 셀 때문에 답을 보류한 셀이다.
+    """
     cited = {c.chunk_id for c in citations}
-    chunk_ids: list[str] = []
+    held = {(w["chunk_id"], w["address"]) for w in withheld or [] if isinstance(w, dict)}
+    chunk_ids: list[str] = [cid for cid, _ in sorted(held)]
     for e in evidence:
         if e.chunk_id in cited:
             chunk_ids.extend(e.member_ids())
@@ -635,12 +646,19 @@ def _evidence_cells(
         raw_cells = meta.get("cells") if isinstance(meta, dict) else None
         if not isinstance(raw_cells, list):
             continue
-        for cell in raw_cells:
-            if not isinstance(cell, dict) or not cell.get("address"):
+        for raw_cell in raw_cells:
+            if not isinstance(raw_cell, dict) or not raw_cell.get("address"):
                 continue
+            cell = cell_evidence.current_contract(raw_cell)
             has_contract = "needs_human_review" in cell
             if has_contract:
-                entry = {**cell, "used_in_answer": cid in cited and not cell.get("needs_human_review")}
+                review = bool(cell.get("needs_human_review"))
+                shown = cell_evidence.appears_in(cell, answer)
+                entry = {
+                    **cell,
+                    "used_in_answer": shown and not review,
+                    "review_in_answer": (shown and review) or (cid, cell["address"]) in held,
+                }
             else:
                 # 이전 스냅샷의 셀 메타는 신뢰도 기록이 없다 — 사람 검토 보류로 센다.
                 try:
@@ -656,7 +674,7 @@ def _evidence_cells(
                     verified=False,
                     used_in_answer=False,
                 )
-                entry["used_in_answer"] = cid in cited
+                entry["used_in_answer"] = cid in cited and answer is not None
             cells.append(entry)
     return cell_evidence.summarize(cells)
 

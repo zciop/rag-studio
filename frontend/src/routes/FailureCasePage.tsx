@@ -139,7 +139,7 @@ function FailureCase() {
               {d.diagnosis.quote_verification?.citations?.map((q) => (
                 <div key={q.citation_id} className="quote-card">
                   <div className="quote-card__head">
-                    <QuoteBadge verified={q.quote_verified} />
+                    <QuoteBadge verified={q.quote_verified} state={d.diagnosis.quote_verification?.quote_state} machineRead={q.machine_read} />
                     {q.match_span && (
                       <span className="quote-card__span mono">{tx("원문 {0}–{1}자 일치", q.match_span.start, q.match_span.end)}</span>
                     )}

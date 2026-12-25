@@ -406,10 +406,17 @@ export interface QuoteCitationCheck {
   quote: string | null;
   match_span: QuoteMatchSpan | null;
   quote_verified: boolean | null;
+  machine_read?: boolean;
 }
+
+/** exact: 글자 일치 · paraphrased: 바꿔 씀(뜻은 확인 안 함) · numbers_missing: 근거에 없는 숫자 · mismatch: 원문에 없음 */
+export type QuoteState = "exact" | "paraphrased" | "numbers_missing" | "mismatch";
 
 export interface QuoteVerification {
   quote_verified: boolean | null;
+  quote_state?: QuoteState | null;
+  machine_read?: boolean;
+  missing_numbers?: string[];
   checked: number;
   verified: number;
   checked_sentences: number;
@@ -433,6 +440,10 @@ export interface CellEvidenceSummary {
   usable: number;
   used_in_answer: number;
   unverified_used_in_answer: number;
+  /** 다시 계산해 확인하지 않고 답에 쓴, Excel이 저장한 수식 결과 */
+  stored_formula_used?: number;
+  /** 답에 필요했지만 가렸거나, 그 때문에 답을 보류하게 한 셀 */
+  review_in_answer?: number;
   review_items: CellReviewItem[];
 }
 
@@ -459,6 +470,7 @@ export interface EvidenceDna {
   cells: CellEvidenceSummary;
   abstain_reason: string | null;
   human_review: { required: boolean; reasons: string[] };
+  notices?: string[];
   tokens: { input: number | null; output: number | null; measured: boolean; llm_called?: boolean };
   cost: { amount: number | null; measured: boolean; paid_call?: boolean };
   stage_total_ms: number | null;

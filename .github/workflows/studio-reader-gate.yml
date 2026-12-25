@@ -1,8 +1,8 @@
 name: Studio Reader Gate benchmark
 # Reader Gate를 제품 설정으로 켜고 끈 차이를 실제 로컬 모델로 잰다. 공개 자료만 쓰고 유료 API·외부 추론은 부르지 않는다.
 on:
-  pull_request:
-    paths: ['.github/workflows/studio-reader-gate.yml']
+  push:
+    branches: [exp/reader-gate-new]
   workflow_dispatch:
     inputs:
       set:

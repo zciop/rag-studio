@@ -17,6 +17,13 @@ const FACTS: [string, string, string][] = [
   ["Travel policy.md", "Which department books flights?", "Flights are booked by the general affairs department."],
   ["Travel policy.md", "Is travel insurance required for overseas trips?", "Travel insurance is required for every overseas trip."],
   ["Travel policy.md", "How long are corporate card receipts kept?", "Corporate card receipts are kept until the expense report is settled."],
+  // 비교 화면에 견줄 문항이 충분하도록 이름만 다른 비슷한 규정을 더한다. 좁은 검색은 이런 글을 헷갈린다.
+  ...["Cedar", "Maple", "Birch", "Aspen", "Willow", "Rowan", "Hazel", "Alder", "Linden", "Juniper", "Laurel", "Spruce", "Poplar", "Cypress", "Magnolia", "Hawthorn", "Chestnut", "Elder"].flatMap(
+    (room, i): [string, string, string][] => [
+      ["Room guide.md", `How many people fit in the ${room} room?`, `The ${room} room holds ${4 + i} people and has a screen.`],
+      ["Room guide.md", `On which floor is the ${room} room?`, `The ${room} room is on floor ${2 + (i % 7)} next to the elevator.`],
+    ],
+  ),
 ];
 
 async function shot(page: Page, name: string) {
@@ -46,7 +53,7 @@ test("README 영어 화면", async ({ page }) => {
   }
   await expect
     .poll(async () => ((await ok(await api.get(`${root}/sources`))) as { status: string }[]).filter((x) => x.status === "parsed").length, { timeout: 90_000 })
-    .toBe(2);
+    .toBe(Object.keys(docs).length);
   await ok(await api.post(`${root}/snapshots`, { data: { chunk_config: { max_chars: 200 } } }));
   await expect.poll(async () => (await ok(await api.get(`${root}/snapshots`))).length, { timeout: 60_000 }).toBe(1);
 

@@ -1,6 +1,6 @@
 # RAG Studio 로드맵 — 지금의 v1.0, 3/12 이후의 v2.0
 
-_2026-12-25 기준, `main` `4a0ebef`(PR #1~#21 병합)에서 씀. English: [ROADMAP.md](ROADMAP.md)._
+_2026-12-26 기준(PR #1~#28). English: [ROADMAP.md](ROADMAP.md)._
 
 RAG Studio는 **Nebius AI Builder 해커톤**에 나가고, 제출 마감은 2027-03-12 05:00 KST예요. 이 문서는 일에 선을 하나 긋습니다.
 
@@ -11,7 +11,7 @@ RAG Studio는 **Nebius AI Builder 해커톤**에 나가고, 제출 마감은 202
 
 이 문서의 모든 숫자는 `docs/`의 날짜가 적힌 문서에서 가져왔어요. 재지 않은 건 쟀다고 쓰지 않습니다.
 
-## v1.0 — 오늘(2026-12-25) 돌아가는 것
+## v1.0 — 오늘(2026-12-26) 돌아가는 것
 
 내 PC 안(`127.0.0.1`, SQLite와 로컬 폴더)에서 돌고, 유료 API가 없어도 됩니다.
 
@@ -19,29 +19,29 @@ RAG Studio는 **Nebius AI Builder 해커톤**에 나가고, 제출 마감은 202
 |---|---|---|
 | 로컬 Studio | 노드 캔버스(노드 26종), 인용이 붙는 Playground, 평가셋, 짝지은 부트스트랩 신뢰구간(10,000회)과 순열 검사가 있는 실험, 예산 한도 안의 자동 최적화. 승인 없이는 아무것도 활성화되지 않아요 | [README.ko.md](README.ko.md), [docs/SCREENS.md](docs/SCREENS.md) |
 | 한국어 + English | 화면 문구, 서버 메시지, 오류 메시지가 한·영 | [docs/P1_03_PRODUCT_STANDALONE.md](docs/P1_03_PRODUCT_STANDALONE.md) §2 |
-| Reader Gate | 근거가 충분한지 판단하고, 부족하면 답을 보류 | [docs/P2_01B_READER_GATE.md](docs/P2_01B_READER_GATE.md) |
+| Reader Gate | 근거가 충분한지 판단하고, 부족하면 답을 보류. 답변 노드의 설정이라 Playground, 평가, 내보내기가 같이 씀. 기본은 꺼짐이고 모델은 설정에서 설치 | [docs/P2_01B_READER_GATE.md](docs/P2_01B_READER_GATE.md) |
 | Evidence DNA | 5단계 실측 타임라인, 인용 원문 대조(`QUOTE VERIFIED`), 셀별 신뢰도, 저신뢰 셀은 사람 검토 목록으로 보냄 | [docs/V6_1_EVIDENCE_DNA.md](docs/V6_1_EVIDENCE_DNA.md) |
-| 실패 분류(경량) | 실패 4태그 → 원클릭 파라미터 프리셋 → Before/After 영수증 | [docs/FAILURE_DIAGNOSE_LITE.md](docs/FAILURE_DIAGNOSE_LITE.md) |
-| 무료 벤치마크 | 공개 자료 9종, 서로 다른 질문 1,400개. 분모와 못 채운 목표를 함께 적음 | [docs/P2_01_BENCHMARK.md](docs/P2_01_BENCHMARK.md) |
+| 실패 분류(경량) | 평가 리포트에서 실패를 4가지로 나눔. 검색 누락, 함정, 문턱 과민은 바꿀 설정과 전후 재실행을 제안하고, 표 깨짐은 "아직 지원하지 않아요"로 표시 | [docs/FAILURE_DIAGNOSE_LITE.md](docs/FAILURE_DIAGNOSE_LITE.md) |
+| 무료 벤치마크 | 공개 자료 7종, 서로 다른 질문 1,400개. 분모와 못 채운 목표를 함께 적음 | [docs/P2_01_BENCHMARK.md](docs/P2_01_BENCHMARK.md) |
 | 내보내기 | Studio 없이 도는 독립 패키지: 파이썬·CLI·HTTP·MCP, `verify` 포함 | [docs/P1_03_PRODUCT_STANDALONE.md](docs/P1_03_PRODUCT_STANDALONE.md) |
-| Nebius 슬롯 | `api.tokenfactory.nebius.com/v1` 직접 연결 프리셋, `nvidia/Nemotron-3.5-Super-VL` 재파싱 슬롯, 예산 게이트, 단가표 — **유료 호출은 아직 0회** | [docs/P2_02_REAL_CALL_PREP.md](docs/P2_02_REAL_CALL_PREP.md) |
+| Nebius 슬롯 | `api.tokenfactory.nebius.com/v1` 직접 연결 프리셋, `nvidia/Nemotron-3.5-Super-VL` 로 스캔 쪽 읽기와 비용 확인 화면, 예산 예약과 정산, 호출 영수증. 모의 서버로 시험함 — **실제 호출은 아직 0회** | [docs/P2_02_REAL_CALL_PREP.md](docs/P2_02_REAL_CALL_PREP.md) |
 
-### 한 방: Reader Gate
+### 핵심: Reader Gate
 
-답 앞에 작은 로컬 모델 두 개(게이트 하나, 문장 선택 하나)를 두고 고정 벤치마크(seed `p2-01`: 언어별 답할 수 있는 질문 300 + 없는 글의 질문 100, 영어는 함정 질문 100 추가)로 쟀어요.
+답 앞에 작은 로컬 독해 모델을 두고, **질문, 검색, 답변 설정은 똑같이 둔 채** 이 설정만 끄고 켜서 견줬어요. 2026-12-26에 제품의 질문 API와 실제 로컬 모델로 쟀고, 새 질문은 재기 전에 커밋했어요.
 
-| 주장 (Reader Gate 끔 → 켬) | 한국어 | 영어 |
+| Reader Gate 끔 → 켬 | 한국어, 새 질문 | 영어, 새 질문 |
 |---|---|---|
-| 답이 없는 글의 질문에 답한 수 | 17/100 → **1/100** | 함정 질문: 86/100 → **8/100** |
-| 핵심 사실 유지 | 85.3% (256/300) → **92.7% (278/300)** | 80.3% (241/300) → **88.7% (266/300)** |
-| 답할 수 있는 질문을 보류한 비율 (낮을수록 좋음) | 3.3% → 3.7% | 9.3% → 9.0% |
+| 함정 질문에 답함 | 자료 없음 | 71/100 → **11/100** |
+| 없는 글의 질문에 답함 | 9/100 → **4/100** | 8/100 → **3/100** |
+| 답에 맞는 사실이 들어 있음 | 81.3% → **93.3% (280/300)** | 74.3% → **87.7% (263/300)** |
+| 답할 수 있는데 보류함 | 10.3% → **5.7%** | 17.7% → **11.0%** |
 
-표에 안 적힌 것, 꼭 같이 봐야 하는 것:
+꼭 같이 봐야 하는 것:
 
-- `exp/reader-probe` CI 실행을 **오프라인으로 다시 채점**한 값이에요. 이 숫자를 위해 모델을 새로 돌리지는 않았어요.
-- 문턱은 따로 떼어 둔 tune 150문항에서 고르고 bench에서 한 번만 확인했어요. 사전 등록 홀드아웃이 아니라 같은 seed의 검증 세트예요.
-- 게이트는 오늘 질의 경로에서 **opt-in**이고, 점수는 요청이나 외부 스코어러가 넘겨줘요. ONNX 어댑터(`runtime/reader_onnx.py`)는 있지만 Hugging Face 모델 카드의 라이선스 칸이 비어 있어(`license: None`) 모델은 선택 설치예요 — 번들도 아니고 SBOM에도 없어요.
-- 기본값은 꺼짐이에요. 켜는 건 사용자 선택이에요.
+- 재기 전에 정한 목표는 맞는 사실 90% 이상, 근거 없는 답 2% 이하예요. **새 질문에서는 두 언어 모두 둘을 함께 채우지 못했어요.** 한국어는 93.3%와 4%, 영어는 87.7%와 7%(14/200)예요.
+- 원래 벤치마크 질문에서는 조금 더 좋아요(한국어 96.0%와 1/100, 영어 89.0%와 13/200). 두 묶음 모두 [docs/P2_01B_READER_GATE.md](docs/P2_01B_READER_GATE.md)에 있어요.
+- Hugging Face 모델 카드의 라이선스 칸이 비어 있어(`license: None`) 모델은 선택 설치예요. 묶음에도 SBOM에도 없어요.
 
 ### 벤치마크 나머지도 솔직하게 (P2-01)
 
@@ -51,21 +51,19 @@ RAG Studio는 **Nebius AI Builder 해커톤**에 나가고, 제출 마감은 202
 
 아래는 전부 **예정이거나 진행 중이고, 끝난 게 아니에요**. 아직은 결과로 인용하면 안 됩니다.
 
-| 작업 | 2026-12-25 기준 상태 | "끝났다"의 기준 |
+| 작업 | 2026-12-26 기준 상태 | "끝났다"의 기준 |
 |---|---|---|
 | Nebius 실호출 (2027년 1월 첫째 주, 상한 $5) | 준비 완료, 호출 0회, 키 아직 없음, 예상 $3.3~4.5 [추정] | Mock과 분리된 실호출 원장(토큰 수·비용·영수증) |
-| 스캔 표 VL 복구 (한국어 20쪽, 정답 셀 ~200개) | 계획과 체크리스트만 있음 | 같은 쪽·같은 질문으로 4군 비교: 로컬 파서만 / 전부 Super VL / 위험 영역만 / 위험 영역 + 결정적 검증. 저신뢰 셀은 사람 검토 목록으로 보내고 답에 쓰지 않음 |
-| Reader Gate 점수 자동 계산 | 오늘은 점수를 요청에 넣어 주는 opt-in | ONNX 어댑터(또는 외부 스코어러)가 질의 경로에서 게이트로 점수를 넘김 — 측정한 문턱 그대로 |
-| 실패 4태그를 평가 화면에 연결 | 분류기·프리셋·영수증은 단위 테스트와 함께 `runtime/failure_diagnose.py`에 있음. 화면/API 연결은 별도 PR이라 아직 병합 전 | 버튼 → 프리셋 diff → 재실행 → Before/After 영수증이 화면에서 돎 |
+| 스캔 표 VL 복구 (한국어 20쪽, 정답 셀 ~200개) | 쪽을 읽는 화면은 모의 서버로 돌아감. 시험 자료, 정답 셀, 비교는 아직 안 만듦 | 같은 쪽·같은 질문으로 4군 비교: 로컬 파서만 / 전부 Super VL / 위험 영역만 / 위험 영역 + 결정적 검증. 저신뢰 셀은 사람 검토 목록으로 보내고 답에 쓰지 않음 |
 | PyPI 첫 배포 | 워크플로(`publish-pypi.yml`, Trusted Publisher)와 [docs/PYPI_RELEASE.md](docs/PYPI_RELEASE.md) 준비 완료. **업로드 0회**, PyPI에 `rag-studio` 이름은 아직 비어 있음 | 깨끗한 환경(Windows·Linux)에서 `pip install rag-studio` → `rag-studio`. PyPI Trusted Publisher와 `pypi` GitHub 환경 설정은 소유자 작업 |
-| 1분 체험 호스팅 | 배포 안 함. `deploy/vercel/`에 경로만 준비돼 있고 실제 배포는 한 번도 없었음 | 로그인 없이 심사위원이 열 수 있는 공개 URL |
+| 심사용 데모 | 로컬 설치([README](README.md#quick-start-local)). Vercel 방식은 모델 호출을 막아서 Nebius를 보여 줄 수 없으므로 쓰지 않음 | 깨끗한 PC에서 설치 순서대로 열림. Nebius AI Cloud의 읽기 전용 공개 주소는 2월에 결정 |
 | 3분 데모 영상 | 아직 안 찍음 | 3분 미만, 작동 화면과 Nebius 호출, 한계까지 |
 
 ## 한눈에 보는 v1.0 vs v2.0
 
 | | v1.0 — 제출물 (2027-03-11까지) | v2.0 — 3/12 이후 예정 |
 |---|---|---|
-| 한 방 | Reader Gate 보류 + 위험 쪽만 VL 복구를 A/B 벤치마크로 증명 | 풀 Failure Graph + Memory + Twin |
+| 핵심 | Reader Gate 보류(측정함) + 위험한 쪽만 VL 복구와 A/B 벤치마크(예정, 호출 0회) | 풀 Failure Graph + Memory + Twin |
 | 쓰는 방법 | 로컬 Studio, 노드 캔버스, A/B 벤치마크, 독립 패키지 내보내기(파이썬 · CLI · HTTP · MCP) | Core / UI / CLI / SDK / Server / Bench / Plugins 모듈 분리 · `pip install rag-studio` · `Studio().build()` |
 | 커뮤니티 | 노드 레지스트리, 템플릿, 한 PR에 한 주제 ([CONTRIBUTING.ko.md](CONTRIBUTING.ko.md)) | RAG Studio Hub — 파이프라인·벤치마크·플러그인·연구·템플릿 공유 |
 | 사업 | 무료, 로컬 우선, MIT | 오픈코어 — 코어는 무료, 관리형 클라우드·대규모 GPU·조직 기능은 추후 유료 |

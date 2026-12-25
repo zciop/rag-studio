@@ -3,6 +3,7 @@
 > 기준: `zciop/rag-studio` `main` `c3ef4b6c2cd3ea5310e441eecea8869c26b28030` (2026-12-25 UTC).
 > 상태: **배포 준비 문서 + 워크플로 초안**. 실제 PyPI 업로드 0회, API 토큰 없음, Trusted Publisher·GitHub environment 미설정(소유자 작업).
 > 이번 작업은 Draft PR로만 올린다(`main` 직접 push·병합 없음, 유료 외부 호출 0).
+> **2026-12-26 반영:** §6의 메타데이터(readme, license, urls, 영어 설명, `hatchling>=1.27`)를 `pyproject.toml`에 넣었다. 배포 액션을 v1.13.0의 커밋 SHA로 고정했고, 릴리스 태그와 패키지 버전이 다르면 빌드가 멈춘다. `[reader]` extra는 만들지 않았다(필요한 `onnxruntime`과 `tokenizers`가 이미 기본 의존성). 아래 본문은 2026-12-25의 기록이다.
 > 짝 문서: [P2_01B_READER_GATE.md](P2_01B_READER_GATE.md)(독해 게이트 실측), [workflows/publish-pypi.yml](workflows/publish-pypi.yml)(배포 워크플로 원본).
 
 ## 0. 요약
@@ -250,7 +251,7 @@ result, decision = ko.answer("연차 휴가는 1년에 며칠인가요?", eviden
 3. `.github/workflows/publish-pypi.yml` 반영(§4)
 4. 로컬 검증: `uv build` → §5의 배포물 검증(화면 자산 포함 여부)
 5. GitHub Release `vX.Y.Z` 게시 → `publish-pypi` 워크플로 자동 실행(`publish` job은 `pypi` environment 승인 대기 가능)
-6. 배포 후 확인(미실행): `python -m venv /tmp/rs && pip install "rag-studio[reader]"` → `rag-studio --no-browser --port 8766` → 화면·API 확인
+6. 배포 후 확인(미실행): `python -m venv /tmp/rs && pip install rag-studio` → `rag-studio --no-browser --port 8766` → 화면·API 확인
 
 ## 9. 검증 기록 (2026-12-25, 이 작업 환경)
 

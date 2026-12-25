@@ -7,6 +7,7 @@ import json
 import sys
 from collections import Counter
 from decimal import Decimal
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
@@ -182,3 +183,88 @@ def test_sbom_marks_blocked_licenses():
     assert all(sbom.UNKNOWN.match(x) for x in ("Unknown", "UNLICENSED", "")) and not sbom.UNKNOWN.match("Unlicense")
     bom = sbom.cyclonedx([{"ecosystem": "npm", "name": "@a/b", "version": "1", "license": "MIT"}])
     assert bom["components"][0]["purl"] == "pkg:npm/%40a/b@1"
+
+
+def test_reader_track_changes_only_the_gate_and_adds_shards(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from rag_studio.application import pipelines
+    from rag_studio.runtime import reader_gate, reader_onnx
+
+    class Reader:
+        kind: reader_gate.ScoreKind = "logit"
+
+        def score(self, question: str, passage: str) -> reader_onnx.ReaderScore:
+            asked = question.split("number ")[1].split()[0]
+            return reader_onnx.ReaderScore(5.0 if f"Number {asked} " in passage else -5.0)
+
+    policy = reader_onnx.PolicyReader(reader_gate.policy_for("ko"), Reader())
+    monkeypatch.setattr(pipelines, "_reader", lru_cache(lambda root, language: policy))
+    monkeypatch.setattr(pipelines, "reader_ready", lambda language: True)
+    paragraphs = [
+        {
+            "context": f"Number {i} warehouse stores exactly {i * 111} blue boxes in the north hall.",
+            "qas": [
+                {
+                    "id": f"q{i}",
+                    "question": f"How many blue boxes does warehouse number {i} store?",
+                    "answers": [{"text": str(i * 111)}],
+                }
+            ],
+        }
+        for i in range(1, 11)
+    ]
+    path = tmp_path / "en.json"
+    path.write_text(json.dumps({"data": [{"title": f"t{i}", "paragraphs": [p]} for i, p in enumerate(paragraphs)]}))
+    results = tmp_path / "results"
+    results.mkdir()
+    for shard in (1, 2):
+        a = argparse.Namespace(
+            file=path, docs=10, cases=8, unanswerable=2, shard=f"{shard}/2", language="en", models=None, set="bench"
+        )
+        body = bench.track_reader(a)
+        assert body["denominators"]["answerable"] == 4
+        off, on = (body["systems"][name] for name in bench.READER_PLANS)
+        assert off["recall@5"] == on["recall@5"]  # 검색은 그대로다
+        assert on["answered"]["hit"] <= off["answered"]["hit"]
+        row = report(track="reader", **body)
+        (results / f"{shard}.json").write_text(json.dumps(row), encoding="utf-8")
+    out = tmp_path / "sum.json"
+    bench.reader_summary(argparse.Namespace(file=results, out=out))
+    total = json.loads(out.read_text(encoding="utf-8"))["languages"]["en"]
+    assert total[bench.READER_PLANS[0]]["key_fact"]["total"] == 8
+    assert total[bench.READER_PLANS[0]]["unsupported"]["hit"] > 0  # 게이트가 없으면 답해 버린다
+    assert total[bench.READER_PLANS[1]]["unsupported"] == {"value": 0.0, "hit": 0, "total": 2}
+    (results / "2.json").unlink()
+    with pytest.raises(SystemExit, match="조각"):
+        bench.reader_summary(argparse.Namespace(file=results, out=out))
+
+
+def test_new_questions_never_reuse_earlier_ones(tmp_path: Path):
+    data = [
+        {
+            "title": f"t{t}",
+            "paragraphs": [
+                {
+                    "context": f"Paragraph {t}-{p}.",
+                    "qas": [
+                        {"id": f"{t}-{p}-{q}", "question": f"Question {t} {p} {q}?", "answers": [{"text": "x"}]}
+                        for q in range(6)
+                    ],
+                }
+                for p in range(12)
+            ],
+        }
+        for t in range(20)
+    ]
+    path = tmp_path / "qa.json"
+    path.write_text(json.dumps({"data": data}), encoding="utf-8")
+    used = [bench.load_qa(path, 400, 300, 100), bench.load_qa(path, 400, 300, 150, bench.TUNE_SEED)]
+    before = {i for d in used for ids in bench.question_ids(d).values() for i in ids}
+    new = bench.load_new_questions(path, 400, 300, 100)
+    got = {i for ids in bench.question_ids(new).values() for i in ids}
+    assert len(got) > 300 and not got & before
+    fixed = json.loads(bench.NEW_QUESTIONS.read_text(encoding="utf-8"))
+    assert [len(fixed["questions"][x][k]) for x in ("ko", "en") for k in ("answerable", "absent", "trap")] == [
+        *(300, 100, 0),
+        *(300, 100, 100),
+    ]
+    assert fixed["thresholds"] == {"ko": 1.026, "en": 6.33}

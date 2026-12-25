@@ -1,7 +1,16 @@
 [project]
 name = "rag-studio"
 version = "0.0.1"
-description = "개인용 RAG 개발 도구 — 구축·평가·최적화·내보내기"
+description = "Local-first workbench to build, evaluate, optimize and export RAG pipelines"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "zciop" }]
+keywords = ["rag", "retrieval", "evaluation", "korean", "nemotron"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3.12",
+]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "pydantic>=2.11,<3",
@@ -30,6 +39,11 @@ dependencies = [
 # 로컬 전용 OCR·레이아웃(약 1 GB, PyTorch 포함). Vercel 번들에 넣지 않는다(절대 규칙 9).
 ocr = ["docling>=2.50"]
 
+[project.urls]
+Homepage = "https://github.com/zciop/rag-studio"
+Documentation = "https://github.com/zciop/rag-studio/tree/main/docs/en"
+Issues = "https://github.com/zciop/rag-studio/issues"
+
 [project.scripts]
 rag-studio = "rag_studio.cli:main"
 
@@ -44,7 +58,7 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]

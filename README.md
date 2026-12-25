@@ -1,105 +1,96 @@
 # RAG Studio
 
-**RecallRadar checks one product. RAG Studio proves your RAG A/B.**
+**Changed your RAG? Find out whether it actually got better, and make it say "I don't know" when the document doesn't have the answer.**
 
-*No citation, no claim — measured, not promised.*
+RAG Studio is a local-first workbench to build, evaluate, optimize, and export RAG pipelines. Bring your documents, wire a pipeline on a node canvas, check every answer against the cited span of the original text, score it on a fixed question set under identical conditions, and export a standalone package that runs without the Studio.
 
-RAG Studio is a local-first workbench to build, evaluate, optimize, and export RAG pipelines — so you can measure whether a change actually improved retrieval and answers before you ship it. Bring your own documents, wire a retrieval-and-answering pipeline on a node canvas, check every answer against the cited span of the original text, score it on a fixed question set under identical conditions, compare candidates, and export a standalone package that runs without the Studio.
+- **Problem:** a RAG change that looks better in a demo can quietly answer more questions it should refuse. RAG Studio measures both sides on the same questions and shows the denominator.
+- **Result so far:** with the same retrieval, turning on a small local reading model (Reader Gate) cut answers to unanswerable English trap questions from 71/100 to 11/100, and raised answers that contain the correct fact from 74.3% to 87.7%, on questions set aside before the run. It still misses the goals we set. [Table and limits](#claim--evidence).
+- **Role of Nebius and NVIDIA Nemotron:** `nvidia/Nemotron-3.5-Super-VL` on Nebius Token Factory is there to read only the scanned pages that have no text layer, and a cheaper Nemotron model to cross-check the gate. The connection, budget lock, receipts and screens are built and tested against a mock server. **Real calls so far: 0**, so there is no Nebius result on this page yet. Real calls are planned for January and February 2027 ([plan](docs/en/P2_02_REAL_CALL_PREP.md)).
+- **Try it:** [Quick start](#quick-start-local). It runs on your own machine (SQLite and local folders on `127.0.0.1`) and needs no paid API.
 
-It runs on your own machine (SQLite and local folders on `127.0.0.1`) and works without a paid API: keyword search (BM25), sample projects, and retrieval evaluation are usable offline. Optional installations add dense embeddings, local LLMs, OCR, and external model providers.
+![Playground: an answer with its cited source, English UI](docs/screenshots/en/playground.png)
 
-> **Status:** early-stage (`0.0.1`) and under active development. Local mode is the primary path. The optional Vercel deployment path is prepared in `deploy/vercel/` but has not been deployed. The interface is available in Korean and English; most documents are in Korean, and the Korean README is [README.ko.md](README.ko.md).
+> **Status:** early-stage (`0.0.1`), single-user, local mode only. The interface is in Korean and English. Most working documents are in Korean; the ones that back the claims on this page have English versions in [docs/en](docs/en). Korean README: [README.ko.md](README.ko.md).
+
+## What changed since December 18, 2026
+
+This project existed before the hackathon. The first commit is dated December 1, 2026. Up to `4ae4be6` (December 16) there were 692 commits: the local Studio with its canvas, evaluation, experiments and export. Everything below came after December 18 and can be checked with `git log --since=2026-12-18` and the linked pull requests.
+
+| Area | What was added or changed | Where |
+|---|---|---|
+| Nebius and Nemotron | Token Factory provider, per-page Nemotron VL reading of scanned pages with a cost confirmation screen, budget reservation and settlement, call receipts, retry rules. Mock-tested, 0 real calls | #2, #17, #26 |
+| Knowing when not to answer | Reader Gate rules, local ONNX reading models, then the gate as an answer-node setting that Playground, evaluation and exports share | #17, #19, #27 |
+| Benchmark | 1,400 public questions with goals written down first, and the goals it missed | #16, #28 |
+| Evidence | Evidence view with a literal quote check and per-cell confidence; formula cells answered from the saved result and labeled as such | #21, #25 |
+| Failure to fix | Failed questions grouped by cause, a suggested setting, and a before/after rerun on the same questions | #20, #23, #27 |
+| Retrieval, research loop and evaluation | Cross-lingual retrieval and document structure, research runs under one budget, evaluation contracts, external RAG checks | #9 to #14 |
+| Export | Exported packages usable from Python, CLI, HTTP and MCP without the Studio | #3, #15 |
+| Safety | Local server rejects other hosts and origins, "exclude source text" exports no longer leak spreadsheet cells, wider secret patterns | #25 to #27 |
+| Interface | Full English UI, responsive layout, light and dark themes | #5, #6, #8, #24 |
 
 ## Claim → Evidence
 
-One change — a **Reader Gate** in front of the answer — measured on a fixed benchmark (seed `p2-01`: 300 answerable questions + 100 not-in-corpus questions per language, plus 100 trap questions for English; KorQuAD 1.0 dev and SQuAD 2.0 dev). Every number below is quoted from [docs/P2_01B_READER_GATE.md](docs/P2_01B_READER_GATE.md) (PR #17, measured 2026-12-25 UTC; paid external API calls: 0):
+**One setting changed, everything else equal.** Every pair uses the same questions, the same retrieval (BM25 + multilingual E5) and the same extractive answer settings; only the Reader Gate is switched. Measured on December 26, 2026 through the product's own question API, with real local models on GitHub runners. Each set has 300 answerable and 100 not-in-corpus questions per language, plus 100 English trap questions written to look answerable (KorQuAD 1.0 dev, SQuAD 2.0 dev).
 
-| Claim (Reader Gate off → on) | P2-01 baseline | + Reader Gate | Denominator | Source |
-|---|---|---|---|---|
-| Korean — answers to questions whose answer is not in the corpus | 17 / 100 | **1 / 100** | 100 not-in-corpus questions | §0, §3 |
-| Korean — key facts retained | 85.3% (256/300) | **92.7% (278/300)** | 300 answerable questions | §0, §3 |
-| Korean — abstention on answerable questions (lower is better) | 3.3% (10/300) | 3.7% (11/300) | 300 answerable questions | §0, §5 |
-| English — answers to trap questions | 86 / 100 | **8 / 100** | 100 trap questions | §0, §3 |
-| English — key facts retained | 80.3% (241/300) | **88.7% (266/300)** | 300 answerable questions | §0, §3 |
-| English — abstention on answerable questions (lower is better) | 9.3% (28/300) | 9.0% (27/300) | 300 answerable questions | §0, §5 |
+| Reader Gate off → on | New questions, fixed before the run | Benchmark questions (P2-01) |
+|---|---|---|
+| English: answered a trap question | 71/100 → **11/100** | 79/100 → **8/100** |
+| English: answered a question that is not in the corpus | 8/100 → **3/100** | 10/100 → **5/100** |
+| English: answer contains the correct fact | 74.3% → **87.7%** (263/300) | 74.0% → **89.0%** (267/300) |
+| English: refused a question it could have answered | 17.7% → **11.0%** | 17.3% → **9.0%** |
+| Korean: answered a question that is not in the corpus | 9/100 → **4/100** | 5/100 → **1/100** |
+| Korean: answer contains the correct fact | 81.3% → **93.3%** (280/300) | 80.3% → **96.0%** (288/300) |
+| Korean: refused a question it could have answered | 10.3% → **5.7%** | 8.3% → **3.0%** |
 
-The rule behind those numbers is deterministic and needs no model download to check: `backend/src/rag_studio/runtime/reader_gate.py` — Korean opens at cross-encoder `logit ≥ 1.026` (plus a span-sentence model), English at QA `margin ≥ 6.33`. Thresholds were selected on a separate tune split and checked once on bench. Run the [one-line check](#one-line-reproducibility) below to re-verify the policy, its score boundaries, and the arithmetic of this table offline.
+The new questions, the thresholds and the goals were committed before the run ([benchmarks/reader-gate-new-questions-v1.json](benchmarks/reader-gate-new-questions-v1.json)). None of them was used to pick a threshold. Details: [docs/en/P2_01B_READER_GATE.md](docs/en/P2_01B_READER_GATE.md).
 
 ### Honest limits (read before quoting the table)
 
-- **What this is:** an offline re-score of the `exp/reader-probe` CI run (run `51736124008`, 7/7 jobs green). The score logs are not stored in the repository and no model was re-run for these numbers.
-- **Not a pre-registered holdout:** the benchmark set is a same-seed validation set (§6 of the document); new questions or the P2-02 cross-check still have to confirm it.
-- **Not yet on the query path:** PR #17 ships the deterministic decision rule and its unit tests; the ONNX reader adapters and the wiring into `application/query.py` are the next step.
-- **English headroom is 1–2 questions:** trap answers 8/100 against a ≤10/100 target and key facts 88.7% against ≥88%; another threshold from the same tune rule (5.24) sits right at 10/100.
-- **Paid Nebius API calls: $0 so far.** The cross-check with `nvidia/Nemotron-3.5-Lightning` is scheduled for January 2027 under a $5 cap ([docs/P2_02_REAL_CALL_PREP.md](docs/P2_02_REAL_CALL_PREP.md)).
-- **Live hosted demo: not yet.** A hosted URL is planned before the March 2027 deadline; today the app runs locally (see [Quick start](#quick-start-local)).
-- **Local 7B generation: BLOCKED** — it exceeds the 60 s limit on a 4-core CPU, so the report covers the extractive answer path only.
-- **Reader model licenses: `license: None`.** All three Hugging Face model cards leave the license field empty, so the models are opt-in installs only — not bundled, not in the SBOM.
-- **Every number on this page is tied to a dated document with its denominator.** Where something has not been measured, it says so; nothing here is a promise.
+- **Goals.** The goals written before measuring were a correct fact in at least 90% of answers and unsupported answers in at most 2%. **On new questions neither language meets both.** Korean meets the first (93.3%) and misses the second (4%). English misses both (87.7%, and 14/200 = 7%).
+- **New questions, partly familiar text.** The new questions were never used before, but many of them come from the same Wikipedia paragraphs as earlier ones, because the public sets are small.
+- **Against the plain keyword (BM25) default** several things change at once, so that comparison does not show the effect of the gate. The default answers 86/100 trap questions with 80.3% correct facts in English, and 17/100 not-in-corpus questions with 85.3% in Korean.
+- **Off by default.** The gate needs models of 1.7 GB per language, installed from Settings, and adds about 1 to 4 seconds per question on a 4-core CPU. The three model cards state no license, so the models are never bundled.
+- **Extractive answers only.** Answers written by a 7B local model mostly exceed the 60-second limit on a 4-core CPU, so they could not be measured fully.
+- **Quotes.** "Quote found in source" means the characters match. It does not mean the answer is right, and paraphrased answers are shown as "not a literal quote".
 
 ## Why this is not another single-use RAG app
 
-- **A fixed A/B benchmark with denominators.** Conditions have to match (snapshot, dataset version, metric definition) before two candidates are compared, and every score carries its denominator (`eligible`, `scored`, `failed`, `unsupported`, `excluded`, `N`) — an unsupported metric is N/A, never 0 or success. [docs/P2_01_BENCHMARK.md](docs/P2_01_BENCHMARK.md) runs 1,400 questions across Korean/English, cross-lingual, dialogue, tables, charts and auto-optimization — and reports the three of seven goals it missed (key facts ≥90%, no-evidence answers ≤2%, auto-improvement 7/10) on its first page.
-- **Abstention is a first-class metric.** Abstention accuracy, error vs. abstention, and "answered a question with no evidence" are separate columns, not an afterthought; the Reader Gate is tuned to keep abstention on answerable questions within +5%p (Korean +0.4%p, English −0.3%p).
-- **Cell-level confidence with a human-escalation path — designed in.** Spreadsheet answers already return source row/cell addresses and the revision hash; the P2-02 scan-table experiment ([docs/P2_02_REAL_CALL_PREP.md](docs/P2_02_REAL_CALL_PREP.md) §7) stores a 0–1 confidence and page/coordinate evidence per cell, marks only deterministically verified cells as verified, and routes low-confidence cells to a human review list instead of the answer. This is a design with a fixed checklist, not a result yet.
-- **Korean and English, tables and scanned tables included.** Korean (KorQuAD 1.0, Kiwi tokenizer) and English (SQuAD 2.0) are both benchmarked with the same rules; read-only Decimal aggregation covers CSV/XLSX merged headers, formulas and currency; scanned Korean table pages (20 pages, ~200 gold cells, A/B/C/D) are the next measured experiment.
+- **A fixed A/B benchmark with denominators.** Conditions have to match (snapshot, dataset version, metric definition) before two candidates are compared, and every score carries its denominator (`eligible`, `scored`, `failed`, `unsupported`, `excluded`, `N`) — an unsupported metric is N/A, never 0 or success. [docs/en/P2_01_BENCHMARK.md](docs/en/P2_01_BENCHMARK.md) runs 1,400 questions from 7 public datasets across Korean/English, cross-lingual, dialogue, tables and charts, and reports the goals it missed on its first page: key facts ≥90%, unsupported answers ≤2%, and auto-improvement ≥70% (it fixed 6 of 10 planted problems).
+- **Abstention is a first-class metric.** Abstention accuracy, error vs. abstention, and "answered a question with no evidence" are separate columns, not an afterthought.
+- **Cell-level confidence with a human-review path (planned).** Spreadsheet answers already return source row/cell addresses and the revision hash. The planned scan-table experiment ([docs/en/P2_02_REAL_CALL_PREP.md](docs/en/P2_02_REAL_CALL_PREP.md)) will store a 0–1 confidence and page/coordinate evidence per cell, mark only deterministically verified cells as verified, and send low-confidence cells to a human review list instead of the answer. This is a design with a checklist, not a result.
+- **Korean and English, tables and scanned tables included.** Korean (KorQuAD 1.0, Kiwi tokenizer) and English (SQuAD 2.0) are both benchmarked with the same rules; read-only Decimal aggregation covers CSV/XLSX merged headers, formulas and currency; scanned Korean table pages (20 pages, ~200 gold cells, A/B/C/D) are planned, not measured.
 
 ## Visual preview
 
 | Builder — pipeline canvas | Evaluation — every denominator shown | Experiments — A/B comparison + Pareto |
 |---|---|---|
-| ![Builder canvas](docs/screenshots/step04/P04-1440.png) | ![Evaluation result with denominators](docs/screenshots/step06/P13-1440.png) | ![Experiment comparison with Pareto chart](docs/screenshots/step07/P15-1440.png) |
+| ![Builder canvas](docs/screenshots/en/builder.png) | ![Evaluation result with denominators](docs/screenshots/en/evaluation.png) | ![Experiment comparison with Pareto chart](docs/screenshots/en/experiment.png) |
 
-These are committed E2E captures in `docs/screenshots/` (1280/1440/1920); the screens shown are the Korean UI, which switches to English with the `KO | EN` toggle. Screen specifications are in [docs/SCREENS.md](docs/SCREENS.md).
+Captured from the running app (December 26, 2026) with a made-up company handbook, by `frontend/e2e/shots/readme.shots.ts`. The numbers in these pictures come from 50 made-up questions and are not benchmark results. The `KO | EN` toggle switches the language. Screen specifications are in [docs/SCREENS.md](docs/SCREENS.md).
 
-## One-line reproducibility
+## Policy check (offline)
 
 ```bash
 uv sync --locked
-uv run python scripts/reproduce_p2_01b.py --verify   # readable checks + receipt
-uv run python scripts/reproduce_p2_01b.py --json     # JSON receipt only
+uv run python scripts/reproduce_p2_01b.py --verify   # readable checks
+uv run python scripts/reproduce_p2_01b.py --json     # JSON only
 ```
 
-No network, no ONNX download, no paid call: the receipt records `reproduced_at`, `paid_calls: 0`, `cost_usd: 0.0`, `model_downloads: 0`, `network_calls: 0`. The script runs the deterministic Reader Gate policy on small synthetic Korean/English cases (answers at the threshold, abstains just below it, closes with no evidence, ignores span sentences for multi-chunk evidence), checks the score boundaries (`score ≥ threshold` opens, empty evidence closes), and re-checks the numbers printed in `docs/P2_01B_READER_GATE.md` — fraction-to-percentage arithmetic, thresholds, model IDs, `license: None`, 7B BLOCKED, paid calls 0. It exits non-zero if any check fails.
+This checks the rule and the arithmetic; **it does not reproduce the benchmark**. The script uses no network, model or paid call, so the zeros in its output are constants and not measurements. It runs the deterministic Reader Gate policy on small synthetic Korean/English cases (answers at the threshold, abstains just below it, closes with no evidence, ignores span sentences for multi-chunk evidence), checks the score boundaries (`score ≥ threshold` opens, empty evidence closes), and re-checks the numbers printed in `docs/P2_01B_READER_GATE.md` — fraction-to-percentage arithmetic, thresholds, model IDs, `license: None`, 7B BLOCKED, paid calls 0. It exits non-zero if any check fails.
 
-**Scope, stated plainly:** this is a policy and receipt verification, not a full re-run of the KorQuAD 1.0 / SQuAD 2.0 benchmark. The probe score logs are not in the repository; the full benchmark is driven by the workflows in `.github/workflows/` (see [docs/P2_01_BENCHMARK.md](docs/P2_01_BENCHMARK.md) §7).
+To re-measure with the real models, run the `Studio Reader Gate benchmark` workflow (Reader Gate on and off through the product) or `Studio unified free benchmark` (everything else).
 
-## Features
+## What it does
 
-### Build and inspect
+- **Build:** a node canvas with 26 node types for indexing and query steps. The canvas, the engine and exported packages share one pipeline definition.
+- **Bring sources:** PDF, DOCX, Markdown, CSV, JSON, XLSX and images. Spreadsheet answers keep the sheet and cell address, and formulas are recalculated or labeled as saved results.
+- **Evaluate:** question sets with evidence marked in the original text, retrieval and answer metrics with denominators, and per-question reports.
+- **Improve:** A/B experiments under fixed conditions with 95% intervals, failed questions grouped by cause, and automatic search within a budget. Nothing is activated without your approval.
+- **Export:** a package that runs without the Studio from Python, the command line, HTTP or MCP. Source text, keys and models are left out by default.
+- **Stay safe:** local only (`127.0.0.1`), other hosts and origins rejected, and paid or external calls blocked until you set a budget and confirm.
 
-- **Node canvas (Builder)** — a visual DAG with separate offline (indexing) and online (query) lanes, a node inspector, a run console, and version diffing. One pipeline definition (`PipelineSpec`) is shared by the canvas, the execution engine, and exported packages.
-- **26 node types from one registry** — snapshot and corpus input; BM25, dense, TF-IDF sparse, and graph indexes; BM25/dense/sparse/graph retrieval; metadata and validity-period filters; RRF fusion; query expansion, conversation context, and question decomposition; lexical and cross-encoder reranking; parent-chunk expansion; extractive and LLM answers. The registry generates the node library, inspector forms, validation, and execution from the same definitions.
-- **Retrieval options** — BM25 with a Kiwi Korean tokenizer (or character bigram), dense retrieval with an ONNX multilingual-e5-small model (plus a deterministic hash embedder for tests), hybrid fusion with RRF, TF-IDF sparse retrieval, metadata and validity-period filters, lexical reranking, optional cross-encoder reranking, parent-chunk context expansion, and multi-query expansion. Experimental options include evidence-graph and semantic-graph retrieval, temporal prefiltering, adaptive/corrective/multi-hop retrieval, and query decomposition; the app marks these as experimental.
-- **Answers** — extractive answers by default (no model required), or local LLM answers through Ollama. OpenAI-compatible and Anthropic endpoints can be configured, but paid calls are blocked unless budget limits and explicit confirmation allow them. Citations are validated against the candidates actually passed to the model, answers abstain when evidence is insufficient, and errors are reported separately from abstention.
-- **Guided start** — a wizard that suggests a first configuration from your documents using local rules (no data leaves the machine), plus templates, a sample project, and `.rsproj` project import/export.
-
-### Data and sources
-
-- **Formats**: PDF (`pypdf`; optional Docling parser), DOCX, TXT, Markdown, CSV, JSON, XLSX, and PNG/JPG images. Optional OCR via the `ocr` extra (Docling, ~1 GB with PyTorch) and experimental image-OCR / visual-retrieval options.
-- **Integrity**: content-addressed revisions (SHA-256), immutable snapshots, structure-aware chunking with original-document locators, and a review view that shows the source text and extracted chunks side by side.
-- **Spreadsheet calculations**: read-only Decimal aggregation over CSV and XLSX, including merged cells, multi-row headers, saved formula results, currencies, fiscal years, two-sheet lookups, and a read-only SQL view, returning the source row/cell addresses and revision hash.
-- **Source checks**: disguised or empty files, damaged archives, and overlarge files are rejected before parsing; uploads are capped at 200 MB (15 MB for images).
-
-### Evaluate and improve
-
-- **Evaluation sets** — import or generate questions, attach gold evidence as original-document spans (not chunk IDs) so re-chunking does not invalidate ground truth, and use group-aware train/dev/test splits with leakage checks and frozen dataset versions.
-- **Metrics** — deterministic retrieval metrics (nDCG@k, Recall@k, Hit@k, Precision@k, MRR, MAP), citation validity, abstention accuracy, success rate, latency p50/p95, and cost. Every metric result stores its denominator (`eligible`, `scored`, `failed`, `unsupported`, `excluded`, `N`); an unsupported metric is reported as N/A and is never shown as 0 or as success.
-- **Diagnosis** — per-question reports, stage traces, failure classification, and regression protection for previously passing cases.
-- **Experiments** — candidates are compared only when conditions match (snapshot, dataset version, metric definition); results include paired bootstrap confidence intervals (10,000 resamples) and permutation tests, Pareto fronts, and budget-limited automatic search (grid with pruning, plus Optuna TPE). No candidate becomes active without explicit approval.
-- **External RAG checks** — connect an existing HTTP RAG endpoint or import JSONL results and score them through the same evaluation pipeline without changing the external system. Requests are restricted to an allowlist of hosts (resolving DNS before connecting), redirects are not followed, and response size and time are bounded; capabilities the external system does not report stay N/A.
-
-### Export and verify
-
-- **Standalone package** — export an approved pipeline version as a self-contained bundle: the `rag_runtime` engine, a FastAPI query server, a Dockerfile, a README, and `manifest.json` with file hashes, dependency licenses, and model identifiers. The bundle is checked in a fresh virtual environment, and its retrieval ranking is compared with the Studio's.
-- **Interop** — exported servers provide optional `langchain_retriever()` / `langgraph_search()` hooks. A local-Ollama answer server can be enabled only with explicit opt-in and explicit inclusion of source text.
-- **Safety in exports** — source documents, API keys, and model files are excluded by default; `scripts/check_secrets.py` scans for secret patterns in CI.
-
-### Learning aids and guardrails
-
-- Korean-first UI with a built-in glossary, "what happens if I change this" hints, recommended configurations, and metric explanations.
-- Data is isolated by `project_id` (cross-project requests are rejected); local mode binds to `127.0.0.1` only; paid providers require a configured budget and per-run confirmation.
-- Design tokens are enforced with `scripts/lint_tokens.py` in lint and CI.
+Full list and architecture: [docs/en/FEATURES.md](docs/en/FEATURES.md).
 
 ## Quick start (local)
 
@@ -148,38 +139,7 @@ The `rag-studio` command applies database migrations, serves the UI and API at `
 
 ### Optional: Vercel deployment (owner-only, not yet deployed)
 
-See [deploy/vercel/README.md](deploy/vercel/README.md). Local data is not synchronized automatically; `.rsproj` files are imported explicitly. This path is prepared, but deployment, real Postgres/Blob connections, and remote jobs longer than 300 seconds are not yet verified.
-
-## Architecture
-
-```text
-React UI (TypeScript, Vite)  ·  CLI
-            │  HTTP /api/v1 + SSE
-            ▼
-FastAPI application layer  —  project scoping, error mapping, owner auth (Vercel mode)
-            ▼
-Job runner  —  local: DB queue + one worker + SSE  |  Vercel: queue/workflow adapter
-            ▼
-Engines: Data · Retrieval · Context · Reasoning · Benchmark · Evaluation · Experiment · Operation
-            ▼
-Adapters (parsers, embedders, vector stores, LLM, external RAG)  ·  Storage (SQLite/Postgres, files/Blob)
-```
-
-- **Single source of truth**: the same `PipelineSpec` JSON DAG and node registry drive the UI library, inspector forms, validation, engine execution, and the exported runtime.
-- **Runtime separated from the app**: `backend/src/rag_studio/runtime` (`rag_runtime`) ships unchanged in exports. It must not import Studio-only dependencies (FastAPI, SQLAlchemy, API/storage modules); a CI test enforces this boundary.
-- **Storage adapters**: local SQLite (WAL) plus folders; Vercel Postgres (Neon) plus Blob, with pgvector for dense search. The same SQLAlchemy models and Alembic migrations support both.
-- **Evidence model**: gold answers and citations are stored as original-document locators (document, revision, page, character offsets), not chunk IDs.
-- **Repository layout**:
-
-```text
-backend/src/rag_studio/   domain · runtime · adapters · application · api · storage · samples
-frontend/                 React UI and Playwright E2E tests
-docs/                     product spec, screen specs, ADRs, benchmark notes (mostly Korean)
-deploy/                   local install scripts and Vercel staging helpers
-scripts/                  setup, smoke tests, quality audit scripts, reproduce_p2_01b.py
-tests/                    backend and contract tests
-design/                   design tokens and screen mockups
-```
+There is no hosted demo, and none is planned on Vercel: that mode blocks model calls by design, so it could not show Nebius. The demo is the local install above. See [deploy/vercel/README.md](deploy/vercel/README.md). Local data is not synchronized automatically; `.rsproj` files are imported explicitly. This path is prepared, but deployment, real Postgres/Blob connections, and remote jobs longer than 300 seconds are not yet verified.
 
 ## Development and checks
 
@@ -208,9 +168,10 @@ CI (`.github/workflows/ci.yml`) runs backend tests on Windows and Linux with SQL
 
 Most documents are written in Korean; the Korean README is [README.ko.md](README.ko.md).
 
-- [docs/P2_01B_READER_GATE.md](docs/P2_01B_READER_GATE.md) — Reader Gate measurements, thresholds and limits (the Claim → Evidence table)
-- [docs/P2_01_BENCHMARK.md](docs/P2_01_BENCHMARK.md) — the unified free benchmark and the goals it missed
-- [docs/P2_02_REAL_CALL_PREP.md](docs/P2_02_REAL_CALL_PREP.md) — Nebius real-call plan, budget gates, scan-table checklist (0 calls so far)
+- [docs/en/FEATURES.md](docs/en/FEATURES.md) — all features and the architecture
+- [docs/en/P2_01B_READER_GATE.md](docs/en/P2_01B_READER_GATE.md) — Reader Gate measurements, thresholds and limits (the Claim → Evidence table) · [Korean](docs/P2_01B_READER_GATE.md)
+- [docs/en/P2_01_BENCHMARK.md](docs/en/P2_01_BENCHMARK.md) — the unified free benchmark and the goals it missed · [Korean](docs/P2_01_BENCHMARK.md)
+- [docs/en/P2_02_REAL_CALL_PREP.md](docs/en/P2_02_REAL_CALL_PREP.md) — Nebius real-call plan, budget gates, scan-table checklist (0 calls so far) · [Korean](docs/P2_02_REAL_CALL_PREP.md)
 - [docs/PLAN.md](docs/PLAN.md) — product and technical specification (v3.1)
 - [docs/SCREENS.md](docs/SCREENS.md) — screen specifications
 - [docs/TASKS.md](docs/TASKS.md) · [docs/progress.md](docs/progress.md) — step checklist and development log
@@ -229,7 +190,7 @@ Most documents are written in Korean; the Korean README is [README.ko.md](README
 - Dense embeddings, reranking models, OCR, and LLM answers depend on optional models or providers; results depend on what is installed.
 - The app is available in Korean and English. Documentation is Korean-first; English documentation is being added incrementally.
 - Exported packages run without RAG Studio from Python, the command line, HTTP and MCP. See [docs/P1_03_PRODUCT_STANDALONE.md](docs/P1_03_PRODUCT_STANDALONE.md).
-- Benchmark results are published with their denominators and limits; the Reader Gate numbers in this README are an offline re-score, not yet wired into the query path, and the paid Nebius cross-check has not run yet. See Honest limits above.
+- Benchmark results are published with their denominators and limits. Nebius has not been called yet. See Honest limits above.
 - Remote and paid API calls are blocked by default and must pass budget and confirmation gates.
 
 ## License
@@ -240,7 +201,7 @@ MIT License © 2026 zciop. See [LICENSE](LICENSE).
 
 | | v1.0 — in the submission, by 2027-03-11 | v2.0 — planned after 3/12 |
 |---|---|---|
-| The one move | Reader Gate abstention + risky-page VL recovery, proven by an A/B benchmark | Full Failure Graph with Memory and Twin |
+| The one move | Reader Gate abstention (measured) + risky-page VL recovery with an A/B benchmark (planned, 0 calls so far) | Full Failure Graph with Memory and Twin |
 | How you use it | Local Studio, node canvas, A/B benchmark, export a standalone package (Python · CLI · HTTP · MCP) | Core / UI / CLI / SDK / Server / Bench / Plugins as separate packages · `pip install rag-studio` · `Studio().build()` |
 | Community | Node registry, templates, one-topic PRs — [CONTRIBUTING.md](CONTRIBUTING.md) | RAG Studio Hub — pipeline, benchmark, plugin, research and template sharing |
 | Business | Free, local-first, MIT | Open core — managed cloud and organization features planned paid |

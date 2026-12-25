@@ -2,6 +2,7 @@
 
 묶음(track)마다 JSON 하나를 남기고 summary가 한데 모은다. 목표에 못 미치면 FAIL로 적고, 재지 못하면 BLOCKED로 적는다.
 - qa: 한국어·영어 검색과 답변, 인용 위치, 자료에 답이 없는 질문
+- reader: qa와 같은 문항에서 Reader Gate 설정 하나만 켜고 끈다
 - cross: 질문과 자료의 언어가 다를 때의 검색(Belebele)
 - conversation: 앞선 질문이 있어야 뜻이 통하는 대화 검색(MT-RAG)
 - table: 재무 표 질문(TAT-QA, FinQA). 제품에 그대로 물은 답과, 정답 계산식을 준 계산을 따로 잰다
@@ -397,6 +398,74 @@ def track_qa(a: argparse.Namespace) -> dict[str, Any]:
             for r in data[k]
         ],
     }
+
+
+READER_PLANS = ("후보(v4 권장, 추출형)", "후보 + Reader Gate(제품 설정)")
+READER_COUNTS = ("key_fact", "answered", "answer_is_verbatim_from_citation", "citation_valid", "unsupported")
+
+
+def track_reader(a: argparse.Namespace) -> dict[str, Any]:
+    """qa와 같은 문항에서 Reader Gate 설정 하나만 바꾼다. 검색과 추출형 설정은 두 구성이 같다."""
+    data = load_qa(a.file, a.docs, a.cases, a.unanswerable)
+    at, of = (int(x) for x in a.shard.split("/"))
+    for kind in ("answerable", "absent", "trap"):
+        data[kind] = data[kind][at - 1 :: of]
+    systems: dict[str, Any] = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        b = Lab(Path(tmp), data["texts"], a.language, a.models)
+        for name, extra in zip(READER_PLANS, ({}, {"reader_gate": a.language}), strict=True):
+            b.use(with_answer(hybrid(b.start, a.models is not None), min_overlap=0.5, **extra), name)
+            systems[name] = measure_qa(b, data, a.cases, a.unanswerable, True)
+    return {
+        "language": a.language,
+        "shard": a.shard,
+        "data": {**file_info(a.file), "documents": len(data["texts"])},
+        "denominators": {k: len(data[k]) for k in ("answerable", "absent", "trap")},
+        "models": installed(a.models),
+        "systems": systems,
+        "questions": [
+            hashlib.sha256(norm(r["question"]).encode()).hexdigest()[:16]
+            for k in ("answerable", "absent", "trap")
+            for r in data[k]
+        ],
+    }
+
+
+def reader_summary(a: argparse.Namespace) -> None:
+    """나눠 잰 결과를 더한다. 조각이 빠지거나 커밋이 다르면 합치지 않는다."""
+    reports = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(a.file.rglob("*.json"))]
+    reports = [r for r in reports if r.get("track") == "reader"]
+    if len({r["commit"] for r in reports}) != 1:
+        raise SystemExit("커밋이 하나인 결과가 필요해요")
+    out: dict[str, Any] = {"commit": reports[0]["commit"], "languages": {}}
+    for language in sorted({r["language"] for r in reports}):
+        parts = [r for r in reports if r["language"] == language]
+        want = int(parts[0]["shard"].split("/")[1])
+        if {r["shard"] for r in parts} != {f"{i}/{want}" for i in range(1, want + 1)}:
+            raise SystemExit(f"{language} 조각이 빠졌어요: {sorted(r['shard'] for r in parts)}")
+        systems = {}
+        for name in READER_PLANS:
+            rows = [r["systems"][name] for r in parts]
+            merged = {k: ratio(sum(x[k]["hit"] for x in rows), sum(x[k]["total"] for x in rows)) for k in READER_COUNTS}
+            merged["unsupported_by_kind"] = {
+                kind: ratio(
+                    sum(x["unsupported_by_kind"][kind]["hit"] for x in rows),
+                    sum(x["unsupported_by_kind"][kind]["total"] for x in rows),
+                )
+                for kind in rows[0]["unsupported_by_kind"]
+            }
+            merged["errors"] = dict(sum((Counter(x["errors"]) for x in rows), Counter()))
+            merged["latency_ms_worst_shard"] = {
+                k: max((x["latency_ms"][k] for x in rows if x["latency_ms"][k] is not None), default=None)
+                for k in ("p50", "p95")
+            }
+            systems[name] = merged
+        out["languages"][language] = systems
+    out["external_connections_tried"] = sum(r["external_connections_tried"] for r in reports)
+    out["paid_api_calls"] = sum(r["paid_api_calls"] for r in reports)
+    print(json.dumps(out, ensure_ascii=False, indent=1))
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    a.out.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 # ---------------------------------------------------------------- 언어가 다른 질문
@@ -1161,6 +1230,7 @@ def summary(a: argparse.Namespace) -> None:
 
 TRACKS: dict[str, Callable[[argparse.Namespace], dict[str, Any]]] = {
     "qa": track_qa,
+    "reader": track_reader,
     "cross": track_cross,
     "conversation": track_conversation,
     "table": track_table,
@@ -1171,7 +1241,7 @@ TRACKS: dict[str, Callable[[argparse.Namespace], dict[str, Any]]] = {
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("track", choices=("fetch", *TRACKS, "summary"))
+    p.add_argument("track", choices=("fetch", *TRACKS, "summary", "reader-summary"))
     p.add_argument("--file", type=Path, required=True, help="자료 파일이나 폴더. summary는 결과 폴더")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--language", choices=("ko", "en"), default="ko")
@@ -1190,6 +1260,9 @@ def main() -> None:
     a = p.parse_args()
     if a.track == "summary":
         summary(a)
+        return
+    if a.track == "reader-summary":
+        reader_summary(a)
         return
     if a.track == "fetch":
         fetch(a)

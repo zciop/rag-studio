@@ -7,6 +7,7 @@ import json
 import sys
 from collections import Counter
 from decimal import Decimal
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
@@ -182,3 +183,54 @@ def test_sbom_marks_blocked_licenses():
     assert all(sbom.UNKNOWN.match(x) for x in ("Unknown", "UNLICENSED", "")) and not sbom.UNKNOWN.match("Unlicense")
     bom = sbom.cyclonedx([{"ecosystem": "npm", "name": "@a/b", "version": "1", "license": "MIT"}])
     assert bom["components"][0]["purl"] == "pkg:npm/%40a/b@1"
+
+
+def test_reader_track_changes_only_the_gate_and_adds_shards(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from rag_studio.application import pipelines
+    from rag_studio.runtime import reader_gate, reader_onnx
+
+    class Reader:
+        kind: reader_gate.ScoreKind = "logit"
+
+        def score(self, question: str, passage: str) -> reader_onnx.ReaderScore:
+            return reader_onnx.ReaderScore(5.0 if "Number 3" in passage else -5.0)
+
+    policy = reader_onnx.PolicyReader(reader_gate.policy_for("ko"), Reader())
+    monkeypatch.setattr(pipelines, "_reader", lru_cache(lambda root, language: policy))
+    monkeypatch.setattr(pipelines, "reader_ready", lambda language: True)
+    paragraphs = [
+        {
+            "context": f"Number {i} warehouse stores exactly {i * 111} blue boxes in the north hall.",
+            "qas": [
+                {
+                    "id": f"q{i}",
+                    "question": f"How many blue boxes does warehouse number {i} store?",
+                    "answers": [{"text": str(i * 111)}],
+                }
+            ],
+        }
+        for i in range(1, 11)
+    ]
+    path = tmp_path / "en.json"
+    path.write_text(json.dumps({"data": [{"title": f"t{i}", "paragraphs": [p]} for i, p in enumerate(paragraphs)]}))
+    results = tmp_path / "results"
+    results.mkdir()
+    for shard in (1, 2):
+        a = argparse.Namespace(
+            file=path, docs=10, cases=8, unanswerable=2, shard=f"{shard}/2", language="en", models=None
+        )
+        body = bench.track_reader(a)
+        assert body["denominators"]["answerable"] == 4
+        off, on = (body["systems"][name] for name in bench.READER_PLANS)
+        assert off["recall@5"] == on["recall@5"]  # 검색은 그대로다
+        assert on["answered"]["hit"] <= off["answered"]["hit"]
+        row = report(track="reader", **body)
+        (results / f"{shard}.json").write_text(json.dumps(row), encoding="utf-8")
+    out = tmp_path / "sum.json"
+    bench.reader_summary(argparse.Namespace(file=results, out=out))
+    total = json.loads(out.read_text(encoding="utf-8"))["languages"]["en"]
+    assert total[bench.READER_PLANS[0]]["key_fact"]["total"] == 8
+    assert total[bench.READER_PLANS[1]]["unsupported"] == {"value": 0.0, "hit": 0, "total": 2}
+    (results / "2.json").unlink()
+    with pytest.raises(SystemExit, match="조각"):
+        bench.reader_summary(argparse.Namespace(file=results, out=out))

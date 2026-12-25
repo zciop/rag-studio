@@ -44,6 +44,9 @@ from rag_studio.runtime import generate, reasoning
 from rag_studio.storage.models_data import Chunk
 
 SEED = "p2-01"
+TUNE_SEED = "p2-02-tune"  # Reader Gate 문턱을 고른 문항
+NEW_SEED = "reader-gate-new-1"
+NEW_QUESTIONS = Path(__file__).resolve().parents[1] / "benchmarks" / "reader-gate-new-questions-v1.json"
 E5, BGE, RERANK = "onnx.e5_small_q8", "onnx.bge_m3_q8", "onnx.bge_reranker_v2_m3_q8"
 GOALS = {"citation_valid": 1.0, "key_fact": 0.90, "unsupported": 0.02, "improve": 0.70}
 
@@ -51,8 +54,8 @@ GOALS = {"citation_valid": 1.0, "key_fact": 0.90, "unsupported": 0.02, "improve"
 # ---------------------------------------------------------------- 공통
 
 
-def order(rows: list[Any], key: Callable[[Any], str]) -> list[Any]:
-    return sorted(rows, key=lambda r: hashlib.sha256(f"{SEED}:{key(r)}".encode()).hexdigest())
+def order(rows: list[Any], key: Callable[[Any], str], seed: str = SEED) -> list[Any]:
+    return sorted(rows, key=lambda r: hashlib.sha256(f"{seed}:{key(r)}".encode()).hexdigest())
 
 
 def norm(text: str) -> str:
@@ -218,9 +221,11 @@ def ollama_models(names: list[str]) -> dict[str, Any]:
 # ---------------------------------------------------------------- 한국어·영어 검색과 답변
 
 
-def load_qa(path: Path, docs: int, cases: int, unanswerable: int) -> dict[str, Any]:
-    """글(article)의 20%는 올리지 않고, 그 글의 질문을 '자료에 답이 없는 질문'으로 쓴다."""
-    articles = order(json.loads(path.read_text(encoding="utf-8"))["data"], lambda x: x["title"])
+def load_qa(
+    path: Path, docs: int, cases: int, unanswerable: int, seed: str = SEED, skip: frozenset[str] = frozenset()
+) -> dict[str, Any]:
+    """글(article)의 20%는 올리지 않고, 그 글의 질문을 '자료에 답이 없는 질문'으로 쓴다. skip은 이미 쓴 질문이다."""
+    articles = order(json.loads(path.read_text(encoding="utf-8"))["data"], lambda x: x["title"], seed)
     cut = max(1, len(articles) // 5)
     held, used = articles[:cut], articles[cut:]
     rows, traps = [], []
@@ -246,13 +251,14 @@ def load_qa(path: Path, docs: int, cases: int, unanswerable: int) -> dict[str, A
 
     def unique(items: list[dict[str, Any]], count: int) -> list[dict[str, Any]]:
         seen: dict[str, dict[str, Any]] = {}
-        for r in order(items, lambda r: r["id"]):
-            seen.setdefault(norm(r["question"]), r)
+        for r in order(items, lambda r: r["id"], seed):
+            if norm(r["question"]) not in skip:
+                seen.setdefault(norm(r["question"]), r)
         return list(seen.values())[:count]
 
     picked = unique(rows, cases)
     keep = dict.fromkeys(r["context"] for r in picked)
-    for i in order(list(range(len(contexts))), str):
+    for i in order(list(range(len(contexts))), str, seed):
         if len(keep) >= docs:
             break
         keep[i] = None
@@ -404,9 +410,26 @@ READER_PLANS = ("후보(v4 권장, 추출형)", "후보 + Reader Gate(제품 설
 READER_COUNTS = ("key_fact", "answered", "answer_is_verbatim_from_citation", "citation_valid", "unsupported")
 
 
+def load_new_questions(path: Path, docs: int, cases: int, unanswerable: int) -> dict[str, Any]:
+    """문턱을 고를 때도, 벤치마크로 확인할 때도 쓰지 않은 질문. 번호는 재기 전에 커밋한 목록과 같아야 한다."""
+    used = [load_qa(path, 400, 300, 100), load_qa(path, 400, 300, 150, TUNE_SEED)]
+    skip = frozenset(norm(r["question"]) for d in used for k in ("answerable", "absent", "trap") for r in d[k])
+    return load_qa(path, docs, cases, unanswerable, NEW_SEED, skip)
+
+
+def question_ids(data: dict[str, Any]) -> dict[str, list[str]]:
+    return {k: [r["id"] for r in data[k]] for k in ("answerable", "absent", "trap")}
+
+
 def track_reader(a: argparse.Namespace) -> dict[str, Any]:
-    """qa와 같은 문항에서 Reader Gate 설정 하나만 바꾼다. 검색과 추출형 설정은 두 구성이 같다."""
-    data = load_qa(a.file, a.docs, a.cases, a.unanswerable)
+    """Reader Gate 설정 하나만 바꾼다. 검색과 추출형 설정은 두 구성이 같다."""
+    if a.set == "new":
+        data = load_new_questions(a.file, a.docs, a.cases, a.unanswerable)
+        fixed = json.loads(NEW_QUESTIONS.read_text(encoding="utf-8"))["questions"][a.language]
+        if question_ids(data) != fixed:
+            raise SystemExit("미리 정해 둔 새 문항과 달라요")
+    else:
+        data = load_qa(a.file, a.docs, a.cases, a.unanswerable)
     at, of = (int(x) for x in a.shard.split("/"))
     for kind in ("answerable", "absent", "trap"):
         data[kind] = data[kind][at - 1 :: of]
@@ -418,6 +441,7 @@ def track_reader(a: argparse.Namespace) -> dict[str, Any]:
             systems[name] = measure_qa(b, data, a.cases, a.unanswerable, True)
     return {
         "language": a.language,
+        "set": a.set,
         "shard": a.shard,
         "data": {**file_info(a.file), "documents": len(data["texts"])},
         "denominators": {k: len(data[k]) for k in ("answerable", "absent", "trap")},
@@ -435,9 +459,9 @@ def reader_summary(a: argparse.Namespace) -> None:
     """나눠 잰 결과를 더한다. 조각이 빠지거나 커밋이 다르면 합치지 않는다."""
     reports = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(a.file.rglob("*.json"))]
     reports = [r for r in reports if r.get("track") == "reader"]
-    if len({r["commit"] for r in reports}) != 1:
-        raise SystemExit("커밋이 하나인 결과가 필요해요")
-    out: dict[str, Any] = {"commit": reports[0]["commit"], "languages": {}}
+    if len({(r["commit"], r["set"]) for r in reports}) != 1:
+        raise SystemExit("커밋과 문항 묶음이 하나인 결과가 필요해요")
+    out: dict[str, Any] = {"commit": reports[0]["commit"], "set": reports[0]["set"], "languages": {}}
     for language in sorted({r["language"] for r in reports}):
         parts = [r for r in reports if r["language"] == language]
         want = int(parts[0]["shard"].split("/")[1])
@@ -1256,6 +1280,7 @@ def main() -> None:
     p.add_argument("--llm", action="append", default=[], help="답하게 할 로컬 Ollama 모델")
     p.add_argument("--llm-cases", type=int, default=40)
     p.add_argument("--shard", default="1/1")
+    p.add_argument("--set", choices=("bench", "new"), default="bench", help="reader에서 쓸 문항. new는 처음 쓰는 문항")
     p.add_argument("--repeat", action="store_true", help="새 프로젝트에서 다시 실행해 결과가 같은지 비교")
     a = p.parse_args()
     if a.track == "summary":

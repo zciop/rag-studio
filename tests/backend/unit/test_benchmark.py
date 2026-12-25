@@ -218,7 +218,7 @@ def test_reader_track_changes_only_the_gate_and_adds_shards(tmp_path: Path, monk
     results.mkdir()
     for shard in (1, 2):
         a = argparse.Namespace(
-            file=path, docs=10, cases=8, unanswerable=2, shard=f"{shard}/2", language="en", models=None
+            file=path, docs=10, cases=8, unanswerable=2, shard=f"{shard}/2", language="en", models=None, set="bench"
         )
         body = bench.track_reader(a)
         assert body["denominators"]["answerable"] == 4
@@ -236,3 +236,35 @@ def test_reader_track_changes_only_the_gate_and_adds_shards(tmp_path: Path, monk
     (results / "2.json").unlink()
     with pytest.raises(SystemExit, match="조각"):
         bench.reader_summary(argparse.Namespace(file=results, out=out))
+
+
+def test_new_questions_never_reuse_earlier_ones(tmp_path: Path):
+    data = [
+        {
+            "title": f"t{t}",
+            "paragraphs": [
+                {
+                    "context": f"Paragraph {t}-{p}.",
+                    "qas": [
+                        {"id": f"{t}-{p}-{q}", "question": f"Question {t} {p} {q}?", "answers": [{"text": "x"}]}
+                        for q in range(6)
+                    ],
+                }
+                for p in range(12)
+            ],
+        }
+        for t in range(20)
+    ]
+    path = tmp_path / "qa.json"
+    path.write_text(json.dumps({"data": data}), encoding="utf-8")
+    used = [bench.load_qa(path, 400, 300, 100), bench.load_qa(path, 400, 300, 150, bench.TUNE_SEED)]
+    before = {i for d in used for ids in bench.question_ids(d).values() for i in ids}
+    new = bench.load_new_questions(path, 400, 300, 100)
+    got = {i for ids in bench.question_ids(new).values() for i in ids}
+    assert len(got) > 300 and not got & before
+    fixed = json.loads(bench.NEW_QUESTIONS.read_text(encoding="utf-8"))
+    assert [len(fixed["questions"][x][k]) for x in ("ko", "en") for k in ("answerable", "absent", "trap")] == [
+        *(300, 100, 0),
+        *(300, 100, 100),
+    ]
+    assert fixed["thresholds"] == {"ko": 1.026, "en": 6.33}

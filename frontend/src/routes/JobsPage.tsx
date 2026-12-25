@@ -79,7 +79,7 @@ export function JobsPage() {
           {shown.length === 0 ? (
             <EmptyState title={tx("작업이 없어요")} body={tx("자료를 올리거나 스냅샷을 만들면 여기에 기록돼요.")} actions={<Link to={`/projects/${pid}/sources`}>{tx("자료로 가기")}</Link>} />
           ) : (
-            <table className="table">
+            <div className="table-scroll"><table className="table">
               <thead>
                 <tr>
                   <th>{tx("종류")}</th>
@@ -108,7 +108,7 @@ export function JobsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </Card>
 

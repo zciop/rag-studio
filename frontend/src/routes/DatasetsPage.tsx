@@ -173,9 +173,9 @@ export function DatasetsPage() {
         )}
       </header>
       <LoadProblems queries={[cases, leaks]} />
-      <Modal open={bulkOpen} onOpenChange={(v) => { if (!bulkApply.isPending) { setBulkOpen(v); setBulkConfirmed(false); } }} title={tx("가져온 문항 일괄 검수")} description={tx("원문 위치와 현재 스냅샷 연결을 점검한 후보입니다. 의미적 정답 검증은 아닙니다.")} footer={<Button variant="primary" disabled={!bulkConfirmed || bulkApply.isPending || !bulkPreview.data?.eligible.length} onClick={() => bulkApply.mutate()}>{tx("확인한 문항 일괄 승인")}</Button>}>
+      <Modal open={bulkOpen} onOpenChange={(v) => { if (!bulkApply.isPending) { setBulkOpen(v); setBulkConfirmed(false); } }} title={tx("가져온 문항 일괄 검수")} description={tx("원문 위치와 현재 스냅샷 연결을 점검한 후보예요. 의미가 맞는지 검증한 건 아니에요.")} footer={<Button variant="primary" disabled={!bulkConfirmed || bulkApply.isPending || !bulkPreview.data?.eligible.length} onClick={() => bulkApply.mutate()}>{tx("확인한 문항 일괄 승인")}</Button>}>
         <p>{tx("승인 후보 {0}개 · 보류 {1}개", bulkPreview.data?.eligible.length ?? 0, bulkPreview.data?.skipped.length ?? 0)}</p>
-        <div className="review-preview"><table className="table"><thead><tr><th>{tx("질문")}</th><th>{tx("제공된 정답")}</th></tr></thead><tbody>{bulkPreview.data?.eligible.map(x => <tr key={x.id}><td>{x.question}</td><td>{x.answer}</td></tr>)}</tbody></table>
+        <div className="review-preview"><div className="table-scroll"><table className="table"><thead><tr><th>{tx("질문")}</th><th>{tx("제공된 정답")}</th></tr></thead><tbody>{bulkPreview.data?.eligible.map(x => <tr key={x.id}><td>{x.question}</td><td>{x.answer}</td></tr>)}</tbody></table></div>
           {bulkPreview.data?.skipped.map(x => <p key={x.id}>{all.find(q=>q.id===x.id)?.question ?? x.id} · {sx(x.reason)}</p>)}
         </div>
         <label className="checkbox"><input type="checkbox" checked={bulkConfirmed} onChange={e=>setBulkConfirmed(e.target.checked)} />{tx("제공된 질문·정답·근거를 신뢰하며 의미 검수 책임을 확인합니다.")}</label>
@@ -219,17 +219,17 @@ export function DatasetsPage() {
           </div>
 
           {ds && !ds.frozen && ds.parent_id && list.some(d => d.id === ds.parent_id && d.frozen) && <Notice tone="neutral">{tx("현재 편집 버전 v{0}이에요.", ds.version)}{" "}<Link to={`/projects/${pid}/evaluations?new=1&ds=${ds.parent_id}&split=dev`}>{tx("직전 잠긴 버전으로 DEV 평가")}</Link>{" "}{tx("· 자동 개선에는 잠긴 평가셋을 사용하세요.")}</Notice>}
-          {ds && ds.review.reviewed > 0 && !ds.frozen && !ds.splits.dev && <Notice tone="warn">{tx("검수 완료 문항을 split 나누기로 배정하세요. DEV에 조건·예외·복합 유형을 충분히 확보하고 test는 최종 검증용으로 남기세요.")}</Notice>}
+          {ds && ds.review.reviewed > 0 && !ds.frozen && !ds.splits.dev && <Notice tone="warn">{tx("검수한 문항은 split 나누기로 배정해요. DEV에는 조건·예외·복합 유형을 충분히 넣고, test는 최종 검증용으로 남겨 두세요.")}</Notice>}
           {ds && <SemanticScanPanel key={did} pid={pid} did={did} cases={cases.data ?? []}/>}
-          {!!ds?.generation_totals && Object.keys(ds.generation_totals.requested).length>0 && <Card title={tx("누적 AI 출제 목표 및 결과")}><p className="muted">{tx("실제 저장 이력 기준이며, 검수 완료 문항 수와 다릅니다.")}</p><table className="table"><thead><tr><th>{tx("유형")}</th><th>{tx("요청")}</th><th>{tx("생성")}</th><th>{tx("부족")}</th></tr></thead><tbody>{Object.entries(ds.generation_totals.requested).map(([t,n])=><tr key={t}><td>{QTYPE_LABEL[t]??t}</td><td>{n}</td><td>{ds.generation_totals?.generated[t]??0}</td><td>{ds.generation_totals?.missing[t]??0}</td></tr>)}</tbody></table></Card>}
+          {!!ds?.generation_totals && Object.keys(ds.generation_totals.requested).length>0 && <Card title={tx("누적 AI 출제 목표 및 결과")}><p className="muted">{tx("실제 저장 이력 기준이며, 검수 완료 문항 수와 다릅니다.")}</p><div className="table-scroll"><table className="table"><thead><tr><th>{tx("유형")}</th><th>{tx("요청")}</th><th>{tx("생성")}</th><th>{tx("부족")}</th></tr></thead><tbody>{Object.entries(ds.generation_totals.requested).map(([t,n])=><tr key={t}><td>{QTYPE_LABEL[t]??t}</td><td>{n}</td><td>{ds.generation_totals?.generated[t]??0}</td><td>{ds.generation_totals?.missing[t]??0}</td></tr>)}</tbody></table></div></Card>}
           {!!ds?.active_ai_jobs?.length && <Notice tone="neutral">{tx("자동 문항 작업 진행 중 ·")}{" "}<Link to={`/projects/${pid}/jobs`}>{tx("실행 이력에서 진행률·취소 확인")}</Link></Notice>}
           {!!ds?.generation_history?.length && <Card title={tx("AI 생성·보완 이력")}>{ds.generation_history.slice(-10).reverse().map((h, i) => <p key={i} className="field__hint">{h.created_at} · {h.status ?? "succeeded"} · {h.error ?? ""} · {h.mode === "audit" ? tx("의미 검토") : h.mode === "enrich" ? tx("보완") : tx("생성")}{" "}{tx("· {0} · 청크 {1} · 비용 {2} · {3}", h.model, h.sample_ids.length, h.cost ?? tx("미측정/로컬"), Object.entries(h.by_type).map(([t,n]) => tx("{0} {1}개", QTYPE_LABEL[t] ?? t, n)).join(" · "))}</p>)}</Card>}
           {!!ds?.generation_history?.some((h)=>Object.keys(h.quality_flags ?? {}).length || Object.keys(h.quality_reviews ?? {}).length) && <Card title={tx("문항 품질 검토 기록")}>{ds.generation_history.slice(-10).reverse().flatMap((h)=>[...Object.entries(h.quality_flags ?? {}).map(([id,flags])=><p key={h.created_at+id}>{cases.data?.find((c)=>c.id===id)?.question ?? id} · {flags.join(" · ")}</p>),...Object.entries(h.quality_reviews ?? {}).map(([id,v])=><p key={h.created_at+id}>{cases.data?.find((c)=>c.id===id)?.question ?? id} · {v.support} · {v.context} · {v.reason} ({h.audit_stale ? tx("문항 변경 또는 이전 기록: 재검토 필요") : tx("AI 추정")})</p>)])}</Card>}
           {ds?.generation_history?.slice(-1)[0]?.status === "running" && <Card title={tx("중단된 AI 호출 확인")}><p>{tx("5분 이상 지난 실행만 복구할 수 있어요. 제공자 사용량 및 앱의 미정산 비용을 먼저 확인하세요.")}</p><label className="checkbox"><input type="checkbox" checked={recoverConfirm} onChange={(e)=>setRecoverConfirm(e.target.checked)} />{tx("기존 호출이 종료됐고 사용량을 확인했어요.")}</label><Button disabled={!recoverConfirm || recover.isPending} onClick={()=>recover.mutate()}>{tx("중단 기록으로 전환")}</Button></Card>}
           {ds?.split_policy === "official" && <Notice tone="neutral">{tx("공식 평가셋 · 원본 ID·순서·split 유지. 자체 문항은 별도 평가셋에 추가하세요.")}</Notice>}
-          {ds?.frozen && <Notice tone="neutral">{tx("잠긴 버전이에요. 고치려면 평가셋 목록에서 다음 버전을 고르세요.")}</Notice>}
+          {ds?.frozen && <Notice tone="neutral">{tx("잠긴 버전이에요. 고치려면 평가셋 목록에서 다음 버전을 골라 주세요.")}</Notice>}
           {ds?.final_test?.state === "used" && <Notice tone="warn">{tx("최종 평가 접수 이력이 있어요. 같은 test는 다시 사용할 수 없어요.")}{" "}{ds.final_test.evaluation_id && <Link to={`/projects/${pid}/evaluations/${ds.final_test.evaluation_id}`}>{tx("최종 평가 보기")}</Link>}</Notice>}
-          {ds?.final_test?.state === "exposed" && <Notice tone="warn">{tx("이전 평가에 사용된 질문이 test에 포함되어 있어요. 새로운 test 세트를 만드세요.")}</Notice>}
+          {ds?.final_test?.state === "exposed" && <Notice tone="warn">{tx("이전 평가에 쓴 질문이 test에 들어 있어요. 새 test 세트를 만들어 주세요.")}</Notice>}
           {ds?.final_test?.state === "ready" && <Notice tone="neutral">{tx("최종 평가에 한 번만 사용할 수 있는 test예요.")}</Notice>}
           {ds?.final_test?.state === "unfrozen" && <Notice tone="neutral">{tx("최종 평가 전 평가셋 버전을 잠그세요. 일반 평가에서는 test를 제외해요.")}</Notice>}
 
@@ -268,7 +268,7 @@ export function DatasetsPage() {
             ) : shown.length === 0 ? (
               <EmptyState title={tx("이 조건의 질문이 없어요")} body={tx("질문을 추가하거나 가져오세요.")} />
             ) : (
-              <table className="table">
+              <div className="table-scroll"><table className="table">
                 <thead>
                   <tr>
                     <th>ID</th>
@@ -303,7 +303,7 @@ export function DatasetsPage() {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </Card>
 
@@ -511,7 +511,7 @@ function AIQuestionModal({ open, onOpenChange, pid, did, official, cases, onDone
       {coverage.isFetching&&<Spinner/>}
       {coverage.isError&&<Notice tone="warn">{errorMessage(coverage.error)}</Notice>}
       {coverageValid&&coverage.data&&<>
-        <table className="table"><thead><tr><th>{tx("유형")}</th><th>{tx("목표")}</th><th>{tx("검수 DEV")}</th><th>{tx("초안")}</th><th>{tx("부족")}</th></tr></thead><tbody>{coverage.data.rows.map(row=><tr key={row.type}><td>{QTYPE_LABEL[row.type]??row.type}</td><td>{row.target}</td><td>{row.reviewed_dev}</td><td>{row.pending_draft}</td><td>{row.missing}</td></tr>)}</tbody></table>
+        <div className="table-scroll"><table className="table"><thead><tr><th>{tx("유형")}</th><th>{tx("목표")}</th><th>{tx("검수 DEV")}</th><th>{tx("초안")}</th><th>{tx("부족")}</th></tr></thead><tbody>{coverage.data.rows.map(row=><tr key={row.type}><td>{QTYPE_LABEL[row.type]??row.type}</td><td>{row.target}</td><td>{row.reviewed_dev}</td><td>{row.pending_draft}</td><td>{row.missing}</td></tr>)}</tbody></table></div>
         <Button size="sm" disabled={busy||!coverage.data.can_generate||!coverage.data.batch_size} onClick={()=>{const plan=coverage.data!;setProfile("custom");setTypes(Object.keys(plan.next_batch));setWeights(plan.next_batch);setCount(plan.batch_size);reset();}}>{tx("부족분을 이번 생성 설정에 적용 ({0}개)", coverage.data.batch_size)}</Button>
         <p className="field__hint">{tx("초안 검수·split 배정이 필요해요. 적용은 설정만 변경하며 실제 호출은 비용·전송 사전 확인 후 진행해요.")}</p>
       </>}

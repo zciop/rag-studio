@@ -75,7 +75,7 @@ export function ExperimentsPage() {
         ) : !list.data?.length ? (
           <EmptyState title={tx("아직 실험이 없어요")} body={tx("평가셋을 잠근 뒤 ‘새 실험’으로 비교 조건을 고정하세요.")} />
         ) : (
-          <table className="table">
+          <div className="table-scroll"><table className="table">
             <thead>
               <tr>
                 <th>{tx("실험")}</th>
@@ -98,7 +98,7 @@ export function ExperimentsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </Card>
 

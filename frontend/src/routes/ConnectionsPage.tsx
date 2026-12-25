@@ -119,7 +119,7 @@ export function ConnectionsPage() {
         <Button disabled={!connection || !question.trim() || !transfer || !free || test.isPending} onClick={() => test.mutate()}>{tx("다시 테스트")}</Button>
         {test.isError && <Notice tone="err">{errorMessage(test.error)}</Notice>}
         {test.data && <p>{tx("연결·매핑 성공 · {0}ms · {1}", test.data.latency_ms.toFixed(0), test.data.mapped.answer ?? tx("답변 미지원"))}</p>}
-        {connection?.capability && <table className="table"><thead><tr><th>Capability</th><th>{tx("지원 여부")}</th></tr></thead><tbody>{Object.entries(connection.capability).map(([key, value]) => <tr key={key}><td>{labels[key] ?? key}</td><td>{value ? tx("지원") : "N/A"}</td></tr>)}</tbody></table>}
+        {connection?.capability && <div className="table-scroll"><table className="table"><thead><tr><th>Capability</th><th>{tx("지원 여부")}</th></tr></thead><tbody>{Object.entries(connection.capability).map(([key, value]) => <tr key={key}><td>{labels[key] ?? key}</td><td>{value ? tx("지원") : "N/A"}</td></tr>)}</tbody></table></div>}
         <SelectField id="ext-dataset" label={tx("평가셋(잠긴 dev)")} value={dataset} disabled={!!repeatId} onChange={(e) => { setDid(e.target.value); reset(); }} options={frozen.map((d) => ({ value: d.id, label: `${d.name} v${d.version} · dev ${d.splits.dev}` }))} />
         <TextField id="ext-k" label={tx("평가 K")} type="number" min={1} max={100} value={evalK} disabled={!!repeatId} onChange={e=>{setK(Number(e.target.value));reset();}} />
         <TextField id="ext-version" label={tx("외부 RAG 버전 또는 변경 내역")} value={revision} onChange={e=>{setRevision(e.target.value);reset();}} />

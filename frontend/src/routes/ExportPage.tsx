@@ -192,7 +192,7 @@ export function ExportPage() {
 
             {p && (
               <Card title={tx("의존성 · 라이선스")}>
-                <table className="table">
+                <div className="table-scroll"><table className="table">
                   <thead>
                     <tr>
                       <th>{tx("패키지")}</th>
@@ -209,7 +209,7 @@ export function ExportPage() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               </Card>
             )}
           </div>
@@ -255,7 +255,7 @@ export function ExportPage() {
                       );
                     })}
                   </ol>
-                  {cur.verification.status === "failed" && <Notice tone="err">{tx("검증에 실패했어요. 패키지는 남겨 두었어요 — 실패 단계의 사유를 확인하고 다시 검증하세요. 오프라인이면 의존성 설치(새 venv) 단계에서 실패할 수 있어요.")}</Notice>}
+                  {cur.verification.status === "failed" && <Notice tone="err">{tx("검증에 실패했어요. 패키지는 지우지 않았어요. 실패한 단계의 이유를 확인하고 다시 검증해 주세요. 오프라인이면 의존성 설치(새 venv) 단계에서 실패할 수 있어요.")}</Notice>}
                   <div className="row wrap">
                     {cur.status !== "queued" && cur.status !== "failed" && (
                       <a className="btn btn--secondary btn--sm" href={`/api/v1/projects/${pid}/exports/${cur.id}/download`} download={`${cur.name}.zip`}>

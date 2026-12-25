@@ -11,12 +11,12 @@ const TONE: Record<SupportLevel, Tone> = { supported: "ok", optional: "neutral",
 function ScrollTable({ label, head, children }: { label: string; head: string[]; children: ReactNode }) {
   return (
     <div className="compare-table-wrap" role="region" aria-label={label} tabIndex={0}>
-      <table className="table">
+      <div className="table-scroll"><table className="table">
         <thead>
           <tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr>
         </thead>
         <tbody>{children}</tbody>
-      </table>
+      </table></div>
     </div>
   );
 }

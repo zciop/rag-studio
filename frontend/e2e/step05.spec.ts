@@ -173,7 +173,7 @@ test("STEP10: 실제 문서 유효기간 겹침과 등록 수치 차이 경고",
   await page.getByRole("checkbox", { name: "검색만(생성 생략)" }).check();
   await page.getByLabel("질문", { exact: true }).fill("2024년 3월 연차휴가");
   await page.getByRole("button", { name: "실행", exact: true }).click();
-  await expect(page.getByText("같은 주제의 문서 유효기간이 겹쳐요.", { exact: true })).toBeVisible();
+  await expect(page.getByText("같은 주제 문서의 적용 기간이 겹쳐요.", { exact: true })).toBeVisible();
   await expect(page.getByText("같은 적용 기간에 등록한 수치가 달라요.", { exact: true })).toBeVisible();
   await expect(page.getByText(/연차 일수: (10일 \/ 15일|15일 \/ 10일)/)).toBeVisible();
   await axeCritical(page, "STEP10 기간 충돌");

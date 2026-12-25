@@ -71,7 +71,7 @@ export function ModelsSettings() {
               checked={paidConfirmed} onChange={(e) => setPaidConfirmed(e.target.checked)} />
           </>
         )}
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>ID</th>
@@ -115,7 +115,7 @@ export function ModelsSettings() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         <h3 className="section-title">{tx("제공자 추가")}</h3>
         <div className="row">
           {PROVIDER_PRESETS.map((preset) => (
@@ -144,7 +144,7 @@ export function ModelsSettings() {
         {prices.length === 0 ? (
           <Notice>{tx("아직 단가가 없어요 — 유료 제공자는 단가를 넣어야 쓸 수 있어요.")}</Notice>
         ) : (
-          <table className="table">
+          <div className="table-scroll"><table className="table">
             <thead>
               <tr>
                 <th>{tx("종류")}</th>
@@ -165,7 +165,7 @@ export function ModelsSettings() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
         <div className="grid-3">
           <SelectField id="pr-kind" label={tx("종류")} value={price.provider_kind} onChange={(e) => setPrice({ ...price, provider_kind: e.target.value as PriceItem["provider_kind"] })} options={[{ value: "openai_compat", label: tx("OpenAI 호환") }, { value: "anthropic", label: "Anthropic" }]} />

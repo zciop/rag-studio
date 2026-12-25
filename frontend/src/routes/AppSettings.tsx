@@ -146,7 +146,7 @@ function Budget() {
           <Notice tone="warn">{tx("비용이 확인되지 않은 호출이 있어 추가 유료 호출을 차단해요. 제공자 실제 사용량 확인이 필요해요. 무료 검색·답변은 계속 사용할 수 있어요.")}</Notice>
         )}
         {u && u.by_project.length > 0 && (
-          <table className="table">
+          <div className="table-scroll"><table className="table">
             <thead>
               <tr>
                 <th>{tx("프로젝트")}</th>
@@ -163,7 +163,7 @@ function Budget() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </Card>
       <Card title={tx("앱 전체 한도")}>
@@ -215,10 +215,10 @@ function SecurityForm({ initial, m }: { initial: SecuritySettings; m: SectionMut
       <div className="field">
         <label className="field__label" htmlFor="s-folders">{tx("외부 자료로 읽을 수 있는 폴더 (한 줄에 하나)")}</label>
         <textarea id="s-folders" className="input" rows={3} value={folders} aria-describedby="s-folders-hint" onChange={(e) => setFolders(e.target.value)} />
-        <p id="s-folders-hint" className="field__hint">{tx("전체 경로로 적으세요. 이 폴더 밖의 파일은 바로가기로 연결돼 있어도 읽지 않아요.")}</p>
+        <p id="s-folders-hint" className="field__hint">{tx("전체 경로로 적어 주세요. 이 폴더 밖의 파일은 바로가기로 연결돼 있어도 읽지 않아요.")}</p>
       </div>
       <SelectField id="s-programs" label={tx("내 PC의 외부 RAG 프로그램")} value={v.local_programs} onChange={(e) => setV({ ...v, local_programs: e.target.value as SecuritySettings["local_programs"] })}
-        hint={tx("허용하면 연결에 적은 명령을 이 PC에서 내 권한으로 실행해요. 직접 만들었거나 믿을 수 있는 프로그램만 연결하세요.")}
+        hint={tx("허용하면 연결에 적은 명령을 이 PC에서 내 권한으로 실행해요. 직접 만들었거나 믿을 수 있는 프로그램만 연결해 주세요.")}
         options={[{ value: "block", label: tx("실행 안 함 (기본)") }, { value: "ask", label: tx("실행할 때마다 묻기") }]} />
       <Checkbox id="s-stats" label={tx("익명 사용 통계 보내기")} checked={v.usage_stats} onChange={(e) => setV({ ...v, usage_stats: e.target.checked })} />
       {m.isError && <Notice tone="err">{errorMessage(m.error)}</Notice>}

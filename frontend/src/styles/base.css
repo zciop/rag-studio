@@ -45,7 +45,7 @@ a {
 /* ---------------------------------------------------------------- 셸: 사이드바 + 콘텐츠 + 탑바 */
 .shell {
   display: flex;
-  min-width: 1280px;
+  min-width: 0;
   min-height: 100%;
 }
 
@@ -58,6 +58,23 @@ a {
   background: var(--color-sidebar);
   border-right: 1px solid var(--color-line);
   padding: var(--space-4) var(--space-3) var(--space-6);
+}
+
+/* 좁은 화면(≤768px)에서만 보이는 메뉴 열기 버튼과 사이드바 스크림. */
+.topbar .topbar__menu {
+  display: none;
+}
+
+.shell__scrim {
+  display: none;
+}
+
+.topbar__lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
 }
 
 .shell__head {
@@ -1991,12 +2008,13 @@ legend {
 .skip-link:focus { transform: none; opacity: 1; }
 .table tr.is-selected:hover td { background: var(--color-accent-soft); }
 
-@media (max-width: 1440px) {
+@media (max-width: 1280px) {
   .shell__main { padding: var(--space-6) var(--space-5) var(--space-7); }
   .topbar { padding: 0 var(--space-5); }
   .sample-bar { margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-5)) var(--space-5); padding-inline: var(--space-5); }
   .builder { grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-4); }
   .page__head { flex-wrap: wrap; }
+  .report { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); }
 }
 
 /* Local pilot: keep the snapshot action in document flow, not over source rows. */
@@ -2516,5 +2534,288 @@ legend {
 @media (max-width: 720px) {
   .share-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------------------------------------------------------------- v6.2 반응형: 1280(기본) → 1024(태블릿 가로) → 768(태블릿 세로) → 640(폰) */
+@media (max-width: 1024px) {
+  .shell__sidebar {
+    width: 204px;
+  }
+  .shell__main {
+    padding: var(--space-5) var(--space-5) var(--space-7);
+  }
+  .sample-bar {
+    margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) var(--space-5);
+    padding-inline: var(--space-5);
+  }
+  .builder,
+  .report,
+  .settings,
+  .split,
+  .case-review,
+  .source-workspace,
+  .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .builder {
+    gap: var(--space-4);
+  }
+  .builder .builder__inspector {
+    max-height: none;
+  }
+  .report__side {
+    order: 2;
+  }
+  .settings {
+    gap: var(--space-4);
+  }
+  .settings__nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .settings__panel {
+    max-width: none;
+  }
+  .grid-3 {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+  .split__source,
+  .split__chunks {
+    max-height: none;
+  }
+  .action-bar .field {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  /* 사이드바를 오프캔버스 드로어로 바꾸고 탑바에 메뉴 버튼을 둔다. */
+  .shell {
+    display: block;
+  }
+  .shell__sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: var(--layer-menu);
+    width: min(84vw, 272px);
+    overflow-y: auto;
+    transform: translateX(-100%);
+    visibility: hidden;
+    box-shadow: var(--shadow-popover);
+    transition: transform var(--dur) var(--ease), visibility var(--dur) var(--ease);
+  }
+  .shell__sidebar.is-open {
+    transform: none;
+    visibility: visible;
+  }
+  .shell__scrim.is-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: var(--layer-overlay);
+    background: var(--color-overlay);
+    opacity: 0.5;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    padding: 0 var(--space-4);
+    gap: var(--space-2);
+    backdrop-filter: blur(8px);
+  }
+  .topbar .topbar__menu {
+    display: inline-flex;
+    flex: none;
+  }
+  .command-trigger {
+    min-width: 0;
+    width: var(--control);
+    padding: 0;
+    justify-content: center;
+    flex: none;
+  }
+  /* 아이콘만 보일 때도 스크린 리더에는 버튼 이름이 남도록 글자는 시각적으로만 숨긴다. */
+  .command-trigger__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .command-trigger kbd {
+    display: none;
+  }
+  .shell__main {
+    padding: var(--space-5) var(--space-4) var(--space-7);
+  }
+  .sample-bar {
+    margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-4)) var(--space-5);
+    padding-inline: var(--space-4);
+  }
+  .page__head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+  }
+  .page__actions {
+    justify-content: flex-start;
+  }
+  .grid-cols-2,
+  .share-grid,
+  .compare-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kv {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .kv dd {
+    margin-bottom: var(--space-2);
+  }
+  .continue-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .issue {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ds-summary {
+    align-items: stretch;
+  }
+  .metric-tiles {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+  .metric-tile {
+    border-bottom: 1px solid var(--color-line);
+  }
+  .metric-tile:last-child {
+    border-bottom: 0;
+  }
+  .drawer,
+  .learning-drawer {
+    width: 100vw;
+    padding: var(--space-4);
+  }
+  .report-controls {
+    margin-top: var(--space-4);
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    padding: 0 var(--space-3);
+  }
+  .topbar__crumb--project {
+    max-width: 140px;
+  }
+  .shell__main {
+    padding: var(--space-4) var(--space-3) var(--space-7);
+  }
+  .sample-bar {
+    margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-3)) var(--space-4);
+    padding-inline: var(--space-3);
+  }
+  .card {
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+  .page__title {
+    font-size: var(--fs-lead);
+  }
+  .modal {
+    padding: var(--space-4);
+    max-width: calc(100vw - var(--space-5));
+  }
+  .empty {
+    padding: var(--space-6) var(--space-3);
+  }
+  .toasts {
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: var(--space-3);
+  }
+  .toast {
+    width: 100%;
+  }
+  .grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metric-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metric-tile {
+    border-right: 0;
+  }
+  .builder .builder__canvas {
+    height: 62vh;
+    min-height: 360px;
+  }
+  /* 폰 폭에서는 범례와 줌 도구가 겹치지 않게 줌 도구를 캔버스 아래쪽으로 내린다. */
+  .builder__canvas .react-flow__panel.top.right {
+    top: auto;
+    bottom: var(--space-2);
+    right: var(--space-2);
+  }
+  .builder__canvas .react-flow__panel.top.left {
+    top: var(--space-2);
+    left: var(--space-2);
+  }
+  .builder__canvas .canvas-panel {
+    margin: 0;
+  }
+  .canvas-legend__item {
+    padding: 0 var(--space-2);
+  }
+  .canvas-tools__zoom {
+    min-width: var(--control);
+  }
+  .builder .builder__inspector {
+    padding: var(--space-3);
+  }
+  button,
+  .btn {
+    white-space: normal;
+  }
+  .btn {
+    min-height: var(--control);
+    height: auto;
+    padding-block: var(--space-1);
+  }
+  .btn--sm {
+    min-height: var(--control-sm);
+  }
+  .segmented {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .control-bar {
+    gap: var(--space-2) var(--space-3);
+  }
+  .control-bar .field {
+    flex-wrap: wrap;
+    min-height: 0;
+  }
+  .console__q {
+    flex-basis: 100%;
+  }
+  .stage-timeline__step {
+    grid-template-columns: 72px minmax(0, 1fr) 64px;
+  }
+  .hyp__head,
+  .eval-drawer__head {
+    flex-wrap: wrap;
+  }
+  .action-bar {
+    padding: var(--space-3) var(--space-4);
+  }
+  .file-pick__row {
+    align-items: flex-start;
+  }
+  .raw-frame {
+    height: 60vh;
   }
 }

@@ -141,16 +141,16 @@ test("평가 화면: 4태그 진단 → diff 미리보기 → 같은 질문셋 �
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
-  await expect(page.getByRole("heading", { name: "실패 4태그 진단" })).toBeVisible();
-  const counts = page.getByRole("group", { name: "실패 4태그 건수" });
+  await expect(page.getByRole("heading", { name: "실패 원인 진단" })).toBeVisible();
+  const counts = page.getByRole("group", { name: "원인별 실패 건수" });
   await expect(counts).toBeVisible();
   await expect(counts.locator(".failure-tag").filter({ hasText: "검색 누락" })).toContainText("1");
-  await expect(counts.locator(".failure-tag").filter({ hasText: "표 깨짐" })).toContainText("0");
-  await expect(counts.locator(".failure-tag").filter({ hasText: "근거 부족·함정" })).toContainText("0");
-  await expect(counts.locator(".failure-tag").filter({ hasText: "문턱 과민" })).toContainText("0");
-  await expect(page.getByText("통과 0건 · 실패 1건 · 4태그 밖 실패 0건")).toBeVisible();
+  await expect(counts.locator(".failure-tag").filter({ hasText: "표를 잘못 읽음" })).toContainText("0");
+  await expect(counts.locator(".failure-tag").filter({ hasText: "근거 없이 답함" })).toContainText("0");
+  await expect(counts.locator(".failure-tag").filter({ hasText: "기준이 너무 엄격" })).toContainText("0");
+  await expect(page.getByText("통과 0 · 실패 1 · 원인 미확인 0")).toBeVisible();
 
-  const fix = page.getByRole("region", { name: "검색 누락 · top_k 상향" });
+  const fix = page.getByRole("region", { name: "검색 누락 · 찾는 문서 수 늘리기" });
   await expect(fix).toBeVisible();
   await expect(fix.getByRole("cell", { name: "retrieve.k" })).toBeVisible();
   const diffRows = fix.locator("tbody tr");
@@ -158,28 +158,28 @@ test("평가 화면: 4태그 진단 → diff 미리보기 → 같은 질문셋 �
   await expect(diffRows.filter({ hasText: "retrieve.k" })).toContainText("11");
   await expect(diffRows.filter({ hasText: "answer.evidence_k" })).toContainText("5");
   await expect(diffRows.filter({ hasText: "answer.evidence_k" })).toContainText("10");
-  await expect(fix.getByText("적용 대상 노드: bm25, ans")).toBeVisible();
-  const rerun = fix.getByRole("button", { name: "같은 질문셋 재실행" });
+  await expect(fix.getByText("바꿀 노드: bm25, ans")).toBeVisible();
+  const rerun = fix.getByRole("button", { name: "같은 질문으로 다시 평가" });
   await expect(rerun).toBeEnabled();
 
   await auditDesign(page, "진단·diff (라이트 1440)");
   await axeAudit(page, "진단·diff (라이트 1440)");
   await capture(page, outDir, "failure-diagnosis-light-1440");
-  const panel = page.locator("section.card").filter({ has: page.getByRole("heading", { name: "실패 4태그 진단" }) });
+  const panel = page.locator("section.card").filter({ has: page.getByRole("heading", { name: "실패 원인 진단" }) });
   await panel.screenshot({ path: path.join(outDir, "failure-diagnosis-panel-light-1440.png") });
 
   await rerun.click();
-  const receipt = page.getByRole("region", { name: "Before/After 영수증" });
+  const receipt = page.getByRole("region", { name: "전·후 비교" });
   await expect(receipt).toBeVisible({ timeout: 120_000 });
-  await expect(receipt.getByText("개선 1 · 회귀 0 · 순변화 +1")).toBeVisible();
-  await expect(receipt.getByText("같은 질문셋 1문항을 실제로 다시 실행한 결과예요. 외부 호출은 없어요.")).toBeVisible();
+  await expect(receipt.getByText("좋아짐 1 · 나빠짐 0 · 순변화 +1")).toBeVisible();
+  await expect(receipt.getByText("같은 질문 1개를 실제로 다시 평가한 결과예요. 외부로 보낸 요청은 없어요.")).toBeVisible();
   await expect(receipt.locator(".failure-receipt__side").filter({ hasText: "이전" })).toContainText("통과 0 · 실패 1");
   await expect(receipt.locator(".failure-receipt__side").filter({ hasText: "이후" })).toContainText("통과 1 · 실패 0");
   const missTag = receipt.locator(".failure-receipt__tag").filter({ hasText: "검색 누락" });
   await expect(missTag).toContainText("1 → 0 (-1)");
-  await expect(missTag).toContainText("해결 1 · 유지 0 · 이동 0 · 유입 0 · 신규 0");
-  await expect(receipt.getByText("개선된 문항")).toBeVisible();
-  await expect(receipt.getByRole("link", { name: "새 평가 열기" })).toBeVisible();
+  await expect(missTag).toContainText("해결 1 · 유지 0 · 빠짐 0 · 들어옴 0 · 새 실패 0");
+  await expect(receipt.getByText("좋아진 문항")).toBeVisible();
+  await expect(receipt.getByRole("link", { name: "새 평가 보기" })).toBeVisible();
 
   await auditDesign(page, "영수증 (라이트 1440)");
   await axeAudit(page, "영수증 (라이트 1440)");
@@ -199,8 +199,8 @@ test("평가 화면: 4태그 진단 → diff 미리보기 → 같은 질문셋 �
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByRole("heading", { name: "실패 4태그 진단" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Before/After 영수증" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "실패 원인 진단" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "전·후 비교" })).toBeVisible({ timeout: 30_000 });
   await auditDesign(page, "영수증 (다크 1440)");
   await axeAudit(page, "영수증 (다크 1440)");
   await capture(page, outDir, "failure-receipt-dark-1440");
@@ -208,13 +208,13 @@ test("평가 화면: 4태그 진단 → diff 미리보기 → 같은 질문셋 �
 
   // 영문 모드: 새 4태그·프리셋·영수증 문구가 영어로 나온다.
   await page.getByRole("radio", { name: "EN" }).click();
-  await expect(page.getByRole("heading", { name: "Failure 4-tag diagnosis" })).toBeVisible();
-  const enCounts = page.getByRole("group", { name: "Failure 4-tag counts" });
+  await expect(page.getByRole("heading", { name: "Failure diagnosis" })).toBeVisible();
+  const enCounts = page.getByRole("group", { name: "Failures by cause" });
   await expect(enCounts.locator(".failure-tag").filter({ hasText: "Missed by search" })).toContainText("1");
-  await expect(enCounts.locator(".failure-tag").filter({ hasText: "Broken table" })).toBeVisible();
-  await expect(enCounts.locator(".failure-tag").filter({ hasText: "Unsupported trap" })).toBeVisible();
+  await expect(enCounts.locator(".failure-tag").filter({ hasText: "Misread table" })).toBeVisible();
+  await expect(enCounts.locator(".failure-tag").filter({ hasText: "Answered without evidence" })).toBeVisible();
   await expect(enCounts.locator(".failure-tag").filter({ hasText: "Threshold too strict" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Before/After receipt" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("region", { name: "Before and after" })).toBeVisible({ timeout: 30_000 });
   await capture(page, outDir, "failure-receipt-en-1440");
   await page.getByRole("radio", { name: "KO" }).click();
   await page.getByRole("radio", { name: "라이트 모드" }).click();

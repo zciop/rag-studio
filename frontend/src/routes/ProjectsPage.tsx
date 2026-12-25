@@ -166,7 +166,7 @@ export function ProjectsPage() {
             {filtered.length === 0 ? (
               <EmptyState title={t("home.searchEmptyTitle")} body={t("home.searchEmptyBody")} />
             ) : (
-              <table className="table">
+              <div className="table-scroll"><table className="table">
                 <thead>
                   <tr>
                     <th>{t("home.colName")}</th>
@@ -200,7 +200,7 @@ export function ProjectsPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
             {(archived.data?.length ?? 0) > 0 && (
               <details className="muted">

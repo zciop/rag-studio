@@ -115,7 +115,7 @@ test("P17: 미허용 연결 차단 → JSONL 결과 입력 → P13 N/A 표시", 
   await verifyScreen(page, "P17");
   await page.getByRole("button", { name: "결과 가져오기·평가" }).click();
   await expect(page.getByRole("heading", { name: "평가 결과" })).toBeVisible();
-  await expect(page.getByText(/외부 RAG 평가 · 제공되지 않은 값은 N\/A/)).toBeVisible();
+  await expect(page.getByText(/외부 RAG를 평가한 결과예요\. 제공되지 않은 값은 N\/A/)).toBeVisible();
   await expect(page.getByText(/후보 원문 위치가 제공되지 않아 검색 지표는 N\/A/)).toBeVisible();
   await expect(page.getByText("N/A", { exact: true }).first()).toBeVisible();
   await verifyScreen(page, "P13-external");

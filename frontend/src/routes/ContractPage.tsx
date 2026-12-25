@@ -63,7 +63,7 @@ function Judgement({ pid, contract }: { pid: string; contract: ProductContractDe
             {j.evaluation_id && <Link to={`/projects/${pid}/evaluations/${j.evaluation_id}`}>{t("contract.openEvaluation")}</Link>}
           </p>
           <div className="compare-table-wrap" role="region" aria-label={t("contract.judgement")} tabIndex={0}>
-            <table className="table">
+            <div className="table-scroll"><table className="table">
               <thead>
                 <tr>{["metric", "target", "measured", "n", "status"].map((k) => <th key={k} scope="col">{t(`contract.${k}`)}</th>)}</tr>
               </thead>
@@ -78,7 +78,7 @@ function Judgement({ pid, contract }: { pid: string; contract: ProductContractDe
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         </>
       )}

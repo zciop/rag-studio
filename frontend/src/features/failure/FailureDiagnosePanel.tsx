@@ -12,32 +12,32 @@ export type FailureTag = "retrieval_miss" | "table_parse_broken" | "unsupported_
 const TAG_ORDER: FailureTag[] = ["unsupported_trap", "table_parse_broken", "retrieval_miss", "threshold_too_strict"];
 
 const TAG_TEXT: Record<FailureTag, () => string> = {
-  unsupported_trap: () => tx("근거 부족·함정"),
-  table_parse_broken: () => tx("표 깨짐"),
+  unsupported_trap: () => tx("근거 없이 답함"),
+  table_parse_broken: () => tx("표를 잘못 읽음"),
   retrieval_miss: () => tx("검색 누락"),
-  threshold_too_strict: () => tx("문턱 과민"),
+  threshold_too_strict: () => tx("기준이 너무 엄격"),
 };
 
 // 프리셋 라벨·설명은 runtime/failure_diagnose.py의 문구와 같다.
 const PRESET_TEXT: Record<FailureTag, { label: () => string; description: () => string }> = {
   retrieval_miss: {
-    label: () => tx("top_k 상향"),
+    label: () => tx("찾는 문서 수 늘리기"),
     description: () =>
-      tx("검색 후보 수(retrieve.k)와 근거 수(answer.evidence_k)를 늘려 top-k 밖으로 밀린 기대 근거를 회수합니다."),
+      tx("검색할 후보 수(retrieve.k)와 근거 수(answer.evidence_k)를 늘려, 순위 밖으로 밀린 정답 근거를 다시 찾아요."),
   },
   table_parse_broken: {
-    label: () => tx("VL 복구 대상 지정"),
+    label: () => tx("표 다시 읽기"),
     description: () =>
-      tx("표 구조가 깨졌거나 신뢰도가 낮은 문항의 case_id를 표 복구(VL) 대상으로 지정해 표를 다시 읽습니다."),
+      tx("표가 깨졌거나 신뢰도가 낮은 문항을 표 복구(VL) 대상으로 지정해 표를 다시 읽어요."),
   },
   unsupported_trap: {
-    label: () => tx("Reader Gate 활성화"),
-    description: () => tx("근거 없는 함정·무근거 질문에 답하지 않도록 독해 게이트(reader_gate.enabled)를 켭니다."),
+    label: () => tx("근거 없으면 답하지 않기"),
+    description: () => tx("근거가 없는 질문에는 답하지 않도록 확인 단계(reader_gate.enabled)를 켜요."),
   },
   threshold_too_strict: {
-    label: () => tx("문턱 완화"),
+    label: () => tx("통과 기준 낮추기"),
     description: () =>
-      tx("게이트가 닫혀 보류된 문항이 통과하도록 독해 게이트 문턱을 P2-01B 실측 한 단계 아래 값으로 낮춥니다."),
+      tx("기준이 엄격해 보류된 문항이 통과하도록, 판단 기준을 한 단계 낮춰요."),
   },
 };
 
@@ -160,15 +160,15 @@ function signed(n: number): string {
 
 function blockerText(b: ApplyBlocker): string {
   if (b.code === "PRESET_NOT_WIRED") {
-    return tx("{0} 경로는 파이프라인 버전 설정에 없어 자동 재실행으로 적용할 수 없어요 — 수동으로 바꾼 뒤 다시 평가하세요.", b.path ?? "");
+    return tx("{0} 설정이 이 파이프라인에 없어서 자동으로 다시 평가할 수 없어요. 직접 바꾼 뒤 다시 평가해 보세요.", b.path ?? "");
   }
   if (b.code === "NODE_MISSING") {
-    return tx("이 구성을 바꿀 노드가 없어 자동 재실행으로 적용할 수 없어요({0}).", b.path ?? "");
+    return tx("이 구성을 바꿀 노드가 없어 자동으로 다시 평가할 수 없어요({0}).", b.path ?? "");
   }
   if (b.code === "VALUE_OUT_OF_RANGE") {
     return tx("제안 값이 허용 범위를 넘어 자동으로 적용할 수 없어요({0}).", b.path ?? "");
   }
-  return tx("이 프리셋은 지금 자동으로 적용할 수 없어요({0}).", b.path ?? b.code);
+  return tx("지금은 자동으로 적용할 수 없어요({0}). 직접 바꿔 주세요.", b.path ?? b.code);
 }
 
 export function FailureDiagnosePanel({
@@ -223,14 +223,14 @@ export function FailureDiagnosePanel({
 
   if (diag.isLoading) {
     return (
-      <Card title={tx("실패 4태그 진단")}>
+      <Card title={tx("실패 원인 진단")}>
         <Spinner />
       </Card>
     );
   }
   if (diag.isError || !diag.data) {
     return (
-      <Card title={tx("실패 4태그 진단")}>
+      <Card title={tx("실패 원인 진단")}>
         <Notice tone="warn">{errorMessage(diag.error)}</Notice>
       </Card>
     );
@@ -239,18 +239,18 @@ export function FailureDiagnosePanel({
 
   return (
     <Card
-      title={tx("실패 4태그 진단")}
-      actions={<Badge tone="neutral">{tx("외부 호출 없음")}</Badge>}
+      title={tx("실패 원인 진단")}
+      actions={<Badge tone="neutral">{tx("외부 전송 없음")}</Badge>}
     >
       <p className="field__hint">
-        {tx("평가에서 실패한 문항을 4가지 원인으로 결정론적으로 나누고, 원인별 수정안(diff)을 미리 보여 줘요. 승인하면 같은 질문셋으로 바로 다시 평가해 Before/After 영수증을 만들어요.")}
+        {tx("실패한 문항을 4가지 원인으로 나눠요. 원인마다 바꿀 값을 미리 보여 주고, 승인하면 같은 질문으로 다시 평가해 전·후 결과를 보여 줘요.")}
       </p>
 
       {d.total === 0 ? (
-        <Notice tone="neutral">{tx("아직 진단할 문항 결과가 없어요.")}</Notice>
+        <Notice tone="neutral">{tx("진단할 문항 결과가 아직 없어요.")}</Notice>
       ) : (
         <>
-          <div className="failure-tags" role="group" aria-label={tx("실패 4태그 건수")}>
+          <div className="failure-tags" role="group" aria-label={tx("원인별 실패 건수")}>
             {TAG_ORDER.map((tag) => {
               const count = d.counts[tag] ?? 0;
               return (
@@ -262,16 +262,16 @@ export function FailureDiagnosePanel({
             })}
           </div>
           <p className="failure-summary muted">
-            {tx("통과 {0}건 · 실패 {1}건 · 4태그 밖 실패 {2}건", d.passed, d.failed, d.untagged_failures)}
+            {tx("통과 {0} · 실패 {1} · 원인 미확인 {2}", d.passed, d.failed, d.untagged_failures)}
           </p>
 
           {d.failed === 0 ? (
-            <Notice tone="ok">{tx("실패한 문항이 없어 4태그가 모두 0건이에요.")}</Notice>
+            <Notice tone="ok">{tx("실패한 문항이 없어요. 이 평가는 모두 통과했어요.")}</Notice>
           ) : d.fix_plan.length === 0 ? (
-            <Notice tone="neutral">{tx("실패 문항이 모두 4태그 밖이에요. 문항 화면에서 원인을 확인하세요.")}</Notice>
+            <Notice tone="neutral">{tx("실패한 문항의 원인을 4가지로 나누지 못했어요. 문항 화면에서 직접 확인해 보세요.")}</Notice>
           ) : (
             <div className="failure-fixes">
-              <h3 className="failure-fixes__title">{tx("원인별 수정 프리셋")}</h3>
+              <h3 className="failure-fixes__title">{tx("원인별 수정 제안")}</h3>
               {d.fix_plan.map((item) => {
                 const preset = PRESET_TEXT[item.tag];
                 const isThis = activeTag === item.tag;
@@ -290,19 +290,19 @@ export function FailureDiagnosePanel({
                           disabled={running}
                           onClick={() => run.mutate(item.tag)}
                         >
-                          {isThis && running ? tx("재실행 중…") : tx("같은 질문셋 재실행")}
+                          {isThis && running ? tx("다시 평가 중…") : tx("같은 질문으로 다시 평가")}
                         </Button>
                       ) : (
-                        <Badge tone="neutral">{tx("수동 적용 필요")}</Badge>
+                        <Badge tone="neutral">{tx("직접 바꿔야 해요")}</Badge>
                       )}
                     </header>
                     <p className="failure-fix__desc">{preset.description()}</p>
-                    <table className="table failure-diff">
+                    <div className="table-scroll"><table className="table failure-diff">
                       <thead>
                         <tr>
-                          <th>{tx("경로")}</th>
+                          <th>{tx("설정")}</th>
                           <th>{tx("현재")}</th>
-                          <th>{tx("제안")}</th>
+                          <th>{tx("제안 값")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -310,16 +310,16 @@ export function FailureDiagnosePanel({
                           <tr key={c.path}>
                             <td className="mono failure-diff__path">{c.path}</td>
                             <td className="mono">
-                              {c.from_known ? fmtValue(c.from) : <span className="muted">{tx("현재 값 미상")}</span>}
+                              {c.from_known ? fmtValue(c.from) : <span className="muted">{tx("알 수 없음")}</span>}
                             </td>
                             <td className="mono failure-diff__to">{fmtValue(c.to)}</td>
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table></div>
                     {item.applicable && item.target_nodes.length > 0 && (
                       <p className="field__hint">
-                        {tx("적용 대상 노드: {0}", item.target_nodes.join(", "))}
+                        {tx("바꿀 노드: {0}", item.target_nodes.join(", "))}
                       </p>
                     )}
                     {item.apply_blockers.map((b, i) => (
@@ -328,7 +328,7 @@ export function FailureDiagnosePanel({
                       </Notice>
                     ))}
                     <p className="failure-fix__cases">
-                      <span className="muted">{tx("해당 문항")}: </span>
+                      <span className="muted">{tx("관련 문항")}: </span>
                       {item.case_ids.map((cid) => {
                         const found = caseLookup.get(cid);
                         return found ? (
@@ -350,12 +350,12 @@ export function FailureDiagnosePanel({
 
           {run.isError && <Notice tone="warn">{errorMessage(run.error)}</Notice>}
           {run.isPending && (
-            <Notice tone="progress">{tx("승인한 수정안으로 같은 질문셋 재실행을 준비하고 있어요…")}</Notice>
+            <Notice tone="progress">{tx("바꾼 설정으로 같은 질문을 다시 평가할 준비를 하고 있어요…")}</Notice>
           )}
           {!!afterId && watch.data && !watch.data.ended_at && (
             <Notice tone="progress">
               {activeTag ? `${TAG_TEXT[activeTag]()} · ` : ""}
-              {tx("같은 질문셋 재실행 중 — {0} / {1}문항", watch.data.executed, watch.data.total)}
+              {tx("같은 질문으로 다시 평가 중 — {0}/{1}문항", watch.data.executed, watch.data.total)}
             </Notice>
           )}
           {watch.isError && <Notice tone="warn">{errorMessage(watch.error)}</Notice>}
@@ -398,13 +398,13 @@ function ReceiptCard({
   const deltaTone = rec.net_delta > 0 ? "ok" : rec.net_delta < 0 ? "warn" : "neutral";
 
   return (
-    <section className="failure-receipt" aria-label={tx("Before/After 영수증")}>
+    <section className="failure-receipt" aria-label={tx("전·후 비교")}>
       <header className="failure-receipt__head">
-        <h3 className="failure-receipt__title">{tx("Before/After 영수증")}</h3>
-        <Badge tone={deltaTone}>{tx("개선 {0} · 회귀 {1} · 순변화 {2}", rec.improved, rec.regressed, signed(rec.net_delta))}</Badge>
+        <h3 className="failure-receipt__title">{tx("전·후 비교")}</h3>
+        <Badge tone={deltaTone}>{tx("좋아짐 {0} · 나빠짐 {1} · 순변화 {2}", rec.improved, rec.regressed, signed(rec.net_delta))}</Badge>
       </header>
       <p className="muted">
-        {tx("같은 질문셋 {0}문항을 실제로 다시 실행한 결과예요. 외부 호출은 없어요.", rec.total)}
+        {tx("같은 질문 {0}개를 실제로 다시 평가한 결과예요. 외부로 보낸 요청은 없어요.", rec.total)}
       </p>
       {(fixLabel || presetLabel) && (
         <p className="failure-receipt__fix">
@@ -433,7 +433,7 @@ function ReceiptCard({
         </div>
       </div>
       <p className="field__hint">
-        {tx("변화 없는 문항 {0}건 · 순변화는 개선 − 회귀(양수면 실패 감소)예요.", rec.unchanged)}
+        {tx("변화 없는 문항 {0}개 · 순변화는 좋아짐 − 나빠짐이에요. 양수면 실패가 그만큼 줄었어요.", rec.unchanged)}
       </p>
 
       <ul className="failure-receipt__tags">
@@ -448,30 +448,30 @@ function ReceiptCard({
                 </span>
               </div>
               <span className="muted failure-receipt__tag-detail">
-                {tx("해결 {0} · 유지 {1} · 이동 {2} · 유입 {3} · 신규 {4}", t.resolved, t.stayed, t.moved_out, t.moved_in, t.new)}
+                {tx("해결 {0} · 유지 {1} · 빠짐 {2} · 들어옴 {3} · 새 실패 {4}", t.resolved, t.stayed, t.moved_out, t.moved_in, t.new)}
               </span>
             </li>
           );
         })}
       </ul>
       <p className="field__hint">
-        {tx("4태그 밖 실패: 이전 {0} · 이후 {1} · 변화 {2}", rec.untagged_failures.before, rec.untagged_failures.after, signed(rec.untagged_failures.delta))}
+        {tx("원인 미확인 실패: 이전 {0} · 이후 {1} · 변화 {2}", rec.untagged_failures.before, rec.untagged_failures.after, signed(rec.untagged_failures.delta))}
       </p>
       {rec.improved_case_ids.length > 0 && (
         <p className="failure-receipt__ids">
-          <span className="muted">{tx("개선된 문항")}: </span>
+          <span className="muted">{tx("좋아진 문항")}: </span>
           <span className="mono">{rec.improved_case_ids.map(caseLink).join(", ")}</span>
         </p>
       )}
       {rec.regressed_case_ids.length > 0 && (
         <p className="failure-receipt__ids">
-          <span className="muted">{tx("회귀한 문항")}: </span>
+          <span className="muted">{tx("나빠진 문항")}: </span>
           <span className="mono">{rec.regressed_case_ids.map(caseLink).join(", ")}</span>
         </p>
       )}
       <div className="row wrap">
         <Link className="btn btn--secondary btn--sm" to={`${base}/${data.after_evaluation_id}`}>
-          {tx("새 평가 열기")}
+          {tx("새 평가 보기")}
         </Link>
         <Link className="btn btn--ghost btn--sm" to={`${base}/${eid}`}>
           {tx("이전 평가")}

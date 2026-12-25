@@ -153,7 +153,7 @@ function FailureCase() {
             {d.gold_locators.length === 0 ? (
               <p className="muted">{tx("정답 근거가 없는 문항이에요.")}</p>
             ) : (
-              <table className="table">
+              <div className="table-scroll"><table className="table">
                 <thead>
                   <tr>
                     <th>{tx("정답 근거")}</th>
@@ -180,7 +180,7 @@ function FailureCase() {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </Card>
 
@@ -188,7 +188,7 @@ function FailureCase() {
             {stageNames.length === 0 ? (
               <p className="muted">{tx("추적이 없어요(실행 실패).")}</p>
             ) : (
-              <table className="table">
+              <div className="table-scroll"><table className="table">
                 <thead>
                   <tr>
                     <th>{tx("단계")}</th>
@@ -212,7 +212,7 @@ function FailureCase() {
                       </tr>
                     ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
             {d.run_id && <p className="field__hint">{tx("실행 기록 {0} — Playground 실행 추적(P08)과 같은 형식이에요.", d.run_id)}</p>}
           </Card>

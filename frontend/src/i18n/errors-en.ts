@@ -3,8 +3,8 @@
 export const MESSAGES: Readonly<Record<string, string>> = {
   "Tavily 요청 한도예요. {}초 뒤 다시 하세요": "The Tavily request limit was reached. Try again in {0} seconds.",
   "15MB 이하 PNG/JPG를 선택하세요": "Choose a PNG or JPG up to 15 MB.",
-  "15분 잠금 상태예요. 잠금 시간이 지난 뒤 확인하세요": "Locked for 15 minutes. Check again after that.",
-  "200 MB를 넘는 파일은 올릴 수 없어요": "Files over 200 MB cannot be uploaded.",
+  "15분 잠금 상태예요. 잠금 시간이 지난 뒤 확인하세요": "Sign-in is locked for 15 minutes. Try again after that.",
+  "200 MB를 넘는 파일은 올릴 수 없어요": "This file is over 200 MB. Choose a smaller file.",
   "20MB를 넘는 자료는 가져오지 않아요": "Sources over 20 MB are not imported.",
   "20MB를 넘는 파일은 동기화하지 않아요": "Files over 20 MB are not synced.",
   "5회 실패로 15분 잠겼어요": "Locked for 15 minutes after 5 failures.",

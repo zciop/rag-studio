@@ -162,7 +162,7 @@ function FeedEntries({ pid, feed }: { pid: string; feed: Feed }) {
   return (
     <div className="stack" role="group" aria-label={t("feeds.detail", { name: feed.name })}>
       {!entries.length ? <p className="muted">{t("feeds.noEntries")}</p> : (
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead><tr><th>{t("feeds.origin")}</th><th>{t("feeds.state")}</th><th>{t("feeds.fetched")}</th><th>{t("feeds.hash")}</th></tr></thead>
           <tbody>{entries.map((e) => (
             <tr key={e.id}>
@@ -172,7 +172,7 @@ function FeedEntries({ pid, feed }: { pid: string; feed: Feed }) {
               <td className="mono">{e.sha256?.slice(0, 12) ?? "—"}</td>
             </tr>
           ))}</tbody>
-        </table>
+        </table></div>
       )}
       {entries.some((e) => e.state === "missing") && <p className="field__hint">{t("feeds.missingHint")}</p>}
       <details>

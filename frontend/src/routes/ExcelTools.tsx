@@ -164,8 +164,8 @@ export function ExcelSql({ endpoint, sheet, options, sheets, available }: {
         {result && <div className="stack" aria-live="polite">
           <p className="muted">{result.truncated ? t("sql.truncated", { n: result.rows.length }) : t("sql.rows", { n: result.rows.length })}</p>
           {result.rows.length === 0 ? <p>{t("sql.empty")}</p> : <div className="review-preview" role="region" aria-label={t("sql.title")} tabIndex={0}>
-            <table className="table"><thead><tr>{result.columns.map((c, i) => <th key={i}>{c.name}</th>)}</tr></thead>
-              <tbody>{result.rows.map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j}>{v ?? <span className="muted">{t("sql.null")}</span>}</td>)}</tr>)}</tbody></table>
+            <div className="table-scroll"><table className="table"><thead><tr>{result.columns.map((c, i) => <th key={i}>{c.name}</th>)}</tr></thead>
+              <tbody>{result.rows.map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j}>{v ?? <span className="muted">{t("sql.null")}</span>}</td>)}</tr>)}</tbody></table></div>
           </div>}
           {result.layouts?.map((l) => <ResultNotes key={l.sheet} sheet={l.sheet} layout={l} mixed={false} />)}
           {result.approximate && <Notice>{t("sql.approximate")}</Notice>}

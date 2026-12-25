@@ -362,6 +362,13 @@
 }
 
 /* ---------------------------------------------------------------- 표 */
+/* 좁은 화면에서 표가 문서를 밀어내지 않도록 표만 가로로 스크롤한다. */
+.table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 .table {
   width: 100%;
   border-collapse: collapse;

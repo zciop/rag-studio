@@ -169,7 +169,7 @@ export function ExperimentPage() {
             {cands.length === 0 ? (
               <EmptyState title={tx("아직 후보가 없어요")} body={tx("비교할 구성 버전을 2개 이상 추가하세요. 추가하면 고정 조건으로 바로 평가해요.")} />
             ) : (
-              <table className="table">
+              <div className="table-scroll"><table className="table">
                 <thead>
                   <tr>
                     <th>{tx("후보")}</th>
@@ -226,7 +226,7 @@ export function ExperimentPage() {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             )}
             <p className="field__hint">{tx("일반 실험은 동일 스냅샷, 청킹 실험은 승인된 동일 원문 스냅샷만 비교해요. 실패한 후보도 행은 남고 점수는 ‘—’로 보여요.")}</p>
           </Card>
@@ -263,7 +263,7 @@ export function ExperimentPage() {
                     {cmp.data.counts.improved + cmp.data.counts.worsened === 0 ? (
                       <p className="muted">{tx("점수가 달라진 문항이 없어요.")}</p>
                     ) : (
-                    <table className="table">
+                    <div className="table-scroll"><table className="table">
                       <thead>
                         <tr>
                           <th>{tx("문항")}</th>
@@ -286,7 +286,7 @@ export function ExperimentPage() {
                             </tr>
                           ))}
                       </tbody>
-                    </table>
+                    </table></div>
                     )}
                   </div>
                 )}

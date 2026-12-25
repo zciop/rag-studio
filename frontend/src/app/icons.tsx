@@ -203,6 +203,19 @@ const PATHS: Record<string, ReactNode> = {
       <rect x="14" y="14" width="7" height="6" rx="1.5" />
     </>
   ),
+  menu: (
+    <>
+      <path d="M4 6h16" />
+      <path d="M4 12h16" />
+      <path d="M4 18h16" />
+    </>
+  ),
+  x: (
+    <>
+      <path d="M6 6l12 12" />
+      <path d="M18 6 6 18" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

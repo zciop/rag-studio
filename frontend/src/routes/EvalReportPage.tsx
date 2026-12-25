@@ -101,16 +101,16 @@ export function EvalReportPage() {
       </header>
       <LoadProblems queries={[live, cases]} />
 
-      {s.external && <Notice tone="neutral">{tx("외부 RAG 평가 · 제공되지 않은 값은 N/A이며, 내부 단계의 실패 원인은 확정할 수 없어요. 문자열 일치·문자 F1은 표현 비교이며 사실 정확성·의미 동등성 검증은 아니에요.")}{s.conditions?.candidate_level === "document" && tx(" 문서 이름만 받은 평가라 검색 지표는 문서 단위예요. 원문 위치를 맞혔는지는 알 수 없어요.")}</Notice>}
-      {!!s.metrics.answer_exact_match && !s.external && <Notice tone="neutral">{tx("정답 문자열 지표는 표현 비교이며 의미·사실 정확성은 별도 검증이 필요해요.")}</Notice>}
-      {s.final && <Notice tone="neutral">{tx("최종 평가 · test 사용 이력이 접수 시점에 고정되며 재실행할 수 없어요.")}</Notice>}
+      {s.external && <Notice tone="neutral">{tx("외부 RAG를 평가한 결과예요. 제공되지 않은 값은 N/A이고, 내부 단계의 실패 원인은 알 수 없어요. 문자열 일치와 문자 F1은 표현만 비교한 값이라 사실이나 의미가 맞는지는 따로 확인해야 해요.")}{s.conditions?.candidate_level === "document" && tx(" 문서 이름만 받은 평가여서 검색 지표는 문서 단위로 계산해요. 원문의 어느 위치를 맞혔는지는 알 수 없어요.")}</Notice>}
+      {!!s.metrics.answer_exact_match && !s.external && <Notice tone="neutral">{tx("정답 문자열 지표는 표현만 비교한 값이에요. 의미와 사실이 맞는지는 따로 확인해 주세요.")}</Notice>}
+      {s.final && <Notice tone="neutral">{tx("최종 평가예요. 이 시점의 test 사용 기록이 고정되고, 다시 실행할 수 없어요.")}</Notice>}
 
       {running && (
         <Notice tone="progress">
-          {tx("평가 중이에요 — {0} / {1}문항. 끝나면 결과가 채워져요.", s.executed, s.total)}
+          {tx("평가 중이에요 — {0}/{1}문항. 끝나면 결과가 채워져요.", s.executed, s.total)}
         </Notice>
       )}
-      {s.execution && !s.external && <Card title={tx("평가 실행 현황")}><p>{tx("{0} / {1}문항 · 남은 {2}문항", s.executed, s.total, s.execution.remaining)}</p>{running && <p className="muted">{tx("예상 남은 시간")}{" "}{s.execution.eta_s === null ? tx("측정 중") : tx("약 {0}초", Math.ceil(s.execution.eta_s))}{" "}{tx("· 실측 {0}문항 기준 (추정)", s.execution.observed_cases)}</p>}{s.execution.cache_enabled && <><p>{tx("연산 재사용 {0}회 · 새 연산 {1}회 · 캐시 제거 {2}회", s.execution.cache.hits, s.execution.cache.misses, s.execution.cache.evictions)}</p><p className="muted">{tx("캐시 적용 작업의 지연 시간은 비적용 평가와 구분해 비교하세요.")}{" "}{s.execution.persistent_cache?tx("작업 간 검색 캐시 사용 · "):""}{tx("LLM 응답은 캐싱하지 않아요.")}</p></>}</Card>}
+      {s.execution && !s.external && <Card title={tx("평가 진행 상황")}><p>{tx("{0}/{1}문항 완료 · 남은 {2}문항", s.executed, s.total, s.execution.remaining)}</p>{running && <p className="muted">{tx("예상 남은 시간")}{" "}{s.execution.eta_s === null ? tx("측정 중") : tx("약 {0}초", Math.ceil(s.execution.eta_s))}{" "}{tx("· 실제 {0}문항 기준 추정", s.execution.observed_cases)}</p>}{s.execution.cache_enabled && <><p>{tx("캐시 재사용 {0}회 · 새로 계산 {1}회 · 캐시 제거 {2}회", s.execution.cache.hits, s.execution.cache.misses, s.execution.cache.evictions)}</p><p className="muted">{tx("캐시를 쓴 평가의 응답 시간은 캐시를 쓰지 않은 평가와 따로 비교해 주세요.")}{" "}{s.execution.persistent_cache?tx("실행 간 검색 캐시 사용 · "):""}{tx("LLM 응답은 캐싱하지 않아요.")}</p></>}</Card>}
       {!running && s.partial && (
         <Notice tone="warn">
           {tx("{0}문항 중 {1}문항만 실행됐어요", s.total, s.executed)}{job.data?.status ? tx(" (작업 상태: {0})", job.data.status) : ""}.
@@ -123,14 +123,14 @@ export function EvalReportPage() {
         <Card title={tx("이번 평가 비용")} actions={<Badge tone="warn">{tx("추정")}</Badge>}>
           <p>{tx("정산 {0}원 · 미정산 예약 {1}원", s.cost.settled_est.toLocaleString("ko-KR"), s.cost.reserved_est.toLocaleString("ko-KR"))}
             {s.cost.max_cost !== null && tx(" · 설정 한도 {0}원", s.cost.max_cost.toLocaleString("ko-KR"))}</p>
-          {!s.cost.tracked && <p className="muted">{tx("이전 평가의 전체 비용 이력은 확인할 수 없어요. 원장에 남은 금액만 표시해요.")}</p>}
-          <p className="muted">{tx("제공자 토큰 사용량과 등록 단가를 사용한 추정값이며 실제 청구와 다를 수 있어요.")}</p>
+          {!s.cost.tracked && <p className="muted">{tx("이전 평가의 전체 비용 기록은 확인할 수 없어서, 원장에 남은 금액만 보여 줘요.")}</p>}
+          <p className="muted">{tx("제공자 토큰 사용량과 등록 단가로 계산한 추정값이에요. 실제 청구액과 다를 수 있어요.")}</p>
         </Card>
       )}
 
-      {!running && smallDev && <Notice tone="warn">{tx("DEV 검색 평가 분모가 작아요({0}문항). 유형별 표와 누락 유형을 확인하고, test를 재분할하거나 탐색에 사용하지 마세요.", scoredRecall?.eligible ?? s.total)}</Notice>}
-      {!running && c?.split === "dev" && missingDevTypes.length > 0 && <Notice tone="neutral">{tx("DEV 미포함 유형: {0}. 프로젝트 목적에 필요한 유형만 새 DEV로 보강하세요.", missingDevTypes.map(t=>QTYPE_LABEL[t]??t).join(", "))}</Notice>}
-      {!running && c?.split === "dev" && ceiling && <Notice tone="warn">{tx("현재 DEV Recall·nDCG가 만점이에요. 더 어려운 신규 DEV 문항을 확보하기 전에는 개선 효과를 판단하기 어려워요.")}</Notice>}
+      {!running && smallDev && <Notice tone="warn">{tx("DEV 검색 평가 문항이 적어요({0}문항). 유형별 표와 빠진 유형을 확인해 보세요. test를 다시 나누거나 탐색에 쓰지 마세요.", scoredRecall?.eligible ?? s.total)}</Notice>}
+      {!running && c?.split === "dev" && missingDevTypes.length > 0 && <Notice tone="neutral">{tx("DEV에 없는 유형: {0}. 프로젝트 목적에 필요한 유형만 새 DEV 문항으로 채워 보세요.", missingDevTypes.map(t=>QTYPE_LABEL[t]??t).join(", "))}</Notice>}
+      {!running && c?.split === "dev" && ceiling && <Notice tone="warn">{tx("지금 DEV는 Recall·nDCG가 모두 만점이에요. 더 어려운 DEV 문항을 확보하기 전에는 개선 효과를 판단하기 어려워요.")}</Notice>}
       <div className="report">
         <div className="report__main">
           <Card emphasis>
@@ -139,7 +139,7 @@ export function EvalReportPage() {
                 {sx(t)}
               </p>
             ))}
-            {s.interpretation.next_actions.length > 0 && <><h3>{tx("개선 실험 후보")}</h3><ul>{s.interpretation.next_actions.map((a) => <li key={a}>{sx(a)}</li>)}</ul><p className="muted">{tx("원인 후보는 실제 근거·Trace와 대조하고 한 번에 한 변수를 바꿔 같은 DEV로 검증하세요.")}</p></>}
+            {s.interpretation.next_actions.length > 0 && <><h3>{tx("개선 실험 후보")}</h3><ul>{s.interpretation.next_actions.map((a) => <li key={a}>{sx(a)}</li>)}</ul><p className="muted">{tx("원인 후보는 실제 근거와 실행 추적을 대조하고, 한 번에 한 가지만 바꿔 같은 DEV로 확인해 보세요.")}</p></>}
             <div className="row">
               {firstFail && (
                 <Link className="btn btn--primary btn--sm" to={`${base}/cases/${firstFail.id}`}>
@@ -185,12 +185,12 @@ export function EvalReportPage() {
             {qualityCases.length > 0 && <Button size="sm" onClick={() => { setFilter("quality"); setCause(null); document.getElementById("report-cases")?.scrollIntoView(); }}>{tx("품질 검토 문항 보기")}</Button>}
           </div>
           {!running && !s.external && <FailureDiagnosePanel pid={pid} eid={eid} cases={cases.data ?? []} />}
-          {traceCoverageCases.length > 0 && <Card title={tx("실제 근거 범위 커버리지 (보조 진단)")}><p>{tx("모든 근거가 상위 {0}개 청크에 포함된 문항 {1} / {2}개", k, traceAllCovered, traceCoverageCases.length)}</p><p className="field__hint">{tx("기존 Recall v1.0은 청크당 새 근거 1개를 인정해요. 여기서는 각 근거가 실제 후보 범위와 겹치는지를 독립 확인해요. 공식 점수·비교 조건은 변경하지 않아요.")}</p>{countingMismatch.length > 0 && <Notice tone="warn">{tx("기존 Recall은 미달이지만 모든 근거가 검색된 문항 {0}개. 청크/지표 정의 차이부터 검토하세요.", countingMismatch.length)}{" "}{countingMismatch.map(x=><Link key={x.id} to={`${base}/cases/${x.id}`}>Q-{String(x.seq).padStart(3,"0")} </Link>)}</Notice>}</Card>}
+          {traceCoverageCases.length > 0 && <Card title={tx("실제 근거 범위 커버리지 (참고용)")}><p>{tx("모든 근거가 상위 {0}개 청크에 포함된 문항 {1} / {2}개", k, traceAllCovered, traceCoverageCases.length)}</p><p className="field__hint">{tx("기존 Recall v1.0은 청크마다 새 근거 1개를 인정해요. 여기서는 각 근거가 실제 검색 후보 범위와 겹치는지 따로 확인해요. 공식 점수와 비교 조건은 바꾸지 않아요.")}</p>{countingMismatch.length > 0 && <Notice tone="warn">{tx("기존 Recall은 미달이지만 모든 근거가 검색된 문항이 {0}개예요. 청크와 지표 정의의 차이부터 확인해 보세요.", countingMismatch.length)}{" "}{countingMismatch.map(x=><Link key={x.id} to={`${base}/cases/${x.id}`}>Q-{String(x.seq).padStart(3,"0")} </Link>)}</Notice>}</Card>}
           <Card title={tx("질문 유형별 Recall@{0}", k)}>
             {s.by_type.length === 0 ? (
               <EmptyState title={tx("아직 결과가 없어요")} />
             ) : (
-              <table className="table">
+              <div className="table-scroll"><table className="table">
                 <thead>
                   <tr>
                     <th>{tx("유형")}</th>
@@ -216,15 +216,15 @@ export function EvalReportPage() {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             )}
-            <p className="field__hint">{tx("실패한 실행은 0점으로 포함해요. 정답 근거가 없거나 답 없음 문항은 검색 지표에서 빼고 수를 따로 표시해요.")}</p>
+            <p className="field__hint">{tx("실행에 실패한 문항은 0점으로 계산해요. 정답 근거가 없거나 답이 없는 문항은 검색 지표에서 빼고 따로 표시해요.")}</p>
           </Card>
 
-          {!!s.by_turn?.length && <Card title={tx("대화 턴별 Recall@{0}", k)}><table className="table"><thead><tr><th>{tx("턴")}</th><th className="num">{tx("문항")}</th><th className="num">Recall</th><th className="num">{tx("평가 / 실패")}</th></tr></thead><tbody>{s.by_turn.map((t) => <tr key={t.turn}><td>{t.turn}</td><td className="num">{t.n}</td><td className="num">{metricValue(t.metrics.recall)}</td><td className="num">{t.metrics.recall ? `${t.metrics.recall.eligible} / ${t.metrics.recall.failed}` : "—"}</td></tr>)}</tbody></table><p className="field__hint">{tx("동일 split·그룹 내 이전 사용자 질문만 사용하며 답변은 이어받지 않아요.")}</p></Card>}
+          {!!s.by_turn?.length && <Card title={tx("대화 턴별 Recall@{0}", k)}><div className="table-scroll"><table className="table"><thead><tr><th>{tx("턴")}</th><th className="num">{tx("문항")}</th><th className="num">Recall</th><th className="num">{tx("평가 / 실패")}</th></tr></thead><tbody>{s.by_turn.map((t) => <tr key={t.turn}><td>{t.turn}</td><td className="num">{t.n}</td><td className="num">{metricValue(t.metrics.recall)}</td><td className="num">{t.metrics.recall ? `${t.metrics.recall.eligible} / ${t.metrics.recall.failed}` : "—"}</td></tr>)}</tbody></table></div><p className="field__hint">{tx("같은 split·그룹 안의 이전 사용자 질문만 사용하고, 이전 답변은 이어받지 않아요.")}</p></Card>}
 
           <Card title={tx("모든 지표")}>
-            <table className="table">
+            <div className="table-scroll"><table className="table">
               <thead>
                 <tr>
                   <th>{tx("지표")}</th>
@@ -253,7 +253,7 @@ export function EvalReportPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </Card>
 
           <div id="report-cases" />
@@ -287,7 +287,7 @@ export function EvalReportPage() {
             {shown.length === 0 ? (
               <EmptyState title={tx("해당 문항이 없어요")} />
             ) : (
-              <table className="table">
+              <div className="table-scroll"><table className="table">
                 <thead>
                   <tr>
                     <th>ID</th>
@@ -320,7 +320,7 @@ export function EvalReportPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </Card>
         </div>
@@ -333,7 +333,7 @@ export function EvalReportPage() {
           )}
           <Card title={tx("실패 원인 분류")}>
             {failures.length === 0 ? (
-              <p className="muted">{tx("분류된 원인이 없어요. 근거 일부 누락·순위 저하 등 품질 검토는 문항 탭에서 별도로 확인하세요.")}</p>
+              <p className="muted">{tx("자동으로 분류된 원인이 없어요. 근거가 일부 빠졌거나 순위가 낮은 경우는 문항 탭에서 따로 확인해 보세요.")}</p>
             ) : (
               <ul className="cause-list">
                 {failures.map(([key, v]) => (
@@ -355,7 +355,7 @@ export function EvalReportPage() {
             {s.comparable_with.length ? (
               <>
                 <p>
-                  {tx("같은 평가셋·split·k·지표 정의라 바로 비교할 수 있어요:")}{" "}
+                  {tx("평가셋·split·k·지표 정의가 같아서 바로 비교할 수 있어요:")}{" "}
                   {s.comparable_with.map((id) => (
                     <Link key={id} to={`/projects/${pid}/evaluations/${id}`} className="mono">
                       {id}{" "}
@@ -384,9 +384,9 @@ export function EvalReportPage() {
       </div>
       {!running && s.ended_at && <details className="report-controls" open><summary>{tx("개선 실험 · 추가 채점 · 회귀 비교")}</summary>
       {!running && s.ended_at && !s.external && c?.split === "dev" && <RepeatAndImprove key={eid} pid={pid} eid={eid} target={c.target} mode={c.mode} />}
-      {!running && s.ended_at && s.external && c?.split === "dev" && <Card title={tx("외부 RAG 개선 및 재평가")}><p>{tx("실패 문항의 실제 응답과 근거를 확인하고 외부 코드에서 수정하세요. 내부 trace가 없는 원인은 가설로만 다뤄요. 기존 문항·K·지표를 유지하여 수정본을 연결할 수 있어요.")}</p><Link className="btn btn--secondary" to={`/projects/${pid}/connections?repeat=${eid}`}>{tx("수정한 외부 RAG 동일 DEV 평가")}</Link></Card>}
-      {!!s.generation_evidence?.measured && <Card title={tx("검색과 생성 사이의 근거 손실")}><p className="muted">{tx("원문 범위 기준 측정 {0}문항 · 의미 충실도와는 별개예요.", s.generation_evidence.measured)}</p><dl className="stat-list"><div><dt>{tx("검색에서 근거 부족")}</dt><dd>{tx("{0}개", s.generation_evidence.retrieval_incomplete)}</dd></div><div><dt>{tx("검색 성공, 생성 입력에서 누락")}</dt><dd>{tx("{0}개", s.generation_evidence.generation_input_incomplete)}</dd></div><div><dt>{tx("모든 근거 전달")}</dt><dd>{tx("{0}개", s.generation_evidence.complete)}</dd></div></dl></Card>}
-      {!running && !!s.diagnostic_priorities?.length && <Card title={tx("실패 원인별 개선 우선순위")}><p className="muted">{tx("데이터·실행·필터 문제를 먼저 검토하고, 실제 실패 건수를 기준으로 정렬해요. 자동 판정은 가설이며 원인 확정 및 비용 승인은 별도예요.")}</p>{s.diagnostic_priorities.map((p) => <div key={p.cause} className="stack"><strong>{tx("{0} · {1}건 (확정 {2}건)", sx(p.label), p.count, p.confirmed)}</strong><p>{sx(p.action)}{p.stages.length ? tx(" · 관련 단계 {0}", p.stages.join(", ")) : ""}</p><div className="row wrap">{p.case_result_ids.map((id, i) => <Link key={id} to={`${base}/cases/${id}`}>{tx("근거 문항 {0}", i + 1)}</Link>)}</div></div>)}</Card>}
+      {!running && s.ended_at && s.external && c?.split === "dev" && <Card title={tx("외부 RAG 개선 및 재평가")}><p>{tx("실패한 문항의 실제 응답과 근거를 확인하고 외부 코드에서 고쳐 보세요. 내부 추적이 없는 원인은 가설로만 볼 수 있어요. 기존 문항·K·지표를 그대로 두고 수정본을 연결할 수 있어요.")}</p><Link className="btn btn--secondary" to={`/projects/${pid}/connections?repeat=${eid}`}>{tx("수정한 외부 RAG 동일 DEV 평가")}</Link></Card>}
+      {!!s.generation_evidence?.measured && <Card title={tx("검색과 답변 사이의 근거 손실")}><p className="muted">{tx("원문 범위를 기준으로 {0}문항을 측정했어요. 의미가 같다는 뜻은 아니에요.", s.generation_evidence.measured)}</p><dl className="stat-list"><div><dt>{tx("검색 단계에서 근거가 부족함")}</dt><dd>{tx("{0}개", s.generation_evidence.retrieval_incomplete)}</dd></div><div><dt>{tx("검색은 됐지만 답변 입력에서 빠짐")}</dt><dd>{tx("{0}개", s.generation_evidence.generation_input_incomplete)}</dd></div><div><dt>{tx("근거가 모두 전달됨")}</dt><dd>{tx("{0}개", s.generation_evidence.complete)}</dd></div></dl></Card>}
+      {!running && !!s.diagnostic_priorities?.length && <Card title={tx("실패 원인별 개선 우선순위")}><p className="muted">{tx("데이터·실행·필터 문제부터 확인하고, 실제 실패 건수가 많은 순서로 정렬했어요. 자동 판정은 가설이며, 원인 확정과 비용 승인은 따로 해요.")}</p>{s.diagnostic_priorities.map((p) => <div key={p.cause} className="stack"><strong>{tx("{0} · {1}건 (확정 {2}건)", sx(p.label), p.count, p.confirmed)}</strong><p>{sx(p.action)}{p.stages.length ? tx(" · 관련 단계 {0}", p.stages.join(", ")) : ""}</p><div className="row wrap">{p.case_result_ids.map((id, i) => <Link key={id} to={`${base}/cases/${id}`}>{tx("근거 문항 {0}", i + 1)}</Link>)}</div></div>)}</Card>}
       {!running && s.ended_at && <CompositePanel key={eid} pid={pid} eid={eid} metrics={s.metrics} />}
       {!running && s.ended_at && <RubricPanel pid={pid} eid={eid} />}
       {!running && s.ended_at && <SharePanel key={`share-${eid}`} pid={pid} eid={eid} crowd={s.crowd} />}

@@ -45,3 +45,14 @@ uv run rag-studio --local
 ## 설계 및 진행
 
 - [PLAN](docs/PLAN.md) · [TASKS](docs/TASKS.md) · [화면 명세](docs/SCREENS.md) · [진행 현황](docs/progress.md)
+
+## 지금의 v1.0, 3/12 이후의 v2.0
+
+| | v1.0 — 제출물 (2027-03-11까지) | v2.0 — 3/12 이후 예정 |
+|---|---|---|
+| 한 방 | Reader Gate 보류 + 위험 쪽만 VL 복구를 A/B 벤치마크로 증명 | 풀 Failure Graph + Memory + Twin |
+| 쓰는 방법 | 로컬 Studio, 노드 캔버스, A/B 벤치마크, 독립 패키지 내보내기(파이썬 · CLI · HTTP · MCP) | Core / UI / CLI / SDK / Server / Bench / Plugins 모듈 분리 · `pip install rag-studio` · `Studio().build()` |
+| 커뮤니티 | 노드 레지스트리, 템플릿, 한 PR에 한 주제 — [CONTRIBUTING.ko.md](CONTRIBUTING.ko.md) | RAG Studio Hub — 파이프라인·벤치마크·플러그인·연구·템플릿 공유 |
+| 사업 | 무료, 로컬 우선, MIT | 오픈코어 — 관리형 클라우드·조직 기능은 추후 유료 |
+
+v2.0 칸은 아직 아무것도 만들어지지 않았어요. 범위와 이유를 다 적은 문서: [ROADMAP.ko.md](ROADMAP.ko.md) · [English](ROADMAP.md)

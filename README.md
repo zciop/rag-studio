@@ -235,3 +235,14 @@ Most documents are written in Korean; the Korean README is [README.ko.md](README
 ## License
 
 MIT License © 2026 zciop. See [LICENSE](LICENSE).
+
+## v1.0 now, v2.0 after 3/12
+
+| | v1.0 — in the submission, by 2027-03-11 | v2.0 — planned after 3/12 |
+|---|---|---|
+| The one move | Reader Gate abstention + risky-page VL recovery, proven by an A/B benchmark | Full Failure Graph with Memory and Twin |
+| How you use it | Local Studio, node canvas, A/B benchmark, export a standalone package (Python · CLI · HTTP · MCP) | Core / UI / CLI / SDK / Server / Bench / Plugins as separate packages · `pip install rag-studio` · `Studio().build()` |
+| Community | Node registry, templates, one-topic PRs — [CONTRIBUTING.md](CONTRIBUTING.md) | RAG Studio Hub — pipeline, benchmark, plugin, research and template sharing |
+| Business | Free, local-first, MIT | Open core — managed cloud and organization features planned paid |
+
+Nothing in the v2.0 column exists yet. Full scope line and the reason for it: [ROADMAP.md](ROADMAP.md) · [한국어](ROADMAP.ko.md)

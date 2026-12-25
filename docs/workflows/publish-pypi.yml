@@ -1,0 +1,96 @@
+name: publish-pypi
+
+# PyPI Trusted Publisher(OIDC) 배포. API 토큰·비밀번호를 저장하지 않는다.
+# 사전 설정값은 docs/PYPI_RELEASE.md §2:
+#   PyPI project: rag-studio · owner: zciop · repo: rag-studio · workflow: publish-pypi.yml · environment: pypi
+# 이 파일은 `.github/workflows/publish-pypi.yml`로 복사해 쓴다(웹 에디터 복붙 안내는 docs/PYPI_RELEASE.md §4).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "PyPI에 실제 배포(체크하지 않으면 빌드·검증만)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-pypi-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 빌드·검증 (wheel + sdist, 화면 자산 포함)
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: 프론트 빌드 (화면 자산)
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: wheel에 화면 자산 넣기 (web_dist)
+        run: cp -r frontend/dist backend/src/rag_studio/web_dist
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: 빌드 (sdist + wheel)
+        run: uv build
+      - name: 비밀 검사와 배포물 검증
+        run: |
+          python3 scripts/check_secrets.py
+          python3 - <<'PY'
+          import glob
+          import tarfile
+          import zipfile
+
+          (wheel,) = glob.glob("dist/*.whl")
+          (sdist,) = glob.glob("dist/*.tar.gz")
+          with zipfile.ZipFile(wheel) as z:
+              names = z.namelist()
+              assert "rag_studio/web_dist/index.html" in names, "wheel에 화면 자산(web_dist)이 없어요"
+              assert any(n.startswith("rag_studio/web_dist/assets/") for n in names), "wheel에 화면 assets가 없어요"
+              assert "rag_studio/glossary.yaml" in names, "wheel에 glossary.yaml이 없어요"
+              assert not any(n.endswith((".db", ".onnx", ".env", ".rsproj", ".safetensors", ".bin")) for n in names), "배포 금지 파일이 wheel에 있어요"
+          with tarfile.open(sdist) as t:
+              assert any(n.endswith("backend/src/rag_studio/web_dist/index.html") for n in t.getnames()), "sdist에 화면 자산이 없어요"
+          print("배포물 검증 통과:", wheel, sdist)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pypi-dist
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: PyPI 배포 (Trusted Publisher OIDC)
+    needs: build
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/rag-studio
+    permissions:
+      id-token: write # GitHub OIDC 단명 토큰으로 PyPI Trusted Publisher 인증(비밀값 저장 없음)
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pypi-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

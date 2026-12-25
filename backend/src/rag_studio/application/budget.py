@@ -436,7 +436,7 @@ def open_items(s: Session) -> list[dict[str, Any]]:
             "model": r.model,
             "state": r.state,
             "estimate": r.estimate,
-            "created_at": r.created_at,
+            "created_at": _aware(r.created_at),
             "error": (r.receipt or {}).get("error"),
             "request_id": (r.receipt or {}).get("request_id"),
         }
@@ -455,7 +455,7 @@ def open_items(s: Session) -> list[dict[str, Any]]:
                     "model": u.model,
                     "state": "unknown",
                     "estimate": None,
-                    "created_at": u.created_at,
+                    "created_at": _aware(u.created_at),
                     "error": None,
                     "request_id": None,
                 }

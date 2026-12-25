@@ -16,9 +16,7 @@ def evidence_text(rec: engine.ChunkRecord) -> str:
     cells = rec.meta.get("cells") if isinstance(rec.meta, dict) else None
     if not isinstance(cells, list):
         return rec.text
-    return cell_evidence.sanitize_text(
-        rec.text, [cell_evidence.current_contract(c) for c in cells if isinstance(c, dict)]
-    )
+    return cell_evidence.sanitize_text(rec.text, [c for c in cells if isinstance(c, dict)])
 
 
 def locator(art: engine.Artifacts, chunk_id: str) -> dict[str, Any]:

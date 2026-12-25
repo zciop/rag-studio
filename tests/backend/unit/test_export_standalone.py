@@ -81,7 +81,7 @@ import json
 from fastapi.testclient import TestClient
 import mcp_server, server
 from rag import Rag
-http, rag, out = TestClient(server.app), Rag(), []
+http, rag, out = TestClient(server.app, base_url='http://127.0.0.1'), Rag(), []
 for row in json.load(open("fixtures/expected.json", encoding="utf-8"))["questions"]:
     q, k = row["question"], len(row["ranking"])
     web = http.post("/query", json={"question": q}).json()["candidates"]
@@ -163,7 +163,7 @@ import json, server
 from fastapi.testclient import TestClient
 asked = []
 server.search = lambda question, history=None: asked.append([question, history]) or []
-web = TestClient(server.app)
+web = TestClient(server.app, base_url='http://127.0.0.1')
 codes = [web.post("/query", json=body).status_code for body in (
     {"question": " 연차는? ", "history": ["앞 질문 "]}, {"question": "   "}, {"question": "x", "history": [" "]})]
 print(json.dumps([asked, codes]))

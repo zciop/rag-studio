@@ -15,10 +15,14 @@ def answerable_of(value: Any) -> bool:
     """답할 수 있는 질문인가. 글로 적은 false를 참으로 읽지 않는다."""
     if isinstance(value, bool):
         return value
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return True  # 비워 둔 칸은 적지 않은 것과 같다
+    if isinstance(value, float) and value in (0.0, 1.0):
+        return bool(value)
     text = str(value).strip().casefold() if isinstance(value, str | int) else ""
-    if text in ("true", "1", "yes", "y", "예", "네"):
+    if text in ("true", "1", "1.0", "yes", "y", "예", "네", "참"):
         return True
-    if text in ("false", "0", "no", "n", "아니오", "아니요"):
+    if text in ("false", "0", "0.0", "no", "n", "아니오", "아니요", "거짓"):
         return False
     raise ValueError("answerable 형식 오류")
 
@@ -66,7 +70,10 @@ def convert(text: str, fmt: str) -> list[dict[str, Any]]:
                 answer = str(answer)
             if answer is not None and not isinstance(answer, str):
                 raise ValueError("정답은 문자열이어야 함")
-            answerable = answerable_of(item.get("answerable", True))
+            try:
+                answerable = answerable_of(item.get("answerable", True))
+            except ValueError as exc:
+                raise ValueError(f"{len(out) + 1}번째 질문의 {exc}") from exc
             quotes = item.get("gold_quotes") or []
             if item.get("gold_doc") and item.get("gold_quote"):
                 quotes = [{"doc": item["gold_doc"], "quote": item["gold_quote"]}]

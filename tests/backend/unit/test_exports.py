@@ -227,7 +227,7 @@ def test_export_context_history_matches_studio(client: TestClient, app):
     code = (
         "import json, sys, server\n"
         "from fastapi.testclient import TestClient\n"
-        "r = TestClient(server.app).post('/query', json=json.loads(sys.argv[1]))\n"
+        "r = TestClient(server.app, base_url='http://127.0.0.1').post('/query', json=json.loads(sys.argv[1]))\n"
         "assert r.is_success, r.text\n"
         "print(json.dumps([c['chunk_id'] for c in r.json()['candidates']]))\n"
     )
@@ -325,7 +325,7 @@ def test_extractive_export_matches_studio_answer_and_search_only_is_blocked(clie
         code = (
             "import json, sys, server\n"
             "from fastapi.testclient import TestClient\n"
-            "r = TestClient(server.app).post('/answer', json=json.loads(sys.argv[1]))\n"
+            "r = TestClient(server.app, base_url='http://127.0.0.1').post('/answer', json=json.loads(sys.argv[1]))\n"
             "print(json.dumps({'status': r.status_code, 'data': r.json()}))\n"
         )
         out = subprocess.run(
@@ -391,7 +391,7 @@ def test_local_llm_export_opt_in_and_actual_endpoint(client: TestClient, app):
     code = (
         "import json, server\n"
         "from fastapi.testclient import TestClient\n"
-        "c = TestClient(server.app)\n"
+        "c = TestClient(server.app, base_url='http://127.0.0.1')\n"
         "r = c.post('/answer', json={'question': '연차 휴가는 며칠인가요?'})\n"
         "print(json.dumps({'status': r.status_code, 'data': r.json()}))\n"
     )

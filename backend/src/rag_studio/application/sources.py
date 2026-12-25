@@ -151,26 +151,17 @@ def vision_preview(s: Session, files: FileStore, pid: str, doc_id: str, options:
         raise NotFoundError("리비전")
     data = files.get(pid, rev.storage_key.split("/", 2)[2])
     try:
-        return vision_parse.preview(s, files, pid, rev.kind, data, options)
+        engine = {"ocr": True, "ocr_profile": vision_parse.PROFILE} if rev.kind == "pdf" else {}
+        engine = engine or {"image_engine": vision_parse.PROFILE}
+        merged = parse_options(rev, {**engine, "provider_id": "nebius", **options})
+        merged["vision_refresh"] = options.get("vision_refresh") is True
+        return vision_parse.preview(s, files, pid, rev.kind, data, merged)
     except parsers.ParseError as exc:
         raise DomainError(exc.code, exc.message, status_code=422) from exc
 
 
-def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
-    final_test.lock(s)
-    doc = get_document(s, pid, doc_id)
-    rev = s.get(DocumentRevision, doc.current_revision_id or "")
-    if rev is None:
-        raise NotFoundError("리비전")
-    for j in s.scalars(
-        select(Job).where(Job.project_id == pid, Job.kind == "ingest", Job.status.in_(("queued", "running")))
-    ):
-        if rev.id in j.params.get("revision_ids", []):
-            raise DomainError("SOURCE_BUSY", "자료 처리 중이에요. 완료 또는 취소 후 다시 읽으세요", status_code=409)
-    if s.info.get("remote") and (
-        options.get("image_engine") in ("paddle", "paddle-contrast") or options.get("ocr_profile") == "ko-paddle"
-    ):
-        raise DomainError("LOCAL_ONLY", "PaddleOCR은 로컬 모드에서만 지원해요", status_code=409)
+def parse_options(rev: DocumentRevision, options: dict[str, Any]) -> dict[str, Any]:
+    """앞 리비전에서 이어받는 것까지 합친, 다음 읽기의 설정. 비용 미리보기와 실제 실행이 함께 쓴다."""
     allowed = {
         "csv_header",
         "ocr",
@@ -199,6 +190,25 @@ def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
         # Nemotron VL을 쓰지 않는 개정본에는 남은 VL 옵션을 끌고 가지 않는다.
         vision_only = ("provider_id", "confirm_cost", "pages", "vision_refresh", "vision_thinking")
         merged = {k: v for k, v in merged.items() if k not in vision_only}
+    return merged
+
+
+def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
+    final_test.lock(s)
+    doc = get_document(s, pid, doc_id)
+    rev = s.get(DocumentRevision, doc.current_revision_id or "")
+    if rev is None:
+        raise NotFoundError("리비전")
+    for j in s.scalars(
+        select(Job).where(Job.project_id == pid, Job.kind == "ingest", Job.status.in_(("queued", "running")))
+    ):
+        if rev.id in j.params.get("revision_ids", []):
+            raise DomainError("SOURCE_BUSY", "자료 처리 중이에요. 완료 또는 취소 후 다시 읽으세요", status_code=409)
+    if s.info.get("remote") and (
+        options.get("image_engine") in ("paddle", "paddle-contrast") or options.get("ocr_profile") == "ko-paddle"
+    ):
+        raise DomainError("LOCAL_ONLY", "PaddleOCR은 로컬 모드에서만 지원해요", status_code=409)
+    merged = parse_options(rev, options)
     seq = (s.scalar(select(func.max(DocumentRevision.seq)).where(DocumentRevision.document_id == doc.id)) or 0) + 1
     new = DocumentRevision(
         id=jobs.new_id("rev"),

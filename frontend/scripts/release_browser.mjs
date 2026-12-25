@@ -24,11 +24,14 @@ try {
   await expect(page.getByRole("heading", { name: "무엇을 만들거나 점검할지부터 고르세요" })).toBeVisible();
   await expect(page.getByLabel("이 PC 상태")).toContainText("로컬 모드");
   const fonts = await page.evaluate(async () => {
-    const family = getComputedStyle(document.body).fontFamily.split(",")[0].trim();
-    if (family.replace(/["']/g, "") !== "Pretendard Variable") {
-      throw new Error("Expected Pretendard Variable, got " + family);
+    const stack = getComputedStyle(document.body).fontFamily;
+    const families = stack.split(",").map((f) => f.trim().replace(/["']/g, ""));
+    // v6.1: 라틴·숫자는 Inter Variable, 한글은 Pretendard Variable이 뒤를 받는다.
+    if (families[0] !== "Inter Variable" && families[0] !== "Pretendard Variable") {
+      throw new Error("Expected Inter Variable or Pretendard Variable first, got " + stack);
     }
-    const loaded = await document.fonts.load("400 13px " + family, "한글");
+    if (!families.includes("Pretendard Variable")) throw new Error("Expected Pretendard Variable in stack, got " + stack);
+    const loaded = await document.fonts.load('400 13px "Pretendard Variable"', "한글");
     await document.fonts.ready;
     return loaded.filter((font) => font.status === "loaded").length;
   });

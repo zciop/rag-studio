@@ -16,6 +16,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .evidence import CellEvidence, CellRef
+
 SCHEMA_VERSION = 1
 NOT_MEASURED = "—"
 NOT_SUPPORTED = "N/A"
@@ -387,4 +389,6 @@ CONTRACT_MODELS: dict[str, type[BaseModel]] = {
     "metric_result": MetricResult,
     "error_response": ErrorResponse,
     "job_checkpoint": JobCheckpoint,
+    "cell_ref": CellRef,
+    "cell_evidence": CellEvidence,
 }

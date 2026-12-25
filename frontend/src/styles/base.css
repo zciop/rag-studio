@@ -21,6 +21,7 @@ body {
   word-break: keep-all;
   overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 h1,
@@ -1271,11 +1272,11 @@ legend {
 }
 
 .flow-node--offline {
-  border-left: 3px solid var(--color-ink-3);
+  background: var(--color-surface-2);
 }
 
 .flow-node--online {
-  border-left: 3px solid var(--color-accent);
+  background: var(--color-surface);
 }
 
 .flow-node.is-selected {
@@ -2060,7 +2061,6 @@ legend {
   margin-bottom: var(--space-6);
   background: var(--color-hero-grad);
   border: 1px solid var(--color-line);
-  border-left: 3px solid var(--color-accent);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
 }
@@ -2239,4 +2239,282 @@ legend {
 }
 @media (max-width: 640px) {
   .compare-meta { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------------------------------------------------------------- v6.1 Evidence DNA 영수증 */
+.dna-block {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+.dna-block__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.stage-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.stage-timeline__step {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: var(--space-2);
+}
+.stage-timeline__label {
+  font-size: var(--fs-small);
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+.stage-timeline__track {
+  display: block;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-3);
+  overflow: hidden;
+}
+.stage-timeline__fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+}
+.stage-timeline__step[data-measured="false"] .stage-timeline__label,
+.stage-timeline__step[data-measured="false"] .stage-timeline__ms {
+  color: var(--color-ink-3);
+}
+.stage-timeline__ms {
+  text-align: right;
+  font-size: var(--fs-small);
+  color: var(--color-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.quote-list {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.quote-card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+}
+.quote-card.is-selected {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+.quote-card__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.quote-card__text {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-ink);
+}
+.quote-card__span {
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--color-ink-3);
+}
+.dna-receipt {
+  display: grid;
+  gap: var(--space-2);
+}
+.dna-receipt__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--color-ink-2);
+}
+.dna-receipt__row strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.dna-receipt__row .mono {
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+.evidence-badges {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* 선택 카드: 라디오 원 대신 카드 전체가 선택 버튼이고 기본 선택 + 추천 배지를 보여 준다. */
+.choice-card.is-selected {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  box-shadow: var(--shadow-glow);
+}
+.choice-card__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.choice-card__head:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Playground 실행 옵션 바: 선택 상자·체크박스·버튼 높이를 통일해 세로 중앙선을 맞춘다. */
+.control-bar {
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+}
+.control-bar .field {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: 0;
+  min-height: var(--control-lg);
+}
+.control-bar .field__label {
+  flex: none;
+  white-space: nowrap;
+  font-size: var(--fs-body);
+  color: var(--color-ink-2);
+}
+.control-bar select,
+.control-bar .input {
+  height: var(--control-lg);
+  min-height: var(--control-lg);
+  padding-block: 0;
+}
+.control-bar .checkbox {
+  height: var(--control-lg);
+  min-height: var(--control-lg);
+  margin-bottom: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  white-space: nowrap;
+}
+.control-bar .btn {
+  height: var(--control-lg);
+}
+
+/* v6.1 평가 리포트 밀도·정렬: 숫자 열은 오른쪽 정렬 + 고정폭 숫자, 표 행은 조금 더 촘촘하게. */
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.table th.num {
+  text-align: right;
+}
+.report .table td,
+.report .table th {
+  padding: var(--space-2) var(--space-3);
+}
+.report .card__actions .segmented__item {
+  padding: 0 var(--space-2);
+  font-weight: 600;
+}
+.stat-list {
+  display: grid;
+  margin: 0;
+}
+.stat-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.stat-list > div:last-child {
+  border-bottom: 0;
+}
+.stat-list dt {
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: var(--fs-body);
+}
+.stat-list dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 내보내기와 여러 명의 평가: 두 열의 제목·설명·버튼 간격을 같은 리듬으로 맞춘다. */
+.share-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  align-items: stretch;
+}
+.share-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.share-col > strong {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 600;
+}
+.share-col > p {
+  margin: 0;
+}
+.share-col > .row {
+  margin-top: var(--space-1);
+}
+.file-pick {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+}
+.file-pick__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: var(--control);
+}
+.file-pick__name {
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .share-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

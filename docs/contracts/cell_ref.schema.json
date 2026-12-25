@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "description": "표·필드 셀의 행/열 좌표. address는 Excel A1 표기(예: B4)다.",
+  "properties": {
+    "address": {
+      "description": "A1 표기 셀 주소",
+      "maxLength": 16,
+      "minLength": 1,
+      "title": "Address",
+      "type": "string"
+    },
+    "col": {
+      "description": "열 번호(1부터, A=1)",
+      "minimum": 1,
+      "title": "Col",
+      "type": "integer"
+    },
+    "row": {
+      "description": "Excel 행 번호(1부터)",
+      "minimum": 1,
+      "title": "Row",
+      "type": "integer"
+    },
+    "sheet": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sheet"
+    }
+  },
+  "required": [
+    "row",
+    "col",
+    "address"
+  ],
+  "title": "CellRef",
+  "type": "object"
+}

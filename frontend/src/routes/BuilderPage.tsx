@@ -14,8 +14,10 @@ import { PipelineEdge, type EdgeDetour } from "../features/builder/PipelineEdge"
 import { PipelineNode, type PipelineNodeData } from "../features/builder/PipelineNode";
 import { nodeParamChips } from "../features/builder/nodeChips";
 import { RecommendationWizard } from "../features/learning/Learning";
+import { StageTimeline } from "../features/evidence/EvidenceReceipt";
 import { COL_GAP, layout, NODE_H, NODE_W, toggleReasoning, type ReasoningKind, type Draft, type DryRun, type Issue, type NodeTypeInfo, type Spec, type VersionInfo } from "../features/builder/types";
 import { useI18n } from "../i18n";
+import { tx } from "../i18n/tx";
 
 import { addNode, connectionError, deleteNode, duplicateNode, historyChange, historyRedo, historyUndo, type SpecHistory } from "../features/builder/freeGraph";
 import { SaveTemplateButton } from "./TemplatesPage";
@@ -485,6 +487,12 @@ function DryRunView({ r }: { r: DryRun }) {
   return (
     <div className="dryrun">
       {r.queries && r.queries.length > 1 && <p className="muted">{t("builder.dry.expandedQueries", { queries: r.queries.join(" / ") })}</p>}
+      {r.stage_timings && r.stage_timings.length > 0 && (
+        <div className="dna-block">
+          <h3 className="dna-block__title">{tx("5단계 실측 시간")}</h3>
+          <StageTimeline timings={r.stage_timings} />
+        </div>
+      )}
       <ol className="stage-list" aria-label={t("builder.dry.stagesAria")}>
         {r.stages?.map((st) => (
           <li key={st.name} className="stage">

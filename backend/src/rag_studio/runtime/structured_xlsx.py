@@ -9,7 +9,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..adapters.xlsx_layout import cell_text
-from . import structured_csv
+from . import cell_evidence, structured_csv
 from .xlsx_table import MAX_BYTES as MAX_BYTES
 from .xlsx_table import MAX_CELLS as MAX_CELLS
 from .xlsx_table import MAX_COLUMNS as MAX_COLUMNS
@@ -118,16 +118,47 @@ def execute_table(table: Table, query: structured_csv.Query) -> dict[str, Any]:
         return [f"{letters[measure]}{row}" for row in numbers if row not in repeated] if measure else []
 
     group_by = query.group_by
+    measure_letter = letters[measure] if measure else None
+
+    def evidence_for(numbers: list[int]) -> list[dict[str, Any]]:
+        """값 셀마다 좌표·신뢰도·검증 여부. 검증 안 된 수식 결과는 사람 검토 보류(답에 쓰지 않음)."""
+        items: list[dict[str, Any]] = []
+        if measure_letter is None:
+            return items
+        for row in numbers:
+            if row in repeated:
+                continue
+            address = f"{measure_letter}{row}"
+            row_at, col_at = cell_evidence.parse_address(address)
+            is_formula = (row, measure_letter) in table.formulas
+            verified = (not is_formula) or bool(table.formulas.get((row, measure_letter)))
+            items.append(
+                cell_evidence.judge_cell(
+                    row=row_at,
+                    col=col_at,
+                    sheet=table.sheet,
+                    address=address,
+                    field=measure,
+                    confidence=1.0 if verified else None,
+                    verified=verified,
+                )
+            )
+        return items
+
     for group in result.get("groups", []) if group_by is not None else []:
         group["group_cells"] = [_origin(table, letters[group_by or ""], row) for row in group["record_numbers"]]
         group["value_cells"] = cells(group["record_numbers"])
+        group["cell_evidence"] = evidence_for(group["record_numbers"])
     used = {letters[n] for n in (measure, group_by, *(f.column for f in query.filters)) if n is not None}
     numbers = result["record_numbers"]
+    evidence = evidence_for(numbers)
     return {
         **result,
         "sheet": table.sheet,
         "header_row": table.options.header_row,
         "value_cells": cells(numbers),
+        "cell_evidence": evidence,
+        "cell_evidence_summary": cell_evidence.summarize(evidence),
         "filter_columns": {f.column: letters[f.column] for f in query.filters},
         "numeric_scope": "decimal of openpyxl-decoded cell value; "
         + ("stored formula results, never executed" if table.formulas else "no formula evaluation"),

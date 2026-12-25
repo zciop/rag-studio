@@ -10,6 +10,7 @@ import { METRIC_LABEL } from "./EvaluationsPage";
 import { formatMetric, HelpButton } from "../features/learning/Learning";
 import { RegressionPanel } from "./OperationsSettings";
 import { SharePanel } from "./SharePanel";
+import { EvaluationReceiptCard, HumanReviewBadge, TrapBadge } from "../features/evidence/EvidenceReceipt";
 import { tx, useLang, sx, errorText } from "../i18n/tx";
 
 const TERMINAL = new Set(["succeeded", "failed", "partial", "cancelled", "interrupted"]);
@@ -191,10 +192,10 @@ export function EvalReportPage() {
                 <thead>
                   <tr>
                     <th>{tx("유형")}</th>
-                    <th>{tx("문항")}</th>
-                    <th>Recall@{k}</th>
-                    <th>{tx("값")}</th>
-                    <th>{tx("평가 / 실패")}</th>
+                    <th className="num">{tx("문항")}</th>
+                    <th className="num">Recall@{k}</th>
+                    <th className="num">{tx("값")}</th>
+                    <th className="num">{tx("평가 / 실패")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -203,10 +204,10 @@ export function EvalReportPage() {
                     return (
                       <tr key={t.type}>
                         <td>{QTYPE_LABEL[t.type] ?? sx(t.type)}</td>
-                        <td>{t.n}</td>
-                        <td>{r?.value !== null && r ? <meter className="bar" min={0} max={1} low={0.5} high={0.8} optimum={1} value={r.value} aria-label={`${sx(t.type)} Recall`} /> : "—"}</td>
-                        <td>{metricValue(r)}</td>
-                        <td className="muted">
+                        <td className="num">{t.n}</td>
+                        <td className="num">{r?.value !== null && r ? <meter className="bar" min={0} max={1} low={0.5} high={0.8} optimum={1} value={r.value} aria-label={`${sx(t.type)} Recall`} /> : "—"}</td>
+                        <td className="num">{metricValue(r)}</td>
+                        <td className="num muted">
                           {r ? `${r.eligible} / ${r.failed}` : "—"}
                         </td>
                       </tr>
@@ -218,19 +219,19 @@ export function EvalReportPage() {
             <p className="field__hint">{tx("실패한 실행은 0점으로 포함해요. 정답 근거가 없거나 답 없음 문항은 검색 지표에서 빼고 수를 따로 표시해요.")}</p>
           </Card>
 
-          {!!s.by_turn?.length && <Card title={tx("대화 턴별 Recall@{0}", k)}><table className="table"><thead><tr><th>{tx("턴")}</th><th>{tx("문항")}</th><th>Recall</th><th>{tx("평가 / 실패")}</th></tr></thead><tbody>{s.by_turn.map((t) => <tr key={t.turn}><td>{t.turn}</td><td>{t.n}</td><td>{metricValue(t.metrics.recall)}</td><td>{t.metrics.recall ? `${t.metrics.recall.eligible} / ${t.metrics.recall.failed}` : "—"}</td></tr>)}</tbody></table><p className="field__hint">{tx("동일 split·그룹 내 이전 사용자 질문만 사용하며 답변은 이어받지 않아요.")}</p></Card>}
+          {!!s.by_turn?.length && <Card title={tx("대화 턴별 Recall@{0}", k)}><table className="table"><thead><tr><th>{tx("턴")}</th><th className="num">{tx("문항")}</th><th className="num">Recall</th><th className="num">{tx("평가 / 실패")}</th></tr></thead><tbody>{s.by_turn.map((t) => <tr key={t.turn}><td>{t.turn}</td><td className="num">{t.n}</td><td className="num">{metricValue(t.metrics.recall)}</td><td className="num">{t.metrics.recall ? `${t.metrics.recall.eligible} / ${t.metrics.recall.failed}` : "—"}</td></tr>)}</tbody></table><p className="field__hint">{tx("동일 split·그룹 내 이전 사용자 질문만 사용하며 답변은 이어받지 않아요.")}</p></Card>}
 
           <Card title={tx("모든 지표")}>
             <table className="table">
               <thead>
                 <tr>
                   <th>{tx("지표")}</th>
-                  <th>{tx("값")}</th>
-                  <th>{tx("평가")}</th>
-                  <th>{tx("정상")}</th>
-                  <th>{tx("실패(0점)")}</th>
-                  <th>N/A</th>
-                  <th>{tx("제외")}</th>
+                  <th className="num">{tx("값")}</th>
+                  <th className="num">{tx("평가")}</th>
+                  <th className="num">{tx("정상")}</th>
+                  <th className="num">{tx("실패(0점)")}</th>
+                  <th className="num">N/A</th>
+                  <th className="num">{tx("제외")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -241,12 +242,12 @@ export function EvalReportPage() {
                       {r.k ? `@${r.k}` : ""} {r.is_estimate && <Badge tone="warn">{tx("추정")}</Badge>}
                       <HelpButton term={`metric.${m}`} label={tx("{0} 상세", METRIC_LABEL[m] ?? m)} evaluationId={eid} />
                     </td>
-                    <td>{metricValue(r)}</td>
-                    <td>{r.eligible}</td>
-                    <td>{r.scored}</td>
-                    <td>{r.failed}</td>
-                    <td>{r.unsupported}</td>
-                    <td>{r.excluded}</td>
+                    <td className="num">{metricValue(r)}</td>
+                    <td className="num">{r.eligible}</td>
+                    <td className="num">{r.scored}</td>
+                    <td className="num">{r.failed}</td>
+                    <td className="num">{r.unsupported}</td>
+                    <td className="num">{r.excluded}</td>
                   </tr>
                 ))}
               </tbody>
@@ -289,8 +290,8 @@ export function EvalReportPage() {
                   <tr>
                     <th>ID</th>
                     <th>{tx("원인")}</th>
-                    <th>Recall@{k}</th>
-                    {s.metrics.answer_exact_match && <th>{tx("정답 문자열")}</th>}
+                    <th className="num">Recall@{k}</th>
+                    {s.metrics.answer_exact_match && <th className="num">{tx("정답 문자열")}</th>}
                     <th>{tx("답")}</th>
                   </tr>
                 </thead>
@@ -302,9 +303,17 @@ export function EvalReportPage() {
                           Q-{String(x.seq).padStart(3, "0")}
                         </Link>
                       </td>
-                      <td>{x.confirmed_cause ? <Badge tone="err">{tx("{0} · 확정", sx(s.failures[x.confirmed_cause]?.label) ?? x.confirmed_cause)}</Badge> : x.cause_label ? <Badge tone="warn">{sx(x.cause_label)}</Badge> : needsAnswerReview(x) ? <Badge tone="warn">{tx("표현 검토")}</Badge> : hasQualityGap(x) ? <Badge tone="warn">{tx("품질 검토")}</Badge> : s.external ? <Badge tone="neutral">{tx("원인 미확정")}</Badge> : <Badge tone="ok">{tx("통과")}</Badge>}</td>
-                      <td>{x.values.recall ? (x.values.recall.status === "excluded" ? tx("제외") : x.values.recall.value?.toFixed(2) ?? "—") : "—"}</td>
-                      {s.metrics.answer_exact_match && <td>{x.values.answer_exact_match?.status === "scored" ? (x.values.answer_exact_match.value === 1 ? tx("일치") : tx("불일치")) : x.values.answer_exact_match?.status === "failed" ? tx("실행 실패") : "—"}</td>}
+                      <td>
+                        <span className="evidence-badges">
+                          {x.confirmed_cause ? <Badge tone="err">{tx("{0} · 확정", sx(s.failures[x.confirmed_cause]?.label) ?? x.confirmed_cause)}</Badge> : x.cause_label ? <Badge tone="warn">{sx(x.cause_label)}</Badge> : needsAnswerReview(x) ? <Badge tone="warn">{tx("표현 검토")}</Badge> : hasQualityGap(x) ? <Badge tone="warn">{tx("품질 검토")}</Badge> : s.external ? <Badge tone="neutral">{tx("원인 미확정")}</Badge> : <Badge tone="ok">{tx("통과")}</Badge>}
+                          {x.diagnosis.evaluated_input?.answerable === false && <TrapBadge />}
+                          {((x.diagnosis.evidence_dna?.cells?.needs_human_review ?? 0) > 0 || x.diagnosis.evidence_dna?.human_review?.required) && (
+                            <HumanReviewBadge dna={x.diagnosis.evidence_dna} />
+                          )}
+                        </span>
+                      </td>
+                      <td className="num">{x.values.recall ? (x.values.recall.status === "excluded" ? tx("제외") : x.values.recall.value?.toFixed(2) ?? "—") : "—"}</td>
+                      {s.metrics.answer_exact_match && <td className="num">{x.values.answer_exact_match?.status === "scored" ? (x.values.answer_exact_match.value === 1 ? tx("일치") : tx("불일치")) : x.values.answer_exact_match?.status === "failed" ? tx("실행 실패") : "—"}</td>}
                       <td className="muted">{x.answer_status ?? "—"}</td>
                     </tr>
                   ))}
@@ -315,6 +324,11 @@ export function EvalReportPage() {
         </div>
 
         <aside className="report__side">
+          {s.evidence_receipt && s.evidence_receipt.cases > 0 && (
+            <Card title={tx("Evidence DNA 영수증")}>
+              <EvaluationReceiptCard receipt={s.evidence_receipt} />
+            </Card>
+          )}
           <Card title={tx("실패 원인 분류")}>
             {failures.length === 0 ? (
               <p className="muted">{tx("분류된 원인이 없어요. 근거 일부 누락·순위 저하 등 품질 검토는 문항 탭에서 별도로 확인하세요.")}</p>
@@ -369,7 +383,7 @@ export function EvalReportPage() {
       {!running && s.ended_at && <details className="report-controls" open><summary>{tx("개선 실험 · 추가 채점 · 회귀 비교")}</summary>
       {!running && s.ended_at && !s.external && c?.split === "dev" && <RepeatAndImprove key={eid} pid={pid} eid={eid} target={c.target} mode={c.mode} />}
       {!running && s.ended_at && s.external && c?.split === "dev" && <Card title={tx("외부 RAG 개선 및 재평가")}><p>{tx("실패 문항의 실제 응답과 근거를 확인하고 외부 코드에서 수정하세요. 내부 trace가 없는 원인은 가설로만 다뤄요. 기존 문항·K·지표를 유지하여 수정본을 연결할 수 있어요.")}</p><Link className="btn btn--secondary" to={`/projects/${pid}/connections?repeat=${eid}`}>{tx("수정한 외부 RAG 동일 DEV 평가")}</Link></Card>}
-      {!!s.generation_evidence?.measured && <Card title={tx("검색과 생성 사이의 근거 손실")}><p className="muted">{tx("원문 범위 기준 측정 {0}문항 · 의미 충실도와는 별개예요.", s.generation_evidence.measured)}</p><dl className="kv"><dt>{tx("검색에서 근거 부족")}</dt><dd>{tx("{0}개", s.generation_evidence.retrieval_incomplete)}</dd><dt>{tx("검색 성공, 생성 입력에서 누락")}</dt><dd>{tx("{0}개", s.generation_evidence.generation_input_incomplete)}</dd><dt>{tx("모든 근거 전달")}</dt><dd>{tx("{0}개", s.generation_evidence.complete)}</dd></dl></Card>}
+      {!!s.generation_evidence?.measured && <Card title={tx("검색과 생성 사이의 근거 손실")}><p className="muted">{tx("원문 범위 기준 측정 {0}문항 · 의미 충실도와는 별개예요.", s.generation_evidence.measured)}</p><dl className="stat-list"><div><dt>{tx("검색에서 근거 부족")}</dt><dd>{tx("{0}개", s.generation_evidence.retrieval_incomplete)}</dd></div><div><dt>{tx("검색 성공, 생성 입력에서 누락")}</dt><dd>{tx("{0}개", s.generation_evidence.generation_input_incomplete)}</dd></div><div><dt>{tx("모든 근거 전달")}</dt><dd>{tx("{0}개", s.generation_evidence.complete)}</dd></div></dl></Card>}
       {!running && !!s.diagnostic_priorities?.length && <Card title={tx("실패 원인별 개선 우선순위")}><p className="muted">{tx("데이터·실행·필터 문제를 먼저 검토하고, 실제 실패 건수를 기준으로 정렬해요. 자동 판정은 가설이며 원인 확정 및 비용 승인은 별도예요.")}</p>{s.diagnostic_priorities.map((p) => <div key={p.cause} className="stack"><strong>{tx("{0} · {1}건 (확정 {2}건)", sx(p.label), p.count, p.confirmed)}</strong><p>{sx(p.action)}{p.stages.length ? tx(" · 관련 단계 {0}", p.stages.join(", ")) : ""}</p><div className="row wrap">{p.case_result_ids.map((id, i) => <Link key={id} to={`${base}/cases/${id}`}>{tx("근거 문항 {0}", i + 1)}</Link>)}</div></div>)}</Card>}
       {!running && s.ended_at && <CompositePanel key={eid} pid={pid} eid={eid} metrics={s.metrics} />}
       {!running && s.ended_at && <RubricPanel pid={pid} eid={eid} />}

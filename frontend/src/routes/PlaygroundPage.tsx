@@ -3,13 +3,14 @@ import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
-import { api, ApiError, errorMessage, type CompareResult, type Locator, type QueryResult, type RunCitation, type RunRecord } from "../api/client";
+import { api, ApiError, errorMessage, type CompareResult, type Locator, type QueryResult, type QuoteVerification, type RunCitation, type RunRecord } from "../api/client";
 import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField } from "../components/ui";
+import { EvidenceDnaReceipt, HumanReviewBadge, QuoteBadge, StageTimeline } from "../features/evidence/EvidenceReceipt";
 import { VisualSearchPanel } from "./VisualSearchPanel";
 import { Modal } from "../components/Modal";
 import type { VersionInfo } from "../features/builder/types";
 import { useI18n } from "../i18n";
-import { errorText } from "../i18n/tx";
+import { errorText, tx } from "../i18n/tx";
 
 const ANSWER_STATUS: Record<string, { tone: "ok" | "warn" | "err" | "neutral"; key: string }> = {
   answered: { tone: "ok", key: "playground.status.answered" },
@@ -117,7 +118,7 @@ function ProjectPlayground({ pid }: { pid: string }) {
             {run.isPending || cmp.isPending ? t("playground.running") : t("playground.run")}
           </Button>
         </form>
-        <div className="row wrap">
+        <div className="row wrap control-bar" aria-label={t("playground.optionsAria")}>
           {mode === "single" ? (
             <SelectField id="pg-version" label={t("playground.versionLabel")} value={versionId} onChange={(e) => setVersionId(e.target.value)} options={versionOptions} />
           ) : (
@@ -266,18 +267,66 @@ function AnswerCard({ pid, r, selected, onCite, onTrace }: { pid: string; r: Que
         </Notice>
       )}
       {run.citations.length > 0 && (
-        <div className="row wrap" aria-label={t("playground.citations.aria")}>
-          {run.citations.map((c, i) => (
-            <button key={c.id} type="button" className={`cite ${selected === c.chunk_id ? "is-selected" : ""}`} onClick={() => onCite(c.chunk_id)}>
-              [{c.evidence_no ?? i + 1}] {c.locator.page ? t("playground.citation.page", { page: c.locator.page }) : t("playground.citation.source")}
-            </button>
-          ))}
+        <CitationCards
+          citations={run.citations}
+          check={r.quote_verification}
+          selected={selected}
+          onCite={onCite}
+        />
+      )}
+      {r.stage_timings && r.stage_timings.length > 0 && (
+        <div className="dna-block">
+          <h3 className="dna-block__title">{tx("5단계 실측 시간")}</h3>
+          <StageTimeline timings={r.stage_timings} />
+        </div>
+      )}
+      {r.evidence_dna && (
+        <div className="dna-block">
+          <h3 className="dna-block__title">
+            {tx("Evidence DNA 영수증")}
+            <HumanReviewBadge dna={r.evidence_dna} />
+          </h3>
+          <EvidenceDnaReceipt dna={r.evidence_dna} />
         </div>
       )}
       <p className="muted mono">
         {run.run_id} · {run.target} · {run.latency_ms?.toFixed(0) ?? "—"} ms · {t("playground.meta.costLabel", { cost: costText })}
       </p>
     </Card>
+  );
+}
+
+/** 인용 카드: QUOTE VERIFIED 배지와 원문 일치 위치를 함께 보여 준다. */
+function CitationCards({ citations, check, selected, onCite }: {
+  citations: RunCitation[];
+  check?: QuoteVerification;
+  selected: string | null;
+  onCite: (chunkId: string) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="quote-list" aria-label={t("playground.citations.aria")}>
+      {citations.map((c, i) => {
+        const q = check?.citations.find((x) => x.citation_id === c.id) ?? check?.citations[i];
+        return (
+          <div key={c.id} className={`quote-card ${selected === c.chunk_id ? "is-selected" : ""}`}>
+            <div className="quote-card__head">
+              <button type="button" className={`cite ${selected === c.chunk_id ? "is-selected" : ""}`} onClick={() => onCite(c.chunk_id)}>
+                [{c.evidence_no ?? i + 1}] {c.locator.page ? t("playground.citation.page", { page: c.locator.page }) : t("playground.citation.source")}
+              </button>
+              <QuoteBadge verified={q?.quote_verified ?? null} />
+            </div>
+            {q?.quote && <p className="quote-card__text">{q.quote}</p>}
+            {q?.match_span && (
+              <p className="quote-card__span mono">
+                {tx("원문 {0}–{1}자 일치", q.match_span.start, q.match_span.end)}
+                {q.match_span.page ? ` · ${t("playground.citation.page", { page: q.match_span.page })}` : ""}
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -371,6 +420,12 @@ function TraceDrawer({ r, onClose }: { r: QueryResult | null; onClose: () => voi
                 </dd>
               </dl>
               <Segmented<"stages" | "json"> label={t("playground.trace.viewLabel")} value={json ? "json" : "stages"} onChange={(v) => setJson(v === "json")} options={[{ value: "stages", label: t("playground.trace.stages") }, { value: "json", label: t("playground.trace.rawJson") }]} />
+              {r.stage_timings && r.stage_timings.length > 0 && (
+                <div className="dna-block">
+                  <h3 className="dna-block__title">{tx("5단계 실측 시간")}</h3>
+                  <StageTimeline timings={r.stage_timings} />
+                </div>
+              )}
               {json ? (
                 <pre className="json" tabIndex={0}>{JSON.stringify(r.run, null, 1)}</pre>
               ) : (

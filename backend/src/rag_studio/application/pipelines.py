@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from ..domain.schemas import PipelineSpec
 from ..errors import DomainError, NotFoundError
-from ..runtime import artifacts, engine, evidence_graph
+from ..runtime import artifacts, engine, evidence_graph, evidence_receipt
 from ..runtime.cross_encoder import CrossEncoder, cross_models_of, installed_cross, load_cross
 from ..runtime.dense import Embedder, IndexMismatchError, get_embedder, index_from_bytes, index_to_bytes
 from ..runtime.incremental import PassageReuse
@@ -296,13 +296,39 @@ def resolve_snapshot(s: Session, pid: str, spec: PipelineSpec, snapshot_id: str 
     return snap
 
 
-def corpus_of(s: Session, snap: Snapshot) -> list[engine.ChunkRecord]:
+def corpus_of(s: Session, snap: Snapshot, files: FileStore | None = None) -> list[engine.ChunkRecord]:
     names = dict(s.execute(select(Document.id, Document.name).where(Document.project_id == snap.project_id)).all())
     rows = s.scalars(
         select(Chunk).where(Chunk.revision_id.in_(snap.revision_ids), Chunk.config_hash == snap.chunk_config_hash)
     ).all()
+    # 표·필드 셀 근거(신뢰도·검증·사람 검토 보류)를 블록 메타에서 청크 범위로 옮긴다.
+    table_cells: dict[str, list[tuple[int, int, dict[str, Any]]]] = {}
+    if files is not None:
+        for rev_id in snap.revision_ids:
+            found: list[tuple[int, int, dict[str, Any]]] = []
+            for block in snapshots.read_blocks(files, snap.project_id, rev_id):
+                loc = block.get("locator") or {}
+                meta = block.get("meta")
+                if not isinstance(meta, dict) or not isinstance(meta.get("cells"), list):
+                    continue
+                start, end = loc.get("char_start"), loc.get("char_end")
+                if not isinstance(start, int) or not isinstance(end, int):
+                    continue
+                for cell in meta["cells"]:
+                    if isinstance(cell, dict) and cell.get("address"):
+                        found.append((start, end, cell))
+            if found:
+                table_cells[rev_id] = found
     # 점수가 같으면 색인에 넣은 순서로 정렬된다. 임의로 만든 ID가 아니라 문서 이름과 위치로 순서를 정한다.
     rows = sorted(rows, key=lambda c: (names.get(c.document_id) or "", c.document_id, c.seq))
+
+    def cells_in(c: Chunk) -> list[dict[str, Any]]:
+        return [
+            cell
+            for start, end, cell in table_cells.get(c.revision_id, [])
+            if not (end <= c.char_start or start >= c.char_end)
+        ]
+
     return [
         engine.ChunkRecord(
             c.id,
@@ -313,7 +339,8 @@ def corpus_of(s: Session, snap: Snapshot) -> list[engine.ChunkRecord]:
                 "page": c.page,
                 "revision_id": c.revision_id,
                 "seq": c.seq,
-            },
+            }
+            | ({"cells": cells_in(c)} if cells_in(c) else {}),
         )
         for c in rows
     ]
@@ -385,7 +412,7 @@ def _build(ctx: jobs.JobContext) -> None:
             row.status = "failed"
             s.commit()
             raise
-        corpus = corpus_of(s, snap)
+        corpus = corpus_of(s, snap, files)
         # 기존 프로젝트의 최근 준비 완료 색인만 참조한다. 다른 프로젝트·실패 색인은 사용하지 않는다.
         prior = list(
             s.scalars(
@@ -612,6 +639,7 @@ def dry_run(
             for st in stages
         ],
         "candidates": [c.chunk_id for c in cands],
+        "stage_timings": evidence_receipt.stage_timings(stages),
         "filter_dropped": [n for n in notes if n["kind"] == "filter_dropped"],
         "queries": next((n["queries"] for n in notes if n["kind"] == "queries"), [question]),
         "expansions": [g for n in notes if n["kind"] == "expansions" for g in n["groups"]],

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 
+from ..runtime import cell_evidence
 from .parsers import ParsedBlock, ParseError, ParseResult, assemble
 
 if TYPE_CHECKING:
@@ -134,6 +135,22 @@ def parse_xlsx(data: bytes) -> ParseResult:
             for row_no, row in enumerate(grid, 1):
                 parts: dict[int, str] = {}
                 meta_cells = []
+
+                def evidence_for(address: str, kind: str, label: str, value: str, sheet: str) -> dict[str, Any]:
+                    """셀 근거 계약: 리터럴 셀만 결정론 대조 통과(1.0). 수식·오류 셀은 사람 검토 보류."""
+                    row_at, col_at = cell_evidence.parse_address(address)
+                    literal = kind not in ("f", "e")
+                    return cell_evidence.judge_cell(
+                        row=row_at,
+                        col=col_at,
+                        sheet=sheet,
+                        address=address,
+                        field=label or None,
+                        value=value,
+                        confidence=1.0 if literal else None,
+                        verified=literal,
+                    )
+
                 for col, (raw, kind, number_format) in enumerate(row, 1):
                     if raw is None:
                         continue
@@ -145,7 +162,22 @@ def parse_xlsx(data: bytes) -> ParseResult:
                         value = "Excel 오류값" if kind == "e" else _cell_value(raw)
                     label = (names[col - 1] if row_no >= first else "") or get_column_letter(col)
                     parts[col] = f"{addr} ({label}): {value}"
-                    meta_cells.append({"address": addr, "type": kind, "number_format": number_format})
+                    ev = evidence_for(addr, kind, label, value, title)
+                    meta_cells.append(
+                        {
+                            "address": addr,
+                            "type": kind,
+                            "number_format": number_format,
+                            "cell_ref": ev["cell_ref"],
+                            "field": ev["field"],
+                            "confidence": ev["confidence"],
+                            "verified": ev["verified"],
+                            "needs_human_review": ev["needs_human_review"],
+                            "usable_as_evidence": ev["usable_as_evidence"],
+                            "reason": ev["reason"],
+                            "part": parts[col],
+                        }
+                    )
                 if not parts:
                     continue
                 for col, (ar, ac) in by_row.get(row_no, []):
@@ -153,7 +185,22 @@ def parse_xlsx(data: bytes) -> ParseResult:
                     if col not in parts and isinstance(source, str) and kind not in ("f", "e"):
                         origin = f"{get_column_letter(ac)}{ar}"
                         parts[col] = f"{origin} ({names[col - 1] or get_column_letter(col)}): {source}"
-                        meta_cells.append({"address": origin, "type": kind, "merged_into_row": row_no})
+                        ev = evidence_for(origin, kind, names[col - 1] or get_column_letter(col), source, title)
+                        meta_cells.append(
+                            {
+                                "address": origin,
+                                "type": kind,
+                                "merged_into_row": row_no,
+                                "cell_ref": ev["cell_ref"],
+                                "field": ev["field"],
+                                "confidence": ev["confidence"],
+                                "verified": ev["verified"],
+                                "needs_human_review": ev["needs_human_review"],
+                                "usable_as_evidence": ev["usable_as_evidence"],
+                                "reason": ev["reason"],
+                                "part": parts[col],
+                            }
+                        )
                 blocks.append(
                     ParsedBlock(
                         f"시트 {title} / 행 {row_no} | " + " | ".join(parts[c] for c in sorted(parts)),

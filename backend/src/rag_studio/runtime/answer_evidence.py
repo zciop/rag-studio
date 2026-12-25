@@ -5,10 +5,18 @@ from __future__ import annotations
 from typing import Any
 
 from ..domain.schemas import Candidate
-from . import engine
+from . import cell_evidence, engine
 from . import generate as gen
 
 LOCATOR_KEYS = ("document_id", "document", "revision_id", "page", "char_start", "char_end")
+
+
+def evidence_text(rec: engine.ChunkRecord) -> str:
+    """표·필드 셀 중 사람 검토 보류(저신뢰·미검증) 셀의 값은 답변 근거 글에서 지운다."""
+    cells = rec.meta.get("cells") if isinstance(rec.meta, dict) else None
+    if not isinstance(cells, list):
+        return rec.text
+    return cell_evidence.sanitize_text(rec.text, cells)
 
 
 def locator(art: engine.Artifacts, chunk_id: str) -> dict[str, Any]:
@@ -37,6 +45,6 @@ def collect(
     out = []
     for c in cands[:k]:
         ids = ctx.get(c.chunk_id, [c.chunk_id])
-        members = tuple((i, art.corpus[i].text) for i in ids if i in art.corpus)
+        members = tuple((i, evidence_text(art.corpus[i])) for i in ids if i in art.corpus)
         out.append(gen.EvidenceItem(c.chunk_id, "\n".join(text for _, text in members), members))
     return out

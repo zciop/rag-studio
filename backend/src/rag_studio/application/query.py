@@ -30,7 +30,7 @@ from ..domain.schemas import (
     TokenUsage,
 )
 from ..errors import DomainError, NotFoundError
-from ..runtime import answer_evidence, engine, filters, llm, semantic_graph
+from ..runtime import answer_evidence, cell_evidence, engine, evidence_receipt, filters, llm, semantic_graph
 from ..runtime import generate as gen
 from ..runtime.dense import IndexMismatchError
 from ..runtime.execution_cache import ExecutionCache
@@ -132,11 +132,16 @@ def run_query(
     history: list[str] | None = None,
     execution_cache: ExecutionCache | None = None,
     use_reviewed_graph: bool = False,
+    reader_gate: Any = None,
 ) -> dict[str, Any]:
     llm.check_deadline(deadline)
     question = question.strip()
     if not question:
         raise DomainError("VALIDATION_ERROR", "질문을 입력하세요", status_code=422)
+    try:
+        gate_options = evidence_receipt.parse_gate_request(reader_gate)
+    except ValueError as e:
+        raise DomainError("VALIDATION_ERROR", str(e), status_code=422) from e
     raw, target = resolve_target(s, pid, version_id)
     spec = parse_spec(raw)
     issues = validate_spec(spec)
@@ -222,15 +227,50 @@ def run_query(
     cost: float | None = None
     gen_notes: dict[str, Any] = {}
     evidence_context: dict[str, str] = {}
+    evidence: list[gen.EvidenceItem] = []
+    gate_info: dict[str, Any] | None = None
+    gate_ms: float | None = None
+    verify_ms: float | None = None
+    quote_verification: dict[str, Any] = evidence_receipt.verify_quotes(None, [], {})
+    llm_called = False
+    paid_call = False
+    gate_result: gen.GenResult | None = None
     if mode == "answer" and answer_node is not None:
         llm.check_deadline(deadline)
         p: Any = params_of(spec, answer_node.id)
         evidence = _evidence(cands, art, notes, p.evidence_k)
         # 앞뒤 청크를 함께 읽었으면 화면·판정도 생성에 쓴 근거 전체를 보게 한다.
         evidence_context = {e.chunk_id: e.text for e in evidence if len(e.member_ids()) > 1}
+        if gate_options is not None:
+            # 독해 게이트(opt-in): ON이면 닫힐 때 보류, 열릴 때 선택 문장·추출 근거를 답으로 한다.
+            t_gate = time.perf_counter()
+            try:
+                if answer_node.type == "answer.extractive":
+                    gate_result, gate_info = evidence_receipt.apply_reader_gate(
+                        rewritten,
+                        evidence,
+                        gate_options,
+                        max_sentences=p.max_sentences,
+                        min_overlap=p.min_overlap,
+                    )
+                else:
+                    is_open, gate_info = evidence_receipt.gate_decision_only(gate_options, len(evidence))
+                    if not is_open:
+                        gate_result = gen.GenResult(
+                            None,
+                            [],
+                            "abstained",
+                            notes={"kind": "reader_gate", **gate_info, "reason": gate_info["reason"]},
+                        )
+            except ValueError as e:
+                raise DomainError("VALIDATION_ERROR", str(e), status_code=422) from e
+            gate_ms = round((time.perf_counter() - t_gate) * 1000, 3)
+            gen_notes["reader_gate"] = gate_info
         g0 = time.perf_counter()
         if answer_node.type == "answer.extractive":
-            if execution_cache is not None and art.fingerprint is not None:
+            if gate_result is not None:
+                res = gate_result
+            elif execution_cache is not None and art.fingerprint is not None:
                 cached = execution_cache.compute(
                     "extractive",
                     [
@@ -263,8 +303,13 @@ def run_query(
                     deduplicate=p.deduplicate,
                     rare_terms=p.rare_terms,
                 )
+        elif gate_result is not None:
+            # LLM 답변 노드에서 게이트가 닫히면 유료 호출 없이 보류한다.
+            res = gate_result
         else:
             prov = budget.provider(s, p.provider_id)
+            llm_called = True
+            paid_call = bool(prov.paid)
             msgs = gen.build_messages(rewritten, evidence, p.prompt_profile)
             gen_notes["prompt_profile"] = p.prompt_profile
             try:
@@ -350,6 +395,7 @@ def run_query(
                     "error",
                     error={"code": e.code, "message": e.message, "stage": "generate", "retryable": e.retryable},
                 )
+        t_verify = time.perf_counter()
         forged = gen.verify_citations(res.citations, [e.chunk_id for e in evidence])
         if forged:
             res = gen.GenResult(
@@ -382,6 +428,19 @@ def run_query(
         gen_notes["answer_rules_version"] = gen.ANSWER_RULES_VERSION
         ans_status = AnswerStatus(res.status)
         gen_notes.update(res.notes)
+        # 인용 근거가 원문 청크 글에 실제로 존재하는지 결정론 대조한다(QUOTE VERIFIED).
+        evidence_texts: dict[str, str] = {}
+        for e in evidence:
+            evidence_texts[e.chunk_id] = e.text
+            for mid, mtext in e.members:
+                evidence_texts[mid] = mtext
+        quote_verification = evidence_receipt.verify_quotes(
+            res.answer if res.status == "answered" else None,
+            citations,
+            evidence_texts,
+            support={e.chunk_id: e.member_ids() for e in evidence},
+        )
+        verify_ms = round((time.perf_counter() - t_verify) * 1000, 3)
         stages.append(
             Stage(
                 name=f"{answer_node.id}:{answer_node.type}",
@@ -421,16 +480,40 @@ def run_query(
         if err
         else None,
     )
+    t_format = time.perf_counter()
     payload = run.model_dump(mode="json")
+    texts = {
+        c.chunk_id: art.corpus[c.chunk_id].text for st in stages for c in st.candidates if c.chunk_id in art.corpus
+    }
+    format_ms = round((time.perf_counter() - t_format) * 1000, 3)
+    timings = evidence_receipt.stage_timings(stages, gate_ms=gate_ms, verify_ms=verify_ms, format_ms=format_ms)
+    cells_summary = _evidence_cells(evidence, citations, art)
+    abstain_reason = gen_notes.get("reason") if ans_status == AnswerStatus.ABSTAINED else None
+    evidence_dna = evidence_receipt.build_evidence_dna(
+        mode=mode,
+        answer_status=ans_status.value if ans_status else None,
+        gate_info=gate_info,
+        quote=quote_verification,
+        cells=cells_summary,
+        abstain_reason=abstain_reason if isinstance(abstain_reason, str) else None,
+        tokens_in=tokens.tokens_in if tokens else None,
+        tokens_out=tokens.tokens_out if tokens else None,
+        cost=cost,
+        llm_called=llm_called,
+        paid_call=paid_call,
+        timings=timings,
+    )
     extra = {
         "snapshot_id": snap.id,
         "index_id": row.id,
         "mode": mode,
         "notes": notes,
         "generation": gen_notes,
-        "texts": {
-            c.chunk_id: art.corpus[c.chunk_id].text for st in stages for c in st.candidates if c.chunk_id in art.corpus
-        },
+        "texts": texts,
+        "stage_timings": timings,
+        "quote_verification": quote_verification,
+        "quote_verified": quote_verification.get("quote_verified"),
+        "evidence_dna": evidence_dna,
     }
     if evidence_context:
         extra["evidence_context"] = evidence_context
@@ -531,6 +614,51 @@ def _graph_source_locations(s: Session, pid: str, revision_ids: list[str], notes
                 char_start=target.char_start,
                 char_end=target.char_end,
             ).model_dump(mode="json")
+
+
+def _evidence_cells(
+    evidence: list[gen.EvidenceItem], citations: list[Citation], art: engine.Artifacts
+) -> dict[str, Any]:
+    """답이 실제로 인용한 근거 청크의 표·필드 셀을 모아 검증·사람 검토 보류 수를 센다."""
+    cited = {c.chunk_id for c in citations}
+    chunk_ids: list[str] = []
+    for e in evidence:
+        if e.chunk_id in cited:
+            chunk_ids.extend(e.member_ids())
+    cells: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for cid in dict.fromkeys(chunk_ids):
+        if cid in seen or cid not in art.corpus:
+            continue
+        seen.add(cid)
+        meta = art.corpus[cid].meta
+        raw_cells = meta.get("cells") if isinstance(meta, dict) else None
+        if not isinstance(raw_cells, list):
+            continue
+        for cell in raw_cells:
+            if not isinstance(cell, dict) or not cell.get("address"):
+                continue
+            has_contract = "needs_human_review" in cell
+            if has_contract:
+                entry = {**cell, "used_in_answer": cid in cited and not cell.get("needs_human_review")}
+            else:
+                # 이전 스냅샷의 셀 메타는 신뢰도 기록이 없다 — 사람 검토 보류로 센다.
+                try:
+                    row_at, col_at = cell_evidence.parse_address(str(cell["address"]))
+                except ValueError:
+                    continue
+                entry = cell_evidence.judge_cell(
+                    row=row_at,
+                    col=col_at,
+                    sheet=meta.get("sheet") if isinstance(meta, dict) else None,
+                    address=str(cell["address"]),
+                    confidence=None,
+                    verified=False,
+                    used_in_answer=False,
+                )
+                entry["used_in_answer"] = cid in cited
+            cells.append(entry)
+    return cell_evidence.summarize(cells)
 
 
 def get_run(s: Session, pid: str, run_id: str) -> dict[str, Any]:

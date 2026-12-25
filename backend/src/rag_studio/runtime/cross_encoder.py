@@ -103,16 +103,14 @@ def rerank_prefix(ids: Sequence[str], scores: Sequence[float], weight: float = 1
     return [ids[i] for i in order] + list(ids[len(scores) :])
 
 
-def installed_cross(root: Path, *, verify: bool = True, model: str = CrossEncoder.MODEL) -> dict[str, Any] | None:
-    cls = CROSS_ENCODERS[model]
-    folder = root / model
+def installed_files(folder: Path, revision: str, names: Sequence[str], *, verify: bool = True) -> dict[str, Any] | None:
+    """manifest·크기(verify면 SHA-256까지)가 고정 revision과 맞을 때만 manifest를 돌려준다."""
     try:
         data = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-        if data["revision"] != cls.REVISION or set(data["files"]) != set(cls.FILES):
+        if data["revision"] != revision or set(data["files"]) != set(names):
             return None
-        for name in cls.FILES:
-            path = folder / name
-            item = data["files"][name]
+        for name in names:
+            path, item = folder / name, data["files"][name]
             if not path.is_file() or path.stat().st_size != item["size"]:
                 return None
             if verify:
@@ -122,6 +120,11 @@ def installed_cross(root: Path, *, verify: bool = True, model: str = CrossEncode
         return data
     except (OSError, ValueError, KeyError, TypeError):
         return None
+
+
+def installed_cross(root: Path, *, verify: bool = True, model: str = CrossEncoder.MODEL) -> dict[str, Any] | None:
+    cls = CROSS_ENCODERS[model]
+    return installed_files(root / model, cls.REVISION, cls.FILES, verify=verify)
 
 
 def load_cross(root: Path, model: str = CrossEncoder.MODEL) -> CrossEncoder:

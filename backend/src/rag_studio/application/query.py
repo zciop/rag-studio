@@ -30,7 +30,7 @@ from ..domain.schemas import (
     TokenUsage,
 )
 from ..errors import DomainError, NotFoundError
-from ..runtime import answer_evidence, cell_evidence, engine, evidence_receipt, filters, llm, semantic_graph
+from ..runtime import answer_evidence, answering, cell_evidence, engine, evidence_receipt, filters, llm, semantic_graph
 from ..runtime import generate as gen
 from ..runtime.dense import IndexMismatchError
 from ..runtime.execution_cache import ExecutionCache
@@ -167,6 +167,10 @@ def run_query(
     cache_before = execution_cache.stats() if execution_cache is not None else None
     art = load_artifacts(files, row, fingerprint=True) if execution_cache is not None else load_artifacts(files, row)
     llm.check_deadline(deadline)
+
+    def checkpoint() -> None:
+        llm.check_deadline(deadline)
+
     t0 = time.perf_counter()
     try:
         cands, stages, notes = engine.run_online(
@@ -174,7 +178,7 @@ def run_query(
             art,
             question,
             pipelines.embedder_factory,
-            checkpoint=lambda: llm.check_deadline(deadline),
+            checkpoint=checkpoint,
             history=history,
             cache=execution_cache,
             cross_encoder=pipelines.cross_factory,
@@ -241,29 +245,50 @@ def run_query(
         evidence = _evidence(cands, art, notes, p.evidence_k)
         # 앞뒤 청크를 함께 읽었으면 화면·판정도 생성에 쓴 근거 전체를 보게 한다.
         evidence_context = {e.chunk_id: e.text for e in evidence if len(e.member_ids()) > 1}
+        if gate_options is None and p.reader_gate != "off":
+            gate_options = {"language": p.reader_gate, "scores": None, "spans": None, "source": "model"}
+        elif (
+            gate_options is not None
+            and gate_options["scores"] is None
+            and pipelines.reader_ready(gate_options["language"])
+        ):
+            gate_options["source"] = "model"  # 점수를 주지 않았고 모델이 설치돼 있으면 모델로 판정한다
         if gate_options is not None:
-            # 독해 게이트(opt-in): ON이면 닫힐 때 보류, 열릴 때 선택 문장·추출 근거를 답으로 한다.
             t_gate = time.perf_counter()
-            try:
+            if gate_options["source"] == "model":
+                chosen = p.model_copy(update={"reader_gate": gate_options["language"]})
+                reader = answering.reader_of(chosen, pipelines.reader_factory)
+                assert reader is not None
                 if answer_node.type == "answer.extractive":
-                    gate_result, gate_info = evidence_receipt.apply_reader_gate(
-                        rewritten,
-                        evidence,
-                        gate_options,
-                        max_sentences=p.max_sentences,
-                        min_overlap=p.min_overlap,
-                    )
+                    gate_result, decision = answering.extractive(rewritten, evidence, chosen, reader, checkpoint)
                 else:
-                    is_open, gate_info = evidence_receipt.gate_decision_only(gate_options, len(evidence))
-                    if not is_open:
-                        gate_result = gen.GenResult(
-                            None,
-                            [],
-                            "abstained",
-                            notes={"kind": "reader_gate", **gate_info, "reason": gate_info["reason"]},
+                    gate_result, decision = reader.judge(rewritten, evidence, checkpoint=checkpoint)
+                notes_ = gate_result.notes if gate_result is not None else {}
+                gate_info = evidence_receipt.gate_view(
+                    reader.policy,
+                    decision,
+                    source="model",
+                    reason=notes_.get("reason"),
+                    reader_sentence=bool(notes_.get("reader_sentence")),
+                )
+            else:
+                try:
+                    if answer_node.type == "answer.extractive":
+                        gate_result, gate_info = evidence_receipt.apply_reader_gate(
+                            rewritten,
+                            evidence,
+                            gate_options,
+                            max_sentences=p.max_sentences,
+                            min_overlap=p.min_overlap,
                         )
-            except ValueError as e:
-                raise DomainError("VALIDATION_ERROR", str(e), status_code=422) from e
+                    else:
+                        is_open, gate_info = evidence_receipt.gate_decision_only(gate_options, len(evidence))
+                        if not is_open:
+                            gate_result = gen.GenResult(
+                                None, [], "abstained", notes={"kind": "reader_gate", **gate_info}
+                            )
+                except ValueError as e:
+                    raise DomainError("VALIDATION_ERROR", str(e), status_code=422) from e
             gate_ms = round((time.perf_counter() - t_gate) * 1000, 3)
             gen_notes["reader_gate"] = gate_info
         g0 = time.perf_counter()
@@ -282,27 +307,11 @@ def run_query(
                         p.deduplicate,
                         p.rare_terms,
                     ],
-                    lambda: asdict(
-                        gen.extractive(
-                            rewritten,
-                            evidence,
-                            p.max_sentences,
-                            p.min_overlap,
-                            deduplicate=p.deduplicate,
-                            rare_terms=p.rare_terms,
-                        )
-                    ),
+                    lambda: asdict(answering.extractive(rewritten, evidence, p)[0]),
                 )
                 res = gen.GenResult(**cached)
             else:
-                res = gen.extractive(
-                    rewritten,
-                    evidence,
-                    p.max_sentences,
-                    p.min_overlap,
-                    deduplicate=p.deduplicate,
-                    rare_terms=p.rare_terms,
-                )
+                res = answering.extractive(rewritten, evidence, p)[0]
         elif gate_result is not None:
             # LLM 답변 노드에서 게이트가 닫히면 유료 호출 없이 보류한다.
             res = gate_result

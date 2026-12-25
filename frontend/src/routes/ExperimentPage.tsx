@@ -131,7 +131,7 @@ export function ExperimentPage() {
 
       {e.acceptance && <Notice tone="neutral">{tx("적용 기준: {0} ≥ {1} · 하락 문항 ≤ {2}% · p95 ≤ {3}ms. 최초 후보 A 평가를 기준으로 고정했어요.", METRIC_LABEL[e.primary_metric] ?? e.primary_metric, e.acceptance.min_quality, e.acceptance.max_regression_ratio * 100, e.acceptance.max_p95_ms)}</Notice>}
       {e.approval && <Notice tone={e.approval.settled_est + e.approval.reserved_est >= e.approval.max_total ? "err" : "progress"}>{tx("실험 승인 한도 {0}원 · 정산 추정 {1}원 · 예약 추정 {2}원. 실제 제공자 청구액과 다를 수 있어요.", e.approval.max_total.toLocaleString(), e.approval.settled_est.toFixed(2), e.approval.reserved_est.toFixed(2))}</Notice>}
-      {e.approval_locked && <p className="muted">{tx("승인된 자동 실험 후보만 실행합니다. 후보를 변경하거나 다시 실행하려면 새 개선 계획을 승인하세요.")}</p>}
+      {e.approval_locked && <p className="muted">{tx("승인한 자동 실험 후보만 실행해요. 후보를 바꾸거나 다시 실행하려면 새 개선 계획을 승인하세요.")}</p>}
       {restore && (
         <Notice tone="ok">
           {tx("{0}을 활성 버전으로 적용했어요.", vLabel(restore.applied))}{" "}

@@ -109,7 +109,7 @@ export function OptimizationPage() {
             {result.candidates.map((c) => <tr key={c.id}><td>{c.changes.map((v) => `${v.node_id}.${v.parameter}=${v.value}`).join(" · ")}</td><td>{c.state}</td><td>{c.executed}/{result.dev_cases}</td><td>{c.metric.value?.toFixed(3) ?? "—"}</td><td>{c.p95_ms?.toFixed(1) ?? "—"}</td><td>{c.build_ms?.toFixed(1) ?? "—"}</td><td>{result.recommended === c.id ? tx("추천") : result.pareto.includes(c.id) ? "Pareto" : c.feasible ? tx("제약 충족") : c.regression?.complete && !c.regression.passed ? tx("회귀 차단 ({0}문항)", c.regression.worsened_ids.length + c.regression.invalid_ids.length) : "—"}</td></tr>)}
           </tbody></table></div>
           {result.applied_version_id ? <Notice tone="ok">{tx("승인한 새 버전이 적용됐어요: {0}", result.applied_version_id)}</Notice> : result.recommended && <>
-            <Checkbox id="opt-approve" label={tx("추천 후보를 새 활성 버전으로 적용합니다")} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+            <Checkbox id="opt-approve" label={tx("추천 후보를 새 활성 버전으로 적용할게요")} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
             <Button variant="primary" disabled={!confirm || apply.isPending} onClick={() => apply.mutate()}>{tx("승인·적용")}</Button>
           </>}
           {apply.isError && <Notice tone="err">{errorMessage(apply.error)}</Notice>}

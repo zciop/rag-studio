@@ -11,6 +11,18 @@ from typing import Any
 from ..errors import DomainError
 
 
+def answerable_of(value: Any) -> bool:
+    """답할 수 있는 질문인가. 글로 적은 false를 참으로 읽지 않는다."""
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().casefold() if isinstance(value, str | int) else ""
+    if text in ("true", "1", "yes", "y", "예", "네"):
+        return True
+    if text in ("false", "0", "no", "n", "아니오", "아니요"):
+        return False
+    raise ValueError("answerable 형식 오류")
+
+
 def convert(text: str, fmt: str) -> list[dict[str, Any]]:
     if len(text) > 1_000_000:
         raise DomainError("IMPORT_INVALID", "질문 원문은 100만 자 이하여야 해요", status_code=422)
@@ -54,11 +66,7 @@ def convert(text: str, fmt: str) -> list[dict[str, Any]]:
                 answer = str(answer)
             if answer is not None and not isinstance(answer, str):
                 raise ValueError("정답은 문자열이어야 함")
-            answerable = item.get("answerable", True)
-            if isinstance(answerable, str):
-                answerable = answerable.strip().casefold() not in ("false", "0", "no", "아니오")
-            if not isinstance(answerable, bool):
-                raise ValueError("answerable 형식 오류")
+            answerable = answerable_of(item.get("answerable", True))
             quotes = item.get("gold_quotes") or []
             if item.get("gold_doc") and item.get("gold_quote"):
                 quotes = [{"doc": item["gold_doc"], "quote": item["gold_quote"]}]

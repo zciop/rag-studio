@@ -24,8 +24,8 @@ from sqlalchemy.orm import Session
 
 from ..domain.schemas import PipelineSpec
 from ..errors import DomainError, NotFoundError
-from ..runtime import artifacts, engine, evidence_graph, evidence_receipt
-from ..runtime.cross_encoder import CrossEncoder, cross_models_of, installed_cross, load_cross
+from ..runtime import artifacts, engine, evidence_graph, evidence_receipt, reader_onnx
+from ..runtime.cross_encoder import CrossEncoder, cross_models_of, installed_cross, installed_files, load_cross
 from ..runtime.dense import Embedder, IndexMismatchError, get_embedder, index_from_bytes, index_to_bytes
 from ..runtime.incremental import PassageReuse
 from ..runtime.nodes import REGISTRY, SpecError, validate_spec
@@ -83,6 +83,7 @@ def configure_models(root: Path, batch_size: int = 32) -> None:
     _model_root, _embedding_batch = root, batch_size
     _embedder.cache_clear()
     _cross_encoder.cache_clear()
+    _reader.cache_clear()
 
 
 @lru_cache(maxsize=4)
@@ -131,6 +132,52 @@ def cross_factory(model: str = CrossEncoder.MODEL) -> CrossEncoder:
             stage="rerank.cross",
             status_code=503,
         ) from exc
+
+
+@lru_cache(maxsize=2)
+def _reader(root: Path, language: str) -> reader_onnx.PolicyReader:
+    return reader_onnx.load_policy_reader(root, language)
+
+
+def reader_language(spec: PipelineSpec) -> str | None:
+    """질문 레인의 답변 노드가 켠 Reader Gate 언어. 꺼져 있으면 None."""
+    for n in spec.nodes:
+        if n.type.startswith("answer.") and n.id in spec.lanes.online:
+            language = str(n.params.get("reader_gate", "off"))
+            return None if language == "off" else language
+    return None
+
+
+def reader_ready(language: str | None) -> bool:
+    if language is None:
+        return True
+    return _model_root is not None and not reader_onnx.missing_models(_model_root, language)
+
+
+def reader_factory(language: str) -> reader_onnx.PolicyReader:
+    try:
+        if _model_root is None:
+            raise ValueError("no local model directory")
+        return _reader(_model_root, language)
+    except Exception as exc:  # noqa: BLE001 — 모델 로딩 실패는 사용자에게 명시
+        raise DomainError(
+            "READER_MODEL_UNAVAILABLE",
+            READER_NEEDED,
+            stage="generate",
+            status_code=503,
+        ) from exc
+
+
+READER_NEEDED = "Reader Gate 모델이 없어요 — 설정 > 모델 라이브러리에서 설치하거나 Reader Gate를 끄세요"
+
+
+def reader_export_metadata(language: str) -> dict[str, Any] | None:
+    """내보낸 패키지가 같은 모델 파일을 받게 하는 고정 revision·해시. 하나라도 없으면 None."""
+    if _model_root is None:
+        return None
+    root = _model_root
+    metas = {m.id: installed_files(root / m.id, m.revision, m.files) for m in reader_onnx.reader_files(language)}
+    return None if None in metas.values() else dict(metas)
 
 
 def local_embedding_revision() -> str | None:

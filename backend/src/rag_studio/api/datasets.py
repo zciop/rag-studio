@@ -9,7 +9,7 @@ import json
 from importlib import resources
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, UploadFile
 from sqlalchemy.orm import Session
 
 from ..adapters import parsers
@@ -19,12 +19,11 @@ from ..application.projects import get_project
 from ..errors import DomainError
 from ..runtime import question_import, question_profiles
 from ..storage.files import FileStore
-from .deps import db_session, file_store
+from .deps import JsonBody, db_session, file_store
 
 router = APIRouter(prefix="/api/v1", tags=["datasets"])
 DB = Annotated[Session, Depends(db_session, scope="function")]
 FS = Annotated[FileStore | None, Depends(file_store)]
-BODY = Annotated[dict[str, Any], Body()]
 
 
 def _fs(fs: FileStore | None) -> FileStore:
@@ -39,7 +38,7 @@ def list_datasets(pid: str, s: DB) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/datasets", status_code=201)
-def create_dataset(pid: str, s: DB, body: BODY) -> dict[str, Any]:
+def create_dataset(pid: str, s: DB, body: JsonBody) -> dict[str, Any]:
     d = svc.create_dataset(s, pid, str(body.get("name", "")), int(body.get("seed", 42)))
     return {"data": svc.dataset_out(s, d)}
 
@@ -73,7 +72,7 @@ def list_cases(pid: str, did: str, s: DB, status: str | None = None, split: str 
 
 
 @router.post("/projects/{pid}/datasets/{did}/cases", status_code=201)
-def add_case(pid: str, did: str, s: DB, body: BODY) -> dict[str, Any]:
+def add_case(pid: str, did: str, s: DB, body: JsonBody) -> dict[str, Any]:
     return {"data": svc.case_out(svc.add_case(s, pid, did, body))}
 
 
@@ -84,13 +83,13 @@ def get_case(pid: str, cid: str, s: DB) -> dict[str, Any]:
 
 
 @router.patch("/projects/{pid}/cases/{cid}")
-def patch_case(pid: str, cid: str, s: DB, body: BODY) -> dict[str, Any]:
+def patch_case(pid: str, cid: str, s: DB, body: JsonBody) -> dict[str, Any]:
     get_project(s, pid)
     return {"data": svc.case_out(svc.update_case(s, pid, cid, body))}
 
 
 @router.post("/projects/{pid}/cases/{cid}/gold-locators", status_code=201)
-def add_gold(pid: str, cid: str, s: DB, body: BODY) -> dict[str, Any]:
+def add_gold(pid: str, cid: str, s: DB, body: JsonBody) -> dict[str, Any]:
     get_project(s, pid)
     return {"data": svc.case_out(svc.add_gold(s, pid, cid, body))}
 
@@ -128,7 +127,7 @@ def _rows_from(body: dict[str, Any]) -> list[dict[str, Any]]:
                 "type": r.get("type") or None,
                 "group": r.get("group") or None,
                 "reference_answer": r.get("reference_answer") or None,
-                "answerable": str(r.get("answerable", "true")).strip().lower() not in ("false", "0", "no", "아니오"),
+                "answerable": r.get("answerable") or "true",
             }
             if r.get("gold_doc") and r.get("gold_quote"):
                 row["gold_quotes"] = [{"doc": r["gold_doc"], "quote": r["gold_quote"]}]
@@ -138,7 +137,7 @@ def _rows_from(body: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 @router.post("/projects/{pid}/datasets/{did}:import")
-def import_rows(pid: str, did: str, s: DB, fs: FS, body: BODY) -> dict[str, Any]:
+def import_rows(pid: str, did: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
     return {"data": svc.import_rows(s, _fs(fs), pid, did, _rows_from(body))}
 
 
@@ -159,7 +158,7 @@ def bulk_review_preview(pid: str, did: str, s: DB) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/datasets/{did}:bulk-review")
-def bulk_review(pid: str, did: str, s: DB, body: BODY) -> dict[str, Any]:
+def bulk_review(pid: str, did: str, s: DB, body: JsonBody) -> dict[str, Any]:
     return {"data": svc.bulk_review(s, pid, did, str(body.get("token", "")), body.get("confirmed") is True)}
 
 
@@ -181,13 +180,13 @@ def freeze(pid: str, did: str, s: DB) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/datasets/{did}:generate")
-def generate(pid: str, did: str, s: DB, body: BODY) -> dict[str, Any]:
+def generate(pid: str, did: str, s: DB, body: JsonBody) -> dict[str, Any]:
     """규칙 기반 빈칸형 질문 초안 생성(LLM 없음). 만든 문항은 draft — 검수해야 평가에 들어간다."""
     return {"data": svc.generate_questions(s, pid, did, body.get("snapshot_id"), int(body.get("count", 10)))}
 
 
 @router.post("/projects/{pid}/datasets/{did}:import-questions")
-def import_questions(pid: str, did: str, s: DB, fs: FS, body: BODY) -> dict[str, Any]:
+def import_questions(pid: str, did: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
     original = str(body.get("text", ""))
     rows = question_import.convert(original, str(body.get("format", "text")))
     if body.get("preview") is True:
@@ -231,7 +230,7 @@ def import_question_file(
 
 
 @router.post("/projects/{pid}/datasets/{did}:commit-questions")
-def commit_questions(pid: str, did: str, s: DB, fs: FS, body: BODY) -> dict[str, Any]:
+def commit_questions(pid: str, did: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
     rows = question_import.convert(json.dumps(body.get("rows", []), ensure_ascii=False), "json")
     return {"data": svc.import_rows(s, _fs(fs), pid, did, rows, official_split=body.get("official_split"))}
 
@@ -252,7 +251,7 @@ def generate_ai_batch(pid: str, did: str, s: DB, body: ai_questions.BatchInput) 
 
 
 @router.post("/projects/{pid}/datasets/{did}:recover-ai")
-def recover_ai(pid: str, did: str, s: DB, body: BODY) -> dict[str, Any]:
+def recover_ai(pid: str, did: str, s: DB, body: JsonBody) -> dict[str, Any]:
     return {"data": ai_questions.recover(s, pid, did, body.get("confirmed") is True)}
 
 
@@ -262,7 +261,7 @@ def semantic_scan_status(pid: str, did: str, s: DB) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/datasets/{did}/semantic-scan", status_code=202)
-def semantic_scan_submit(pid: str, did: str, s: DB, body: BODY) -> dict[str, Any]:
+def semantic_scan_submit(pid: str, did: str, s: DB, body: JsonBody) -> dict[str, Any]:
     try:
         threshold = float(body.get("threshold", 0.9))
     except (TypeError, ValueError) as exc:

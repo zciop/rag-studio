@@ -111,6 +111,10 @@ def decide(scores: Sequence[float], threshold: float) -> GateDecision:
     return GateDecision(score >= threshold, score, threshold, best)
 
 
+def closed_reason(evidence: Sequence[gen.EvidenceItem]) -> str:
+    return "독해 점수가 문턱보다 낮아 보류했어요" if evidence else "근거가 없어 독해 게이트를 열 수 없어요"
+
+
 def sentence_for_span(text: str, start: int, end: int) -> str:
     """문자 범위 [start, end)를 품은 문장 하나. 범위가 글 밖이면 빈 문자열, 문장을 못 찾으면 범위 글자만."""
     if not (0 <= start < end <= len(text)):
@@ -131,6 +135,8 @@ def gated_extractive(
     *,
     max_sentences: int = 3,
     min_overlap: float = 0.5,
+    deduplicate: bool = False,
+    rare_terms: bool = False,
 ) -> tuple[gen.GenResult, GateDecision]:
     """게이트가 닫히면 보류, 열리면 '독해 문장 + 추출형 문장'을 합쳐 답한다.
 
@@ -138,6 +144,7 @@ def gated_extractive(
     - spans: QA 모델이 고른 정답 span [start, end). cross-encoder 게이트면 None.
     - 답 문장: 게이트 1등 근거의 span을 품은 문장을 먼저 넣고, gen.extractive가 고른 문장을
       중복 없이 이어 붙인다. 합쳐 max_sentences를 넘지 않는다.
+    - 지시문으로 보이는 문장과 물어본 칸이 사람 검토 보류인 행은 답에 넣지 않는다(gen.extractive와 같은 규칙).
     - 부모 문맥 확장처럼 여러 청크를 합친 근거(members > 1)에서는 span 문장을 쓰지 않는다
       (인용 위치를 원문 한 청크로 되짚을 수 없으므로).
     """
@@ -147,9 +154,11 @@ def gated_extractive(
         raise ValueError("근거 수와 span 수가 달라요")
     decision = decide(scores, policy.threshold)
     if not evidence or not decision.open:
-        reason = "근거가 없어 독해 게이트를 열 수 없어요" if not evidence else "독해 점수가 문턱보다 낮아 보류했어요"
-        return gen.GenResult(None, [], "abstained", notes={**decision.note(), "reason": reason}), decision
-    base = gen.extractive(question, evidence, max_sentences, min_overlap)
+        notes = {**decision.note(), "reason": closed_reason(evidence)}
+        return gen.GenResult(None, [], "abstained", notes=notes), decision
+    base = gen.extractive(
+        question, evidence, max_sentences, min_overlap, deduplicate=deduplicate, rare_terms=rare_terms
+    )
     sentences: list[str] = []
     support: dict[str, list[str]] = {}
     reader_sentence = False
@@ -158,7 +167,7 @@ def gated_extractive(
         span = spans[decision.best_index]
         if span is not None and len(item.members) <= 1:
             sentence = sentence_for_span(item.text, span[0], span[1]).strip()
-            if sentence:
+            if sentence and gen.usable_sentence(question, sentence):
                 sentences.append(sentence)
                 support[item.chunk_id] = item.member_ids()
                 reader_sentence = True

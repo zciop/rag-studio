@@ -84,7 +84,7 @@ export function ProjectHome() {
           ))}</p>}
         </Card>
         <Card title={tx("현재 구성")}>
-          {d.active_version?<><p>{tx("활성 버전 v{0}", d.active_version.seq)}{d.active_version.note?` · ${d.active_version.note}`:""}</p><p className="row wrap"><Link to={base+"/builder/versions"}>{tx("버전 비교")}</Link><span className="muted mono">{d.active_version.config_hash.slice(0,12)}</span></p></>:<p className="muted">{tx("활성 버전이 없어요. 구성 추천 또는 Builder에서 첫 구성을 준비하세요.")}</p>}
+          {d.active_version?<><p>{tx("활성 버전 v{0}", d.active_version.seq)}{d.active_version.note?` · ${sx(d.active_version.note)}`:""}</p><p className="row wrap"><Link to={base+"/builder/versions"}>{tx("버전 비교")}</Link><span className="muted mono">{d.active_version.config_hash.slice(0,12)}</span></p></>:<p className="muted">{tx("활성 버전이 없어요. 구성 추천 또는 Builder에서 첫 구성을 준비하세요.")}</p>}
         </Card>
       </section>
 

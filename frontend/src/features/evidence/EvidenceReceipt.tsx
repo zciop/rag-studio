@@ -7,7 +7,7 @@ import { localeTag, sx, tx, useLang } from "../../i18n/tx";
 const STAGE_LABEL: Record<string, () => string> = {
   retrieve: () => tx("검색"),
   rerank: () => tx("재순위"),
-  gate: () => tx("독해 게이트"),
+  gate: () => tx("Reader Gate"),
   verify: () => tx("인용 검증"),
   format: () => tx("정리"),
 };
@@ -93,7 +93,7 @@ function GateRow({ gate }: { gate: GateInfo }) {
   if (!gate.enabled) return null;
   return (
     <div className="dna-receipt__row">
-      <strong>{tx("독해 게이트")}</strong>
+      <strong>{tx("Reader Gate")}</strong>
       <Badge tone={gate.open ? "ok" : "warn"}>{gate.open ? tx("열림") : tx("닫힘")}</Badge>
       {gate.score !== null && gate.threshold !== null && (
         <span className="mono">
@@ -184,7 +184,7 @@ export function EvaluationReceiptCard({ receipt }: { receipt: EvaluationEvidence
         </Badge>
       </div>
       <div className="dna-receipt__row">
-        <strong>{tx("독해 게이트")}</strong>
+        <strong>{tx("Reader Gate")}</strong>
         {gate.enabled > 0 ? (
           <Badge tone="neutral">{tx("켬 {0} · 열림 {1} · 닫힘 {2}", gate.enabled, gate.open, gate.closed)}</Badge>
         ) : (

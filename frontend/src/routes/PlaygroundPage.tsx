@@ -10,7 +10,8 @@ import { VisualSearchPanel } from "./VisualSearchPanel";
 import { Modal } from "../components/Modal";
 import type { VersionInfo } from "../features/builder/types";
 import { useI18n } from "../i18n";
-import { errorText, tx } from "../i18n/tx";
+import { errorText, sx, tx } from "../i18n/tx";
+import { useUsd } from "../components/useUsd";
 
 const ANSWER_STATUS: Record<string, { tone: "ok" | "warn" | "err" | "neutral"; key: string }> = {
   answered: { tone: "ok", key: "playground.status.answered" },
@@ -19,7 +20,8 @@ const ANSWER_STATUS: Record<string, { tone: "ok" | "warn" | "err" | "neutral"; k
 };
 
 type QueryInput = { question: string; mode: "retrieve" | "answer"; version_id?: string; history: string[]; use_reviewed_graph?: boolean };
-type CostAsk = { message: string; estimate?: number; remaining?: number; input: QueryInput };
+/** input이 null이면 두 구성을 비교하는 실행이다. */
+type CostAsk = { message: string; estimate?: number; remaining?: number; input: QueryInput | null };
 
 export function PlaygroundPage() {
   const { pid = "" } = useParams();
@@ -45,6 +47,7 @@ function ProjectPlayground({ pid }: { pid: string }) {
   const [failure, setFailure] = useState<ApiError | null>(null);
 
   const submitting = useRef(false);
+  const usd = useUsd();
   const versions = useQuery({ queryKey: ["versions", pid], queryFn: () => api.get<VersionInfo[]>(`/projects/${pid}/pipelines/default/versions`) });
   const run = useMutation({
     mutationFn: ({ input, confirm }: { input: QueryInput; confirm: boolean }) =>
@@ -71,18 +74,25 @@ function ProjectPlayground({ pid }: { pid: string }) {
     },
   });
   const cmp = useMutation({
-    mutationFn: () => api.post<CompareResult>(`/projects/${pid}/query:compare`, { question, version_ids: compareIds, mode: retrieveOnly ? "retrieve" : "answer", history: useHistory ? history : [] }),
+    mutationFn: (confirm: boolean) => api.post<CompareResult>(`/projects/${pid}/query:compare`, { confirm_cost: confirm, question, version_ids: compareIds, mode: retrieveOnly ? "retrieve" : "answer", history: useHistory ? history : [] }),
     onMutate: () => { setFailure(null); setCompare(null); setTrace(null); },
     onSettled: () => { submitting.current = false; },
-    onSuccess: setCompare,
-    onError: (e) => setFailure(e instanceof ApiError ? e : new ApiError(0, { code: "NETWORK", message: errorMessage(e), retryable: true, request_id: "-" })),
+    onSuccess: (r) => { setCompare(r); setCostAsk(null); },
+    onError: (e) => {
+      if (e instanceof ApiError && e.body.code === "COST_CONFIRM_REQUIRED") {
+        const d = (e.body.details ?? {}) as { estimate?: number; remaining?: number };
+        setCostAsk({ message: errorText(e.body), estimate: d.estimate, remaining: d.remaining, input: null });
+        return;
+      }
+      setFailure(e instanceof ApiError ? e : new ApiError(0, { code: "NETWORK", message: errorMessage(e), retryable: true, request_id: "-" }));
+    },
   });
 
   const versionOptions = [{ value: "", label: t("playground.versionDefault") }, ...(versions.data ?? []).map((v) => ({ value: v.id, label: `v${v.seq}${v.active ? t("playground.versionActiveSuffix") : ""}` }))];
   const submit = () => {
     if (submitting.current || !question.trim() || run.isPending || cmp.isPending || versions.isError || costAsk) return;
     submitting.current = true;
-    if (mode === "compare") cmp.mutate();
+    if (mode === "compare") cmp.mutate(false);
     else run.mutate({ input: { question, mode: retrieveOnly ? "retrieve" : "answer", version_id: versionId || undefined, history: useHistory ? [...history] : [], use_reviewed_graph: reviewedGraph }, confirm: false });
   };
 
@@ -152,7 +162,7 @@ function ProjectPlayground({ pid }: { pid: string }) {
 
       {mode === "compare" && compare && (
         <>
-          {compare.warning && <Notice tone="warn">{compare.warning}</Notice>}
+          {compare.warning && <Notice tone="warn">{sx(compare.warning)}</Notice>}
           <p className="muted">
             {t("playground.compare.fixed", { same: compare.same_snapshot ? t("playground.compare.sameSnapshot") : t("playground.compare.diffSnapshot"), group: compare.group_id })}
           </p>
@@ -186,8 +196,8 @@ function ProjectPlayground({ pid }: { pid: string }) {
               {t("playground.cost.cancel")}
             </Button>
             <Button onClick={() => { setCostAsk(null); setRetrieveOnly(true); }}>{t("playground.cost.switchRetrieve")}</Button>
-            <Button variant="primary" disabled={run.isPending || !costAsk} onClick={() => { if (!costAsk || submitting.current) return; submitting.current = true; run.mutate({ input: costAsk.input, confirm: true }); }}>
-              {t("playground.cost.confirm", { cost: costAsk?.estimate?.toLocaleString(locale) ?? "—" })}
+            <Button variant="primary" disabled={run.isPending || cmp.isPending || !costAsk} onClick={() => { if (!costAsk || submitting.current) return; submitting.current = true; if (costAsk.input) run.mutate({ input: costAsk.input, confirm: true }); else cmp.mutate(true); }}>
+              {t("playground.cost.confirm", { cost: costAsk?.estimate?.toLocaleString(locale) ?? "—" })}{usd(costAsk?.estimate)}
             </Button>
           </>
         }
@@ -239,7 +249,7 @@ function AnswerCard({ pid, r, selected, onCite, onTrace }: { pid: string; r: Que
         const overlaps = Array.isArray(n.potential_conflicts) ? n.potential_conflicts as { subject: string; revisions: string[]; overlap_from: string; overlap_to: string }[] : [];
         const numbers = Array.isArray(n.numeric_conflicts) ? n.numeric_conflicts as { fact: string; unit: string; values: number[]; revisions: string[] }[] : [];
         return <div key={i}>
-          {typeof n.warning === "string" && <Notice tone="warn">{n.warning}</Notice>}
+          {typeof n.warning === "string" && <Notice tone="warn">{sx(n.warning)}</Notice>}
           {n.conflict_check_skipped === true && <Notice tone="warn">{t("playground.temporal.skipped")}</Notice>}
           {n.conflict_output_truncated === true && <Notice tone="warn">{t("playground.temporal.truncated")}</Notice>}
           {overlaps.length > 0 && <Notice tone="warn">

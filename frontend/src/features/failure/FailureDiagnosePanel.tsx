@@ -28,11 +28,11 @@ const PRESET_TEXT: Record<FailureTag, { label: () => string; description: () => 
   table_parse_broken: {
     label: () => tx("표 다시 읽기"),
     description: () =>
-      tx("표가 깨졌거나 신뢰도가 낮은 문항을 표 복구(VL) 대상으로 지정해 표를 다시 읽어요."),
+      tx("표가 깨졌거나 신뢰도가 낮은 문항이에요. 표를 다시 읽는 수정은 아직 지원하지 않아요."),
   },
   unsupported_trap: {
     label: () => tx("근거 없으면 답하지 않기"),
-    description: () => tx("근거가 없는 질문에는 답하지 않도록 확인 단계(reader_gate.enabled)를 켜요."),
+    description: () => tx("근거가 없는 질문에는 답하지 않도록 Reader Gate(reader_gate.enabled)를 켜요."),
   },
   threshold_too_strict: {
     label: () => tx("통과 기준 낮추기"),
@@ -74,7 +74,7 @@ type RerunInfo = {
   applied_nodes: string[];
   version_id: string | null;
   version_seq: number | null;
-  status: "running" | "completed";
+  status: "running" | "completed" | "stopped";
   executed: number;
   total: number;
   ended_at: string | null;
@@ -93,6 +93,7 @@ type FailureDiagnosis = {
   fix_plan: FixItem[];
   current_params: Record<string, unknown>;
   latest_rerun: RerunInfo | null;
+  rerun_blocker: { code: string; message: string } | null;
 };
 
 type ReceiptTag = {
@@ -160,7 +161,13 @@ function signed(n: number): string {
 
 function blockerText(b: ApplyBlocker): string {
   if (b.code === "PRESET_NOT_WIRED") {
-    return tx("{0} 설정이 이 파이프라인에 없어서 자동으로 다시 평가할 수 없어요. 직접 바꾼 뒤 다시 평가해 보세요.", b.path ?? "");
+    return tx("이 수정은 아직 지원하지 않아요. 지금은 원인만 알려 드려요.");
+  }
+  if (b.code === "NO_EFFECT") {
+    return tx("지금 구성에서는 후보를 더 찾아도 상위 결과가 바뀌지 않아요. Builder에서 의미 검색이나 재순위를 더한 뒤 다시 평가해 보세요.");
+  }
+  if (b.code === "MODEL_MISSING") {
+    return tx("Reader Gate 모델이 필요해요. 설정 > 모델 라이브러리에서 설치한 뒤 다시 눌러 주세요.");
   }
   if (b.code === "NODE_MISSING") {
     return tx("이 구성을 바꿀 노드가 없어 자동으로 다시 평가할 수 없어요({0}).", b.path ?? "");
@@ -186,15 +193,21 @@ export function FailureDiagnosePanel({
   const diagPath = `${base}/${eid}/failure-diagnosis`;
   const [tracked, setTracked] = useState<string | null>(null);
 
-  const diag = useQuery({ queryKey: ["failure-diagnosis", pid, eid], queryFn: () => api.get<FailureDiagnosis>(diagPath) });
+  const diag = useQuery({
+    queryKey: ["failure-diagnosis", pid, eid],
+    queryFn: () => api.get<FailureDiagnosis>(diagPath),
+    // 다른 화면에서 재실행을 취소하면 평가에는 끝난 시각이 남지 않으므로 상태를 다시 읽는다.
+    refetchInterval: (q) => (q.state.data?.latest_rerun?.status === "running" ? 2000 : false),
+  });
   const latest = diag.data?.latest_rerun ?? null;
   const afterId = tracked ?? latest?.evaluation_id ?? null;
+  const stopped = latest?.evaluation_id === afterId && latest?.status === "stopped";
 
   const watch = useQuery({
     queryKey: ["failure-rerun", pid, afterId],
     enabled: !!afterId,
     queryFn: () => api.get<EvalProgress>(`${base}/${afterId}`),
-    refetchInterval: (q) => (q.state.data?.ended_at ? false : 1000),
+    refetchInterval: (q) => (q.state.data?.ended_at || stopped ? false : 1000),
   });
   const doneAt = watch.data?.ended_at ?? null;
 
@@ -217,7 +230,7 @@ export function FailureDiagnosePanel({
   });
 
   const caseLookup = new Map(cases.map((c) => [c.case_id, c]));
-  const running = run.isPending || (!!watch.data && !watch.data.ended_at);
+  const running = run.isPending || (!!watch.data && !watch.data.ended_at && !stopped);
   const activeTag = latest?.tag ?? run.data?.tag ?? null;
   const activeLabel = latest?.label ?? null;
 
@@ -272,6 +285,7 @@ export function FailureDiagnosePanel({
           ) : (
             <div className="failure-fixes">
               <h3 className="failure-fixes__title">{tx("원인별 수정 제안")}</h3>
+              {d.rerun_blocker && <Notice tone="neutral">{sx(d.rerun_blocker.message)}</Notice>}
               {d.fix_plan.map((item) => {
                 const preset = PRESET_TEXT[item.tag];
                 const isThis = activeTag === item.tag;
@@ -287,13 +301,15 @@ export function FailureDiagnosePanel({
                         <Button
                           variant="primary"
                           size="sm"
-                          disabled={running}
+                          disabled={running || !!d.rerun_blocker}
                           onClick={() => run.mutate(item.tag)}
                         >
                           {isThis && running ? tx("다시 평가 중…") : tx("같은 질문으로 다시 평가")}
                         </Button>
                       ) : (
-                        <Badge tone="neutral">{tx("직접 바꿔야 해요")}</Badge>
+                        <Badge tone="neutral">
+                          {item.apply_blockers.some((b) => b.code === "PRESET_NOT_WIRED") ? tx("아직 지원하지 않아요") : tx("지금은 적용할 수 없어요")}
+                        </Badge>
                       )}
                     </header>
                     <p className="failure-fix__desc">{preset.description()}</p>
@@ -352,7 +368,8 @@ export function FailureDiagnosePanel({
           {run.isPending && (
             <Notice tone="progress">{tx("바꾼 설정으로 같은 질문을 다시 평가할 준비를 하고 있어요…")}</Notice>
           )}
-          {!!afterId && watch.data && !watch.data.ended_at && (
+          {stopped && <Notice tone="warn">{tx("다시 평가가 끝나기 전에 멈췄어요. 같은 버튼을 누르면 처음부터 다시 평가해요.")}</Notice>}
+          {!!afterId && watch.data && !watch.data.ended_at && !stopped && (
             <Notice tone="progress">
               {activeTag ? `${TAG_TEXT[activeTag]()} · ` : ""}
               {tx("같은 질문으로 다시 평가 중 — {0}/{1}문항", watch.data.executed, watch.data.total)}

@@ -3,11 +3,11 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-// v6.2 비주얼·UX 라이팅·반응형 감사: 1440 / 1024 / 768 / 640 / 390px에서
+// v6.2 비주얼·UX 라이팅·반응형 감사: 1440 / 1280 / 1024 / 768 / 640 / 390px에서
 // 핵심 화면(온보딩·Builder·평가 리포트(실패 진단 카드 포함)·Playground)의
 // 문서·카드 가로 넘침 0건, 좌/상단 컬러 강조선 0건, axe serious/critical 0건을 확인한다.
 // 검수용 스크린샷은 V62_SHOTS_DIR가 있을 때만 그 폴더에 저장한다.
-const WIDTHS = [1440, 1024, 768, 640, 390] as const;
+const WIDTHS = [1440, 1280, 1024, 768, 640, 390] as const;
 const LANG_KEY = "rag-studio.lang";
 
 async function audit(page: Page, label: string) {

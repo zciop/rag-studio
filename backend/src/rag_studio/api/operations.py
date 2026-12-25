@@ -27,9 +27,12 @@ DB = Annotated[Session, Depends(db_session, scope="function")]
 model_lock = Lock()
 
 
-ModelId = Literal["onnx.e5_small_q8", "onnx.minilm_cross_q8", "onnx.bge_m3_q8", "onnx.bge_reranker_v2_m3_q8"]
+OptionalModelId = Literal[
+    "onnx.bge_m3_q8", "onnx.bge_reranker_v2_m3_q8", "reader.ko_gate", "reader.ko_span", "reader.en"
+]
 
-OptionalModelId = Literal["onnx.bge_m3_q8", "onnx.bge_reranker_v2_m3_q8"]
+
+ModelId = Literal["onnx.e5_small_q8", "onnx.minilm_cross_q8"] | OptionalModelId
 
 
 class Confirm(BaseModel):
@@ -48,6 +51,7 @@ class RegressionRequest(BaseModel):
 def _forget_models() -> None:
     pipelines._embedder.cache_clear()
     pipelines._cross_encoder.cache_clear()
+    pipelines._reader.cache_clear()
 
 
 def local(request: Request) -> LocalFileStore:

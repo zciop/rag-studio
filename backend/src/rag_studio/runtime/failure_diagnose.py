@@ -52,19 +52,19 @@ _RELAXED_THRESHOLD: dict[str, float] = {"ko": 0.867, "en": 5.24}
 _PRESET_TEXT: dict[str, tuple[str, str]] = {
     "retrieval_miss": (
         "top_k 상향",
-        "검색 후보 수(retrieve.k)와 근거 수(answer.evidence_k)를 늘려 top-k 밖으로 밀린 기대 근거를 회수합니다.",
+        "검색 후보 수(retrieve.k)와 근거 수(answer.evidence_k)를 늘려 순위 밖으로 밀린 정답 근거를 다시 찾아요.",
     ),
     "table_parse_broken": (
         "VL 복구 대상 지정",
-        "표 구조가 깨졌거나 신뢰도가 낮은 문항의 case_id를 표 복구(VL) 대상으로 지정해 표를 다시 읽습니다.",
+        "표가 깨졌거나 신뢰도가 낮은 문항을 표 복구(VL) 대상으로 지정해 표를 다시 읽어요. 아직 지원하지 않아요.",
     ),
     "unsupported_trap": (
         "Reader Gate 활성화",
-        "근거 없는 함정·무근거 질문에 답하지 않도록 독해 게이트(reader_gate.enabled)를 켭니다.",
+        "근거가 없는 질문에는 답하지 않도록 Reader Gate(reader_gate.enabled)를 켜요.",
     ),
     "threshold_too_strict": (
         "문턱 완화",
-        "게이트가 닫혀 보류된 문항이 통과하도록 독해 게이트 문턱을 P2-01B 실측 한 단계 아래 값으로 낮춥니다.",
+        "기준이 엄격해 보류된 문항이 통과하도록 Reader Gate 문턱을 재어 둔 한 단계 아래 값으로 낮춰요.",
     ),
 }
 

@@ -8,10 +8,10 @@
   인용된 표 셀 신뢰도(`evidence_dna.cells`)·독해 게이트 판정(`evidence_dna.gate`).
   기록이 없는 값은 비워 두고 태그를 지어내지 않는다.
 - 재실행은 기존 파이프라인 버전을 바꾸지 않고 온라인 파라미터만 바꾼 새 버전을 만들어
-  같은 평가셋·같은 문항으로 평가 Job을 제출한다. 적용한 프리셋은 현재
-  `retrieve.k`/`answer.evidence_k` 두 경로뿐이며(파이프라인 버전 설정에 실제로 있는 값),
-  나머지 경로(reader_gate.*, table_recovery.*)는 아직 실행 경로에 없어 자동 적용하지 않고
-  적용 불가 사유를 돌려준다. 유료 외부 호출이 필요한 재실행은 차단한다.
+  같은 평가셋·같은 문항으로 평가 Job을 제출한다. 파이프라인 버전 설정에 실제로 있는 값
+  (retrieve.k, answer.evidence_k, reader_gate.*)만 적용한다. table_recovery.*는 아직 지원하지 않는다.
+  바꿔도 결과가 같을 제안(예: 검색기 하나에서 후보만 더 찾기)이나 모델이 없는 제안은 이유를 돌려주고 실행하지 않는다.
+  유료 외부 호출이 필요한 재실행은 차단한다.
 """
 
 from __future__ import annotations
@@ -28,8 +28,8 @@ from ..domain.schemas import Locator
 from ..errors import DomainError
 from ..runtime import failure_diagnose as fd
 from ..runtime.nodes import REGISTRY, validate_spec
-from ..storage.models_data import CaseResultRow, EvalCaseRow, EvaluationRow, Pipeline, PipelineVersion
-from . import evaluations, jobs
+from ..storage.models_data import CaseResultRow, EvalCaseRow, EvaluationRow, Job, Pipeline, PipelineVersion
+from . import evaluations, jobs, pipelines
 from .pipelines import parse_spec
 
 # 평가 "통과" 판정에 쓰는 하드 지표. 상태가 scored이고 값이 1 미만이면 실패로 본다.
@@ -41,9 +41,20 @@ PASS_METRICS: tuple[str, ...] = ("recall", "abstention_accuracy", "citation_vali
 WIRED_PATHS: dict[str, tuple[str, str]] = {
     "retrieve.k": ("retrieve.", "k"),
     "answer.evidence_k": ("answer.", "evidence_k"),
+    "reader_gate.enabled": ("answer.", "reader_gate"),
+    "reader_gate.threshold": ("answer.", "reader_threshold"),
 }
+# 후보를 더 찾아도 앞 순위가 바뀌지 않는 검색기. 하나만 쓰고 뒤에 순위를 바꾸는 단계가 없으면 결과가 같다.
+PLAIN_RETRIEVERS = {"retrieve.bm25", "retrieve.sparse", "retrieve.dense"}
+RERANKING = ("fuse.", "rerank.", "filter.")
 
-_NOT_WIRED_MESSAGE = "이 경로는 파이프라인 버전 설정에 없어 자동 재실행으로 적용할 수 없어요(수동 확인 필요)"
+BLOCKER_TEXT = {
+    "PRESET_NOT_WIRED": "아직 지원하지 않는 수정이에요",
+    "NODE_MISSING": "이 구성에는 바꿀 단계가 없어요",
+    "VALUE_OUT_OF_RANGE": "제안한 값이 허용 범위를 넘어요",
+    "NO_EFFECT": "후보를 더 찾아도 상위 결과가 바뀌지 않아요",
+    "MODEL_MISSING": pipelines.READER_NEEDED,
+}
 
 
 # ---------------------------------------------------------------- 평가 결과 → CaseObservation
@@ -201,7 +212,14 @@ def current_params(spec: Mapping[str, Any] | None, rows: list[CaseResultRow]) ->
     if ok:
         out["answer.evidence_k"] = value
 
-    # 독해 게이트는 평가 문항의 Evidence DNA 기록에서 지난 실행에 실제로 쓰인 값만 읽는다.
+    gates_set = [(n.get("params") or {}).get("reader_gate") for n in answers]
+    if answers:
+        active_languages = [g for g in gates_set if isinstance(g, str) and g != "off"]
+        out["reader_gate.enabled"] = bool(active_languages)
+        if active_languages:
+            out["reader_gate.language"] = active_languages[0]
+
+    # 문턱처럼 실행할 때 정해지는 값은 평가 문항의 Evidence DNA 기록에서 지난 실행에 실제로 쓰인 값만 읽는다.
     gates: list[dict[str, Any]] = []
     for row in rows:
         dna = row.diagnosis.get("evidence_dna") if isinstance(row.diagnosis, dict) else None
@@ -209,8 +227,7 @@ def current_params(spec: Mapping[str, Any] | None, rows: list[CaseResultRow]) ->
         if isinstance(gate, dict) and isinstance(gate.get("enabled"), bool):
             gates.append(gate)
     if gates:
-        enabled = any(g["enabled"] for g in gates)
-        out["reader_gate.enabled"] = enabled
+        out["reader_gate.enabled"] = any(g["enabled"] for g in gates)
         active = next((g for g in gates if g["enabled"]), None)
         if active is not None:
             language = active.get("language")
@@ -222,8 +239,39 @@ def current_params(spec: Mapping[str, Any] | None, rows: list[CaseResultRow]) ->
     return out
 
 
+def _question_language(observations: list[fd.CaseObservation], case_ids: list[str]) -> str:
+    """켤 Reader Gate의 언어. 해당 문항의 질문에 한글이 더 많으면 한국어 모델을 쓴다."""
+    wanted = set(case_ids)
+    questions = [o.question for o in observations if o.case_id in wanted]
+    korean = sum(any("가" <= ch <= "힣" for ch in q) for q in questions)
+    return "ko" if korean * 2 >= len(questions) else "en"
+
+
+def _deeper_search_can_help(spec_raw: Mapping[str, Any], k: int) -> bool:
+    """후보 수(retrieve.k)를 늘리면 상위 k개가 달라질 수 있는 구성인가."""
+    online = set((spec_raw.get("lanes") or {}).get("online") or [])
+    nodes = [n for n in spec_raw.get("nodes") or [] if isinstance(n, dict) and n.get("id") in online]
+    retrievers = [n for n in nodes if str(n.get("type", "")).startswith("retrieve.")]
+    if len(retrievers) != 1 or retrievers[0].get("type") not in PLAIN_RETRIEVERS:
+        return True
+    if any(str(n.get("type", "")).startswith(RERANKING) for n in nodes):
+        return True
+    depth = params_of_raw(retrievers[0]).get("k")
+    return isinstance(depth, int) and depth < k
+
+
+def params_of_raw(node: Mapping[str, Any]) -> dict[str, Any]:
+    """노드에 적힌 값에 기본값을 채운다. 알 수 없는 노드면 적힌 값만."""
+    raw = dict(node.get("params") or {})
+    ntype = str(node.get("type", ""))
+    try:
+        return REGISTRY[ntype].params.model_validate(raw).model_dump() if ntype in REGISTRY else raw
+    except ValidationError:
+        return raw
+
+
 def _apply_changes(
-    spec_raw: Mapping[str, Any], changes: list[dict[str, Any]]
+    spec_raw: Mapping[str, Any], changes: list[dict[str, Any]], language: str = "ko"
 ) -> tuple[dict[str, Any], list[str], list[dict[str, str]]]:
     """프리셋 changes를 파이프라인 spec 사본에 적용한다. (새 spec, 바뀐 노드 id, 적용 불가 사유)."""
     raw = copy.deepcopy(dict(spec_raw))
@@ -249,7 +297,9 @@ def _apply_changes(
             blockers.append({"code": "NODE_MISSING", "path": path})
             continue
         for node in targets:
-            trial = {**(node.get("params") or {}), param: change.get("to")}
+            # 화면의 '켜기'는 노드에서 언어별 모델을 고르는 값이다.
+            value = language if path == "reader_gate.enabled" and change.get("to") is True else change.get("to")
+            trial = {**(node.get("params") or {}), param: value}
             try:
                 REGISTRY[str(node["type"])].params.model_validate(trial)
             except ValidationError:
@@ -263,13 +313,18 @@ def _apply_changes(
 
 
 def _applicability(
-    spec_raw: Mapping[str, Any] | None, changes: list[dict[str, Any]]
+    spec_raw: Mapping[str, Any] | None, changes: list[dict[str, Any]], language: str = "ko", k: int | None = None
 ) -> tuple[bool, list[str], list[dict[str, str]]]:
     if not isinstance(spec_raw, Mapping):
         return False, [], [{"code": "NODE_MISSING", "path": str(changes[0].get("path", "")) if changes else ""}]
-    raw, touched, blockers = _apply_changes(spec_raw, changes)
+    raw, touched, blockers = _apply_changes(spec_raw, changes, language)
     if blockers:
         return False, touched, blockers
+    paths = [str(c.get("path", "")) for c in changes]
+    if "retrieve.k" in paths and k is not None and not _deeper_search_can_help(spec_raw, k):
+        return False, touched, [{"code": "NO_EFFECT", "path": "retrieve.k"}]
+    if any(p.startswith("reader_gate.") for p in paths) and not pipelines.reader_ready(language):
+        return False, touched, [{"code": "MODEL_MISSING", "path": paths[0]}]
     try:
         spec = parse_spec(raw)
     except DomainError:
@@ -298,9 +353,16 @@ def _linked_reruns(s: Session, pid: str, eid: str) -> list[EvaluationRow]:
     return linked
 
 
+def _rerun_status(s: Session, e: EvaluationRow) -> str:
+    """completed: 모든 문항 실행 · running: 진행 중 · stopped: 취소·실패·중단으로 더 실행되지 않음."""
+    if e.ended_at is not None:
+        return "completed"
+    job = s.get(Job, e.job_id) if e.job_id else None
+    return "running" if job is not None and job.status not in jobs.TERMINAL else "stopped"
+
+
 def _rerun_out(s: Session, e: EvaluationRow) -> dict[str, Any]:
     fix = e.preflight.get("failure_fix") or {}
-    completed = e.ended_at is not None
     return {
         "evaluation_id": e.id,
         "job_id": e.job_id,
@@ -311,7 +373,7 @@ def _rerun_out(s: Session, e: EvaluationRow) -> dict[str, Any]:
         "applied_nodes": fix.get("applied_nodes") or [],
         "version_id": fix.get("version_id"),
         "version_seq": fix.get("version_seq"),
-        "status": "completed" if completed else "running",
+        "status": _rerun_status(s, e),
         "executed": len(evaluations.results_of(s, e.id)),
         "total": len(e.case_ids),
         "created_at": e.created_at,
@@ -329,17 +391,36 @@ def diagnosis(s: Session, pid: str, eid: str) -> dict[str, Any]:
     result = fd.diagnose_run(ev.id, observations, current_params=params)
 
     spec_raw = version.spec if version is not None else None
+    has_answer = "answer.evidence_k" in params or "reader_gate.enabled" in params
     plan: list[dict[str, Any]] = []
     for item in result["fix_plan"]:
-        applicable, touched, blockers = _applicability(spec_raw, item["preset"]["changes"])
-        plan.append({**item, "applicable": applicable, "apply_blockers": blockers, "target_nodes": touched})
+        preset = item["preset"]
+        if not has_answer:  # 검색만 하는 구성에는 근거 수를 바꿀 답변 노드가 없다
+            preset = {**preset, "changes": [c for c in preset["changes"] if c["path"] != "answer.evidence_k"]}
+        language = str(params.get("reader_gate.language") or _question_language(observations, item["case_ids"]))
+        applicable, touched, blockers = _applicability(spec_raw, preset["changes"], language, ev.k)
+        plan.append(
+            {
+                **item,
+                "preset": preset,
+                "language": language,
+                "applicable": applicable,
+                "apply_blockers": blockers,
+                "target_nodes": touched,
+            }
+        )
     result["fix_plan"] = plan
+    try:
+        _eligible(s, ev)
+        result["rerun_blocker"] = None
+    except DomainError as exc:
+        result["rerun_blocker"] = {"code": exc.code, "message": exc.message}
     result["evaluation_id"] = ev.id
     result["current_params"] = params
     result["param_sources"] = {
         "retrieve.k": "pipeline_version" if "retrieve.k" in params else "unknown",
         "answer.evidence_k": "pipeline_version" if "answer.evidence_k" in params else "unknown",
-        "reader_gate": "evaluation_evidence_dna" if "reader_gate.enabled" in params else "unknown",
+        "reader_gate": "pipeline_version" if "reader_gate.enabled" in params else "unknown",
         "table_recovery": "unknown",
     }
     linked = _linked_reruns(s, pid, ev.id)
@@ -409,10 +490,10 @@ def rerun(s: Session, pid: str, eid: str, body: dict[str, Any]) -> dict[str, Any
             "VALIDATION_ERROR", "이 평가에는 해당 실패 태그가 없어 프리셋을 적용할 수 없어요", status_code=422
         )
     if not item["applicable"]:
-        reasons = ", ".join(str(b.get("path") or b.get("code")) for b in item["apply_blockers"])
+        reasons = " · ".join(dict.fromkeys(BLOCKER_TEXT[b["code"]] for b in item["apply_blockers"]))
         raise DomainError(
             "FIX_NOT_APPLICABLE",
-            f"이 프리셋은 지금 자동으로 적용할 수 없어요: {_NOT_WIRED_MESSAGE} ({reasons})",
+            f"이 수정은 지금 적용할 수 없어요: {reasons}",
             status_code=409,
             details={"blockers": item["apply_blockers"]},
         )
@@ -424,14 +505,7 @@ def rerun(s: Session, pid: str, eid: str, body: dict[str, Any]) -> dict[str, Any
             details={"evaluation_id": diag["latest_rerun"]["evaluation_id"]},
         )
 
-    raw, touched, blockers = _apply_changes(version.spec, item["preset"]["changes"])
-    if blockers:
-        raise DomainError(
-            "FIX_NOT_APPLICABLE",
-            _NOT_WIRED_MESSAGE,
-            status_code=409,
-            details={"blockers": blockers},
-        )
+    raw, touched, _ = _apply_changes(version.spec, item["preset"]["changes"], item["language"])
     spec = parse_spec(raw)
     issues = validate_spec(spec)
     if issues:
@@ -460,7 +534,7 @@ def rerun(s: Session, pid: str, eid: str, body: dict[str, Any]) -> dict[str, Any
         spec=raw,
         config_hash=spec.config_hash(),
         offline_hash=spec.config_hash("offline"),
-        note=f"실패 4태그 수정: {item['label']} → {item['preset']['label']}",
+        note=f"실패 원인 수정: {item['label']} → {item['preset']['label']}",
     )
     s.add(new_version)
     s.flush()

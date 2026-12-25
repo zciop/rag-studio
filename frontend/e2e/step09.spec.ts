@@ -80,7 +80,7 @@ test("P16: 두 변수의 실제 격자 탐색 → 승인 전 버전 유지 → �
   expect(before.filter((v) => v.active).map((v) => v.id)).toEqual([vid]);
   await expect(page.getByRole("button", { name: "승인·적용" })).toBeDisabled();
   await verifyScreen(page, "P16");
-  await page.getByLabel("추천 후보를 새 활성 버전으로 적용합니다").check();
+  await page.getByLabel("추천 후보를 새 활성 버전으로 적용할게요").check();
   await page.getByRole("button", { name: "승인·적용" }).click();
   await expect(page.getByText(/승인한 새 버전이 적용됐어요/)).toBeVisible();
   const after = (await (await page.request.get(base)).json()).data as { id: string; active: boolean }[];

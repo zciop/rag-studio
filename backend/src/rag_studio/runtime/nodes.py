@@ -98,7 +98,20 @@ class ExpandParentP(_P):
     window: int = Field(1, ge=0, le=3, title="앞뒤 청크 수", description="찾은 청크 앞뒤로 함께 읽을 청크 수")
 
 
-class AnswerExtractiveP(_P):
+class ReaderP(_P):
+    """답변 노드가 함께 쓰는 Reader Gate 설정."""
+
+    reader_gate: Literal["off", "ko", "en"] = Field(
+        "off",
+        title="Reader Gate",
+        description="켜면 로컬 모델이 근거에 답이 있는지 먼저 확인하고, 없으면 보류해요. 모델은 설정에서 설치하세요",
+    )
+    reader_threshold: float = Field(
+        0.0, ge=0.0, le=20.0, title="Reader Gate 문턱", description="0이면 언어별로 재어 둔 값을 써요"
+    )
+
+
+class AnswerExtractiveP(ReaderP):
     evidence_k: int = Field(5, ge=1, le=20, title="근거 후보 수", description="답을 만들 때 읽을 상위 후보 수")
     max_sentences: int = Field(3, ge=1, le=10, title="최대 문장 수")
     min_overlap: float = Field(
@@ -108,7 +121,7 @@ class AnswerExtractiveP(_P):
     rare_terms: bool = Field(False, title="희귀 핵심어 우선 (실험)", description="입력 근거 내 드문 질문 단어에 가중치")
 
 
-class AnswerLLMP(_P):
+class AnswerLLMP(ReaderP):
     provider_id: str = Field("ollama", title="제공자", description="앱 설정 > AI 모델·API의 제공자 ID")
     model: str = Field("qwen2.5:7b", title="모델")
     evidence_k: int = Field(5, ge=1, le=20, title="근거 후보 수")

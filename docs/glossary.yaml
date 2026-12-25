@@ -905,6 +905,50 @@
       "when_to_change": "Compare needless answers with too much declining"
     }
   },
+  "reader_gate": {
+    "term": "Reader Gate",
+    "short": "답을 쓰기 전에 로컬 독해 모델이 근거에 답이 있는지 확인하고, 없으면 보류하는 단계예요.",
+    "analogy": "답안을 쓰기 전에 책에 답이 있는지 먼저 펴 보기",
+    "when_to_change": "근거 없는 질문에도 답할 때 켜고, 답할 수 있는 질문까지 보류하면 다시 비교하세요",
+    "related": [
+      "extractive_answer",
+      "abstention"
+    ],
+    "aliases": [
+      "reader gate",
+      "독해 게이트",
+      "param.answer.extractive.reader_gate",
+      "param.answer.llm.reader_gate"
+    ],
+    "en": {
+      "term": "Reader Gate",
+      "short": "Before an answer is written, a local reading model checks whether the evidence holds the answer and declines if not.",
+      "analogy": "Opening the book to see if the answer is there before writing",
+      "when_to_change": "Turn it on when questions without evidence get answers, and compare again if it declines too much"
+    }
+  },
+  "reader_threshold": {
+    "term": "Reader Gate 문턱",
+    "short": "독해 점수가 이 값보다 낮으면 보류해요. 0이면 언어별로 재어 둔 값을 써요.",
+    "analogy": "답이 있다고 믿을 최소 점수",
+    "when_to_change": "답할 수 있는 질문이 자꾸 보류되면 낮추고, 근거 없는 답이 나오면 높여 비교하세요",
+    "related": [
+      "extractive_answer",
+      "abstention"
+    ],
+    "aliases": [
+      "reader threshold",
+      "독해 게이트 문턱",
+      "param.answer.extractive.reader_threshold",
+      "param.answer.llm.reader_threshold"
+    ],
+    "en": {
+      "term": "Reader Gate threshold",
+      "short": "Below this reading score the answer is declined. 0 uses the value measured for each language.",
+      "analogy": "The lowest score at which you trust the answer is there",
+      "when_to_change": "Lower it if answerable questions are declined, raise it if unsupported answers appear"
+    }
+  },
   "provider": {
     "term": "모델 제공자",
     "short": "답변 생성 모델을 실행하는 연결이에요. 외부 제공자는 전송 및 비용 확인이 필요해요.",

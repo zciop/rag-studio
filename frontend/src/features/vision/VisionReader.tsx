@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, errorMessage } from "../../api/client";
 import { Badge, Button, Checkbox, Notice, Spinner } from "../../components/ui";
 import { Modal } from "../../components/Modal";
+import { useUsd } from "../../components/useUsd";
 import { localeTag, sx, tx, useLang } from "../../i18n/tx";
 
 export const VISION_PROFILE = "nebius-nemotron-vl";
@@ -43,6 +44,7 @@ export function VisionReader({ pid, docId, kind, disabled, onRun }: {
   onRun: (options: Record<string, unknown>) => void;
 }) {
   useLang();
+  const usd = useUsd();
   const [open, setOpen] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const preview = useQuery({
@@ -88,7 +90,7 @@ export function VisionReader({ pid, docId, kind, disabled, onRun }: {
               {p.remaining > 0 && <><dt>{tx("다음에 읽을 쪽")}</dt><dd>{tx("{0}쪽 · 끝난 뒤 다시 누르면 이어서 읽어요", p.remaining)}</dd></>}
               <dt>{tx("최대 비용")}</dt>
               <dd>
-                {p.cost_max === null ? "—" : tx("{0}원", p.cost_max.toLocaleString(localeTag()))} <Badge tone="warn">{tx("추정")}</Badge>
+                {p.cost_max === null ? "—" : tx("{0}원", p.cost_max.toLocaleString(localeTag()))}{usd(p.cost_max)} <Badge tone="warn">{tx("추정")}</Badge>
                 {p.price_updated_at && <span className="muted"> {tx("단가 확인 {0}", p.price_updated_at)}</span>}
               </dd>
               <dt>{tx("모델")}</dt>

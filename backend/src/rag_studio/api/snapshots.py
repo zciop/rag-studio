@@ -4,18 +4,18 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from ..application import snapshots as svc
-from .deps import db_session
+from .deps import JsonBody, db_session
 
 router = APIRouter(prefix="/api/v1", tags=["snapshots"])
 DB = Annotated[Session, Depends(db_session, scope="function")]
 
 
 @router.post("/projects/{pid}/snapshots", status_code=202)
-def create_snapshot(pid: str, s: DB, body: Annotated[dict[str, Any], Body()] = {}) -> dict[str, Any]:  # noqa: B006
+def create_snapshot(pid: str, s: DB, body: JsonBody = {}) -> dict[str, Any]:  # noqa: B006
     job_id = svc.request_snapshot(s, pid, body.get("chunk_config"), body.get("revision_ids"))
     return {"data": {"job_id": job_id}}
 
@@ -53,6 +53,6 @@ def list_issues(pid: str, s: DB, status: str = "open") -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/quality-issues/{issue_id}:resolve")
-def resolve(pid: str, issue_id: str, s: DB, body: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
+def resolve(pid: str, issue_id: str, s: DB, body: JsonBody) -> dict[str, Any]:
     i = svc.resolve_issue(s, pid, issue_id, str(body.get("resolution", "")))
     return {"data": {"id": i.id, "resolution": i.resolution, "resolved_at": i.resolved_at}}

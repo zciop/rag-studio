@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 from .. import secret_patterns
 from ..domain.schemas import PipelineSpec
 from ..errors import DomainError, NotFoundError
-from ..runtime import answer_evidence, artifacts, engine, generate, portable_external, portable_llm
+from ..runtime import answer_evidence, answering, artifacts, engine, portable_external, portable_llm
 from ..runtime.cross_encoder import cross_model_of, cross_models_of
 from ..runtime.nodes import params_of
 from ..storage.files import FileStore, LocalFileStore
@@ -89,6 +89,7 @@ def _dep_versions(spec: PipelineSpec) -> list[tuple[str, str, str]]:
         names += KIWI_DEPS
     if any(
         n.type == "rerank.cross"
+        or n.params.get("reader_gate", "off") != "off"
         or (n.type == "index.dense" and str(n.params.get("embedder", "onnx.e5_small_q8")).startswith("onnx"))
         for n in spec.nodes
     ):
@@ -154,6 +155,18 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
                 "key": "cross_model",
                 "status": "warn",
                 "message": "독립 환경에서 고정 리비전과 SHA256을 확인하세요. 모델 파일은 배포하지 않아요.",
+            }
+        )
+    language = pipelines.reader_language(spec) if policy == "include_text" else None
+    reader_meta = pipelines.reader_export_metadata(language) if language else None
+    if language and reader_meta is None:
+        blockers.append({"code": "READER_MODEL_UNAVAILABLE", "message": pipelines.READER_NEEDED})
+    if reader_meta is not None:
+        checks.append(
+            {
+                "key": "reader_model",
+                "status": "warn",
+                "message": "Reader Gate 모델은 넣지 않아요 — prepare_models.py로 내려받고 SHA256을 확인하세요",
             }
         )
     if text_nodes and policy == "index_only":
@@ -267,6 +280,16 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
                 "revision": cross_meta["revision"],
             }
         )
+    for mid, meta in (reader_meta or {}).items():
+        models.append(
+            {
+                "node": "reader_gate",
+                "embedder": mid,
+                "download": True,
+                "license": meta.get("license") or "확인 필요",
+                "revision": meta["revision"],
+            }
+        )
     deps = _dep_versions(spec)
     unknown = [d[0] for d in deps if d[2].startswith("확인 필요")]
     agpl = [d[0] for d in deps if "AGPL" in d[2].upper()]
@@ -312,7 +335,7 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
         + [f"rag_studio/runtime/{f}" for f in RUNTIME_FILES]
         + ([f"index/{m['node']}.{m['kind']}" for m in row.models] + ["index/corpus.json"] if row else [])
     )
-    if cross:
+    if cross or reader_meta:
         files.append("prepare_models.py")
     return {
         "conditions": {
@@ -429,6 +452,12 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
     if cross and (cross_meta is None or not include_text or not x.options.get("consented")):
         raise DomainError("EXPORT_BLOCKED", "Cross-Encoder 설치와 원문 포함 동의가 필요해요", status_code=409)
 
+    language = pipelines.reader_language(spec) if include_text else None
+    reader_meta = pipelines.reader_export_metadata(language) if language else None
+    if language and reader_meta is None:
+        raise DomainError("EXPORT_BLOCKED", pipelines.READER_NEEDED, status_code=409)
+    prepare = cross or reader_meta is not None
+
     # 1) rag_runtime(같은 코드)
     _write(root, "rag_studio/__init__.py", b'"""RAG Studio rag_runtime (exported)."""\n')
     _write(root, "rag_studio/domain/__init__.py", (PKG_ROOT / "domain" / "__init__.py").read_bytes())
@@ -440,7 +469,7 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
     _write(root, "rag.py", (TEMPLATE / "rag.py").read_bytes())
     _write(root, "mcp_server.py", (TEMPLATE / "mcp_server.py").read_bytes())
     _write(root, "mcp.config.example.json", _mcp_config(x.name).encode("utf-8"))
-    if cross:
+    if prepare:
         _write(root, "prepare_models.py", (TEMPLATE / "prepare_models.py").read_bytes())
 
     # 2) 같은 색인(색인만 정책이면 청크 글을 비운다)
@@ -519,14 +548,7 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
             p: Any = params_of(spec, answer_node.id)
             rewritten = next((n["question"] for n in notes if n["kind"] == "answer_query"), q)
             evidence = answer_evidence.collect(cands, art, notes, p.evidence_k)
-            result = generate.extractive(
-                rewritten,
-                evidence,
-                p.max_sentences,
-                p.min_overlap,
-                deduplicate=p.deduplicate,
-                rare_terms=p.rare_terms,
-            )
+            result = answering.portable(rewritten, evidence, p, pipelines.reader_factory)
             fixture["answer_result"] = {
                 "answer": result.answer,
                 "answer_status": result.status,
@@ -562,9 +584,9 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
         "[tool.uv]\npackage = false\n"
     )
     _write(root, "pyproject.toml", pyproject.encode("utf-8"))
-    _write(root, "Dockerfile", _dockerfile(cross).encode("utf-8"))
+    _write(root, "Dockerfile", _dockerfile(prepare).encode("utf-8"))
     readme = _readme(
-        title, v.seq, v.config_hash, x, include_text, cross, answer_enabled, local_enabled, external_enabled
+        title, v.seq, v.config_hash, x, include_text, prepare, answer_enabled, local_enabled, external_enabled
     )
     _write(root, "README.md", readme.encode("utf-8"))
 
@@ -589,6 +611,7 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
         ],
         "files": hashes,
         "cross_model": cross_meta,
+        "reader_models": reader_meta or {},
         "fixture_questions": len(fixtures),
         "answer_capability": (
             "external_llm"

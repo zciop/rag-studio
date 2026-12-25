@@ -260,6 +260,9 @@ def preflight(s: Session, pid: str, body: dict[str, Any], *, final_pair: Evaluat
             s.info.get("remote") or not pipelines.cross_ready(spec)
         ):
             blockers.append(_block("CROSS_ENCODER_UNAVAILABLE", "로컬 모델 라이브러리에서 Cross-Encoder를 설치하세요"))
+        reader = pipelines.reader_language(spec) if mode == "answer" else None
+        if reader and (s.info.get("remote") or not pipelines.reader_ready(reader)):
+            blockers.append(_block("READER_MODEL_UNAVAILABLE", pipelines.READER_NEEDED))
         try:
             snap = resolve_snapshot(s, pid, spec, None)
         except DomainError as e:
@@ -1316,6 +1319,11 @@ def compare_evaluations(s: Session, pid: str, a: str, b: str) -> dict[str, Any]:
     return {"card": card, "markdown": eval_compare.to_markdown(card)}
 
 
+def spreadsheet_safe(value: Any) -> Any:
+    """엑셀이 수식으로 실행할 수 있는 글 앞에 '를 붙인다. 질문은 남이 만든 자료일 수 있다."""
+    return f"'{value}" if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
 def cases_csv(s: Session, ev: EvaluationRow) -> str:
     q = {c.id: c for c in s.scalars(select(EvalCaseRow).where(EvalCaseRow.id.in_(ev.case_ids)))}
     buf = io.StringIO()
@@ -1335,8 +1343,8 @@ def cases_csv(s: Session, ev: EvaluationRow) -> str:
         w.writerow(
             [
                 r.seq,
-                evaluated.get("question", ""),
-                evaluated.get("qtype") or "",
+                spreadsheet_safe(evaluated.get("question", "")),
+                spreadsheet_safe(evaluated.get("qtype") or ""),
                 "failed" if r.failed else "ok",
                 r.cause or "",
                 r.confirmed_cause or "",

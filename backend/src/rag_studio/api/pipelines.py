@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Header
+from fastapi import APIRouter, Depends, Header
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,7 +15,7 @@ from ..errors import DomainError
 from ..runtime.nodes import validate_spec
 from ..storage.files import FileStore
 from ..storage.models_data import IndexRow, PipelineVersion
-from .deps import db_session, file_store
+from .deps import JsonBody, db_session, file_store
 
 router = APIRouter(prefix="/api/v1", tags=["pipelines"])
 DB = Annotated[Session, Depends(db_session, scope="function")]
@@ -43,7 +43,7 @@ def put_draft(
     pid: str,
     pl: str,
     s: DB,
-    body: Annotated[dict[str, Any], Body()],
+    body: JsonBody,
     if_match: Annotated[int | None, Header(alias="If-Match")] = None,
 ) -> dict[str, Any]:
     p = svc.put_draft(s, pid, pl, body, if_match)
@@ -52,7 +52,7 @@ def put_draft(
 
 
 @router.post("/projects/{pid}/pipelines/{pl}:validate")
-def validate(pid: str, pl: str, s: DB, body: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
+def validate(pid: str, pl: str, s: DB, body: JsonBody) -> dict[str, Any]:
     get_project(s, pid)
     spec = svc.parse_spec(body)
     return {
@@ -65,7 +65,7 @@ def validate(pid: str, pl: str, s: DB, body: Annotated[dict[str, Any], Body()]) 
 
 
 @router.post("/projects/{pid}/pipelines/{pl}:dry-run")
-def dry_run(pid: str, pl: str, s: DB, fs: FS, body: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
+def dry_run(pid: str, pl: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
     p = svc.get_pipeline(s, pid, pl)
     spec = body.get("spec") or p.draft_spec
     question = str(body.get("question") or "").strip()
@@ -75,7 +75,7 @@ def dry_run(pid: str, pl: str, s: DB, fs: FS, body: Annotated[dict[str, Any], Bo
 
 
 @router.post("/projects/{pid}/pipelines/{pl}/versions", status_code=201)
-def create_version(pid: str, pl: str, s: DB, body: Annotated[dict[str, Any], Body()] = {}) -> dict[str, Any]:  # noqa: B006
+def create_version(pid: str, pl: str, s: DB, body: JsonBody = {}) -> dict[str, Any]:  # noqa: B006
     v = svc.freeze(s, pid, pl, body.get("note"))
     return {"data": _version_out(v)}
 
@@ -107,7 +107,7 @@ def _version_out(v: PipelineVersion) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/indexes", status_code=202)
-def build_index(pid: str, s: DB, body: Annotated[dict[str, Any], Body()] = {}) -> dict[str, Any]:  # noqa: B006
+def build_index(pid: str, s: DB, body: JsonBody = {}) -> dict[str, Any]:  # noqa: B006
     spec = body.get("spec") or svc.get_pipeline(s, pid).draft_spec
     return {"data": svc.request_index(s, pid, spec, body.get("snapshot_id"))}
 

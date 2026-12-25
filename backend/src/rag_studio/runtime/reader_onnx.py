@@ -7,12 +7,11 @@
 - en: 게이트·문장 선택 모두 `holisticon/deberta-v3-large-squad2-onnx` fp32 margin
 
 모델 가중치는 Hugging Face 모델 카드의 `license: None`(미표기)이라 기본 번들에 넣지 않는다.
-이 모듈은 파일을 내려받지 않고, 사용자가 내려받은 로컬 파일 경로만 받는다.
+이 모듈은 파일을 내려받지 않는다. 앱의 모델 라이브러리가 설치한 폴더(`load_policy_reader`)나 로컬 파일 경로만 받는다.
 세션과 토크나이저는 주입할 수 있어 CI에서는 목업 세션으로 결정론적으로 검사한다(모델 다운로드 0, 네트워크 0).
 
-onnxruntime / tokenizers / transformers는 함수 안에서 늦게 import하고, 없으면
-`pip install "rag-studio[reader]"` 안내를 담은 ImportError를 낸다.
-이 모듈이 실제로 import하는 선택 패키지는 onnxruntime과 tokenizers다(transformers는 예약, 로더 없음).
+onnxruntime과 tokenizers는 Studio의 기본 의존성이고 함수 안에서 늦게 import한다. 없으면 무엇을 설치할지 담은
+ImportError를 낸다.
 """
 
 from __future__ import annotations
@@ -28,12 +27,12 @@ import numpy as np
 
 from . import generate as gen
 from . import reader_gate as gate
+from .cross_encoder import installed_files
+from .llm import LLMError
 
-READER_EXTRA = "rag-studio[reader]"
 INSTALL_HINT = (
-    "독해 ONNX 어댑터는 선택 설치예요(Hugging Face 모델 카드 license: None, 기본 번들 없음). "
-    f'`pip install "{READER_EXTRA}"`로 onnxruntime·tokenizers·transformers를 설치한 뒤 '
-    "직접 내려받은 모델 파일의 로컬 경로를 넘겨 주세요."
+    "독해 모델을 실행하려면 onnxruntime과 tokenizers가 필요해요. `pip install onnxruntime tokenizers`로 설치한 뒤 "
+    "설정 > 모델 라이브러리에서 모델 파일을 받아 주세요(모델 카드 license: None, 기본 번들 없음)."
 )
 
 # exp/reader-probe(커밋 a16d0c3)가 QA 모델 출력에서 정답 span을 고를 때 쓴 최대 토큰 길이(j − i < 40).
@@ -51,6 +50,15 @@ class ReaderModelSpec:
     file: str
     tokenizer_file: str = "tokenizer.json"
     note: str = ""
+
+    @property
+    def id(self) -> str:
+        """모델 라이브러리의 설치 폴더 이름."""
+        return f"reader.{self.key}"
+
+    @property
+    def files(self) -> tuple[str, ...]:
+        return (self.file, self.tokenizer_file)
 
 
 READER_MODELS: dict[str, ReaderModelSpec] = {
@@ -435,6 +443,9 @@ class PolicyReader:
         *,
         max_sentences: int = 3,
         min_overlap: float = 0.5,
+        deduplicate: bool = False,
+        rare_terms: bool = False,
+        checkpoint: Callable[[], None] | None = None,
     ) -> tuple[gen.GenResult, gate.GateDecision]:
         return read(
             question,
@@ -444,7 +455,53 @@ class PolicyReader:
             self.sentence_runner,
             max_sentences=max_sentences,
             min_overlap=min_overlap,
+            deduplicate=deduplicate,
+            rare_terms=rare_terms,
+            checkpoint=checkpoint,
         )
+
+    def judge(
+        self,
+        question: str,
+        evidence: Sequence[gen.EvidenceItem],
+        *,
+        checkpoint: Callable[[], None] | None = None,
+    ) -> tuple[gen.GenResult | None, gate.GateDecision]:
+        """LLM 답변 앞에서 판정만 한다. 닫히거나 모델 실행이 실패하면 보류 결과를, 열리면 None을 돌려준다."""
+        try:
+            scores = [x.score for x in _score_all(self.gate_runner, question, evidence, checkpoint)]
+        except LLMError:
+            raise  # 시간 초과·취소는 모델 실패가 아니다
+        except Exception as exc:  # 모델·세션 오류는 답하지 않는 쪽(보류)으로 닫는다
+            decision = gate.decide([], self.policy.threshold)
+            return _abstain(decision, READER_FAILED, reader_error=type(exc).__name__), decision
+        decision = gate.decide(scores, self.policy.threshold)
+        return (None if decision.open else _abstain(decision, gate.closed_reason(evidence))), decision
+
+
+def reader_files(language: str) -> list[ReaderModelSpec]:
+    """한 언어 정책에 필요한 모델 명세."""
+    specs = model_specs(language)
+    return [m for m in (specs.gate, specs.sentence) if m is not None]
+
+
+def missing_models(root: Path, language: str, *, verify: bool = False) -> list[ReaderModelSpec]:
+    """모델 라이브러리 폴더에 없거나 고정 revision과 다른 모델."""
+    return [
+        m for m in reader_files(language) if installed_files(root / m.id, m.revision, m.files, verify=verify) is None
+    ]
+
+
+def load_policy_reader(root: Path, language: str) -> PolicyReader:
+    """모델 라이브러리 폴더에서 한 언어의 판독기를 만든다. 해시가 다르거나 없으면 실패한다."""
+    if missing := missing_models(root, language, verify=True):
+        raise ValueError(f"독해 모델이 없거나 해시가 달라요: {', '.join(m.id for m in missing)}")
+    specs = model_specs(language)
+    return build_policy_reader(
+        language,
+        gate_model=root / specs.gate.id / specs.gate.file,
+        sentence_model=root / specs.sentence.id / specs.sentence.file if specs.sentence else None,
+    )
 
 
 def build_policy_reader(
@@ -496,9 +553,19 @@ def _abstain(decision: gate.GateDecision, reason: str, **extra: Any) -> gen.GenR
     return gen.GenResult(None, [], "abstained", notes={**decision.note(), "reason": reason, **extra})
 
 
-def _score_all(runner: ReaderRunner, question: str, evidence: Sequence[gen.EvidenceItem]) -> list[ReaderScore]:
+READER_FAILED = "독해 모델 실행에 실패해 보류했어요"
+
+
+def _score_all(
+    runner: ReaderRunner,
+    question: str,
+    evidence: Sequence[gen.EvidenceItem],
+    checkpoint: Callable[[], None] | None = None,
+) -> list[ReaderScore]:
     out: list[ReaderScore] = []
     for item in evidence:
+        if checkpoint is not None:
+            checkpoint()
         scored = runner.score(question, item.text)
         if not math.isfinite(scored.score):
             raise ValueError("독해 점수가 유한한 수가 아니에요")
@@ -515,6 +582,9 @@ def read(
     *,
     max_sentences: int = 3,
     min_overlap: float = 0.5,
+    deduplicate: bool = False,
+    rare_terms: bool = False,
+    checkpoint: Callable[[], None] | None = None,
 ) -> tuple[gen.GenResult, gate.GateDecision]:
     """reader_gate 정책대로 근거를 점수화하고 `reader_gate.gated_extractive`로 답·보류를 정한다.
 
@@ -541,10 +611,12 @@ def read(
         )
 
     try:
-        gate_scores = _score_all(gate_runner, question, evidence)
+        gate_scores = _score_all(gate_runner, question, evidence, checkpoint)
+    except LLMError:
+        raise  # 시간 초과·취소는 모델 실패가 아니다
     except Exception as exc:  # 모델·세션 오류는 답하지 않는 쪽(보류)으로 닫는다
         decision = gate.decide([], policy.threshold)
-        return _abstain(decision, "독해 모델 실행에 실패해 보류했어요", reader_error=type(exc).__name__), decision
+        return _abstain(decision, READER_FAILED, reader_error=type(exc).__name__), decision
 
     scores = [item.score for item in gate_scores]
     spans: list[tuple[int, int] | None] | None = None
@@ -570,6 +642,8 @@ def read(
         spans,
         max_sentences=max_sentences,
         min_overlap=min_overlap,
+        deduplicate=deduplicate,
+        rare_terms=rare_terms,
     )
     if notes_extra:
         result.notes.update(notes_extra)

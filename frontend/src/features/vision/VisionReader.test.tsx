@@ -10,7 +10,7 @@ const BASE: VisionPreview = {
 };
 
 function show(preview: VisionPreview, onRun = vi.fn()) {
-  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ data: preview }), { status: 200, headers: { "Content-Type": "application/json" } }))));
+  vi.stubGlobal("fetch", vi.fn((url: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify({ data: String(url).endsWith("/settings/budget") ? { krw_per_usd: 1400 } : preview }), { status: 200, headers: { "Content-Type": "application/json" } }))));
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter><VisionReader pid="p" docId="d" kind="pdf" disabled={false} onRun={onRun} /></MemoryRouter>
@@ -26,7 +26,7 @@ describe("VisionReader", () => {
   it("비용을 확인하기 전에는 실행할 수 없다", async () => {
     const onRun = show(BASE);
     expect(await screen.findByText("2쪽 (1, 2)")).toBeInTheDocument();
-    expect(screen.getByText("21.5원", { exact: false })).toBeInTheDocument();
+    expect(await screen.findByText("21.5원 (약 $0.0154)", { exact: false })).toBeInTheDocument();
     const run = screen.getByRole("button", { name: "확인하고 읽기" });
     expect(run).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox"));

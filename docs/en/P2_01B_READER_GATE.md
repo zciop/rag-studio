@@ -17,7 +17,21 @@ The gate is the only difference between the two columns. Both use hybrid retriev
 | Answer contains the correct fact | 241/300 (80.3%) → **278/300 (92.7%)** | 222/300 (74.0%) → **266/300 (88.7%)** |
 | Refused a question it could have answered | 25/300 (8.3%) → **11/300 (3.7%)** | 52/300 (17.3%) → **27/300 (9.0%)** |
 
-@@PRODUCT@@
+### Measured again through the product (2026-12-26)
+
+The table above is a re-score. This one asks the product's own question API with real local models and changes only the `reader_gate` setting. No errors, every citation location matched, 0 paid calls.
+
+| Gate off → on | Korean, P2-01 questions | Korean, new questions | English, P2-01 questions | English, new questions |
+|---|---|---|---|---|
+| Answered, not in corpus | 5/100 → 1/100 | 9/100 → 4/100 | 10/100 → 5/100 | 8/100 → 3/100 |
+| Answered a trap question | — | — | 79/100 → 8/100 | 71/100 → 11/100 |
+| Correct fact | 241/300 → 288/300 (96.0%) | 244/300 → 280/300 (93.3%) | 222/300 → 267/300 (89.0%) | 223/300 → 263/300 (87.7%) |
+| Refused, answerable | 25/300 → 9/300 | 31/300 → 17/300 | 52/300 → 27/300 | 53/300 → 33/300 |
+| Median time, by runner | 29–67 ms → 1.3–4.0 s | 44–51 ms → 1.9–2.3 s | 5–17 ms → 1.1–3.0 s | 8–16 ms → 1.8–2.9 s |
+
+- The **new questions** (900) exclude every question used to pick the thresholds or in P2-01. Their IDs, the thresholds and the goals were committed before the run (`benchmarks/reader-gate-new-questions-v1.json`, commit `e92d99b`). The public sets are small, so some paragraphs repeat (265 of 400 in Korean, 196 of 400 in English).
+- With the gate off, the P2-01 results match the December 24 run exactly. With it on, they are close to the re-score. Korean correct facts came out 10 higher; we did not trace why.
+- Some gated answers insert only the phrase the model pointed to instead of a whole sentence. The text is cut from the source unchanged, but it can look short.
 
 Against the keyword-search default, retrieval and the refusal threshold change as well, so the numbers below do not isolate the gate.
 
@@ -31,10 +45,12 @@ Against the keyword-search default, retrieval and the refusal threshold change a
 
 The goals in the code before measuring were correct facts ≥ 90% and unsupported answers ≤ 2% (`GOALS` in `scripts/studio_benchmark.py`).
 
-| Original goal | Korean | English |
-|---|---|---|
-| Correct facts ≥ 90% | 92.7%, **met** | 88.7%, **missed** |
-| Unsupported answers ≤ 2% | 1/100, **met** | 13/200 = 6.5%, **missed** |
+| Original goal | Korean, new questions | English, new questions | Korean, P2-01 | English, P2-01 |
+|---|---|---|---|---|
+| Correct facts ≥ 90% | 93.3%, **met** | 87.7%, **missed** | 96.0%, **met** | 89.0%, **missed** |
+| Unsupported answers ≤ 2% | 4/100, **missed** | 14/200 = 7%, **missed** | 1/100, **met** | 13/200 = 6.5%, **missed** |
+
+On new questions neither language meets both goals.
 
 An earlier version of this document listed easier working goals for English (≥ 88% and ≤ 10/100 traps) and called them "pre-registered". They first appear in the same commit as the results, so that wording was wrong and has been removed.
 
@@ -64,7 +80,7 @@ The threshold is the lowest one that keeps unsupported answers under 80% of the 
 
 ## Limits
 
-- The benchmark tables were looked at during the same analysis that chose the rule, so this is not a held-out test. New questions have to confirm it.
+- The P2-01 tables were looked at during the same analysis that chose the rule, so they are not a held-out test. The new questions are, apart from the repeated paragraphs.
 - It adds about 1.7 seconds (English) to 2.2 seconds (Korean) per question on a 4-core CPU, computed from the per-passage time.
 - The three model cards state no license. The models are optional installs, never bundled.
 - 8-bit quantization ruins the mDeBERTa reader (AUC .768 against .955 in Korean), so that model runs in full precision.

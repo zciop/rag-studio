@@ -5,7 +5,7 @@
 RAG Studio is a local-first workbench to build, evaluate, optimize, and export RAG pipelines. Bring your documents, wire a pipeline on a node canvas, check every answer against the cited span of the original text, score it on a fixed question set under identical conditions, and export a standalone package that runs without the Studio.
 
 - **Problem:** a RAG change that looks better in a demo can quietly answer more questions it should refuse. RAG Studio measures both sides on the same questions and shows the denominator.
-- **Result so far:** with the same retrieval, turning on a small local reading model (Reader Gate) cut answers to unanswerable English trap questions from 79/100 to 8/100, and raised the answers that contain the correct fact from 74.0% to 88.7%. [Table and limits](#claim--evidence).
+- **Result so far:** with the same retrieval, turning on a small local reading model (Reader Gate) cut answers to unanswerable English trap questions from 71/100 to 11/100, and raised answers that contain the correct fact from 74.3% to 87.7%, on questions set aside before the run. It still misses the goals we set. [Table and limits](#claim--evidence).
 - **Role of Nebius and NVIDIA Nemotron:** `nvidia/Nemotron-3.5-Super-VL` on Nebius Token Factory is there to read only the scanned pages that have no text layer, and a cheaper Nemotron model to cross-check the gate. The connection, budget lock, receipts and screens are built and tested against a mock server. **Real calls so far: 0**, so there is no Nebius result on this page yet. Real calls are planned for January and February 2027 ([plan](docs/en/P2_02_REAL_CALL_PREP.md)).
 - **Try it:** [Quick start](#quick-start-local). It runs on your own machine (SQLite and local folders on `127.0.0.1`) and needs no paid API.
 
@@ -26,33 +26,32 @@ This project existed before the hackathon. The first commit is dated December 1,
 | Failure to fix | Failed questions grouped by cause, a suggested setting, and a before/after rerun on the same questions | #20, #23, #27 |
 | Retrieval, research loop and evaluation | Cross-lingual retrieval and document structure, research runs under one budget, evaluation contracts, external RAG checks | #9 to #14 |
 | Export | Exported packages usable from Python, CLI, HTTP and MCP without the Studio | #3, #15 |
-| Safety | Local server rejects other hosts and origins, "exclude source text" exports no longer leak spreadsheet cells, wider secret patterns | #25, #26 |
+| Safety | Local server rejects other hosts and origins, "exclude source text" exports no longer leak spreadsheet cells, wider secret patterns | #25 to #27 |
 | Interface | Full English UI, responsive layout, light and dark themes | #5, #6, #8, #24 |
 
 ## Claim → Evidence
 
-**One setting changed, everything else equal.** Both columns use the same retrieval (BM25 + multilingual E5) and the same extractive answer settings; only the Reader Gate differs. Questions come from KorQuAD 1.0 dev and SQuAD 2.0 dev (seed `p2-01`), with 300 answerable and 100 not-in-corpus questions per language, plus 100 English trap questions written to look answerable. Source: [docs/en/P2_01B_READER_GATE.md](docs/en/P2_01B_READER_GATE.md).
+**One setting changed, everything else equal.** Every pair uses the same questions, the same retrieval (BM25 + multilingual E5) and the same extractive answer settings; only the Reader Gate is switched. Measured on December 26, 2026 through the product's own question API, with real local models on GitHub runners. Each set has 300 answerable and 100 not-in-corpus questions per language, plus 100 English trap questions written to look answerable (KorQuAD 1.0 dev, SQuAD 2.0 dev).
 
-| Same questions, same retrieval | Reader Gate off | Reader Gate on |
+| Reader Gate off → on | New questions, fixed before the run | Benchmark questions (P2-01) |
 |---|---|---|
-| English: answered a trap question | 79/100 | **8/100** |
-| English: answered a question that is not in the corpus | 10/100 | **5/100** |
-| English: answer contains the correct fact | 222/300 (74.0%) | **266/300 (88.7%)** |
-| English: refused a question it could have answered | 52/300 (17.3%) | **27/300 (9.0%)** |
-| Korean: answered a question that is not in the corpus | 5/100 | **1/100** |
-| Korean: answer contains the correct fact | 241/300 (80.3%) | **278/300 (92.7%)** |
-| Korean: refused a question it could have answered | 25/300 (8.3%) | **11/300 (3.7%)** |
+| English: answered a trap question | 71/100 → **11/100** | 79/100 → **8/100** |
+| English: answered a question that is not in the corpus | 8/100 → **3/100** | 10/100 → **5/100** |
+| English: answer contains the correct fact | 74.3% → **87.7%** (263/300) | 74.0% → **89.0%** (267/300) |
+| English: refused a question it could have answered | 17.7% → **11.0%** | 17.3% → **9.0%** |
+| Korean: answered a question that is not in the corpus | 9/100 → **4/100** | 5/100 → **1/100** |
+| Korean: answer contains the correct fact | 81.3% → **93.3%** (280/300) | 80.3% → **96.0%** (288/300) |
+| Korean: refused a question it could have answered | 10.3% → **5.7%** | 8.3% → **3.0%** |
 
-@@PRODUCT@@
+The new questions, the thresholds and the goals were committed before the run ([benchmarks/reader-gate-new-questions-v1.json](benchmarks/reader-gate-new-questions-v1.json)). None of them was used to pick a threshold. Details: [docs/en/P2_01B_READER_GATE.md](docs/en/P2_01B_READER_GATE.md).
 
 ### Honest limits (read before quoting the table)
 
-- **Goals.** The goals written into the benchmark code before measuring were: correct fact in at least 90% of answers, and unsupported answers in at most 2%. With the gate, Korean meets both (92.7%, 1/100). **English misses both** (88.7%, and 13/200 = 6.5% unsupported).
-- **Not a held-out test.** The thresholds were picked on a separate tuning split, but the benchmark tables were looked at during the same analysis. New questions still have to confirm the result.
-- **The table is a re-score** of model scores logged in one CI run (`51736124008`). The raw logs are not in the repository.
+- **Goals.** The goals written before measuring were a correct fact in at least 90% of answers and unsupported answers in at most 2%. **On new questions neither language meets both.** Korean meets the first (93.3%) and misses the second (4%). English misses both (87.7%, and 14/200 = 7%).
+- **New questions, partly familiar text.** The new questions were never used before, but many of them come from the same Wikipedia paragraphs as earlier ones, because the public sets are small.
 - **Against the plain keyword (BM25) default** several things change at once, so that comparison does not show the effect of the gate. The default answers 86/100 trap questions with 80.3% correct facts in English, and 17/100 not-in-corpus questions with 85.3% in Korean.
-- **Off by default.** The gate needs models of 1.7 GB per language, installed from Settings, and adds seconds per question on a CPU. The three model cards state no license, so the models are never bundled.
-- **Extractive answers only.** Answers written by a 7B local model exceed the 60-second limit on a 4-core CPU and are not measured.
+- **Off by default.** The gate needs models of 1.7 GB per language, installed from Settings, and adds about 1 to 4 seconds per question on a 4-core CPU. The three model cards state no license, so the models are never bundled.
+- **Extractive answers only.** Answers written by a 7B local model mostly exceed the 60-second limit on a 4-core CPU, so they could not be measured fully.
 - **Quotes.** "Quote found in source" means the characters match. It does not mean the answer is right, and paraphrased answers are shown as "not a literal quote".
 
 ## Why this is not another single-use RAG app
@@ -68,7 +67,7 @@ This project existed before the hackathon. The first commit is dated December 1,
 |---|---|---|
 | ![Builder canvas](docs/screenshots/en/builder.png) | ![Evaluation result with denominators](docs/screenshots/en/evaluation.png) | ![Experiment comparison with Pareto chart](docs/screenshots/en/experiment.png) |
 
-Captured from the running app (December 26, 2026) with a made-up company handbook, by `frontend/e2e/shots/readme.shots.ts`. The numbers in these pictures come from 14 made-up questions and are not benchmark results. The `KO | EN` toggle switches the language. Screen specifications are in [docs/SCREENS.md](docs/SCREENS.md).
+Captured from the running app (December 26, 2026) with a made-up company handbook, by `frontend/e2e/shots/readme.shots.ts`. The numbers in these pictures come from 50 made-up questions and are not benchmark results. The `KO | EN` toggle switches the language. Screen specifications are in [docs/SCREENS.md](docs/SCREENS.md).
 
 ## Policy check (offline)
 

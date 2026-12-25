@@ -28,22 +28,19 @@ These run on your own machine (`127.0.0.1`, SQLite and local folders) and need n
 
 ### The one move: Reader Gate
 
-We put small local reading models in front of the answer and compared the gate off and on with **the same retrieval and the same answer settings** (seed `p2-01`: 300 answerable + 100 not-in-corpus questions per language, plus 100 trap questions in English):
+We put small local reading models in front of the answer and switched only that setting, with **the same questions, the same retrieval and the same answer settings**. Measured on 2026-12-26 through the product's own question API with real local models. The new questions were committed before the run.
 
-| Reader Gate off → on | Korean | English |
+| Reader Gate off → on | Korean, new questions | English, new questions |
 |---|---|---|
-| Answered a trap question | no such data | 79/100 → **8/100** |
-| Answered a question that is not in the corpus | 5/100 → **1/100** | 10/100 → **5/100** |
-| Answer contains the correct fact | 80.3% (241/300) → **92.7% (278/300)** | 74.0% (222/300) → **88.7% (266/300)** |
-| Refused a question it could have answered | 8.3% → **3.7%** | 17.3% → **9.0%** |
-
-@@PRODUCT@@
+| Answered a trap question | no such data | 71/100 → **11/100** |
+| Answered a question that is not in the corpus | 9/100 → **4/100** | 8/100 → **3/100** |
+| Answer contains the correct fact | 81.3% → **93.3% (280/300)** | 74.3% → **87.7% (263/300)** |
+| Refused a question it could have answered | 10.3% → **5.7%** | 17.7% → **11.0%** |
 
 What to keep in mind:
 
-- The goals written in the code before measuring were 90% correct facts and 2% unsupported answers. Korean meets both; **English misses both** (88.7% and 13/200 = 6.5%).
-- The table re-scores model scores logged in the `exp/reader-probe` CI run.
-- The thresholds were picked on a separate tuning split, but the benchmark tables were looked at during the same analysis, so this is not a held-out test.
+- The goals written before measuring were 90% correct facts and 2% unsupported answers. **On new questions neither language meets both**: Korean gets 93.3% and 4%, English 87.7% and 7% (14/200).
+- On the original benchmark questions the results are a little better (Korean 96.0% and 1/100, English 89.0% and 13/200). Both sets are in [docs/en/P2_01B_READER_GATE.md](docs/en/P2_01B_READER_GATE.md).
 - The Hugging Face model cards leave the license field empty (`license: None`), so the models are optional installs, not bundled and not in the SBOM.
 
 ### The rest of the benchmark, said plainly (P2-01)

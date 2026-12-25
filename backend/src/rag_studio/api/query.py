@@ -6,6 +6,7 @@ from contextlib import nullcontext
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from ..application import budget, jobs, visual_search
@@ -16,6 +17,7 @@ from ..domain.providers import NEBIUS_BASE_URL, NEBIUS_MODELS
 from ..errors import DomainError
 from ..runtime import llm
 from ..storage.files import FileStore
+from ..storage.models_data import RunRow
 from .deps import JsonBody, db_session, file_store
 
 router = APIRouter(prefix="/api/v1", tags=["query"])
@@ -104,7 +106,10 @@ def compare(pid: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
                 asks.append(e)
             out.append({"ok": False, "version_id": v, "error": {"code": e.code, "message": e.message}})
     if asks:
-        # 한쪽이라도 유료면 실행하기 전에 두 구성의 비용을 합쳐 한 번만 묻는다. 이번 실행 기록은 남기지 않는다.
+        # 한쪽이라도 유료면 실행하기 전에 두 구성의 비용을 합쳐 한 번만 묻는다. 먼저 끝난 무료 쪽의 실행 기록은
+        # 지운다. SQLite는 저장 지점을 풀 때 이미 저장하므로 되돌리기만으로는 남는다.
+        s.execute(delete(RunRow).where(RunRow.project_id == pid, RunRow.group_id == group))
+        s.commit()
         estimate = sum(float((e.details or {}).get("estimate") or 0) for e in asks)
         remaining = min(float((e.details or {}).get("remaining") or 0) for e in asks)
         raise DomainError(

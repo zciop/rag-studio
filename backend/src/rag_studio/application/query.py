@@ -663,7 +663,7 @@ def _evidence_cells(
         for raw_cell in raw_cells:
             if not isinstance(raw_cell, dict) or not raw_cell.get("address"):
                 continue
-            cell = cell_evidence.current_contract(raw_cell)
+            cell = raw_cell
             has_contract = "needs_human_review" in cell
             if has_contract:
                 review = bool(cell.get("needs_human_review"))

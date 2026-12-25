@@ -31,8 +31,11 @@ describe("VisionReader", () => {
     expect(run).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(run);
-    expect(onRun).toHaveBeenCalledWith(visionOptions("pdf"));
-    expect(visionOptions("png")).toMatchObject({ image_engine: "nebius-nemotron-vl", confirm_cost: true });
+    expect(onRun).toHaveBeenCalledWith(visionOptions("pdf", true));
+    expect(visionOptions("png", true)).toMatchObject({ image_engine: "nebius-nemotron-vl", confirm_cost: true });
+    // 미리보기도 실행과 같은 설정으로 계산한다. 비용 확인 값만 다르다.
+    const asked = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith(":vision-preview"))!;
+    expect(JSON.parse(String(asked[1]!.body))).toEqual({ ...visionOptions("pdf", true), confirm_cost: false });
   });
 
   it("막힌 이유와 고칠 화면을 알려 준다", async () => {
@@ -42,8 +45,10 @@ describe("VisionReader", () => {
   });
 
   it("모두 읽은 문서는 확인 없이 저장한 결과를 다시 쓴다", async () => {
-    show({ ...BASE, pages: [], saved_pages: [1, 2] });
+    const onRun = show({ ...BASE, pages: [], saved_pages: [1, 2] });
     expect(await screen.findByRole("button", { name: "저장한 결과로 다시 만들기" })).toBeEnabled();
     expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "저장한 결과로 다시 만들기" }));
+    expect(onRun.mock.calls[0]![0]).toMatchObject({ confirm_cost: false }); // 확인받지 않은 유료 호출은 서버가 막는다
   });
 });

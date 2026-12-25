@@ -32,7 +32,7 @@ def main() -> None:
         url = f"sqlite:///{(root / 'app.db').as_posix()}"
         upgrade(url)
         app = create_app(Settings(data_dir=root / "data", database_url=url, static_dir=root, run_worker=False))
-        with TestClient(app) as client:
+        with TestClient(app, base_url="http://127.0.0.1") as client:
 
             def data(method: str, path: str, **kwargs: Any) -> Any:
                 response = client.request(method, "/api/v1" + path, **kwargs)
@@ -92,7 +92,7 @@ def main() -> None:
             code = (
                 "import json, sys, server\n"
                 "from fastapi.testclient import TestClient\n"
-                "c = TestClient(server.app)\n"
+                "c = TestClient(server.app, base_url='http://127.0.0.1')\n"
                 "print(json.dumps([c.post('/answer', json=q).json() for q in json.load(sys.stdin)]))\n"
             )
             completed = subprocess.run(

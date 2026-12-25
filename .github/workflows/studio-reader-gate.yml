@@ -4,6 +4,12 @@ on:
   pull_request:
     paths: ['.github/workflows/studio-reader-gate.yml']
   workflow_dispatch:
+    inputs:
+      set:
+        description: "new = 처음 쓰는 문항, bench = P2-01과 같은 문항"
+        type: choice
+        options: [new, bench]
+        default: new
 permissions:
   contents: read
 concurrency:
@@ -11,6 +17,7 @@ concurrency:
   cancel-in-progress: true
 env:
   PYTHONUTF8: "1"
+  QUESTION_SET: ${{ inputs.set || 'new' }}
   HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
   HF_HUB_DISABLE_TELEMETRY: "1"
   BENCH_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -55,7 +62,7 @@ jobs:
           rm -rf ~/.cache/huggingface
       - name: 실행
         env: {LANGUAGE: "${{ matrix.language }}", SHARD: "${{ matrix.shard }}", ID: "${{ matrix.id }}"}
-        run: uv run --no-sync python scripts/studio_benchmark.py reader --file "data/qa/$LANGUAGE.json" --language "$LANGUAGE" --shard "$SHARD" --models models --out "dist/$ID.json"
+        run: uv run --no-sync python scripts/studio_benchmark.py reader --file "data/qa/$LANGUAGE.json" --language "$LANGUAGE" --shard "$SHARD" --set "$QUESTION_SET" --models models --out "dist/$ID.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

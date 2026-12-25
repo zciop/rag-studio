@@ -31,9 +31,10 @@ const FIX: Record<string, string> = {
   BUDGET_RECONCILIATION_REQUIRED: "budget",
 };
 
-export function visionOptions(kind: string): Record<string, unknown> {
+// 앞서 API로 고른 쪽과 추론 설정을 이어받지 않는다. 미리보기와 실행이 같은 설정을 보낸다.
+export function visionOptions(kind: string, confirmed: boolean): Record<string, unknown> {
   const engine = kind === "pdf" ? { ocr: true, ocr_profile: VISION_PROFILE } : { image_engine: VISION_PROFILE };
-  return { ...engine, provider_id: "nebius", confirm_cost: true };
+  return { ...engine, provider_id: "nebius", pages: null, vision_thinking: false, confirm_cost: confirmed };
 }
 
 export function VisionReader({ pid, docId, kind, disabled, onRun }: {
@@ -51,7 +52,7 @@ export function VisionReader({ pid, docId, kind, disabled, onRun }: {
     queryKey: ["vision-preview", pid, docId],
     enabled: open,
     gcTime: 0,
-    queryFn: () => api.post<VisionPreview>(`/projects/${pid}/sources/${docId}:vision-preview`, {}),
+    queryFn: () => api.post<VisionPreview>(`/projects/${pid}/sources/${docId}:vision-preview`, visionOptions(kind, false)),
   });
   const p = preview.data;
   const nothing = !!p && p.pages.length === 0 && p.saved_pages.length === 0;
@@ -68,7 +69,7 @@ export function VisionReader({ pid, docId, kind, disabled, onRun }: {
         footer={
           <>
             <Button onClick={() => setOpen(false)}>{tx("취소")}</Button>
-            <Button variant="primary" disabled={!ready} onClick={() => { onRun(visionOptions(kind)); setOpen(false); }}>
+            <Button variant="primary" disabled={!ready} onClick={() => { onRun(visionOptions(kind, agreed)); setOpen(false); }}>
               {free ? tx("저장한 결과로 다시 만들기") : tx("확인하고 읽기")}
             </Button>
           </>

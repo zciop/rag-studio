@@ -64,6 +64,13 @@ def same_value_in_source(value: str | None, source_text: str | None) -> bool:
     return bool(needle) and needle in normalize_value(source_text)
 
 
+def _clip(text: str | None, limit: int) -> str | None:
+    """실제 문서의 긴 머리글·메모도 셀 계약 길이 안으로 줄인다(파싱을 깨지 않는다)."""
+    if text is None or len(text) <= limit:
+        return text
+    return text[: limit - 1] + "…"
+
+
 def judge_cell(
     *,
     row: int,
@@ -89,9 +96,9 @@ def judge_cell(
     ok = bool(verified) or same_value_in_source(value, source_text)
     reason = review_reason(confidence, ok)
     evidence = CellEvidence(
-        cell_ref=CellRef(sheet=sheet, row=row, col=col, address=address or f"{column_letter(col)}{row}"),
-        field=field,
-        value=value,
+        cell_ref=CellRef(sheet=_clip(sheet, 200), row=row, col=col, address=address or f"{column_letter(col)}{row}"),
+        field=_clip(field, 200),
+        value=_clip(value, 4000),
         confidence=confidence,
         verified=ok,
         needs_human_review=reason is not None,

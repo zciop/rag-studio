@@ -46,6 +46,55 @@ async function capture(page: Page, dir: string, name: string, theme: string, wid
   await page.screenshot({ path: path.join(dir, `${name}-${theme}-${width}.png`), fullPage: full });
 }
 
+
+async function fontAudit(page: Page, label: string) {
+  const fonts = await page.evaluate(async () => {
+    const samples: [string, string][] = [
+      ['600 11px "Inter Variable"', "QUOTE VERIFIED"],
+      ['600 13px "Pretendard Variable"', "\ud55c\uae00 \uae00\uaf74 \uac00\ub098\ub2e4"],
+      ['500 12px "JetBrains Mono Variable"', "12.5 ms"],
+    ];
+    await Promise.all(samples.map(([font, text]) => document.fonts.load(font, text)));
+    await document.fonts.ready;
+    const faces = [...document.fonts];
+    const loaded = [...new Set(faces.filter((f) => f.status === "loaded").map((f) => f.family.replace(/["']/g, "")))];
+    const cs = (sel: string) => { const el = document.querySelector(sel); return el ? getComputedStyle(el).fontFamily : ""; };
+    const probe = (text: string, family: string) => document.fonts.check(`13px "${family}"`, text);
+    return {
+      loaded,
+      body: cs("body"),
+      mono: cs(".mono"),
+      checkInter: probe("QUOTE VERIFIED", "Inter Variable"),
+      checkPretendard: probe("\ud55c\uae00 \uae00\uaf74 \uac00\ub098\ub2e4", "Pretendard Variable"),
+      checkMono: probe("12.5 ms", "JetBrains Mono Variable"),
+    };
+  });
+  expect(fonts.loaded, `${label} \ub85c\ub4dc\ub41c \uc6f9\ud3f0\ud2b8`).toEqual(expect.arrayContaining(["Inter Variable", "Pretendard Variable", "JetBrains Mono Variable"]));
+  expect(fonts.body.startsWith('"Inter Variable"'), `${label} body font-family: ${fonts.body}`).toBe(true);
+  expect(fonts.body).toContain("Pretendard Variable");
+  expect(fonts.mono.startsWith('"JetBrains Mono Variable"'), `${label} mono font-family: ${fonts.mono}`).toBe(true);
+  expect(fonts.checkInter && fonts.checkPretendard && fonts.checkMono, `${label} document.fonts.check inter=${fonts.checkInter} pretendard=${fonts.checkPretendard} mono=${fonts.checkMono}`).toBe(true);
+}
+
+type BarItem = { tag: string; text: string; top: number; height: number; center: number };
+async function controlBarAudit(page: Page) {
+  const items = await page.evaluate(() => {
+    const bar = document.querySelector(".control-bar");
+    if (!bar) return [] as BarItem[];
+    return [...bar.querySelectorAll("select, .btn, .checkbox")].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { tag: el.tagName.toLowerCase(), text: (el.textContent || "").trim().slice(0, 20), top: r.top, height: r.height, center: r.top + r.height / 2 };
+    });
+  });
+  expect(items.length).toBeGreaterThanOrEqual(5);
+  const heights = items.map((i) => i.height);
+  const centers = items.map((i) => i.center);
+  console.log("CONTROL_BAR", JSON.stringify(items));
+  expect(Math.max(...heights) - Math.min(...heights), "control heights " + heights.join(",")).toBeLessThanOrEqual(0.5);
+  expect(Math.max(...centers) - Math.min(...centers), "control centers " + centers.join(",")).toBeLessThanOrEqual(0.5);
+  return items;
+}
+
 test.describe.configure({ mode: "serial", timeout: 180_000 });
 let pid = "";
 let eid = "";
@@ -152,6 +201,9 @@ test("Playground: 5단계 실측 ms 타임라인 · QUOTE VERIFIED 인용 카드
   await expect(page.locator(".answer")).toContainText("120000");
   await expect(page.locator(".answer")).not.toContainText("식비");
 
+  await fontAudit(page, "playground");
+  const barItems = await controlBarAudit(page);
+  expect(barItems.every((i) => Math.abs(i.height - 40) < 0.01), "control height 40 " + barItems.map((i) => i.height).join(",")).toBe(true);
   await axeAudit(page, "playground");
   for (const w of WIDTHS) {
     await page.setViewportSize({ width: w, height: 900 });
@@ -191,11 +243,28 @@ test("평가 리포트: Evidence DNA 영수증 · 함정 질문/사람 검토 �
   await expect(table.getByText("함정 질문 · 답 없음")).toBeVisible();
   await expect(table.getByText("사람 검토 보류 1")).toBeVisible();
 
+  await fontAudit(page, "evaluation report");
   await axeAudit(page, "evaluation report");
   for (const w of WIDTHS) {
     await page.setViewportSize({ width: w, height: 900 });
     await auditDesign(page, `evaluation ${w}`);
   }
+  const share = page.locator(".card").filter({ hasText: "내보내기와 여러 명의 평가" });
+  const file = share.locator("#crowd-file");
+  await expect(file).toHaveAttribute("type", "file");
+  await expect(share.getByRole("button", { name: "TSV 파일 선택" })).toBeVisible();
+  await expect(share.getByText("선택된 파일 없음")).toBeVisible();
+  const nativeFileBox = await file.evaluate((el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height }; });
+  expect(nativeFileBox.w).toBeLessThanOrEqual(1); // 생짜 파일 입력은 보이지 않게 숨긴다(sr-only)
+  const cols = await page.evaluate(() => {
+    const grid = document.querySelector(".share-grid");
+    if (!grid) return null;
+    const cols = [...grid.querySelectorAll(".share-col")].map((el) => el.getBoundingClientRect());
+    return { tops: cols.map((c) => c.top), heads: [...grid.querySelectorAll(".share-col > strong")].map((el) => el.getBoundingClientRect().top) };
+  });
+  expect(cols).not.toBeNull();
+  expect(Math.abs(cols!.tops[0] - cols!.tops[1])).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(cols!.heads[0] - cols!.heads[1])).toBeLessThanOrEqual(0.5);
   await capture(page, outDir, "eval-receipt", "light", 1440);
   await page.getByRole("radio", { name: "다크 모드" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

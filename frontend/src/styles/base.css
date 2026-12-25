@@ -21,6 +21,7 @@ body {
   word-break: keep-all;
   overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 h1,
@@ -2387,4 +2388,133 @@ legend {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
+}
+
+/* Playground 실행 옵션 바: 선택 상자·체크박스·버튼 높이를 통일해 세로 중앙선을 맞춘다. */
+.control-bar {
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+}
+.control-bar .field {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: 0;
+  min-height: var(--control-lg);
+}
+.control-bar .field__label {
+  flex: none;
+  white-space: nowrap;
+  font-size: var(--fs-body);
+  color: var(--color-ink-2);
+}
+.control-bar select,
+.control-bar .input {
+  height: var(--control-lg);
+  min-height: var(--control-lg);
+  padding-block: 0;
+}
+.control-bar .checkbox {
+  height: var(--control-lg);
+  min-height: var(--control-lg);
+  margin-bottom: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  white-space: nowrap;
+}
+.control-bar .btn {
+  height: var(--control-lg);
+}
+
+/* v6.1 평가 리포트 밀도·정렬: 숫자 열은 오른쪽 정렬 + 고정폭 숫자, 표 행은 조금 더 촘촘하게. */
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.table th.num {
+  text-align: right;
+}
+.report .table td,
+.report .table th {
+  padding: var(--space-2) var(--space-3);
+}
+.report .card__actions .segmented__item {
+  padding: 0 var(--space-2);
+  font-weight: 600;
+}
+.stat-list {
+  display: grid;
+  margin: 0;
+}
+.stat-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.stat-list > div:last-child {
+  border-bottom: 0;
+}
+.stat-list dt {
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: var(--fs-body);
+}
+.stat-list dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 내보내기와 여러 명의 평가: 두 열의 제목·설명·버튼 간격을 같은 리듬으로 맞춘다. */
+.share-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  align-items: stretch;
+}
+.share-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.share-col > strong {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 600;
+}
+.share-col > p {
+  margin: 0;
+}
+.share-col > .row {
+  margin-top: var(--space-1);
+}
+.file-pick {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+}
+.file-pick__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: var(--control);
+}
+.file-pick__name {
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .share-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

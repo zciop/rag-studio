@@ -194,6 +194,7 @@
   font-size: var(--fs-caption);
   font-weight: 600;
   line-height: var(--lh-caption);
+  letter-spacing: 0;
   white-space: nowrap;
   background: var(--color-surface-2);
   color: var(--color-ink-2);

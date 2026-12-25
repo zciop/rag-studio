@@ -279,6 +279,15 @@ def test_cell_evidence_judge_cell_rules():
         cell_evidence.judge_cell(row=1, col=1, confidence=float("nan"), verified=True)
 
 
+def test_cell_evidence_clips_long_header_and_value_instead_of_failing():
+    """실제 공개 워크북(UCI Dry Bean)의 긴 머리글 글도 셀 계약 길이로 줄여 파싱을 깨지 않는다."""
+    long_field = "Citation Request : " + "x" * 400
+    ev = cell_evidence.judge_cell(row=1, col=1, value="v" * 5000, confidence=1.0, verified=True, field=long_field)
+    assert len(ev["field"]) == 200 and ev["field"].endswith("…")
+    assert len(ev["value"]) == 4000 and ev["value"].endswith("…")
+    assert ev["needs_human_review"] is False
+
+
 def test_cell_evidence_summarize_and_sanitize():
     cells = [
         cell_evidence.judge_cell(row=2, col=1, value="숙박", confidence=1.0, verified=True, used_in_answer=True),

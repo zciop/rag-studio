@@ -1,5 +1,5 @@
 // 내보내기와 여러 명의 평가(P1-02). 내용을 먼저 보고, 같은 내용(지문)에만 동의가 유효하다.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, errorMessage, type CrowdPreview, type CrowdScores, type TracePreview } from "../api/client";
 import { Button, Card, Checkbox, Notice, SelectField } from "../components/ui";
@@ -33,7 +33,7 @@ export function SharePanel({ pid, eid, crowd }: { pid: string; eid: string; crow
   return (
     <Card title={t("share.title")}>
       <p className="muted">{t("share.sub")}</p>
-      <div className="grid-cols-2">
+      <div className="share-grid">
         <Crowd base={base} eid={eid} scores={crowd} />
         <Trace base={base} eid={eid} />
       </div>
@@ -45,6 +45,8 @@ function Crowd({ base, eid, scores }: { base: string; eid: string; scores?: Crow
   const { t } = useI18n();
   const qc = useQueryClient();
   const [ok, setOk] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const preview = useMutation({ mutationFn: () => api.post<CrowdPreview>(`${base}/crowd:preview`), onMutate: () => setOk(false) });
   const save = useMutation({ mutationFn: () => download(`${base}/crowd:export`, { preview_sha256: preview.data?.sha256 }, `${eid}-tasks.tsv`) });
   const load = useMutation({
@@ -54,7 +56,7 @@ function Crowd({ base, eid, scores }: { base: string; eid: string; scores?: Crow
   const p = preview.data;
   const error = preview.error ?? save.error ?? load.error;
   return (
-    <section className="stack" aria-label={t("share.crowd")}>
+    <section className="share-col" aria-label={t("share.crowd")}>
       <strong>{t("share.crowd")}</strong>
       <p className="muted">{t("share.crowdHint")}</p>
       {scores && <p>{scores.rated ? t("share.crowdScore", { mean: scores.mean?.toFixed(2) ?? "—", rated: scores.rated, total: scores.total, agreement: scores.agreement?.toFixed(2) ?? "—" }) : t("share.crowdNone", { total: scores.total })} <span className="muted">{t("share.apart")}</span></p>}
@@ -67,8 +69,14 @@ function Crowd({ base, eid, scores }: { base: string; eid: string; scores?: Crow
         <Checkbox id="crowd-ok" label={t("share.approveCrowd")} checked={ok} onChange={(e) => setOk(e.target.checked)} />
         <div className="row"><Button variant="primary" disabled={!ok || !p.tasks || save.isPending} onClick={() => save.mutate()}>{t("share.download")}</Button></div>
       </>}
-      <label className="field__label" htmlFor="crowd-file">{t("share.import")}</label>
-      <input id="crowd-file" type="file" accept=".tsv,.txt" disabled={load.isPending} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) load.mutate(file); }} />
+      <div className="file-pick">
+        <label className="field__label" htmlFor="crowd-file">{t("share.import")}</label>
+        <input ref={fileRef} id="crowd-file" className="sr-only" type="file" accept=".tsv,.txt" disabled={load.isPending} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) { setPicked(file.name); load.mutate(file); } }} />
+        <div className="file-pick__row">
+          <Button size="sm" disabled={load.isPending} onClick={() => fileRef.current?.click()}>{t("share.chooseFile")}</Button>
+          <span className="file-pick__name muted">{picked ?? t("share.noFile")}</span>
+        </div>
+      </div>
       {load.data && <Notice tone="ok">{t("share.imported", { tasks: load.data.tasks, rejected: load.data.rejected })}</Notice>}
       {error && <Notice tone="err">{errorMessage(error)}</Notice>}
     </section>
@@ -88,7 +96,7 @@ function Trace({ base, eid }: { base: string; eid: string }) {
   const p = preview.data;
   const error = preview.error ?? send.error;
   return (
-    <section className="stack" aria-label={t("share.trace")}>
+    <section className="share-col" aria-label={t("share.trace")}>
       <strong>{t("share.trace")}</strong>
       <p className="muted">{t("share.traceHint")}</p>
       <Checkbox id="trace-text" label={t("share.withText")} checked={text} onChange={(e) => { setText(e.target.checked); preview.reset(); send.reset(); setOk(false); }} />

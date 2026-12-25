@@ -118,7 +118,7 @@ function ProjectPlayground({ pid }: { pid: string }) {
             {run.isPending || cmp.isPending ? t("playground.running") : t("playground.run")}
           </Button>
         </form>
-        <div className="row wrap">
+        <div className="row wrap control-bar" aria-label={t("playground.optionsAria")}>
           {mode === "single" ? (
             <SelectField id="pg-version" label={t("playground.versionLabel")} value={versionId} onChange={(e) => setVersionId(e.target.value)} options={versionOptions} />
           ) : (

@@ -40,7 +40,8 @@ def build(out: Path) -> None:
             shutil.copytree(frontend, package / "web_dist")
             (stage / "docs").mkdir()
             shutil.copy2(ROOT / "docs" / "glossary.yaml", stage / "docs" / "glossary.yaml")
-            shutil.copy2(ROOT / "pyproject.toml", stage / "pyproject.toml")
+            for name in ("pyproject.toml", "README.md", "LICENSE"):  # pyproject가 가리키는 파일
+                shutil.copy2(ROOT / name, stage / name)
             subprocess.run(
                 ["uv", "build", "--wheel", "--out-dir", str(wheelhouse), str(stage)],
                 check=True,

@@ -12,6 +12,7 @@ import { RegressionPanel } from "./OperationsSettings";
 import { SharePanel } from "./SharePanel";
 import { EvaluationReceiptCard, HumanReviewBadge, TrapBadge } from "../features/evidence/EvidenceReceipt";
 import { tx, useLang, sx, errorText } from "../i18n/tx";
+import { FailureDiagnosePanel } from "../features/failure/FailureDiagnosePanel";
 
 const TERMINAL = new Set(["succeeded", "failed", "partial", "cancelled", "interrupted"]);
 
@@ -183,6 +184,7 @@ export function EvalReportPage() {
             <Badge tone={qualityCases.length ? "warn" : "neutral"}>{tx("검색·근거 품질 검토 {0}건", qualityCases.length)}</Badge>
             {qualityCases.length > 0 && <Button size="sm" onClick={() => { setFilter("quality"); setCause(null); document.getElementById("report-cases")?.scrollIntoView(); }}>{tx("품질 검토 문항 보기")}</Button>}
           </div>
+          {!running && !s.external && <FailureDiagnosePanel pid={pid} eid={eid} cases={cases.data ?? []} />}
           {traceCoverageCases.length > 0 && <Card title={tx("실제 근거 범위 커버리지 (보조 진단)")}><p>{tx("모든 근거가 상위 {0}개 청크에 포함된 문항 {1} / {2}개", k, traceAllCovered, traceCoverageCases.length)}</p><p className="field__hint">{tx("기존 Recall v1.0은 청크당 새 근거 1개를 인정해요. 여기서는 각 근거가 실제 후보 범위와 겹치는지를 독립 확인해요. 공식 점수·비교 조건은 변경하지 않아요.")}</p>{countingMismatch.length > 0 && <Notice tone="warn">{tx("기존 Recall은 미달이지만 모든 근거가 검색된 문항 {0}개. 청크/지표 정의 차이부터 검토하세요.", countingMismatch.length)}{" "}{countingMismatch.map(x=><Link key={x.id} to={`${base}/cases/${x.id}`}>Q-{String(x.seq).padStart(3,"0")} </Link>)}</Notice>}</Card>}
           <Card title={tx("질문 유형별 Recall@{0}", k)}>
             {s.by_type.length === 0 ? (

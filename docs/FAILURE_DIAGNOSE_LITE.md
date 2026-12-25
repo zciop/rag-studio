@@ -258,3 +258,52 @@ uv run --no-sync python scripts/check_secrets.py
 - **문턱 완화 값은 P2-01B §4의 실측 두 문턱 비율에서 나왔다.** 독해 게이트를 재지 않은 언어는 `ValueError`로 거부한다. 현재 문턱을 주지 않으면 언어 정책 문턱을 기준으로 계산하며, 현재 값은 `from_known=false`로 표시한다.
 - **프리셋은 자동 적용되지 않는다.** 재실행에서 `regressed`가 나오면 `regressed_case_ids`로 확인해 되돌린다.
 - 풀버전(그래프 DB·Memory·Twin)은 이 태그 분류와 Before/After 영수증이 실제 데이터에서 유효하다는 근거가 쌓인 뒤에 검토한다.
+
+## 10. 평가 화면 배선 (PR #22)
+
+`application/failure_fix.py`가 평가 결과를 `CaseObservation`으로 옮겨 담고, API 3개와 평가 화면 카드로 연결한다.
+분류·diff·영수증 계산은 전부 이 문서의 순수 함수(`diagnose_run`, `preset_for`, `compare_runs`)가 하며 새 추측 로직은 없다.
+
+### 10-1. API
+
+| 메서드·경로 | 응답 | 하는 일 |
+|---|---|---|
+| `GET /api/v1/projects/{pid}/evaluations/{eid}/failure-diagnosis` | `diagnose_run` 결과 + `fix_plan[].applicable`·`apply_blockers`·`target_nodes` + `current_params` + `latest_rerun` | 저장된 문항 결과만으로 4태그 진단·건수·프리셋 diff·지금 값·자동 적용 가능성 계산(읽기 전용, 외부 호출 0) |
+| `POST /api/v1/projects/{pid}/evaluations/{eid}/failure-fix` `{tag, confirmed:true}` → 202 | `{evaluation_id, job_id, tag, changes, applied_nodes, version_id, version_seq}` | 승인한 태그의 프리셋 diff를 **새 비활성 파이프라인 버전**에 적용하고 같은 질문셋으로 `evaluation.run` Job 제출 |
+| `GET /api/v1/projects/{pid}/evaluations/{eid}/failure-receipt?after={after_eid}` | `{receipt: compare_runs 결과, before, after, fix}` | 두 평가의 `CaseObservation`으로 Before/After 영수증 생성 |
+
+### 10-2. 평가 결과 → `CaseObservation` 어댑터 규칙
+
+- **gold·후보 매칭은 Recall과 같은 규칙**이다. 기대 근거마다 `gold:{i}` ID를 주고, 최종 후보(`candidates`)를 앞에서부터 보며 아직 찾지 못한 기대 근거와 1자 이상 겹치면(`Locator.matches`) 그 ID를, 아니면 `cand:{chunk_id}`를 쓴다. `top_k`는 평가의 `k`다.
+- **`passed`(평가 통과)**: 실행 실패(`row.failed`), 답변 오류, 기존 실패 원인(`row.cause`), 또는 `recall`·`abstention_accuracy`·`citation_validity` 중 `scored` 값이 1 미만이면 실패다. 순위·표현 비교 지표(`ndcg`, `answer_exact_match`)는 품질 검토 항목이라 통과/실패를 가르지 않는다.
+- **표 상태(`table_parse`)**: 데이터셋 `qtype == "table"`인 문항만, 답·인용에 실제로 쓰인 표 셀의 신뢰도 기록(`evidence_dna.cells`)에서 읽는다. `total > 0`이고 `needs_human_review > 0`이면 `low_confidence`, 아니면 `ok`, 기록이 없으면 `None`(표 깨짐 태그를 붙이지 않음).
+- **게이트**: `evidence_dna.gate`가 `enabled`이고 점수가 매겨진(`scored`) 기록일 때만 `gate_open`·`gate_score`·`gate_threshold`를 옮긴다. 점수 없이 닫힌 게이트는 문턱 과민으로 보지 않는다.
+- **현재 값(`current_params`)**: 버전 spec의 모든 retrieve 노드 `k`가 같을 때만 `retrieve.k`, answer 노드 `evidence_k`가 같을 때만 `answer.evidence_k`를 넣는다. 게이트 값은 지난 평가의 Evidence DNA 기록에서만 읽는다. `table_recovery.*`는 아직 실행 경로에 없어 값을 넣지 않는다(`from_known=false`).
+
+### 10-3. 자동 적용 범위와 정직한 한계
+
+- 지금 파이프라인 버전 설정에 실제로 있어 자동 재실행으로 적용할 수 있는 경로는 **`retrieve.k`와 `answer.evidence_k`뿐**이다(온라인 레인 파라미터라 색인 재구축이 필요 없다 — 구축 레인 해시가 달라지면 차단한다).
+- `reader_gate.enabled`, `reader_gate.threshold`, `table_recovery.enabled`, `table_recovery.targets`는 평가 실행 경로에 아직 없는 값(독해 게이트 모델 점수 입력·표 복구 노드 없음)이라, UI에 diff는 보여 주되 **`PRESET_NOT_WIRED` 블로커와 "수동 적용 필요"**로 표시하고 자동 재실행 버튼을 내주지 않는다. 값을 지어내어 적용하지 않는다.
+- 재실행은 현재 활성 버전·기존 버전을 바꾸지 않는다(새 버전은 비활성 후보, 자동 활성화 없음).
+- **같은 질문셋 강제**: 새 평가 전 점검의 `case_ids` 순서와 `case_input_sha256`이 원래 평가와 같아야 한다. 다르면 `FIX_QUESTION_SET_CHANGED`로 차단한다.
+- **무료 로컬 경로만**: `est_cost`가 0이 아니거나 차단 사유가 있으면 `FIX_PAID_BLOCKED`/`FIX_RERUN_BLOCKED`로 차단한다. 유료 외부 호출 0건, 원격(Vercel)·최종 test·외부 RAG 평가·미완료 평가는 `FIX_RERUN_NOT_ELIGIBLE`이다.
+- 같은 평가의 재실행이 진행 중이면 `FIX_RERUN_IN_PROGRESS`(409)로 중복을 막는다.
+- `latest_rerun`은 `preflight.failure_fix`에 원래 평가 id를 남긴 평가 중 가장 최근 것이다. 새로고침해도 완료된 영수증이 다시 보인다.
+
+### 10-4. 화면 (`EvalReportPage` → `FailureDiagnosePanel`)
+
+- 평가 결과 리포트의 본문에 **실패 4태그 진단** 카드를 둔다(외부 RAG 평가 제외, 실행 중에는 숨김).
+- 4태그 배지·건수(`근거 부족·함정` / `표 깨짐` / `검색 누락` / `문턱 과민`), 통과·실패·4태그 밖 실패 요약, 원인별 프리셋 카드(경로·현재·제안 diff 표와 적용 대상 노드·해당 문항 링크).
+- 적용 가능한 프리셋은 **같은 질문셋 재실행** 버튼 한 번으로 Job을 제출하고 진행(`{executed}/{total}문항`)을 폴링한 뒤 **Before/After 영수증**(개선·회귀·순변화, 이전/이후 통과·실패, 태그별 before→after와 해결·유지·이동·유입·신규, 4태그 밖 실패, 개선·회귀 문항)을 보여 준다. 표시하는 수치는 모두 API 응답에서만 온다.
+- 한·영 번역 키를 모두 넣었고, 좌/상단 컬러 강조선·생짜 file input·색 리터럴 없이 토큰만 쓴다.
+
+### 10-5. 검증
+
+```bash
+uv run --no-sync pytest tests/backend/unit/test_failure_fix_wiring.py
+pnpm --dir frontend lint && pnpm --dir frontend test && pnpm --dir frontend build
+PLAYWRIGHT_BROWSERS_PATH=/workspace/.cache/ms-playwright pnpm --dir frontend exec playwright test e2e/step106-failure-4tag-wiring.spec.ts
+```
+
+- 백엔드: 실제 BM25 k=1 파이프라인·문서 2개·문항 1개 평가에서 `retrieval_miss` 진단 → 승인 → `retrieve.k 1→11`·`answer.evidence_k 5→10` 새 버전 → 같은 문항 재실행 → recall 0→1 영수증(improved 1, net_delta +1)을 API로 검증한다. 적용 불가 경로(`PRESET_NOT_WIRED`), 노드 없음, 범위 초과도 단위 테스트로 고정한다.
+- E2E: 위 흐름을 실제 화면에서 버튼 클릭으로 돌려 영수증 표시까지 확인하고, 라이트·다크·영문·모바일(390)에서 디자인 감사(좌/상단 강조선·라디오 원·생짜 file input·진단 카드 가로 넘침)와 axe serious/critical 0건을 확인한다.

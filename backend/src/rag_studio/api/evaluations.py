@@ -9,7 +9,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
 from ..application import evaluations as svc
-from ..application import improvement_cycle, learning, rubric_scoring
+from ..application import failure_fix, improvement_cycle, learning, rubric_scoring
 from ..application.projects import get_project
 from ..errors import DomainError
 from .deps import db_session
@@ -92,6 +92,27 @@ def diagnosis(pid: str, eid: str, crid: str, s: DB, body: BODY) -> dict[str, Any
 @router.put("/projects/{pid}/evaluations/{eid}/cases/{crid}/human-score")
 def human_score(pid: str, eid: str, crid: str, s: DB, body: BODY) -> dict[str, Any]:
     return {"data": svc.case_result_out(svc.set_human_score(s, pid, eid, crid, body))}
+
+
+@router.get("/projects/{pid}/evaluations/{eid}/failure-diagnosis")
+def failure_diagnosis(pid: str, eid: str, s: DB) -> dict[str, Any]:
+    """실패 4태그 진단·원클릭 수정 프리셋 diff·자동 적용 가능성(외부 호출 없음)."""
+    get_project(s, pid)
+    return {"data": failure_fix.diagnosis(s, pid, eid)}
+
+
+@router.post("/projects/{pid}/evaluations/{eid}/failure-fix", status_code=202)
+def failure_fix_rerun(pid: str, eid: str, s: DB, body: BODY) -> dict[str, Any]:
+    """승인한 diff를 새 파이프라인 버전에 적용해 같은 질문셋으로 재실행 Job을 제출한다."""
+    get_project(s, pid)
+    return {"data": failure_fix.rerun(s, pid, eid, body)}
+
+
+@router.get("/projects/{pid}/evaluations/{eid}/failure-receipt")
+def failure_receipt(pid: str, eid: str, s: DB, after: str) -> dict[str, Any]:
+    """Before/After 영수증: 같은 질문셋 재실행 결과 비교."""
+    get_project(s, pid)
+    return {"data": failure_fix.receipt(s, pid, eid, after)}
 
 
 @router.get("/projects/{pid}/evaluations/{eid}/report.md", response_class=PlainTextResponse)

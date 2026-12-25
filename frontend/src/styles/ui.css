@@ -616,3 +616,200 @@ select:not([multiple]) option { font-family: var(--font-sans); }
   select:not([multiple])::picker(select) { font-size: var(--fs-body); font-family: var(--font-sans); }
   select:not([multiple]) option:disabled:hover { background: transparent; }
 }
+
+/* 실패 4태그 진단 · 원클릭 수정 프리셋 · Before/After 영수증 (PR #20 경량판 배선) */
+.failure-tags {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0 var(--space-2);
+}
+.failure-tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-lg);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+}
+.failure-tag--has {
+  border-color: var(--color-line-strong);
+  background: var(--color-surface);
+}
+.failure-tag__count {
+  font-size: var(--fs-lead);
+  font-weight: 700;
+  line-height: var(--lh-lead);
+}
+.failure-summary {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-small);
+}
+.failure-fixes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.failure-fixes__title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: var(--lh-section);
+}
+.failure-fix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+.failure-fix__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.failure-fix__titles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.failure-fix__preset {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: var(--lh-body);
+  overflow-wrap: anywhere;
+}
+.failure-fix__desc {
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-reading);
+  overflow-wrap: anywhere;
+}
+.failure-fix .notice {
+  margin-bottom: 0;
+}
+.failure-diff {
+  margin: 0;
+}
+.failure-diff td,
+.failure-diff th {
+  padding-block: var(--space-2);
+}
+.failure-diff__path,
+.failure-diff__to {
+  overflow-wrap: anywhere;
+}
+.failure-fix__cases {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  overflow-wrap: anywhere;
+}
+.failure-receipt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+.failure-receipt p {
+  margin: 0;
+}
+.failure-receipt__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.failure-receipt__title {
+  margin: 0;
+  font-size: var(--fs-section);
+  font-weight: 600;
+  line-height: var(--lh-section);
+}
+.failure-receipt__fix {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.failure-receipt__compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.failure-receipt__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.failure-receipt__arrow {
+  color: var(--color-ink-3);
+}
+.failure-receipt__tags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.failure-receipt__tag {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.failure-receipt__tag-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.failure-receipt__tag-detail {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+.failure-receipt__ids {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .failure-tags,
+  .failure-receipt__tags {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .failure-receipt__compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .failure-receipt__arrow {
+    display: none;
+  }
+}

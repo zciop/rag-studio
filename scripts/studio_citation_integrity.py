@@ -269,7 +269,7 @@ def main() -> None:
         url = f"sqlite:///{Path(tmp, 'app.db').as_posix()}"
         upgrade(url)
         app = create_app(Settings(mode=Mode.LOCAL, database_url=url, data_dir=Path(tmp), run_worker=False))
-        client = TestClient(app)
+        client = TestClient(app, base_url="http://127.0.0.1")
 
         def drain() -> None:
             jobs.run_pending(app.state.db, app.state.files)

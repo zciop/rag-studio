@@ -29,7 +29,7 @@ from rag_studio.runtime import (
 )
 from rag_studio.runtime.cross_encoder import CrossEncoder, installed_cross, load_cross
 from rag_studio.runtime.dense import Embedder
-from rag_studio.runtime.local_host import local_host
+from rag_studio.runtime.local_host import host_name, local_host
 from rag_studio.runtime.nodes import params_of
 from rag_studio.runtime.reader_onnx import PolicyReader
 
@@ -99,7 +99,8 @@ app = FastAPI(title="RAG Studio 내보내기 — 검색 서버")
 @app.middleware("http")
 async def this_pc_only(request: Request, call_next: Any) -> Any:
     """로그인이 없는 서버라 이 PC의 주소로 온 요청만 받는다. 다른 이름은 RS_EXPORT_ALLOWED_HOSTS에 직접 적는다."""
-    allowed = {h.strip().lower() for h in os.environ.get("RS_EXPORT_ALLOWED_HOSTS", "").split(",") if h.strip()}
+    names = os.environ.get("RS_EXPORT_ALLOWED_HOSTS", "").split(",")
+    allowed = {name for h in names if (name := host_name(h.strip()))}  # 포트까지 적어도 이름으로 견준다
     if not local_host(request, allowed):
         return JSONResponse({"detail": "Host not allowed"}, status_code=403)
     return await call_next(request)

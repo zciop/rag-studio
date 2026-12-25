@@ -161,26 +161,6 @@ def sanitize_text(text: str, cells: Sequence[dict[str, Any]]) -> str:
 _STORED_MARK = "(저장된 수식 결과)"
 
 
-def current_contract(cell: dict[str, Any]) -> dict[str, Any]:
-    """v6.1 색인은 저장된 수식 결과까지 보류로 적었다. 다시 색인하지 않아도 지금 규칙으로 읽는다."""
-    part = cell.get("part")
-    if (
-        cell.get("type") == "f"
-        and "value_basis" not in cell
-        and cell.get("reason") == "unverified"
-        and isinstance(part, str)
-        and part.endswith(_STORED_MARK)
-    ):
-        return {
-            **cell,
-            "needs_human_review": False,
-            "usable_as_evidence": True,
-            "reason": None,
-            "value_basis": "stored_formula",
-        }
-    return cell
-
-
 def appears_in(cell: dict[str, Any], answer: str | None) -> bool:
     """이 셀이 답 글에 나왔는가. 원문을 옮긴 답은 셀 조각으로, 바꿔 쓴 답은 값으로 찾는다."""
     part = cell.get("part")

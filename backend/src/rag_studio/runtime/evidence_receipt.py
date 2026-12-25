@@ -11,6 +11,7 @@ import math
 import re
 import unicodedata
 from collections.abc import Collection, Sequence
+from decimal import Decimal
 from typing import Any
 
 from . import generate as gen
@@ -154,6 +155,18 @@ def _numbers(text: str) -> list[str]:
     return [n.replace(",", "") for n in _NUMBER.findall(plain)]
 
 
+def _missing_numbers(quote: str, source: str) -> list[str]:
+    """답에만 있는 숫자. 날짜의 앞 0과 50%·0.5처럼 적는 법만 다른 값은 같은 숫자로 본다."""
+    have = {Decimal(n) for n in _numbers(source)}
+    percent = set(re.findall(r"(\d[\d,]*(?:\.\d+)?)\s?%", unicodedata.normalize("NFKC", f"{quote} {source}")))
+    scaled = {Decimal(p.replace(",", "")) for p in percent}
+
+    def known(n: Decimal) -> bool:
+        return n in have or (n in scaled and n / 100 in have) or (n * 100 in scaled and n * 100 in have)
+
+    return [n for n in _numbers(quote) if not known(Decimal(n))]
+
+
 def _cit_fields(c: Any) -> tuple[str, str, int | None, int | None]:
     loc = _field(c, "locator", None)
     return (
@@ -284,7 +297,7 @@ def verify_quotes(
         else:
             unmatched.append(quote)
             if generated:
-                missing_numbers += [n for n in _numbers(quote) if n not in set(_numbers(cited_text(targets)))]
+                missing_numbers += _missing_numbers(quote, cited_text(targets))
 
     for idx, row in per.items():
         if row["checked_sentences"] == 0:

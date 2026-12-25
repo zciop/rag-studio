@@ -25,8 +25,7 @@ def host_name(value: str) -> str | None:
 
 
 def local_host(request: Any, extra: Collection[str] = ()) -> bool:
-    if request.client is not None and request.client.host == "testclient":
-        return True  # Starlette TestClient는 소켓 없이 앱을 직접 부른다. 실제 연결의 주소는 IP라 이 값이 될 수 없다.
+    """Host만 본다. 연결 주소(request.client)는 X-Forwarded-For로 바뀔 수 있어 판단에 쓰지 않는다."""
     hosts = request.headers.getlist("host")
     name = host_name(hosts[0]) if len(hosts) == 1 else None
     return name is not None and (name in LOOPBACK or name in extra)

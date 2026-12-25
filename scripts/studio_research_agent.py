@@ -96,7 +96,7 @@ class Bench:
         url = f"sqlite:///{(root / 'app.db').as_posix()}"
         upgrade(url)
         self.app = create_app(Settings(data_dir=root / "d", database_url=url, static_dir=root, run_worker=False))
-        self.client = TestClient(self.app)
+        self.client = TestClient(self.app, base_url="http://127.0.0.1")
         self.pid = self.post("/api/v1/projects", {"name": "연구 측정", "language": language})["id"]
         self.base = f"/api/v1/projects/{self.pid}"
         for i in range(0, len(texts), 20):

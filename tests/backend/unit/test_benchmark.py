@@ -193,7 +193,8 @@ def test_reader_track_changes_only_the_gate_and_adds_shards(tmp_path: Path, monk
         kind: reader_gate.ScoreKind = "logit"
 
         def score(self, question: str, passage: str) -> reader_onnx.ReaderScore:
-            return reader_onnx.ReaderScore(5.0 if "Number 3" in passage else -5.0)
+            asked = question.split("number ")[1].split()[0]
+            return reader_onnx.ReaderScore(5.0 if f"Number {asked} " in passage else -5.0)
 
     policy = reader_onnx.PolicyReader(reader_gate.policy_for("ko"), Reader())
     monkeypatch.setattr(pipelines, "_reader", lru_cache(lambda root, language: policy))
@@ -230,6 +231,7 @@ def test_reader_track_changes_only_the_gate_and_adds_shards(tmp_path: Path, monk
     bench.reader_summary(argparse.Namespace(file=results, out=out))
     total = json.loads(out.read_text(encoding="utf-8"))["languages"]["en"]
     assert total[bench.READER_PLANS[0]]["key_fact"]["total"] == 8
+    assert total[bench.READER_PLANS[0]]["unsupported"]["hit"] > 0  # 게이트가 없으면 답해 버린다
     assert total[bench.READER_PLANS[1]]["unsupported"] == {"value": 0.0, "hit": 0, "total": 2}
     (results / "2.json").unlink()
     with pytest.raises(SystemExit, match="조각"):

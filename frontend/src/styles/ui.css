@@ -294,7 +294,15 @@
 }
 .card__actions {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
+}
+/* 카드 안 마지막 요소의 아래 여백이 padding-bottom에 더해져 위·아래가 비대칭이 되지 않게 한다. */
+.card > :last-child {
+  margin-bottom: 0;
+}
+.card__head:last-child {
+  margin-bottom: 0;
 }
 
 .empty {
@@ -595,7 +603,7 @@ button, input, textarea, select { font-family: var(--font-sans); }
 .card__title { overflow-wrap: anywhere; }
 .card__actions { align-items: center; }
 .field > .input { width: 100%; }
-.field:last-child, .card > .notice:last-child, .card > .stack:last-child > .card:last-child { margin-bottom: 0; }
+.field:last-child, .card > .notice:last-child, .card > .stack:last-child > .card:last-child, .card > .checkbox:last-child, .card > .row.wrap:last-child { margin-bottom: 0; }
 .checkbox { min-width: 0; }
 .checkbox input, input[type="radio"] { inline-size: var(--control-choice); block-size: var(--control-choice); margin: 0; flex: none; }
 .checkbox span { overflow-wrap: anywhere; }

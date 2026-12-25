@@ -265,6 +265,41 @@ test("평가 리포트: Evidence DNA 영수증 · 함정 질문/사람 검토 �
   expect(cols).not.toBeNull();
   expect(Math.abs(cols!.tops[0] - cols!.tops[1])).toBeLessThanOrEqual(0.5);
   expect(Math.abs(cols!.heads[0] - cols!.heads[1])).toBeLessThanOrEqual(0.5);
+  // 접힌 아코디언 카드 2개: 위·아래 패딩 대칭 + 제목/버튼 헤더 수직 중앙.
+  const folded = await page.evaluate(() => {
+    const titles = ["프로젝트별 종합 평가 기준", "사용자 채점 기준 대조"];
+    return [...document.querySelectorAll(".card")]
+      .filter((c) => titles.some((t) => (c.querySelector(".card__title")?.textContent ?? "").includes(t)))
+      .map((c) => {
+        const cs = getComputedStyle(c);
+        const r = c.getBoundingClientRect();
+        const head = c.querySelector(".card__head") as HTMLElement;
+        const hr = head.getBoundingClientRect();
+        const btn = head.querySelector("button") as HTMLElement | null;
+        const br = btn ? btn.getBoundingClientRect() : null;
+        return {
+          title: c.querySelector(".card__title")?.textContent ?? "",
+          paddingTop: parseFloat(cs.paddingTop),
+          paddingBottom: parseFloat(cs.paddingBottom),
+          topGap: hr.top - r.top,
+          bottomGap: r.bottom - hr.bottom,
+          headAlign: getComputedStyle(head).alignItems,
+          headMarginBottom: parseFloat(getComputedStyle(head).marginBottom),
+          children: c.children.length,
+          btnCenterOffset: br ? Math.abs((br.top + br.height / 2) - (hr.top + hr.height / 2)) : null,
+        };
+      });
+  });
+  console.log("FOLDED_CARDS", JSON.stringify(folded));
+  expect(folded.length).toBe(2);
+  for (const c of folded) {
+    expect(Math.abs(c.paddingTop - c.paddingBottom), `${c.title} padding ${c.paddingTop}/${c.paddingBottom}`).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(c.topGap - c.bottomGap), `${c.title} top/bottom gap ${c.topGap}/${c.bottomGap}`).toBeLessThanOrEqual(0.5);
+    expect(c.headAlign, `${c.title} align-items`).toBe("center");
+    expect(c.headMarginBottom, `${c.title} head margin-bottom`).toBe(0);
+    expect(c.children, `${c.title} folded children`).toBe(1);
+    expect(c.btnCenterOffset ?? 0, `${c.title} button center`).toBeLessThanOrEqual(0.5);
+  }
   await capture(page, outDir, "eval-receipt", "light", 1440);
   await page.getByRole("radio", { name: "다크 모드" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

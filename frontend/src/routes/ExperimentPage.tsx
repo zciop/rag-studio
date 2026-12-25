@@ -11,7 +11,7 @@ import { Badge, Button, Card, EmptyState, Notice, SelectField, Spinner, type Ton
 import { LoadProblems } from "../components/LoadProblems";
 import { METRIC_LABEL } from "./EvaluationsPage";
 import { denominators, metricValue } from "./EvalReportPage";
-import { tx, useLang, errorText } from "../i18n/tx";
+import { sx, tx, useLang, errorText } from "../i18n/tx";
 
 const TERMINAL = new Set(["succeeded", "failed", "partial", "cancelled", "interrupted"]);
 const STATUS: Record<string, { tone: Tone; label: string }> = {
@@ -253,7 +253,7 @@ export function ExperimentPage() {
                       {tx("{0} − {1} = {2} (95% 구간 [{3}, {4}]) · p={5} · {6}문항", cmp.data.b.label, cmp.data.a.label, signed(cmp.data.diff), signed(cmp.data.ci95[0]), signed(cmp.data.ci95[1]), cmp.data.p_value.toFixed(3), cmp.data.n)}
                     </p>
                     <p>
-                      <Badge tone={cmp.data.significant ? "ok" : "neutral"}>{cmp.data.verdict}</Badge>{" "}
+                      <Badge tone={cmp.data.significant ? "ok" : "neutral"}>{sx(cmp.data.verdict)}</Badge>{" "}
                       <span className="muted">
                         {tx("개선 {0} · 악화 {1} · 같음 {2} · 쌍 부트스트랩 {3}회(seed {4})", cmp.data.counts.improved, cmp.data.counts.worsened, cmp.data.counts.same, cmp.data.resamples.toLocaleString("ko-KR"), cmp.data.seed)}
                       </span>

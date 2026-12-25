@@ -314,7 +314,7 @@ function CitationCards({ citations, check, selected, onCite }: {
               <button type="button" className={`cite ${selected === c.chunk_id ? "is-selected" : ""}`} onClick={() => onCite(c.chunk_id)}>
                 [{c.evidence_no ?? i + 1}] {c.locator.page ? t("playground.citation.page", { page: c.locator.page }) : t("playground.citation.source")}
               </button>
-              <QuoteBadge verified={q?.quote_verified ?? null} />
+              <QuoteBadge verified={q?.quote_verified ?? null} state={check?.quote_state} machineRead={q?.machine_read} />
             </div>
             {q?.quote && <p className="quote-card__text">{q.quote}</p>}
             {q?.match_span && (

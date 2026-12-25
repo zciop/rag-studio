@@ -3,6 +3,9 @@
 Docs Proc 패턴(P2_02_REAL_CALL_PREP.md): 셀·필드마다 신뢰도(0~1)와 근거 좌표를 저장하고,
 결정적 대조를 통과한 셀만 verified=true로 둔다. 신뢰도가 0.8 미만이거나 미검증(신뢰도 없음)인
 항목은 답변 근거로 쓰지 않고 사람 검토 목록(보류)으로 넘긴다 — usable_as_evidence=false.
+
+엑셀이 파일에 저장해 둔 수식 결과(value_basis="stored_formula")는 따로 다룬다. 다시 계산해 확인하지 못했으므로
+verified=false로 두되, 파일에 적힌 값 그대로라서 답에는 쓰고 "저장된 수식 결과"라고 밝힌다.
 """
 
 from __future__ import annotations
@@ -15,6 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 CONFIDENCE_THRESHOLD = 0.8
 
 ReviewReason = Literal["unverified", "low_confidence", "no_confidence"]
+#: literal=셀에 적힌 값, recalculated=다시 계산해 같음을 확인한 수식, stored_formula=저장된 결과를 그대로 읽은 수식
+ValueBasis = Literal["literal", "recalculated", "stored_formula"]
 
 
 class _Model(BaseModel):
@@ -42,11 +47,14 @@ class CellEvidence(_Model):
     usable_as_evidence: bool = False
     reason: ReviewReason | None = None
     used_in_answer: bool = False
+    value_basis: ValueBasis | None = None
 
     @model_validator(mode="after")
     def _rule(self) -> CellEvidence:
-        """<0.8 또는 미검증(또는 신뢰도 없음) → 사람 검토 보류 + 답변 근거 미사용."""
-        review = review_reason(self.confidence, self.verified)
+        """<0.8 또는 미검증(또는 신뢰도 없음) → 사람 검토 보류 + 답변 근거 미사용. 저장된 수식 결과만 예외."""
+        if self.value_basis == "stored_formula" and self.verified:
+            raise ValueError("다시 계산하지 않은 수식 결과를 검증됨으로 둘 수 없습니다")
+        review = review_reason(self.confidence, self.verified, self.value_basis)
         if self.needs_human_review != (review is not None):
             raise ValueError("needs_human_review는 신뢰도·검증 판정과 같아야 합니다")
         if self.usable_as_evidence == self.needs_human_review:
@@ -56,8 +64,10 @@ class CellEvidence(_Model):
         return self
 
 
-def review_reason(confidence: float | None, verified: bool) -> ReviewReason | None:
+def review_reason(confidence: float | None, verified: bool, basis: ValueBasis | None = None) -> ReviewReason | None:
     """결정론 판정: <0.8 → low_confidence, 미검증 → unverified, 신뢰도 없음 → no_confidence."""
+    if basis == "stored_formula" and not verified:
+        return None
     if not verified:
         return "unverified"
     if confidence is None:

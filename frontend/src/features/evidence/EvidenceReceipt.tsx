@@ -1,6 +1,6 @@
 // v6.1 Evidence DNA 영수증 — 5단계 실측 ms 타임라인·QUOTE VERIFIED 배지·사람 검토 보류 배지.
 // 모든 값은 백엔드 응답(stage_timings·quote_verification·evidence_dna)의 실제 필드에서만 온다.
-import type { EvaluationEvidenceReceipt, EvidenceDna, GateInfo, StageTiming } from "../../api/client";
+import type { EvaluationEvidenceReceipt, EvidenceDna, GateInfo, QuoteState, StageTiming } from "../../api/client";
 import { Badge } from "../../components/ui";
 import { localeTag, sx, tx, useLang } from "../../i18n/tx";
 
@@ -25,6 +25,8 @@ const REVIEW_REASON: Record<string, () => string> = {
   low_confidence_cells: () => tx("저신뢰·미검증 셀"),
   quote_unverified: () => tx("인용 원문 대조 불일치"),
   quote_not_checked: () => tx("인용 대조 안 됨"),
+  quote_numbers_missing: () => tx("근거에 없는 숫자"),
+  machine_read_source: () => tx("원본 이미지와 대조 안 함"),
 };
 
 export function fmtMs(ms: number | null): string {
@@ -55,9 +57,16 @@ export function StageTimeline({ timings }: { timings: StageTiming[] }) {
   );
 }
 
-/** 인용 근거가 원문 청크 글에 그대로 있는지 대조한 결과 배지. */
-export function QuoteBadge({ verified }: { verified: boolean | null | undefined }) {
+/** 인용 근거가 원문 청크 글에 그대로 있는지 대조한 결과 배지. 글자가 같다는 뜻이지 답이 맞다는 뜻은 아니다. */
+export function QuoteBadge({ verified, state, machineRead }: {
+  verified: boolean | null | undefined;
+  state?: QuoteState | null;
+  machineRead?: boolean;
+}) {
   useLang();
+  if (verified === true && machineRead) return <Badge tone="warn">{tx("읽은 글과 일치 · 원본 미대조")}</Badge>;
+  if (verified === false && state === "paraphrased") return <Badge tone="neutral">{tx("바꿔 쓴 문장 · 뜻 미확인")}</Badge>;
+  if (verified === false && state === "numbers_missing") return <Badge tone="warn">{tx("근거에 없는 숫자")}</Badge>;
   if (verified === true) return <Badge tone="ok">QUOTE VERIFIED</Badge>;
   if (verified === false) return <Badge tone="warn">{tx("원문 대조 불일치")}</Badge>;
   return <Badge tone="neutral">{tx("대조 전")}</Badge>;
@@ -113,7 +122,7 @@ export function EvidenceDnaReceipt({ dna }: { dna: EvidenceDna | null | undefine
       <div className="dna-receipt__row">
         <span>{tx("근거 상태")}</span>
         <Badge tone={st.tone}>{st.label()}</Badge>
-        <QuoteBadge verified={dna.quote_verified} />
+        <QuoteBadge verified={dna.quote_verified} state={dna.quote?.quote_state} machineRead={dna.quote?.machine_read} />
         {dna.human_review?.reasons?.map((r) => (
           <Badge key={r} tone="warn">
             {REVIEW_REASON[r]?.() ?? r}
@@ -133,6 +142,9 @@ export function EvidenceDnaReceipt({ dna }: { dna: EvidenceDna | null | undefine
           {tx("셀 {0}개", cells.needs_human_review)}
         </Badge>
         <span>{tx("검증 셀 {0} / 전체 {1}", cells.verified, cells.total)}</span>
+        {(cells.stored_formula_used ?? 0) > 0 && (
+          <span>{tx("Excel이 저장한 수식 결과 {0}개 사용 · 다시 계산해 확인하지 못했어요", cells.stored_formula_used)}</span>
+        )}
       </div>
       <div className="dna-receipt__row">
         <strong>{tx("토큰")}</strong>

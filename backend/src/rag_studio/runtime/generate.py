@@ -22,6 +22,7 @@ from functools import lru_cache
 from html import escape
 from typing import Any
 
+from . import cell_evidence
 from .language import HANGUL, normalize_for_search
 from .tokenize import NUMBER, get_tokenizer, stem_english
 
@@ -262,6 +263,11 @@ def extractive(
     scored: list[tuple[float, int, int, str, str]] = []
     term_sets: dict[tuple[int, int], set[str]] = {}
     owner: dict[tuple[int, int], str] = {}
+    withheld: list[dict[str, str]] = []
+
+    def asked(text: str) -> bool:
+        return bool(matched_terms(q, text, set(tok(text))))
+
     for ei, e in enumerate(evidence):
         si = -1
         # 청크 경계를 넘는 문장은 만들지 않는다. 문장마다 실제로 들어 있던 청크를 알아야 위치를 인용할 수 있다.
@@ -273,6 +279,10 @@ def extractive(
                 found = matched_terms(q, sent, set(tok(sent)))
                 # 내용어가 둘뿐일 때 한 단어만 같은 문장은 기본 기준(0.34)을 넘지 않게 1/3로 본다.
                 share = 1 / 3 if len(q) == 2 and len(found) == 1 else len(found) / len(q)
+                if share >= min_overlap and (hidden := cell_evidence.withheld_answer(sent, asked)):
+                    # 물어본 칸이 사람 검토 보류다. 나머지 칸만으로 답하면 값 없는 답이 '답함'이 된다.
+                    withheld += [{"chunk_id": member_id, "address": a, "field": label} for a, label in hidden]
+                    continue
                 scored.append((share, ei, si, sent, e.chunk_id))
                 owner[ei, si] = member_id
                 if rare_terms:
@@ -293,7 +303,13 @@ def extractive(
         weights = {term: 1 + math.log((1 + len(term_sets)) / (1 + frequency[term])) for term in q}
         # Keep the original overlap eligibility threshold; only change ranking among eligible sentences.
         eligible.sort(key=lambda x: (-sum(weights[t] for t in sorted(term_sets[x[1], x[2]])), -x[0], x[1], x[2]))
+    if withheld:
+        notes["withheld_cells"] = withheld[:20]
     chosen = eligible[:max_sentences]
+    if not chosen and withheld:
+        names = ", ".join(f"{c['address']} ({c['field']})" for c in withheld[:3])
+        reason = f"답에 필요한 셀이 사람 검토 보류라 답하지 않았어요: {names}"
+        return GenResult(None, [], "abstained", notes={**notes, "reason": reason})
     if not chosen:
         return GenResult(None, [], "abstained", notes={**notes, "reason": "질문과 충분히 겹치는 근거 문장이 없어요"})
     chosen.sort(key=lambda x: (x[1], x[2]))  # 원문 순서로

@@ -89,6 +89,16 @@ describe("배지", () => {
     expect(screen.getByText("대조 전")).toBeInTheDocument();
   });
 
+  it("바꿔 쓴 답과 모델이 읽은 글을 검증됨으로 올리지 않는다", () => {
+    const { rerender } = render(<QuoteBadge verified={false} state="paraphrased" />);
+    expect(screen.getByText("바꿔 쓴 문장 · 뜻 미확인")).toBeInTheDocument();
+    rerender(<QuoteBadge verified={false} state="numbers_missing" />);
+    expect(screen.getByText("근거에 없는 숫자")).toBeInTheDocument();
+    rerender(<QuoteBadge verified state="exact" machineRead />);
+    expect(screen.getByText("읽은 글과 일치 · 원본 미대조")).toBeInTheDocument();
+    expect(screen.queryByText("QUOTE VERIFIED")).toBeNull();
+  });
+
   it("사람 검토 보류·함정 배지", () => {
     render(
       <>

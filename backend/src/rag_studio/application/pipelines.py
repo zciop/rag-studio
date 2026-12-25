@@ -9,9 +9,11 @@
 from __future__ import annotations
 
 import json
+from bisect import bisect_right
 from collections import OrderedDict
 from dataclasses import replace
 from functools import lru_cache
+from itertools import accumulate
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -302,32 +304,45 @@ def corpus_of(s: Session, snap: Snapshot, files: FileStore | None = None) -> lis
         select(Chunk).where(Chunk.revision_id.in_(snap.revision_ids), Chunk.config_hash == snap.chunk_config_hash)
     ).all()
     # 표·필드 셀 근거(신뢰도·검증·사람 검토 보류)를 블록 메타에서 청크 범위로 옮긴다.
-    table_cells: dict[str, list[tuple[int, int, dict[str, Any]]]] = {}
+    # 블록은 원문 위치 순서라 끝 위치로 이분 탐색한다. 셀이 많은 엑셀에서 청크 × 셀을 모두 견주지 않는다.
+    marked: dict[str, list[tuple[int, int, list[dict[str, Any]], str | None]]] = {}
     if files is not None:
         for rev_id in snap.revision_ids:
-            found: list[tuple[int, int, dict[str, Any]]] = []
+            found: list[tuple[int, int, list[dict[str, Any]], str | None]] = []
             for block in snapshots.read_blocks(files, snap.project_id, rev_id):
                 loc = block.get("locator") or {}
                 meta = block.get("meta")
-                if not isinstance(meta, dict) or not isinstance(meta.get("cells"), list):
+                if not isinstance(meta, dict):
+                    continue
+                raw = meta.get("cells")
+                cells = [c for c in raw if isinstance(c, dict) and c.get("address")] if isinstance(raw, list) else []
+                # OCR·비전 모델이 읽은 글. 원본 이미지와 대조한 적이 없다는 사실을 청크까지 옮긴다.
+                reader = str(meta.get("source") or "unknown") if meta.get("verified") is False else None
+                if not cells and reader is None:
                     continue
                 start, end = loc.get("char_start"), loc.get("char_end")
                 if not isinstance(start, int) or not isinstance(end, int):
                     continue
-                for cell in meta["cells"]:
-                    if isinstance(cell, dict) and cell.get("address"):
-                        found.append((start, end, cell))
+                found.append((start, end, cells, reader))
             if found:
-                table_cells[rev_id] = found
+                marked[rev_id] = sorted(found, key=lambda x: (x[0], x[1]))
+    ends = {rev: list(accumulate((x[1] for x in found), max)) for rev, found in marked.items()}
     # 점수가 같으면 색인에 넣은 순서로 정렬된다. 임의로 만든 ID가 아니라 문서 이름과 위치로 순서를 정한다.
     rows = sorted(rows, key=lambda c: (names.get(c.document_id) or "", c.document_id, c.seq))
 
-    def cells_in(c: Chunk) -> list[dict[str, Any]]:
-        return [
-            cell
-            for start, end, cell in table_cells.get(c.revision_id, [])
-            if not (end <= c.char_start or start >= c.char_end)
-        ]
+    def extra(c: Chunk) -> dict[str, Any]:
+        found = marked.get(c.revision_id)
+        if not found:
+            return {}
+        cells: list[dict[str, Any]] = []
+        reader: str | None = None
+        for start, end, block_cells, source in found[bisect_right(ends[c.revision_id], c.char_start) :]:
+            if start >= c.char_end:
+                break
+            if end > c.char_start:
+                cells.extend(block_cells)
+                reader = reader or source
+        return ({"cells": cells} if cells else {}) | ({"machine_read": reader} if reader else {})
 
     return [
         engine.ChunkRecord(
@@ -340,7 +355,7 @@ def corpus_of(s: Session, snap: Snapshot, files: FileStore | None = None) -> lis
                 "revision_id": c.revision_id,
                 "seq": c.seq,
             }
-            | ({"cells": cells_in(c)} if cells_in(c) else {}),
+            | extra(c),
         )
         for c in rows
     ]

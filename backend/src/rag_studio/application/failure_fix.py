@@ -81,7 +81,8 @@ def _table_parse_of(row: CaseResultRow) -> str | None:
     total = cells.get("total")
     if not isinstance(total, int) or total <= 0:
         return None
-    review = cells.get("needs_human_review")
+    # 인용한 청크에 보류 셀이 있다는 사실만으로는 표가 깨졌다고 보지 않는다. 답에 필요한 셀이 가려졌을 때만 센다.
+    review = cells.get("review_in_answer", cells.get("needs_human_review"))
     review = review if isinstance(review, int) else 0
     return "low_confidence" if review > 0 else "ok"
 

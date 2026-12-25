@@ -53,9 +53,12 @@ def _cell_value(value: Any) -> str:
     return str(value)
 
 
-def _cached_values(data: bytes, wanted: set[tuple[str, int, int]]) -> dict[tuple[str, int, int], str]:
-    """Excel이 파일에 저장해 둔 수식 결과. 다시 계산하지 않으므로 그 사실을 함께 표시한다."""
-    out: dict[tuple[str, int, int], str] = {}
+def _cached_values(
+    data: bytes, wanted: set[tuple[str, int, int]]
+) -> tuple[dict[tuple[str, int, int], Any], set[tuple[str, int, int]]]:
+    """Excel이 파일에 저장해 둔 수식 결과와, 결과가 오류값인 칸."""
+    out: dict[tuple[str, int, int], Any] = {}
+    errors: set[tuple[str, int, int]] = set()
     book = load_workbook(io.BytesIO(data), read_only=True, data_only=True, keep_links=False)
     try:
         for sheet in book.worksheets:
@@ -64,11 +67,43 @@ def _cached_values(data: bytes, wanted: set[tuple[str, int, int]]) -> dict[tuple
             sheet.reset_dimensions()
             for row_no, row in enumerate(sheet.iter_rows(), 1):
                 for col, cell in enumerate(row, 1):
-                    if (sheet.title, row_no, col) in wanted and cell.value is not None and cell.data_type != "e":
-                        out[sheet.title, row_no, col] = _cell_value(cell.value)
+                    at = (sheet.title, row_no, col)
+                    if at not in wanted or cell.value is None:
+                        continue
+                    if cell.data_type == "e":
+                        errors.add(at)
+                    else:
+                        out[at] = cell.value
     finally:
         book.close()
-    return out
+    return out, errors
+
+
+def _formula_basis(
+    title: str,
+    grid: list[list[tuple[Any, str, str]]],
+    cached: dict[tuple[str, int, int], Any],
+    errors: set[tuple[str, int, int]],
+) -> tuple[set[str], dict[str, str]]:
+    """(다시 계산해 같았던 칸, 답에 쓰면 안 되는 칸과 이유). 표 계산 도구와 같은 규칙이다."""
+    from ..runtime.xlsx_table import judge_formulas
+
+    values: dict[str, Any] = {}
+    formulas: dict[str, Any] = {}
+    for row_no, row in enumerate(grid, 1):
+        for col, (raw, kind, _) in enumerate(row, 1):
+            if raw is None:
+                continue
+            name = f"{get_column_letter(col)}{row_no}"
+            values[name] = raw
+            if kind == "f":
+                formulas[name] = raw
+    if not formulas:
+        return set(), {}
+    prefix = {f"{get_column_letter(c)}{r}": v for (t, r, c), v in cached.items() if t == title}
+    broken = {f"{get_column_letter(c)}{r}" for t, r, c in errors if t == title}
+    verified, problems = judge_formulas(formulas, values, prefix, broken)
+    return {name for name, ok in verified.items() if ok}, problems
 
 
 def parse_xlsx(data: bytes) -> ParseResult:
@@ -110,8 +145,12 @@ def parse_xlsx(data: bytes) -> ParseResult:
                 sheets.append((sheet.title, layout, grid))
         finally:
             book.close()
-        cached = _cached_values(data, formulas) if formulas else {}
+        cached, broken = _cached_values(data, formulas) if formulas else ({}, set())
+        mismatched = 0
+        confirmed = 0
         for title, layout, grid in sheets:
+            recalculated, problems = _formula_basis(title, grid, cached, broken)
+            confirmed += len(recalculated)
             hidden_rows += sum(
                 1 for r in layout.hidden_rows if r <= len(grid) and any(v[0] is not None for v in grid[r - 1])
             )
@@ -136,10 +175,11 @@ def parse_xlsx(data: bytes) -> ParseResult:
                 parts: dict[int, str] = {}
                 meta_cells = []
 
-                def evidence_for(address: str, kind: str, label: str, value: str, sheet: str) -> dict[str, Any]:
-                    """셀 근거 계약: 리터럴 셀만 결정론 대조 통과(1.0). 수식·오류 셀은 사람 검토 보류."""
+                def evidence_for(address: str, basis: Any, label: str, value: str, sheet: str) -> dict[str, Any]:
+                    """셀 근거 계약: 적힌 값과 다시 계산해 같았던 수식만 검증됨(1.0). 다시 계산하지 못한 저장 결과는
+                    답에 쓰되 검증됨으로 올리지 않는다. 결과가 없거나 어긋난 수식과 오류값은 사람 검토로 보류한다."""
                     row_at, col_at = cell_evidence.parse_address(address)
-                    literal = kind not in ("f", "e")
+                    checked = basis in ("literal", "recalculated")
                     return cell_evidence.judge_cell(
                         row=row_at,
                         col=col_at,
@@ -147,22 +187,29 @@ def parse_xlsx(data: bytes) -> ParseResult:
                         address=address,
                         field=label or None,
                         value=value,
-                        confidence=1.0 if literal else None,
-                        verified=literal,
+                        confidence=1.0 if checked else None,
+                        verified=checked,
+                        value_basis=basis,
                     )
 
                 for col, (raw, kind, number_format) in enumerate(row, 1):
                     if raw is None:
                         continue
                     addr = f"{get_column_letter(col)}{row_no}"
+                    basis: str | None = None
                     if kind == "f":
                         stored = cached.get((title, row_no, col))
-                        value = f"{stored} (저장된 수식 결과)" if stored is not None else "수식 계산값 미검증"
+                        value = "수식 계산값 미검증" if stored is None else f"{_cell_value(stored)} (저장된 수식 결과)"
+                        if addr not in problems:
+                            basis = "recalculated" if addr in recalculated else "stored_formula"
+                        elif stored is not None:
+                            mismatched += 1
                     else:
+                        basis = None if kind == "e" else "literal"
                         value = "Excel 오류값" if kind == "e" else _cell_value(raw)
                     label = (names[col - 1] if row_no >= first else "") or get_column_letter(col)
                     parts[col] = f"{addr} ({label}): {value}"
-                    ev = evidence_for(addr, kind, label, value, title)
+                    ev = evidence_for(addr, basis, label, value, title)
                     meta_cells.append(
                         {
                             "address": addr,
@@ -175,6 +222,7 @@ def parse_xlsx(data: bytes) -> ParseResult:
                             "needs_human_review": ev["needs_human_review"],
                             "usable_as_evidence": ev["usable_as_evidence"],
                             "reason": ev["reason"],
+                            "value_basis": ev["value_basis"],
                             "part": parts[col],
                         }
                     )
@@ -185,7 +233,7 @@ def parse_xlsx(data: bytes) -> ParseResult:
                     if col not in parts and isinstance(source, str) and kind not in ("f", "e"):
                         origin = f"{get_column_letter(ac)}{ar}"
                         parts[col] = f"{origin} ({names[col - 1] or get_column_letter(col)}): {source}"
-                        ev = evidence_for(origin, kind, names[col - 1] or get_column_letter(col), source, title)
+                        ev = evidence_for(origin, "literal", names[col - 1] or get_column_letter(col), source, title)
                         meta_cells.append(
                             {
                                 "address": origin,
@@ -221,7 +269,15 @@ def parse_xlsx(data: bytes) -> ParseResult:
         warnings.append(
             {
                 "code": "XLSX_FORMULA_CACHED",
-                "message": f"수식 {len(cached)}개는 Excel이 저장해 둔 결과를 썼어요 — 다시 계산하지 않았어요",
+                "message": f"수식 {len(cached)}개는 Excel이 저장해 둔 결과를 읽었어요"
+                f" — 그중 {confirmed}개만 다시 계산해 같은지 확인했어요",
+            }
+        )
+    if mismatched:
+        warnings.append(
+            {
+                "code": "XLSX_FORMULA_MISMATCH",
+                "message": f"수식 {mismatched}개는 저장된 결과를 믿을 수 없어 답에 쓰지 않아요 — 원본을 확인하세요",
             }
         )
     if hidden_rows:

@@ -559,6 +559,8 @@ export const MESSAGES: Readonly<Record<string, string>> = {
   "{} 노드는 하나씩 필요해요": "Exactly one {0} node is needed.",
   "보낼 내용에 비밀값처럼 보이는 문자열이 있어 보내지 않았어요": "Nothing was sent because the content has something that looks like a secret.",
   "수식 {}개는 Excel이 저장해 둔 결과를 썼어요 — 다시 계산하지 않았어요": "{0} formulas use the results saved by Excel. They were not recalculated.",
+  "수식 {}개는 Excel이 저장해 둔 결과를 읽었어요 — 그중 {}개만 다시 계산해 같은지 확인했어요": "Read the saved Excel results of {0} formulas. {1} of them were recalculated and match.",
+  "수식 {}개는 저장된 결과를 믿을 수 없어 답에 쓰지 않아요 — 원본을 확인하세요": "The saved results of {0} formulas can't be trusted, so answers don't use them. Check the original.",
   "수식 {}개 계산값 제외 — 원본 검증 필요": "Values of {0} formulas were left out. Check the original.",
   "숨김 행 {}개도 함께 읽었어요": "{0} hidden rows were read too.",
   "숨김 시트 제외: {}": "Hidden sheets left out: {0}",

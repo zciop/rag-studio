@@ -124,6 +124,23 @@
       "default": null,
       "title": "Value"
     },
+    "value_basis": {
+      "anyOf": [
+        {
+          "enum": [
+            "literal",
+            "recalculated",
+            "stored_formula"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Value Basis"
+    },
     "verified": {
       "default": false,
       "title": "Verified",

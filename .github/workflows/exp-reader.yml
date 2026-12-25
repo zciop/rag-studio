@@ -1,0 +1,39 @@
+name: exp reader probe
+on:
+  push:
+    branches: [exp/reader-probe]
+permissions:
+  contents: read
+env: {PYTHONUTF8: "1", HF_HUB_DISABLE_IMPLICIT_TOKEN: "1", HF_HUB_DISABLE_TELEMETRY: "1"}
+jobs:
+  probe:
+    name: probe ${{ matrix.lang }} ${{ matrix.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [ko, en]
+        tag: [mdeb-q8, mdeb-fp32, bge-q8, deb-large]
+        exclude: [{lang: ko, tag: deb-large}]
+        include:
+          - {tag: mdeb-q8, a: 'onnx-community/mdeberta-v3-base-squad2-ONNX onnx/model_quantized.onnx onnx-community/mdeberta-v3-base-squad2-ONNX qa'}
+          - {tag: mdeb-fp32, a: 'onnx-community/mdeberta-v3-base-squad2-ONNX onnx/model.onnx onnx-community/mdeberta-v3-base-squad2-ONNX qa'}
+          - {tag: bge-q8, a: 'onnx-community/bge-reranker-v2-m3-ONNX onnx/model_quantized.onnx onnx-community/bge-reranker-v2-m3-ONNX cross'}
+          - {tag: deb-large, lang: en, a: 'holisticon/deberta-v3-large-squad2-onnx model.onnx holisticon/deberta-v3-large-squad2-onnx qa'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - run: |
+          uv run --no-sync python -c "
+          from huggingface_hub import HfApi
+          for r in ('onnx-community/mdeberta-v3-base-squad2-ONNX','holisticon/deberta-v3-large-squad2-onnx','onnx-community/roberta-base-squad2-ONNX'):
+              i=HfApi().model_info(r,files_metadata=True); print(r,i.sha,i.card_data and i.card_data.get('license'),[(s.rfilename,s.size) for s in i.siblings])
+          from pathlib import Path
+          from rag_studio.application import model_library
+          print(model_library.download(Path('models')))"
+          uv run --no-sync python scripts/studio_benchmark.py fetch --file benchmarks/public-data-v1.json --out data --only qa
+      - run: uv run --no-sync python scripts/exp/reader_probe.py ${{ matrix.lang }} ${{ matrix.a }}

@@ -224,6 +224,6 @@ export function RegressionPanel({ pid, eid, comparable }: { pid: string; eid: st
     <SelectField id="regression-baseline" label={tx("기준 평가")} value={base} onChange={(e) => { setBase(e.target.value); result.reset(); }} options={[{ value: "", label: tx("기준 평가 선택") }, ...choices.map((e) => ({ value: e.id, label: e.id + " · " + new Date(e.created_at).toLocaleString(localeTag()) }))]} />
     <Button disabled={!base || result.isPending} onClick={() => result.mutate()}>{tx("악화 문항 검사")}</Button><ErrorNotice error={list.error ?? result.error} />
     {result.data && <><Notice tone={result.data.worse.length ? "warn" : "neutral"}>{result.data.status === "unmeasured" ? tx("비교 가능한 문항 지표가 없어요 — 미측정") : tx("비교 지표 {0}개 · 악화 {1}건", result.data.compared, result.data.worse.length)}</Notice>
-      {result.data.worse.length > 0 && <table className="table"><thead><tr><th>{tx("문항 ID")}</th><th>{tx("지표")}</th><th>{tx("기준")}</th><th>{tx("현재")}</th></tr></thead><tbody>{result.data.worse.map((x) => <tr key={x.case_id + x.metric}><td>{x.case_id}</td><td>{x.metric}</td><td>{x.before.toFixed(2)}</td><td>{x.after.toFixed(2)}</td></tr>)}</tbody></table>}</>}
+      {result.data.worse.length > 0 && <div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("문항 ID")}</th><th>{tx("지표")}</th><th>{tx("기준")}</th><th>{tx("현재")}</th></tr></thead><tbody>{result.data.worse.map((x) => <tr key={x.case_id + x.metric}><td>{x.case_id}</td><td>{x.metric}</td><td>{x.before.toFixed(2)}</td><td>{x.after.toFixed(2)}</td></tr>)}</tbody></table></div>}</>}
   </Card>;
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { api, type Project } from "../api/client";
@@ -75,33 +75,45 @@ function useCrumbs(pid: string | undefined, projectName: string | undefined, t: 
   return [{ label: t("nav.allProjects") }];
 }
 
-function Topbar({ pid, projectName }: { pid?: string; projectName?: string }) {
+function Topbar({ pid, projectName, navOpen, onToggleNav }: { pid?: string; projectName?: string; navOpen: boolean; onToggleNav: () => void }) {
   const { t } = useI18n();
   const crumbs = useCrumbs(pid, projectName, t);
   return (
     <header className="topbar">
-      <nav className="topbar__crumbs" aria-label={t("nav.breadcrumb")}>
-        <NavLink to="/" className="topbar__brand" aria-label={t("nav.brandHome")}>
-          RAG Studio
-        </NavLink>
-        {crumbs.map((crumb, i) => {
-          const current = i === crumbs.length - 1;
-          return (
-            <span key={`${crumb.label}-${i}`} className="topbar__crumb-wrap">
-              <Icon name="chevronRight" size={13} className="topbar__sep" />
-              {crumb.to && !current ? (
-                <NavLink to={crumb.to} className="topbar__crumb">
-                  {crumb.label}
-                </NavLink>
-              ) : (
-                <span className={`topbar__crumb topbar__crumb--current ${crumb.to ? "topbar__crumb--project" : ""}`} aria-current={current ? "page" : undefined} title={crumb.label}>
-                  {crumb.label}
-                </span>
-              )}
-            </span>
-          );
-        })}
-      </nav>
+      <div className="topbar__lead">
+        <button
+          type="button"
+          className="icon-btn topbar__menu"
+          aria-label={navOpen ? t("nav.closeMenu") : t("nav.openMenu")}
+          aria-expanded={navOpen}
+          aria-controls="app-sidebar"
+          onClick={onToggleNav}
+        >
+          <Icon name={navOpen ? "x" : "menu"} size={18} />
+        </button>
+        <nav className="topbar__crumbs" aria-label={t("nav.breadcrumb")}>
+          <NavLink to="/" className="topbar__brand" aria-label={t("nav.brandHome")}>
+            RAG Studio
+          </NavLink>
+          {crumbs.map((crumb, i) => {
+            const current = i === crumbs.length - 1;
+            return (
+              <span key={`${crumb.label}-${i}`} className="topbar__crumb-wrap">
+                <Icon name="chevronRight" size={13} className="topbar__sep" />
+                {crumb.to && !current ? (
+                  <NavLink to={crumb.to} className="topbar__crumb">
+                    {crumb.label}
+                  </NavLink>
+                ) : (
+                  <span className={`topbar__crumb topbar__crumb--current ${crumb.to ? "topbar__crumb--project" : ""}`} aria-current={current ? "page" : undefined} title={crumb.label}>
+                    {crumb.label}
+                  </span>
+                )}
+              </span>
+            );
+          })}
+        </nav>
+      </div>
       <CommandPalette pid={pid} />
     </header>
   );
@@ -110,6 +122,7 @@ function Topbar({ pid, projectName }: { pid?: string; projectName?: string }) {
 function DesktopShell({ children }: { children?: ReactNode }) {
   const { pid } = useParams();
   const { t } = useI18n();
+  const [navOpen, setNavOpen] = useState(false);
   const initialFetches = useIsFetching({ predicate: (query) => query.state.status === "pending" });
   const project = useQuery({
     queryKey: ["project", pid],
@@ -117,11 +130,29 @@ function DesktopShell({ children }: { children?: ReactNode }) {
     enabled: !!pid,
   });
 
+  // 좁은 화면의 메뉴 드로어는 Escape를 누르면 닫는다. 다른 화면으로 옮길 때는 메뉴 안의 링크를 누르면 닫힌다.
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNavOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navOpen]);
+
   return (
     <div className="shell">
       <ThemeSync />
       <a className="skip-link" href="#main">{t("app.skipToContent")}</a>
-      <aside className="shell__sidebar" aria-label={t("nav.ariaSidebar")}>
+      <div className={`shell__scrim ${navOpen ? "is-open" : ""}`} aria-hidden="true" onClick={() => setNavOpen(false)} />
+      <aside
+        id="app-sidebar"
+        className={`shell__sidebar ${navOpen ? "is-open" : ""}`}
+        aria-label={t("nav.ariaSidebar")}
+        onClick={(e) => {
+          if (navOpen && (e.target as HTMLElement).closest("a")) setNavOpen(false);
+        }}
+      >
         <div className="shell__head">
           <NavLink to="/" className="shell__brand" aria-label={t("nav.brandHome")}>
             <span className="brand-mark">
@@ -165,7 +196,7 @@ function DesktopShell({ children }: { children?: ReactNode }) {
         )}
       </aside>
       <div className="shell__content">
-        <Topbar pid={pid} projectName={project.data?.name} />
+        <Topbar pid={pid} projectName={project.data?.name} navOpen={navOpen} onToggleNav={() => setNavOpen((v) => !v)} />
         <main className="shell__main" id="main" tabIndex={-1} aria-busy={initialFetches > 0}>
           {project.data?.is_sample && (
             <div className="sample-bar" role="note">

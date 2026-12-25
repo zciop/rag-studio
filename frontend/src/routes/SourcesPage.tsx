@@ -109,7 +109,7 @@ export function SourcesPage() {
     mutationFn: (easy: boolean) => api.post<{ job_id: string }>(`/projects/${pid}/snapshots`, { chunk_config: easy ? { max_chars: 800, method: "paragraph" } : { max_chars: Number(maxChars), method: chunkMethod } }),
     onSuccess: (r) => {
       setSnapshotJob(r.job_id);
-      toast({ tone: "neutral", message: tx("스냅샷을 만드는 중이에요 — 끝나면 목록에 나타나요."), action: { label: tx("실행 이력 보기"), onClick: () => nav(`/projects/${pid}/jobs`) } });
+      toast({ tone: "neutral", message: tx("스냅샷을 만드는 중이에요. 끝나면 목록에 나타나요."), action: { label: tx("실행 이력 보기"), onClick: () => nav(`/projects/${pid}/jobs`) } });
       window.setTimeout(() => qc.invalidateQueries({ queryKey: ["snapshots", pid] }), 1500);
     },
     onError: (e) => toast({ tone: "err", message: errorMessage(e) }),
@@ -166,10 +166,10 @@ export function SourcesPage() {
       </div>
 
       {all.some(d => d.status === "parsed") && <Card emphasis title={tx("자료가 준비됐어요. 이제 무엇을 만들까요?")}>
-        <p>{tx("자료를 분석해 사용할 주제와 검색 구성을 추천해요. 처음이라면 기본 설정으로 시작할 수 있어요.")}</p>
-        {openIssues.length > 0 && <p className="muted">{tx("아래 확인 필요 항목을 먼저 검토하세요. 읽지 못한 자료는 검색에서 제외될 수 있어요.")}</p>}
+        <p>{tx("자료를 살펴보고 쓸 주제와 검색 구성을 추천해요. 처음이라면 기본 설정으로 시작해도 돼요.")}</p>
+        {openIssues.length > 0 && <p className="muted">{tx("아래 ‘확인 필요’ 항목부터 확인해 주세요. 읽지 못한 자료는 검색에서 빠질 수 있어요.")}</p>}
         <Button variant="primary" disabled={pending > 0 || snapshot.isPending || snapshotProgress.data?.status === "running" || snapshotProgress.data?.status === "queued"} onClick={() => { setGuided(true); setSnapshotJob(null); snapshot.mutate(true); }}>{tx("추천받고 시작하기")}</Button>
-        {guided && snapshotJob && snapshotProgress.data?.status !== "succeeded" && <p role="status" className="muted">{["failed","cancelled","partial"].includes(snapshotProgress.data?.status ?? "") ? tx("자료 준비가 끝나지 않았어요. 실행 이력에서 원인을 확인하고 다시 시도하세요.") : tx("검색에 사용할 자료를 준비하고 있어요.")}</p>}
+        {guided && snapshotJob && snapshotProgress.data?.status !== "succeeded" && <p role="status" className="muted">{["failed","cancelled","partial"].includes(snapshotProgress.data?.status ?? "") ? tx("자료 준비가 끝나지 않았어요. 실행 이력에서 원인을 확인하고 다시 시도해 주세요.") : tx("검색에 사용할 자료를 준비하고 있어요.")}</p>}
       </Card>}
       {openIssues.length > 0 && (
         <Card title={tx("확인 필요 {0}건", openIssues.length)}>
@@ -221,7 +221,7 @@ export function SourcesPage() {
           ) : shown.length === 0 ? (
             <EmptyState title={tx("조건에 맞는 자료가 없어요")} />
           ) : (
-            <table className="table">
+            <div className="table-scroll" tabIndex={0}><table className="table">
               <thead>
                 <tr>
                   <th>{tx("이름")}</th>
@@ -255,7 +255,7 @@ export function SourcesPage() {
                   );
                 })}
               </tbody>
-            </table>
+            </table></div>
           )}
         </Card>
 
@@ -299,7 +299,7 @@ export function SourcesPage() {
                     {sel.current_revision?.parse_options.csv_header === false ? tx("1행을 머리글로") : tx("1행을 데이터로")}
                   </Button>
                 )}
-                {sel.current_revision && ["png","jpg","jpeg"].includes(sel.current_revision.kind) && <><Notice>{tx("이미지 OCR은 글자 추출만 지원해요. 손글씨·숫자·표는 원문과 대조하세요. Tesseract 및 한국어 언어팩, Pillow가 필요해요.")}</Notice><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_psm:11,image_engine:"tesseract"}})}>{tx("이미지 다시 읽기 (흩어진 글자)")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_psm:6,image_engine:"tesseract"}})}>{tx("이미지 다시 읽기 (한 블록)")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_engine:"paddle"}})}>{tx("한국어 PaddleOCR로 다시 읽기 (실험)")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_engine:"paddle-contrast"}})}>{tx("명암 보정 후 다시 읽기 (실험)")}</Button><p className="muted">{tx("별도 로컬 모델 설치가 필요해요. 기존 리비전은 유지되며 결과는 원문과 대조하세요.")}</p></>}
+                {sel.current_revision && ["png","jpg","jpeg"].includes(sel.current_revision.kind) && <><Notice>{tx("이미지 OCR은 글자 추출만 지원해요. 손글씨·숫자·표는 원문과 대조하세요. Tesseract 및 한국어 언어팩, Pillow가 필요해요.")}</Notice><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_psm:11,image_engine:"tesseract"}})}>{tx("이미지 다시 읽기 (흩어진 글자)")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_psm:6,image_engine:"tesseract"}})}>{tx("이미지 다시 읽기 (한 블록)")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_engine:"paddle"}})}>{tx("한국어 PaddleOCR로 다시 읽기 (실험)")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{image_engine:"paddle-contrast"}})}>{tx("명암 보정 후 다시 읽기 (실험)")}</Button><p className="muted">{tx("로컬 모델을 따로 설치해야 해요. 기존 리비전은 그대로 남고, 결과는 원문과 대조해 보세요.")}</p></>}
                 {sel.current_revision?.kind === "pdf" && <><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { pdf_layout: true } })}>{t("pdf.layout")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { pdf_layout: false, ocr: false } })}>{t("pdf.plain")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { ocr: true, ocr_profile: "default" } })}>{tx("OCR로 다시 읽기")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { ocr: true, ocr_profile: "ko-tesseract" } })}>{tx("한국어 OCR 실험 (로컬 Tesseract)")}</Button><Button disabled={reparse.isPending || sel.status === "pending"} onClick={()=>reparse.mutate({doc:sel.id,options:{ocr:true,ocr_profile:"ko-paddle"}})}>{tx("스캔 쪽 PaddleOCR (실험)")}</Button></>}
               </div>
             </>
@@ -402,7 +402,7 @@ function StructuredTable({ pid, docId, revisionId, kind }: { pid: string; docId:
           {result && <div className="stack" aria-live="polite">
             <dl className="kv"><dt>{tx("계산 결과")}</dt><dd className="mono" style={{overflowWrap:"anywhere"}}>{result.value ?? (mixedTotal ? "—" : tx("해당하는 레코드 없음"))}</dd><dt>{tx("일치 레코드")}</dt><dd>{tx("{0}개", result.matched_rows.toLocaleString("ko-KR"))}</dd><dt>{tx("원문 지문")}</dt><dd className="mono">{result.sha256.slice(0,16)}…</dd></dl>
             <ResultNotes layout={result.layout} measure={result.measure} mixed={mixedTotal} />
-            {result.groups && <div className="stack"><p className="muted">{tx("{0} 기준 {1}개 그룹", result.group_by, result.groups.length)}</p><table className="table"><thead><tr><th>{tx("그룹")}</th><th>{tx("계산값")}</th><th>{tx("행 수")}</th></tr></thead><tbody>{result.groups.map(group=><tr key={group.key}><td>{group.key || tx("(빈 값)")}</td><td className="mono">{group.value ?? tx("없음")}{group.currency ? ` ${group.currency}` : ""}</td><td>{group.matched_rows}</td></tr>)}</tbody></table>{result.groups.map(group=><details key={group.key}><summary>{group.key || tx("(빈 값)")}{" "}{tx("근거 보기")}</summary><p className="mono review-preview">{(excel ? group.value_cells?.length ? group.value_cells : group.group_cells : group.record_numbers)?.slice(0,200).join(", ") || tx("없음")}{" "}{tx("· 전체 {0}행", group.matched_rows)}</p></details>)}</div>}
+            {result.groups && <div className="stack"><p className="muted">{tx("{0} 기준 {1}개 그룹", result.group_by, result.groups.length)}</p><div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("그룹")}</th><th>{tx("계산값")}</th><th>{tx("행 수")}</th></tr></thead><tbody>{result.groups.map(group=><tr key={group.key}><td>{group.key || tx("(빈 값)")}</td><td className="mono">{group.value ?? tx("없음")}{group.currency ? ` ${group.currency}` : ""}</td><td>{group.matched_rows}</td></tr>)}</tbody></table></div>{result.groups.map(group=><details key={group.key}><summary>{group.key || tx("(빈 값)")}{" "}{tx("근거 보기")}</summary><p className="mono review-preview">{(excel ? group.value_cells?.length ? group.value_cells : group.group_cells : group.record_numbers)?.slice(0,200).join(", ") || tx("없음")}{" "}{tx("· 전체 {0}행", group.matched_rows)}</p></details>)}</div>}
             {result.operation === "avg" && <p className="muted">{tx("평균은 Decimal 120자리 정밀도로 계산돼요.")}</p>}
             <Button size="sm" onClick={() => setExpanded(v => !v)}>{expanded ? tx("레코드 번호 닫기") : tx("근거 레코드 번호 보기")}</Button>
             {expanded && <div className="mono review-preview" style={{overflowWrap:"anywhere"}}>{result.record_numbers.slice(0,200).join(", ") || tx("없음")}{result.record_numbers.length > 200 && tx(" … (전체 {0}개 중 200개 표시)", result.record_numbers.length)}</div>}
@@ -487,9 +487,9 @@ function ExcelJoin({endpoint,leftSheet,leftOptions,leftColumns,sheets}: {
       {joinMixed&&<ResultNotes mixed/>}
       {result.groups?.some(g=>g.currency_missing)&&<Notice tone="warn">{t("excel.joinCurrencyMissing")}</Notice>}
       {result.layouts?.map(l=><ResultNotes key={l.sheet} sheet={l.sheet} layout={l} mixed={false}/>)}
-      {result.groups&&<table className="table"><thead><tr><th>{tx("그룹")}</th><th>{tx("계산값")}</th><th>{tx("행 수")}</th></tr></thead><tbody>{result.groups.map(g=><tr key={g.key}><td>{g.key||tx("(빈 값)")}</td><td>{g.value??tx("없음")}{g.currency?` ${g.currency}${g.currency_missing?"?":""}`:""}</td><td>{g.matched_rows}</td></tr>)}</tbody></table>}
+      {result.groups&&<div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("그룹")}</th><th>{tx("계산값")}</th><th>{tx("행 수")}</th></tr></thead><tbody>{result.groups.map(g=><tr key={g.key}><td>{g.key||tx("(빈 값)")}</td><td>{g.value??tx("없음")}{g.currency?` ${g.currency}${g.currency_missing?"?":""}`:""}</td><td>{g.matched_rows}</td></tr>)}</tbody></table></div>}
       <Button size="sm" onClick={()=>setShowEvidence(v=>!v)}>{showEvidence?tx("연결 근거 닫기"):tx("연결 근거 보기")}</Button>
-      {showEvidence&&<div className="stack"><p className="muted">{tx("양쪽 시트의 실제 키 셀 · 처음 200건 표시")}</p><table className="table"><thead><tr><th>{tx("기준 시트 셀")}</th><th>{tx("연결 시트 셀")}</th></tr></thead><tbody>{result.join_pairs.slice(0,200).map(p=><tr key={p.left_row}><td>{p.left_key_cell.sheet}!{p.left_key_cell.cell}</td><td>{p.right_key_cell.sheet}!{p.right_key_cell.cell}</td></tr>)}</tbody></table><p className="mono review-preview">{tx("계산 셀:")}{" "}{result.value_cells.slice(0,200).map(c=>c.sheet+"!"+c.cell).join(", ")||tx("행 개수 집계")}</p></div>}
+      {showEvidence&&<div className="stack"><p className="muted">{tx("양쪽 시트의 실제 키 셀 · 처음 200건 표시")}</p><div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("기준 시트 셀")}</th><th>{tx("연결 시트 셀")}</th></tr></thead><tbody>{result.join_pairs.slice(0,200).map(p=><tr key={p.left_row}><td>{p.left_key_cell.sheet}!{p.left_key_cell.cell}</td><td>{p.right_key_cell.sheet}!{p.right_key_cell.cell}</td></tr>)}</tbody></table></div><p className="mono review-preview">{tx("계산 셀:")}{" "}{result.value_cells.slice(0,200).map(c=>c.sheet+"!"+c.cell).join(", ")||tx("행 개수 집계")}</p></div>}
     </div>}
   </Card>;
 }
@@ -525,6 +525,6 @@ function FormulaCell({pid,docId,revisionId}:{pid:string;docId:string;revisionId:
     <TextField id="formula-cell" label={tx("셀 주소 (예: D12)")} value={cell} disabled={run.isPending} onChange={e=>{setCell(e.target.value);run.reset();}}/>
     <Button disabled={!sheet||!/^[$]?[A-Za-z]{1,3}[$]?[1-9][0-9]{0,5}$/.test(cell.trim())||run.isPending} onClick={()=>run.mutate()}>{run.isPending?tx("계산 중…"):tx("수식 계산 및 근거 확인")}</Button>
     {(run.isError||sheets.isError)&&<Notice tone="warn">{errorMessage(run.error??sheets.error)}</Notice>}
-    {run.data&&<div className="stack" aria-live="polite"><p><strong>{run.data.sheet}!{run.data.cell} = {run.data.value}</strong></p><p className="muted">{tx("원본 해시 {0} · 참조 {1}셀", run.data.sha256.slice(0,16), run.data.dependencies.length)}</p><details><summary>{tx("계산에 사용한 셀과 수식")}</summary><table className="table"><thead><tr><th>{tx("셀")}</th><th>{tx("원본")}</th><th>{tx("계산값")}</th></tr></thead><tbody>{run.data.dependencies.map(d=><tr key={d.cell}><td>{d.cell}</td><td>{d.source}</td><td>{d.value}</td></tr>)}</tbody></table></details></div>}
+    {run.data&&<div className="stack" aria-live="polite"><p><strong>{run.data.sheet}!{run.data.cell} = {run.data.value}</strong></p><p className="muted">{tx("원본 해시 {0} · 참조 {1}셀", run.data.sha256.slice(0,16), run.data.dependencies.length)}</p><details><summary>{tx("계산에 사용한 셀과 수식")}</summary><div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("셀")}</th><th>{tx("원본")}</th><th>{tx("계산값")}</th></tr></thead><tbody>{run.data.dependencies.map(d=><tr key={d.cell}><td>{d.cell}</td><td>{d.source}</td><td>{d.value}</td></tr>)}</tbody></table></div></details></div>}
   </Card>;
 }

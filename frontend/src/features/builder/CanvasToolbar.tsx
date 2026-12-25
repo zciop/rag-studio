@@ -7,7 +7,7 @@ import type { NodeTypeInfo } from "./types";
 /** fitView 여백: 위쪽은 플로팅 툴바가 겹치지 않게 넉넉히, 나머지는 좁게. */
 export const FIT_VIEW_OPTIONS: FitViewOptions = {
   padding: { top: 54, right: 18, bottom: 18, left: 18 },
-  minZoom: 0.55,
+  minZoom: 0.3,
   maxZoom: 1.05,
 };
 

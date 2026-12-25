@@ -56,7 +56,7 @@ export function EvaluationsPage() {
       <header className="page__head">
         <div>
           <h1 className="page__title">{tx("평가")}</h1>
-          <p className="page__sub">{tx("검수한 평가셋으로 구성 버전을 평가해요. 실행 전에 분모·색인·시간·비용을 점검하고, 결과에는 항상 분모가 붙어요.")}</p>
+          <p className="page__sub">{tx("검수한 평가셋으로 파이프라인 버전을 평가해요. 실행 전에 문항 수·색인·시간·비용을 점검하고, 결과에는 항상 기준이 되는 문항 수를 함께 보여 줘요.")}</p>
         </div>
         <div className="row">
           <Link className="btn btn--secondary" to={`/projects/${pid}/compare`}>
@@ -74,9 +74,9 @@ export function EvaluationsPage() {
         ) : evals.isError ? (
           <Notice tone="err">{errorMessage(evals.error)}</Notice>
         ) : !evals.data?.length ? (
-          <EmptyState title={tx("아직 평가가 없어요")} body={tx("‘새 평가’로 조건을 고르고 실행 전 점검을 확인한 뒤 실행하세요.")} />
+          <EmptyState title={tx("아직 평가가 없어요")} body={tx("‘새 평가’에서 조건을 고르고, 실행 전 점검을 확인한 뒤 실행해요.")} />
         ) : (
-          <table className="table">
+          <div className="table-scroll" tabIndex={0}><table className="table">
             <thead>
               <tr>
                 <th>{tx("평가")}</th>
@@ -106,7 +106,7 @@ export function EvaluationsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </Card>
       <EvalDrawer key={String(open)} open={open} onClose={() => setParams({})} pid={pid} datasets={datasets.data ?? []} initialDs={params.get("ds")} initialSplit={params.get("split")} />
@@ -198,7 +198,7 @@ function EvalDrawer({ open, onClose, pid, datasets, initialDs, initialSplit }: {
                 label={tx("평가 대상")}
                 value={vid}
                 onChange={(e) => { setVersionId(e.target.value); setConfirmFinal(false); setConfirmCost(false); }}
-                hint={tx("저장된 구성 버전만 평가할 수 있어요(초안은 Builder에서 버전으로 저장).")}
+                hint={tx("저장된 버전만 평가할 수 있어요. 초안은 Builder에서 ‘버전으로 저장’을 눌러 주세요.")}
                 options={(versions.data ?? []).map((v) => ({ value: v.id, label: tx("버전 v{0}{1}{2}", v.seq, v.active ? tx(" (활성)") : "", v.note ? ` · ${v.note}` : "") }))}
               />
               <div className="grid-cols-2">
@@ -227,7 +227,7 @@ function EvalDrawer({ open, onClose, pid, datasets, initialDs, initialSplit }: {
               </div>
               {split === "test" && (
                 <>
-                  <Notice tone="warn">{tx("잠긴 평가셋에서만 최종 평가를 실행해요. 접수 즉시 사용 이력이 남으며 취소·실패 후에도 같은 test로 다시 실행할 수 없어요.")}</Notice>
+                  <Notice tone="warn">{tx("최종 평가는 잠긴 평가셋에서만 실행해요. 실행하는 즉시 사용 기록이 남고, 취소하거나 실패해도 같은 test로 다시 실행할 수 없어요.")}</Notice>
                   <Checkbox id="ev-final" label={tx("최종 후보와 평가 조건을 확인했어요 — test를 한 번만 사용합니다")} checked={confirmFinal} onChange={(e) => setConfirmFinal(e.target.checked)} />
                 </>
               )}
@@ -284,18 +284,18 @@ function EvalDrawer({ open, onClose, pid, datasets, initialDs, initialSplit }: {
                 </div>
               )}
               <div className="grid-cols-2">
-                <TextField id="ev-k" label={tx("k (상위 몇 개까지 볼지)")} inputMode="numeric" value={k} onChange={(e) => setK(e.target.value)} />
-                <TextField id="ev-timeout" label={tx("문항당 제한 시간(초)")} inputMode="decimal" value={timeout} onChange={(e) => setTimeoutS(e.target.value)} hint={tx("검색·답변·판정이 시간을 공유해요. 마감 후 다음 단계를 시작하지 않고 시간 초과는 실패(0점)로 기록해요. 실행 중인 로컬 연산의 강제 종료는 지원하지 않아요.")} />
+                <TextField id="ev-k" label={tx("k (몇 개까지 찾을지)")} inputMode="numeric" value={k} onChange={(e) => setK(e.target.value)} />
+                <TextField id="ev-timeout" label={tx("문항당 제한 시간(초)")} inputMode="decimal" value={timeout} onChange={(e) => setTimeoutS(e.target.value)} hint={tx("검색·답변·판정이 같은 시간을 나눠 써요. 시간이 끝나면 다음 단계를 시작하지 않고, 시간 초과는 실패(0점)로 기록해요. 실행 중인 로컬 연산은 강제로 끌 수 없어요.")} />
               </div>
 
               {mode === "answer" && (
                 <TextField id="ev-max-cost" label={tx("이번 평가 비용 한도(원)")} inputMode="decimal" value={maxCost}
                   onChange={(e) => { setMaxCost(e.target.value); setConfirmCost(false); }}
                   error={costError}
-                  hint={tx("비워 두면 앱·프로젝트 한도만 적용해요. 0원은 유료 호출 금지예요. 생성·판정 추정 비용을 합산해 검사해요.")} />
+                  hint={tx("비워 두면 앱과 프로젝트 한도만 적용해요. 0원이면 유료 호출을 하지 않아요. 생성·판정 예상 비용을 합쳐서 검사해요.")} />
               )}
 
-              {split !== "test" && <><Checkbox id="ev-execution-cache" label={tx("로컬 반복 연산 재사용 (실험 가속)")} checked={executionCache} onChange={(e) => setExecutionCache(e.target.checked)} /><p className="field__hint">{tx("동일한 검색·재순위·추출 답변만 이번 작업 안에서 재사용해요. LLM 호출은 재사용하지 않아요. 캐시를 사용하지 않은 평가와 지연 시간을 직접 비교하지 마세요.")}</p>{executionCache&&<><Checkbox id="ev-persistent-cache" label={tx("이전 평가의 검색 순위 캐시도 재사용")} checked={persistentCache} onChange={e=>setPersistentCache(e.target.checked)}/><p className="field__hint">{tx("같은 프로젝트·색인·설정의 후보 ID와 점수만 로컬에 보존해요. 원문·질문·생성 답변은 저장하지 않아요.")}</p></>}</>}
+              {split !== "test" && <><Checkbox id="ev-execution-cache" label={tx("로컬 반복 연산 재사용 (실험 가속)")} checked={executionCache} onChange={(e) => setExecutionCache(e.target.checked)} /><p className="field__hint">{tx("같은 검색·재순위·추출 답변만 이번 작업 안에서 다시 써요. LLM 호출은 다시 쓰지 않아요. 캐시를 쓰지 않은 평가와 응답 시간을 직접 비교하지 마세요.")}</p>{executionCache&&<><Checkbox id="ev-persistent-cache" label={tx("이전 평가의 검색 순위 캐시도 재사용")} checked={persistentCache} onChange={e=>setPersistentCache(e.target.checked)}/><p className="field__hint">{tx("같은 프로젝트·색인·설정의 후보 ID와 점수만 이 PC에 보관해요. 원문·질문·생성 답변은 저장하지 않아요.")}</p></>}</>}
               <section className="preflight" aria-label={tx("실행 전 점검")}>
                 <h3 className="preflight__title">{tx("실행 전 점검")}</h3>
                 {pf.isLoading ? (

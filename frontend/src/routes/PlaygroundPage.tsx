@@ -438,7 +438,7 @@ function TraceDrawer({ r, onClose }: { r: QueryResult | null; onClose: () => voi
                           {t("playground.trace.candidatesMeta", { count: st.candidates.length, latency: st.latency_ms.toFixed(1) })}
                         </span>
                       </div>
-                      <table className="table">
+                      <div className="table-scroll" tabIndex={0}><table className="table">
                         <thead>
                           <tr>
                             <th>{t("playground.trace.rank")}</th>
@@ -457,7 +457,7 @@ function TraceDrawer({ r, onClose }: { r: QueryResult | null; onClose: () => voi
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </table></div>
                     </li>
                   ))}
                 </ol>

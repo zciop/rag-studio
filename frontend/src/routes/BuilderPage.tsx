@@ -375,7 +375,7 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
       {validation.isError && <Notice tone="err">{errorMessage(validation.error)}</Notice>}
       <div className="builder">
         <section className="builder__canvas card" aria-label={t("builder.canvas.aria")} ref={canvasRef}>
-          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onInit={(instance) => { flowRef.current = instance; }} onNodeClick={(_, n) => { setSelected(n.id); setEdgeSelected(null); }} onEdgeClick={(_, e) => { if (free) { setEdgeSelected(e.id); setSelected(null); } }} onNodeDragStop={(_, n) => setPositions((p) => ({ ...p, [n.id]: n.position }))} onNodesChange={(changes) => { if (!free) return; const moved = Array.from(changes).filter((change) => change.type === "position" && change.position); if (moved.length) setPositions((p) => { const next = { ...p }; for (const change of moved) if (change.type === "position" && change.position) next[change.id] = change.position; return next; }); }} isValidConnection={(c: Connection | Edge) => free && !connectionError(spec, types, c.source, c.target, c.targetHandle, t)} onConnect={(c) => connect(c.source, c.target, c.targetHandle)} fitView fitViewOptions={FIT_VIEW_OPTIONS} minZoom={0.4} maxZoom={1.6} nodesDraggable={free} nodesConnectable={free} deleteKeyCode={null} proOptions={{ hideAttribution: true }}>
+          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onInit={(instance) => { flowRef.current = instance; }} onNodeClick={(_, n) => { setSelected(n.id); setEdgeSelected(null); }} onEdgeClick={(_, e) => { if (free) { setEdgeSelected(e.id); setSelected(null); } }} onNodeDragStop={(_, n) => setPositions((p) => ({ ...p, [n.id]: n.position }))} onNodesChange={(changes) => { if (!free) return; const moved = Array.from(changes).filter((change) => change.type === "position" && change.position); if (moved.length) setPositions((p) => { const next = { ...p }; for (const change of moved) if (change.type === "position" && change.position) next[change.id] = change.position; return next; }); }} isValidConnection={(c: Connection | Edge) => free && !connectionError(spec, types, c.source, c.target, c.targetHandle, t)} onConnect={(c) => connect(c.source, c.target, c.targetHandle)} fitView fitViewOptions={FIT_VIEW_OPTIONS} minZoom={0.3} maxZoom={1.6} nodesDraggable={free} nodesConnectable={free} deleteKeyCode={null} proOptions={{ hideAttribution: true }}>
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} color="var(--color-canvas-dot)" />
             <LaneLegend />
             <CanvasControls free={free} types={types} onAddNode={addFromType} onAutoLayout={() => setPositions({})} />
@@ -454,7 +454,7 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
 
       {(versions.data?.length ?? 0) > 0 && (
         <Card title={t("builder.versions.title")}>
-          <table className="table">
+          <div className="table-scroll" tabIndex={0}><table className="table">
             <thead>
               <tr>
                 <th>{t("builder.versions.colVersion")}</th>
@@ -475,7 +475,7 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </Card>
       )}
     </div>

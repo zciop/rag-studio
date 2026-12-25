@@ -100,14 +100,14 @@ export function OptimizationPage() {
           {result.error && <Notice tone="warn">{errorText(result.error)}</Notice>}
           {comparable && <section aria-label={tx("동일 조건 전략 비교")}>
             <h3 className="section-title">{tx("동일 조건 전략 비교")}</h3>
-            <table className="table"><thead><tr><th>{tx("전략")}</th><th>{tx("실제 실행")}</th><th>{tx("추천 품질")}</th><th>p95(ms)</th></tr></thead><tbody>
+            <div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("전략")}</th><th>{tx("실제 실행")}</th><th>{tx("추천 품질")}</th><th>p95(ms)</th></tr></thead><tbody>
               {[result, comparable].map((r) => { const best = r.candidates.find((c) => c.id === r.recommended); return <tr key={r.id}><td>{r.conditions.strategy === "grid" ? tx("격자+가지치기") : "Optuna TPE"}</td><td>{r.executed_case_runs}/{r.comparison_case_cap}</td><td>{best?.metric.value?.toFixed(3) ?? "—"}</td><td>{best?.p95_ms?.toFixed(1) ?? "—"}</td></tr>; })}
-            </tbody></table>
+            </tbody></table></div>
             <p className="muted">{tx("상한은 같지만 TPE는 완전 평가 단위로 실행하므로 실제 사용량이 다를 수 있어요. 이 dev 결과만으로 우월한 전략을 일반화하지 않아요.")}</p>
           </section>}
-          <table className="table"><thead><tr><th>{tx("후보")}</th><th>{tx("상태")}</th><th>{tx("평가 문항")}</th><th>nDCG</th><th>p95(ms)</th><th>{tx("신규 색인(ms)")}</th><th>{tx("판정")}</th></tr></thead><tbody>
+          <div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("후보")}</th><th>{tx("상태")}</th><th>{tx("평가 문항")}</th><th>nDCG</th><th>p95(ms)</th><th>{tx("신규 색인(ms)")}</th><th>{tx("판정")}</th></tr></thead><tbody>
             {result.candidates.map((c) => <tr key={c.id}><td>{c.changes.map((v) => `${v.node_id}.${v.parameter}=${v.value}`).join(" · ")}</td><td>{c.state}</td><td>{c.executed}/{result.dev_cases}</td><td>{c.metric.value?.toFixed(3) ?? "—"}</td><td>{c.p95_ms?.toFixed(1) ?? "—"}</td><td>{c.build_ms?.toFixed(1) ?? "—"}</td><td>{result.recommended === c.id ? tx("추천") : result.pareto.includes(c.id) ? "Pareto" : c.feasible ? tx("제약 충족") : c.regression?.complete && !c.regression.passed ? tx("회귀 차단 ({0}문항)", c.regression.worsened_ids.length + c.regression.invalid_ids.length) : "—"}</td></tr>)}
-          </tbody></table>
+          </tbody></table></div>
           {result.applied_version_id ? <Notice tone="ok">{tx("승인한 새 버전이 적용됐어요: {0}", result.applied_version_id)}</Notice> : result.recommended && <>
             <Checkbox id="opt-approve" label={tx("추천 후보를 새 활성 버전으로 적용합니다")} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
             <Button variant="primary" disabled={!confirm || apply.isPending} onClick={() => apply.mutate()}>{tx("승인·적용")}</Button>

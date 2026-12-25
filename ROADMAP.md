@@ -1,6 +1,6 @@
 # RAG Studio roadmap — v1.0 now, v2.0 after 3/12
 
-_Last updated 2026-12-25, against `main` at `4a0ebef` (PRs #1–#21 merged). 한국어: [ROADMAP.ko.md](ROADMAP.ko.md)._
+_Last updated 2026-12-26 (PRs #1–#28). 한국어: [ROADMAP.ko.md](ROADMAP.ko.md)._
 
 RAG Studio is going into the **Nebius AI Builder Hackathon**, and the submission closes at 2027-03-12 05:00 KST. This page draws one line through the work:
 
@@ -11,7 +11,7 @@ The short version: we did not leave the v2.0 items out because they are too hard
 
 Every number on this page comes from a dated document in `docs/`. Where something has not been measured, it says so.
 
-## v1.0 — what works today (2026-12-25)
+## v1.0 — what works today (2026-12-26)
 
 These run on your own machine (`127.0.0.1`, SQLite and local folders) and need no paid API.
 
@@ -19,29 +19,32 @@ These run on your own machine (`127.0.0.1`, SQLite and local folders) and need n
 |---|---|---|
 | Local Studio | Node canvas (26 node types), Playground with citations, evaluation sets, experiments with paired bootstrap confidence intervals (10,000 resamples) and permutation tests, budget-limited auto-optimization; nothing is activated without your approval | [README.md](README.md), [docs/SCREENS.md](docs/SCREENS.md) |
 | Korean + English | UI strings, server messages and error messages in Korean and English | [docs/P1_03_PRODUCT_STANDALONE.md](docs/P1_03_PRODUCT_STANDALONE.md) §2 |
-| Reader Gate | Decides whether there is enough evidence to answer, and abstains when there isn't | [docs/P2_01B_READER_GATE.md](docs/P2_01B_READER_GATE.md) |
+| Reader Gate | Decides whether there is enough evidence to answer, and abstains when there isn't. A setting of the answer node, used by Playground, evaluation and exports. Off by default; the models are installed from Settings | [docs/en/P2_01B_READER_GATE.md](docs/en/P2_01B_READER_GATE.md) |
 | Evidence DNA | Measured 5-stage timeline, literal quote check (`QUOTE VERIFIED`), per-cell confidence, low-confidence cells routed to a human review list | [docs/V6_1_EVIDENCE_DNA.md](docs/V6_1_EVIDENCE_DNA.md) |
-| Failure classification (light) | 4 failure tags → one-click parameter preset → before/after receipt | [docs/FAILURE_DIAGNOSE_LITE.md](docs/FAILURE_DIAGNOSE_LITE.md) |
-| Free benchmark | 1,400 distinct questions across 9 public datasets, with denominators and the goals it missed | [docs/P2_01_BENCHMARK.md](docs/P2_01_BENCHMARK.md) |
+| Failure classification (light) | 4 failure tags on the evaluation report. Retrieval misses, traps and a too-strict gate offer a setting to change and a before/after rerun; broken tables are labeled "not supported yet" | [docs/FAILURE_DIAGNOSE_LITE.md](docs/FAILURE_DIAGNOSE_LITE.md) |
+| Free benchmark | 1,400 distinct questions from 7 public datasets, with denominators and the goals it missed | [docs/en/P2_01_BENCHMARK.md](docs/en/P2_01_BENCHMARK.md) |
 | Export | A standalone package that runs without the Studio: Python, CLI, HTTP, MCP, with `verify` | [docs/P1_03_PRODUCT_STANDALONE.md](docs/P1_03_PRODUCT_STANDALONE.md) |
-| Nebius slot | Direct `api.tokenfactory.nebius.com/v1` preset, `nvidia/Nemotron-3.5-Super-VL` reparse slot, budget gates and price table — **0 paid calls so far** | [docs/P2_02_REAL_CALL_PREP.md](docs/P2_02_REAL_CALL_PREP.md) |
+| Nebius slot | Direct `api.tokenfactory.nebius.com/v1` preset, `nvidia/Nemotron-3.5-Super-VL` page reading with a cost confirmation screen, budget reservation and settlement, call receipts; tested against a mock server — **0 real calls so far** | [docs/en/P2_02_REAL_CALL_PREP.md](docs/en/P2_02_REAL_CALL_PREP.md) |
 
 ### The one move: Reader Gate
 
-We put two small local models in front of the answer — one gate, one sentence selector — and ran the fixed benchmark (seed `p2-01`: 300 answerable + 100 not-in-corpus questions per language, plus 100 trap questions in English):
+We put small local reading models in front of the answer and compared the gate off and on with **the same retrieval and the same answer settings** (seed `p2-01`: 300 answerable + 100 not-in-corpus questions per language, plus 100 trap questions in English):
 
-| Claim (Reader Gate off → on) | Korean | English |
+| Reader Gate off → on | Korean | English |
 |---|---|---|
-| Answers to questions whose answer is not in the corpus | 17/100 → **1/100** | trap questions: 86/100 → **8/100** |
-| Key facts kept | 85.3% (256/300) → **92.7% (278/300)** | 80.3% (241/300) → **88.7% (266/300)** |
-| Abstention on answerable questions (lower is better) | 3.3% → 3.7% | 9.3% → 9.0% |
+| Answered a trap question | no such data | 79/100 → **8/100** |
+| Answered a question that is not in the corpus | 5/100 → **1/100** | 10/100 → **5/100** |
+| Answer contains the correct fact | 80.3% (241/300) → **92.7% (278/300)** | 74.0% (222/300) → **88.7% (266/300)** |
+| Refused a question it could have answered | 8.3% → **3.7%** | 17.3% → **9.0%** |
 
-What the table does not say, and should:
+@@PRODUCT@@
 
-- It is an **offline re-score** of the `exp/reader-probe` CI run. No model was re-run for these numbers.
-- The thresholds were picked on a separate tune split (150 questions) and checked once on bench. The benchmark is a same-seed validation set, not a pre-registered holdout.
-- The gate is **opt-in** in the query path today and takes gate scores from the request or an external scorer. An ONNX adapter exists (`runtime/reader_onnx.py`), but the Hugging Face model cards leave the license field empty (`license: None`), so the models are opt-in installs — not bundled, not in the SBOM.
-- It is off by default. Turning it on is your choice.
+What to keep in mind:
+
+- The goals written in the code before measuring were 90% correct facts and 2% unsupported answers. Korean meets both; **English misses both** (88.7% and 13/200 = 6.5%).
+- The table re-scores model scores logged in the `exp/reader-probe` CI run.
+- The thresholds were picked on a separate tuning split, but the benchmark tables were looked at during the same analysis, so this is not a held-out test.
+- The Hugging Face model cards leave the license field empty (`license: None`), so the models are optional installs, not bundled and not in the SBOM.
 
 ### The rest of the benchmark, said plainly (P2-01)
 
@@ -51,21 +54,19 @@ We wrote 7 goals down before measuring and did not change them afterwards. Resul
 
 Everything below is **planned or in progress, not done**. None of it should be quoted as a result yet.
 
-| Task | Where it stands on 2026-12-25 | What "done" means |
+| Task | Where it stands on 2026-12-26 | What "done" means |
 |---|---|---|
 | Nebius real calls (early Jan 2027, $5 cap) | Prepared; 0 calls; no key yet; expected $3.3–4.5 [estimate] | A real-call receipt with token counts and cost, separate from mocks |
-| Scanned-table VL recovery (20 Korean pages, ~200 gold cells) | Plan and checklist only | Groups A/B/C/D on the same pages: local parser only / all pages to Super VL / risky regions only / risky regions + deterministic verification. Low-confidence cells go to a human review list and are not used in the answer |
-| Reader Gate scores computed automatically | Opt-in with injected scores today | The ONNX adapter (or an external scorer) feeds the gate in the query path, with the same thresholds |
-| Failure 4-tag wiring into the evaluation screen | Classifier, presets and receipt are in `runtime/failure_diagnose.py` with unit tests; the UI/API wiring is a separate PR, not merged | Button → preset diff → re-run → before/after receipt, in the screen |
+| Scanned-table VL recovery (20 Korean pages, ~200 gold cells) | The page-reading screen works against a mock server; the test pages, the gold cells and the comparison are not made yet | Groups A/B/C/D on the same pages: local parser only / all pages to Super VL / risky regions only / risky regions + deterministic verification. Low-confidence cells go to a human review list and are not used in the answer |
 | PyPI first release | Workflow (`publish-pypi.yml`, Trusted Publisher) and [docs/PYPI_RELEASE.md](docs/PYPI_RELEASE.md) prepared; **0 uploads**; the name `rag-studio` is not registered on PyPI yet | `pip install rag-studio` → `rag-studio` in a clean environment on Windows and Linux (the owner still has to set up the PyPI Trusted Publisher and the `pypi` GitHub environment) |
-| Hosted 1-minute demo | Not deployed. The Vercel path is prepared in `deploy/vercel/` but has never been deployed | A public URL a judge can open without logging in |
+| Demo for judges | Local install ([README](README.md#quick-start-local)). No hosted demo is planned on Vercel, because that mode blocks model calls and could not show Nebius | A judge can follow the install steps on a clean PC. A read-only public address on Nebius AI Cloud is decided in February |
 | 3-minute demo video | Not recorded | Under three minutes: the working app, the Nebius calls, and the limits |
 
 ## v1.0 vs v2.0 at a glance
 
 | | v1.0 — in the submission (by 2027-03-11) | v2.0 — planned after 3/12 |
 |---|---|---|
-| The one move | Reader Gate abstention + risky-page VL recovery, proven by an A/B benchmark | Full Failure Graph, with Memory and Twin |
+| The one move | Reader Gate abstention (measured) + risky-page VL recovery with an A/B benchmark (planned, 0 calls so far) | Full Failure Graph, with Memory and Twin |
 | How you use it | Local Studio, node canvas, A/B benchmark, export a standalone package (Python · CLI · HTTP · MCP) | Core / UI / CLI / SDK / Server / Bench / Plugins as separate packages · `pip install rag-studio` · `Studio().build()` |
 | Community | Node registry, templates, one-topic PRs ([CONTRIBUTING.md](CONTRIBUTING.md)) | RAG Studio Hub — pipeline, benchmark, plugin, research and template sharing |
 | Business | Free, local-first, MIT | Open core — the core stays free; managed cloud, large GPU runs and organization features planned paid |
@@ -86,7 +87,7 @@ _Prior work like RAGdx and Agentic AutoRAG has not been audited yet — we have 
 
 What we want: observed failure → candidate causes as nodes and edges in a graph store → a testable hypothesis → one intervention at a time → result with a confidence interval. **Memory** would remember what fixed what across past runs and suggest it. **Twin** would simulate a pipeline change before you spend a real run on it.
 
-What is actually there today: only the lightweight piece (PR #20). It classifies a failed or abstained case into 4 tags — unsupported trap, table parse broken, retrieval miss, threshold too strict — from numbers the run already produced, proposes a one-click parameter diff, and compares before and after on the same question set. There is no graph store, no Memory and no Twin.
+What is actually there today: only the lightweight piece (PRs #20 and #23). It classifies a failed or abstained case into 4 tags — unsupported trap, table parse broken, retrieval miss, threshold too strict — from numbers the run already produced, proposes a one-click parameter diff, and compares before and after on the same question set. There is no graph store, no Memory and no Twin.
 
 Why later: a graph store brings migrations and operating cost that don't fit a local tool; Memory needs enough past runs to learn from, and there aren't enough yet; Twin needs paid model calls to simulate, while re-running the same questions and showing a receipt is cheaper and more honest. Prove the preset effect first, then decide.
 

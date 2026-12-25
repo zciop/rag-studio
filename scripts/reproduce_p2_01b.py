@@ -1,4 +1,4 @@
-"""P2-01b 독해 게이트(Reader gate) 1줄 재현 — 정책·문턱·점수 경계와 문서 수치를 오프라인으로 검증한다.
+"""P2-01b 독해 게이트(Reader gate) 정책 확인. 문턱, 점수 경계, 문서 수치를 오프라인으로 대조한다(결과 재현이 아니다).
 
 유료 API 호출 0회 · ONNX 모델 다운로드 0회 · 네트워크 호출 0회.
 `runtime/reader_gate.py`의 결정적 정책(ko cross-encoder logit ≥ 1.026, en QA margin ≥ 6.33)을
@@ -350,6 +350,7 @@ def build_receipt(doc_path: Path) -> dict[str, Any]:
         "cost_usd": 0.0,
         "model_downloads": 0,
         "network_calls": 0,
+        "counters_note": "Constants: this script has no code that calls a model, the network or a paid API.",
         "scope": (
             "Deterministic policy, threshold and score-boundary checks for runtime/reader_gate.py plus a "
             "consistency check of the numbers printed in docs/P2_01B_READER_GATE.md. NOT a rerun of the "
@@ -382,7 +383,7 @@ def build_receipt(doc_path: Path) -> dict[str, Any]:
             "Policy/receipt verification only — no KorQuAD/SQuAD question is downloaded and no ONNX reader model runs.",
             "The benchmark numbers are checked against docs/P2_01B_READER_GATE.md arithmetic, not re-measured here.",
             "The benchmark was scored offline from exp/reader-probe logs and is a same-seed validation set, "
-            "not a pre-registered holdout (§6).",
+            "not a held-out test (§6). The original goals (90% / 2%) are missed in English.",
             "Local 7B generation is still BLOCKED (60 s limit on 4-core CPU); the model cards declare "
             "license: None (opt-in install only).",
             "Paid Nebius cross-check has 0 calls so far; P2-02 real calls are scheduled for January 2027 "
@@ -398,69 +399,61 @@ def _print_human(receipt: dict[str, Any]) -> None:
     boundary_ok = sum(1 for b in receipt["boundaries"] if b["ok"])
     case_ok = sum(1 for c in receipt["cases"] if c["ok"])
 
-    print("P2-01b Reader Gate — 1줄 재현 (정책·문턱·영수증 검증 · 유료 호출 0 · 모델 다운로드 0 · 네트워크 0)")
-    print(f"[문서] {receipt['sources']['doc']}  sha256={receipt['sources']['doc_sha256'][:16]}…")
+    print("P2-01B Reader Gate: policy check (offline). This does NOT reproduce the benchmark.")
+    print(f"[document] {receipt['sources']['doc']}  sha256={receipt['sources']['doc_sha256'][:16]}…")
     print(
-        f"  문서 수치·정책 문장 {doc_ok}/{len(receipt['doc_claims'])} · "
-        f"분수→백분율 {arith_ok}/{len(receipt['arithmetic'])}"
+        f"  figures and policy lines found {doc_ok}/{len(receipt['doc_claims'])} · "
+        f"fraction to percentage {arith_ok}/{len(receipt['arithmetic'])}"
     )
-    print(f"[정책] {receipt['sources']['policy_module']}  sha256={receipt['sources']['policy_module_sha256'][:16]}…")
+    print(f"[policy] {receipt['sources']['policy_module']}  sha256={receipt['sources']['policy_module_sha256'][:16]}…")
     for lang, p in receipt["policies"].items():
         print(
             f"  {lang}  score={p['score']}  threshold≥{p['threshold']}  model={p['model']}  "
             f"sentence_model={p['sentence_model']}"
         )
     print(
-        f"  정책·문서 대조 {runtime_ok}/{len(receipt['runtime_checks'])} · "
-        f"경계 검사 {boundary_ok}/{len(receipt['boundaries'])}"
+        f"  policy matches document {runtime_ok}/{len(receipt['runtime_checks'])} · "
+        f"threshold boundaries {boundary_ok}/{len(receipt['boundaries'])}"
     )
-    print(f"[샘플] 합성 근거로 결정적 게이트 실행 {case_ok}/{len(receipt['cases'])}")
+    print(f"[samples] gate rule on made-up evidence {case_ok}/{len(receipt['cases'])}")
     for case in receipt["cases"]:
         mark = "✓" if case["ok"] else "✗"
         answer = (case["answer"] or "").replace("\n", " ")
         if len(answer) > 44:
             answer = answer[:44] + "…"
-        tail = f"answer={answer!r}" if case["status"] == "answered" else f"reason={case['reason']}"
+        tail = f"answer={answer!r}" if case["status"] == "answered" else "refused"
         print(
             f"  {mark} {case['name']}: {case['language']} {case['policy_score']} {case['evidence_scores']} "
             f"open={case['decision_open']} -> {case['status']} reader_sentence={case['reader_sentence']} {tail}"
         )
     for group, keys in (
-        ("문서", receipt["doc_claims"]),
-        ("계산", receipt["arithmetic"]),
-        ("정책", receipt["runtime_checks"]),
-        ("경계", receipt["boundaries"]),
+        ("document", receipt["doc_claims"]),
+        ("arithmetic", receipt["arithmetic"]),
+        ("policy", receipt["runtime_checks"]),
+        ("boundary", receipt["boundaries"]),
     ):
         failed = [item["name"] for item in keys if not item["ok"]]
         if failed:
-            print(f"  ✗ {group} 실패: {', '.join(failed)}")
+            print(f"  ✗ {group} failed: {', '.join(failed)}")
     failed_cases = [c["name"] for c in receipt["cases"] if not c["ok"]]
     if failed_cases:
-        print(f"  ✗ 샘플 실패: {', '.join(failed_cases)}")
+        print(f"  ✗ samples failed: {', '.join(failed_cases)}")
     print(
-        "영수증: "
-        + json.dumps(
-            {
-                "reproduced_at": receipt["reproduced_at"],
-                "paid_calls": receipt["paid_calls"],
-                "cost_usd": receipt["cost_usd"],
-                "verified": receipt["verified"],
-            },
-            ensure_ascii=False,
-        )
+        "This script calls no model, network or paid API, so the zeros in the JSON output are constants, "
+        "not measurements."
     )
-    print("범위: 정책·문턱·경계와 문서 수치 대조만 한다. KorQuAD/SQuAD 전체 벤치 재실행이 아니다(점수 로그 미보관).")
-    print(f"결과: {'verified=true' if receipt['verified'] else 'verified=false'}")
+    print("To measure again, run the 'Studio Reader Gate benchmark' workflow.")
+    print(f"Policy check: {'passed' if receipt['verified'] else 'FAILED'}")
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="P2-01b Reader Gate 정책·문턱·문서 수치를 오프라인으로 검증한다(유료 호출 0).",
+        description="Check the Reader Gate rule, thresholds and documented figures offline. Not a benchmark run.",
     )
-    parser.add_argument("--verify", action="store_true", help="문서·정책·경계를 검증한다(기본 동작과 같음).")
-    parser.add_argument("--json", action="store_true", help="사람용 출력 없이 JSON 영수증만 낸다.")
+    parser.add_argument("--verify", action="store_true", help="Run the checks (same as the default).")
+    parser.add_argument("--json", action="store_true", help="Print JSON only.")
     parser.add_argument(
-        "--doc", type=Path, default=DOC_PATH, help="검증할 P2-01B 문서 경로(기본 docs/P2_01B_READER_GATE.md)."
+        "--doc", type=Path, default=DOC_PATH, help="Document to check (default docs/P2_01B_READER_GATE.md)."
     )
     args = parser.parse_args(argv)
 

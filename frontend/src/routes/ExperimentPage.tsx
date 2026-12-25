@@ -11,7 +11,7 @@ import { Badge, Button, Card, EmptyState, Notice, SelectField, Spinner, type Ton
 import { LoadProblems } from "../components/LoadProblems";
 import { METRIC_LABEL } from "./EvaluationsPage";
 import { denominators, metricValue } from "./EvalReportPage";
-import { tx, useLang, errorText } from "../i18n/tx";
+import { sx, tx, useLang, errorText } from "../i18n/tx";
 
 const TERMINAL = new Set(["succeeded", "failed", "partial", "cancelled", "interrupted"]);
 const STATUS: Record<string, { tone: Tone; label: string }> = {

@@ -1,6 +1,8 @@
 # RAG Studio
 
-개인용 RAG 구축·평가·최적화·내보내기 도구. **Vercel 연결 없이 로컬에서 먼저 실행할 수 있어요.**
+**RAG를 바꿨을 때 정말 나아졌는지 재고, 자료에 답이 없으면 모른다고 답하게 만드는 도구예요.** 구축, 평가, 최적화, 내보내기를 내 컴퓨터에서 해요.
+
+Nebius Token Factory의 `nvidia/Nemotron-3.5-Super-VL`은 글자가 없는 스캔 쪽만 읽는 데 쓸 계획이에요. 연결과 비용 잠금은 모의 서버로 확인했고, **실제 호출은 아직 0회**예요. 측정 결과와 한계는 [영문 README](README.md#claim--evidence)와 [Reader Gate 문서](docs/P2_01B_READER_GATE.md)에 있어요.
 
 ## Windows 로컬 실행
 
@@ -50,7 +52,7 @@ uv run rag-studio --local
 
 | | v1.0 — 제출물 (2027-03-11까지) | v2.0 — 3/12 이후 예정 |
 |---|---|---|
-| 한 방 | Reader Gate 보류 + 위험 쪽만 VL 복구를 A/B 벤치마크로 증명 | 풀 Failure Graph + Memory + Twin |
+| 핵심 | Reader Gate 보류(측정함) + 위험한 쪽만 VL 복구와 A/B 벤치마크(예정, 호출 0회) | 풀 Failure Graph + Memory + Twin |
 | 쓰는 방법 | 로컬 Studio, 노드 캔버스, A/B 벤치마크, 독립 패키지 내보내기(파이썬 · CLI · HTTP · MCP) | Core / UI / CLI / SDK / Server / Bench / Plugins 모듈 분리 · `pip install rag-studio` · `Studio().build()` |
 | 커뮤니티 | 노드 레지스트리, 템플릿, 한 PR에 한 주제 — [CONTRIBUTING.ko.md](CONTRIBUTING.ko.md) | RAG Studio Hub — 파이프라인·벤치마크·플러그인·연구·템플릿 공유 |
 | 사업 | 무료, 로컬 우선, MIT | 오픈코어 — 관리형 클라우드·조직 기능은 추후 유료 |

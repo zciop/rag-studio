@@ -11,7 +11,7 @@
 |---|---|
 | PyPI 이름 `rag-studio` | **비어 있음** — `https://pypi.org/pypi/rag-studio/json` 응답 `404` (조회만 함, 등록 안 함) |
 | 배포 인증 | **Trusted Publisher(OIDC)만** — API 토큰·비밀번호 저장 없음. 값은 §2 |
-| 배포 워크플로 원본 | `docs/workflows/publish-pypi.yml` (이 PR에 포함). 저장소에서 실제로 도는 위치는 `.github/workflows/publish-pypi.yml` — 반영 상태는 §4 |
+| 배포 워크플로 원본 | `docs/workflows/publish-pypi.yml` (이 PR에 포함). 저장소에서 실제로 도는 위치는 `.github/workflows/publish-pypi.yml` — 이 환경 토큰으로는 push가 거부되어 **웹 에디터 복붙이 필요**(§4) |
 | `uv build` Dry-run | **성공**하지만 화면 자산(`web_dist`)이 없는 623 KB wheel이 나온다 → 워크플로가 `frontend`를 빌드해 `web_dist`를 넣고 빌드한다(§5) |
 | `pyproject.toml` | **수정 안 함**. 빠진 메타데이터(`readme`·`license`·`authors`·`urls`·`classifiers`·`reader` extra)는 §6에 제안 diff로 남긴다 |
 | `rag-studio[reader]` | 이 PR의 `runtime/reader_onnx.py`가 선택 설치 안내를 낸다. 모델 3종은 HF 카드 **`license: None`** 이라 **번들하지 않고 내려받지도 않는다**(§7) |
@@ -77,7 +77,14 @@ YAML 파싱 검증: `yaml.safe_load` 성공, `jobs = [build, publish]`, `publish
 
 ### 4.2 `.github/workflows/publish-pypi.yml` push 결과
 
-<!--PUSH_STATUS-->
+**거부됨(우회 필요).** 2026-12-25 이 브랜치에 `.github/workflows/publish-pypi.yml`(내용은 `docs/workflows/publish-pypi.yml`과 동일)을 커밋해 `git push` 하자 GitHub가 아래처럼 거절했다:
+
+```text
+! [remote rejected] feat/reader-onnx-adapter-and-pypi-prep -> feat/reader-onnx-adapter-and-pypi-prep
+(refusing to allow a GitHub App to create or update workflow `.github/workflows/publish-pypi.yml` without `workflows` permission)
+```
+
+작업 환경의 GitHub 자격증명(GitHub App)에 `workflows` 쓰기 권한이 없어서다. 거부된 커밋은 로컬에서 되돌렸고(`git reset --hard HEAD~1`) 원격 브랜치에는 워크플로 파일이 없다. 우회 경로는 아래 §4.3(웹 에디터 복붙) 또는 `workflows` 권한이 있는 소유자 계정의 직접 커밋뿐이다.
 
 ### 4.3 `@zciop` 웹 에디터 복붙 안내 (GitHub 계정 소유자)
 
@@ -251,10 +258,11 @@ result, decision = ko.answer("연차 휴가는 1년에 며칠인가요?", eviden
 | `yaml.safe_load(docs/workflows/publish-pypi.yml)` | 성공 — `jobs=[build, publish]`, `publish.permissions={'id-token': 'write'}`, `publish.environment.name='pypi'` |
 | `curl -s -o /dev/null -w "%{http_code}" https://pypi.org/pypi/rag-studio/json` | `404` (이름 비어 있음) |
 | Hugging Face API `GET /api/models/<repo>` ×3 | revision SHA 3개·`cardData.license=None` 확인 (§7.2) |
+| `.github/workflows/publish-pypi.yml` push 시도 | **거부** — `without workflows permission`(GitHub App 토큰). `docs/workflows/`로 대체(§4.2) |
 
 ## 10. 미검증·남은 한계 (정직 표기)
 
-- **실제 PyPI 업로드 0회 · 워크플로 실행 0회**: Trusted Publisher·environment `pypi` 미설정, 워크플로의 `pnpm build`·`pypa/gh-action-pypi-publish` 단계는 CI/릴리스에서 처음 실행된다.
+- **실제 PyPI 업로드 0회 · 워크플로 실행 0회**: Trusted Publisher·environment `pypi` 미설정, `.github/workflows/publish-pypi.yml`은 토큰 권한 때문에 저장소에 아직 없다(웹 에디터 복붙 필요, §4). 워크플로의 `pnpm build`·`pypa/gh-action-pypi-publish` 단계도 처음 실행될 때 검증된다.
 - **실제 ONNX 모델 추론 미검증**: 모델 파일을 내려받지 않았고(0 downloads) 목업 세션 테스트만 통과했다. 실모델 점수·지연은 `docs/P2_01B_READER_GATE.md`의 probe 실측(오프라인 재채점)에 의존한다.
 - **질의 경로(`application/query.py`) 미연결**: 이 PR은 어댑터 모듈과 테스트만 넣었다(진행 중 `feat/v6-1-fullstack-slice`와 파일 분리). 연결·기본 비활성 토글은 후속 작업.
 - **프론트 빌드 로컬 미실행**: 워크플로가 `ci.yml` frontend job과 같은 명령(`pnpm install --frozen-lockfile && pnpm build`)을 쓴다.

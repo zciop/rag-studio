@@ -10,6 +10,7 @@ import { METRIC_LABEL } from "./EvaluationsPage";
 import { formatMetric, HelpButton } from "../features/learning/Learning";
 import { RegressionPanel } from "./OperationsSettings";
 import { SharePanel } from "./SharePanel";
+import { EvaluationReceiptCard, HumanReviewBadge, TrapBadge } from "../features/evidence/EvidenceReceipt";
 import { tx, useLang, sx, errorText } from "../i18n/tx";
 
 const TERMINAL = new Set(["succeeded", "failed", "partial", "cancelled", "interrupted"]);
@@ -302,7 +303,15 @@ export function EvalReportPage() {
                           Q-{String(x.seq).padStart(3, "0")}
                         </Link>
                       </td>
-                      <td>{x.confirmed_cause ? <Badge tone="err">{tx("{0} · 확정", sx(s.failures[x.confirmed_cause]?.label) ?? x.confirmed_cause)}</Badge> : x.cause_label ? <Badge tone="warn">{sx(x.cause_label)}</Badge> : needsAnswerReview(x) ? <Badge tone="warn">{tx("표현 검토")}</Badge> : hasQualityGap(x) ? <Badge tone="warn">{tx("품질 검토")}</Badge> : s.external ? <Badge tone="neutral">{tx("원인 미확정")}</Badge> : <Badge tone="ok">{tx("통과")}</Badge>}</td>
+                      <td>
+                        <span className="evidence-badges">
+                          {x.confirmed_cause ? <Badge tone="err">{tx("{0} · 확정", sx(s.failures[x.confirmed_cause]?.label) ?? x.confirmed_cause)}</Badge> : x.cause_label ? <Badge tone="warn">{sx(x.cause_label)}</Badge> : needsAnswerReview(x) ? <Badge tone="warn">{tx("표현 검토")}</Badge> : hasQualityGap(x) ? <Badge tone="warn">{tx("품질 검토")}</Badge> : s.external ? <Badge tone="neutral">{tx("원인 미확정")}</Badge> : <Badge tone="ok">{tx("통과")}</Badge>}
+                          {x.diagnosis.evaluated_input?.answerable === false && <TrapBadge />}
+                          {((x.diagnosis.evidence_dna?.cells?.needs_human_review ?? 0) > 0 || x.diagnosis.evidence_dna?.human_review?.required) && (
+                            <HumanReviewBadge dna={x.diagnosis.evidence_dna} />
+                          )}
+                        </span>
+                      </td>
                       <td>{x.values.recall ? (x.values.recall.status === "excluded" ? tx("제외") : x.values.recall.value?.toFixed(2) ?? "—") : "—"}</td>
                       {s.metrics.answer_exact_match && <td>{x.values.answer_exact_match?.status === "scored" ? (x.values.answer_exact_match.value === 1 ? tx("일치") : tx("불일치")) : x.values.answer_exact_match?.status === "failed" ? tx("실행 실패") : "—"}</td>}
                       <td className="muted">{x.answer_status ?? "—"}</td>
@@ -315,6 +324,11 @@ export function EvalReportPage() {
         </div>
 
         <aside className="report__side">
+          {s.evidence_receipt && s.evidence_receipt.cases > 0 && (
+            <Card title={tx("Evidence DNA 영수증")}>
+              <EvaluationReceiptCard receipt={s.evidence_receipt} />
+            </Card>
+          )}
           <Card title={tx("실패 원인 분류")}>
             {failures.length === 0 ? (
               <p className="muted">{tx("분류된 원인이 없어요. 근거 일부 누락·순위 저하 등 품질 검토는 문항 탭에서 별도로 확인하세요.")}</p>

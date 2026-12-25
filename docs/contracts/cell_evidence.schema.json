@@ -1,0 +1,138 @@
+{
+  "$defs": {
+    "CellRef": {
+      "additionalProperties": false,
+      "description": "표·필드 셀의 행/열 좌표. address는 Excel A1 표기(예: B4)다.",
+      "properties": {
+        "address": {
+          "description": "A1 표기 셀 주소",
+          "maxLength": 16,
+          "minLength": 1,
+          "title": "Address",
+          "type": "string"
+        },
+        "col": {
+          "description": "열 번호(1부터, A=1)",
+          "minimum": 1,
+          "title": "Col",
+          "type": "integer"
+        },
+        "row": {
+          "description": "Excel 행 번호(1부터)",
+          "minimum": 1,
+          "title": "Row",
+          "type": "integer"
+        },
+        "sheet": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sheet"
+        }
+      },
+      "required": [
+        "row",
+        "col",
+        "address"
+      ],
+      "title": "CellRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "표·필드 셀 근거 한 건. confidence는 0~1, 없으면 None(미측정·미신뢰).",
+  "properties": {
+    "cell_ref": {
+      "$ref": "#/$defs/CellRef"
+    },
+    "confidence": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Confidence"
+    },
+    "field": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "열/필드 이름",
+      "title": "Field"
+    },
+    "needs_human_review": {
+      "default": false,
+      "title": "Needs Human Review",
+      "type": "boolean"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "enum": [
+            "unverified",
+            "low_confidence",
+            "no_confidence"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
+    },
+    "usable_as_evidence": {
+      "default": false,
+      "title": "Usable As Evidence",
+      "type": "boolean"
+    },
+    "used_in_answer": {
+      "default": false,
+      "title": "Used In Answer",
+      "type": "boolean"
+    },
+    "value": {
+      "anyOf": [
+        {
+          "maxLength": 4000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Value"
+    },
+    "verified": {
+      "default": false,
+      "title": "Verified",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "cell_ref"
+  ],
+  "title": "CellEvidence",
+  "type": "object"
+}

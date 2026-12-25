@@ -74,6 +74,7 @@ export interface DryRun {
   index_id?: string;
   stages?: { name: string; latency_ms: number; candidates: DryRunCandidate[] }[];
   candidates?: string[];
+  stage_timings?: { key: string; duration_ms: number | null; measured: boolean; source: string; steps: number | null }[];
   queries?: string[];
   filter_dropped?: { id: string; reason: string; stage: string }[];
 }

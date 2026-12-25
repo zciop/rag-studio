@@ -1,0 +1,67 @@
+"""v6.1 Evidence DNA — 표·필드 셀 근거 타입(좌표·신뢰도·검증·사람 검토 보류).
+
+Docs Proc 패턴(P2_02_REAL_CALL_PREP.md): 셀·필드마다 신뢰도(0~1)와 근거 좌표를 저장하고,
+결정적 대조를 통과한 셀만 verified=true로 둔다. 신뢰도가 0.8 미만이거나 미검증(신뢰도 없음)인
+항목은 답변 근거로 쓰지 않고 사람 검토 목록(보류)으로 넘긴다 — usable_as_evidence=false.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+#: 이 값 미만의 신뢰도는 사람 검토로 넘긴다.
+CONFIDENCE_THRESHOLD = 0.8
+
+ReviewReason = Literal["unverified", "low_confidence", "no_confidence"]
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class CellRef(_Model):
+    """표·필드 셀의 행/열 좌표. address는 Excel A1 표기(예: B4)다."""
+
+    sheet: str | None = None
+    row: int = Field(ge=1, description="Excel 행 번호(1부터)")
+    col: int = Field(ge=1, description="열 번호(1부터, A=1)")
+    address: str = Field(min_length=1, max_length=16, description="A1 표기 셀 주소")
+
+
+class CellEvidence(_Model):
+    """표·필드 셀 근거 한 건. confidence는 0~1, 없으면 None(미측정·미신뢰)."""
+
+    cell_ref: CellRef
+    field: str | None = Field(default=None, max_length=200, description="열/필드 이름")
+    value: str | None = Field(default=None, max_length=4000)
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    verified: bool = False
+    needs_human_review: bool = False
+    usable_as_evidence: bool = False
+    reason: ReviewReason | None = None
+    used_in_answer: bool = False
+
+    @model_validator(mode="after")
+    def _rule(self) -> CellEvidence:
+        """<0.8 또는 미검증(또는 신뢰도 없음) → 사람 검토 보류 + 답변 근거 미사용."""
+        review = review_reason(self.confidence, self.verified)
+        if self.needs_human_review != (review is not None):
+            raise ValueError("needs_human_review는 신뢰도·검증 판정과 같아야 합니다")
+        if self.usable_as_evidence == self.needs_human_review:
+            raise ValueError("사람 검토 보류 항목은 답변 근거로 쓸 수 없습니다")
+        if self.reason != review:
+            raise ValueError("reason은 판정 사유와 같아야 합니다")
+        return self
+
+
+def review_reason(confidence: float | None, verified: bool) -> ReviewReason | None:
+    """결정론 판정: <0.8 → low_confidence, 미검증 → unverified, 신뢰도 없음 → no_confidence."""
+    if not verified:
+        return "unverified"
+    if confidence is None:
+        return "no_confidence"
+    if confidence < CONFIDENCE_THRESHOLD:
+        return "low_confidence"
+    return None

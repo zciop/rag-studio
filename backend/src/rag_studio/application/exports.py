@@ -303,6 +303,7 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
             "rag_studio/__init__.py",
             "rag_studio/domain/__init__.py",
             "rag_studio/domain/schemas.py",
+            "rag_studio/domain/evidence.py",
         ]
         + [f"rag_studio/runtime/{f}" for f in RUNTIME_FILES]
         + ([f"index/{m['node']}.{m['kind']}" for m in row.models] + ["index/corpus.json"] if row else [])
@@ -428,6 +429,7 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
     _write(root, "rag_studio/__init__.py", b'"""RAG Studio rag_runtime (exported)."""\n')
     _write(root, "rag_studio/domain/__init__.py", (PKG_ROOT / "domain" / "__init__.py").read_bytes())
     _write(root, "rag_studio/domain/schemas.py", (PKG_ROOT / "domain" / "schemas.py").read_bytes())
+    _write(root, "rag_studio/domain/evidence.py", (PKG_ROOT / "domain" / "evidence.py").read_bytes())
     for f in RUNTIME_FILES:
         _write(root, f"rag_studio/runtime/{f}", (PKG_ROOT / "runtime" / f).read_bytes())
     _write(root, "server.py", (TEMPLATE / "server.py").read_bytes())

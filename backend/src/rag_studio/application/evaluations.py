@@ -660,6 +660,9 @@ def run_case(
             "execution_cache": (out or {}).get("execution_cache"),
             "evaluated_input": case_input_snapshot(case),
             "tokens": (out or {}).get("run", {}).get("tokens"),
+            "evidence_dna": (out or {}).get("evidence_dna"),
+            "stage_timings": (out or {}).get("stage_timings"),
+            "quote_verification": (out or {}).get("quote_verification"),
             "rss_mib": memory.current_rss_mib(),
             "context_chars": None if sys_err else sum(len(read.get(x, "")) for x in used),
         },
@@ -1016,6 +1019,7 @@ def summary(s: Session, ev: EvaluationRow) -> dict[str, Any]:
         "by_turn": turn_breakdown(ev, rows),
         "interpretation": interpret(metrics, by_type, causes, len(rows), len(ev.case_ids)),
         "generation_evidence": {"measured": sum(evidence_counts.values()), **evidence_counts},
+        "evidence_receipt": evidence_receipt(rows),
         "diagnostic_priorities": (
             [] if ev.preflight.get("conditions", {}).get("external") else diagnostic_priorities(rows)
         ),
@@ -1034,6 +1038,46 @@ def summary(s: Session, ev: EvaluationRow) -> dict[str, Any]:
         ],
         "created_at": ev.created_at,
         "ended_at": ev.ended_at,
+    }
+
+
+def evidence_receipt(rows: list[CaseResultRow]) -> dict[str, Any]:
+    """v6.1 Evidence DNA 영수증 집계 — 인용 대조·게이트·사람 검토 보류·함정 문항·토큰/비용."""
+    dnas = [d for r in rows if isinstance(d := r.diagnosis.get("evidence_dna"), dict)]
+    statuses: dict[str, int] = {}
+    for d in dnas:
+        key = str(d.get("status"))
+        statuses[key] = statuses.get(key, 0) + 1
+    gate_enabled = [d["gate"] for d in dnas if (d.get("gate") or {}).get("enabled")]
+    cells = [d.get("cells") or {} for d in dnas]
+    tokens_in = sum(int(d["tokens"]["input"]) for d in dnas if (d.get("tokens") or {}).get("input") is not None)
+    tokens_out = sum(int(d["tokens"]["output"]) for d in dnas if (d.get("tokens") or {}).get("output") is not None)
+    cost = sum(float(d["cost"]["amount"]) for d in dnas if (d.get("cost") or {}).get("amount") is not None)
+    traps = [r for r in rows if (r.diagnosis.get("evaluated_input") or {}).get("answerable") is False]
+    return {
+        "cases": len(dnas),
+        "status": statuses,
+        "quote": {
+            "verified": sum(1 for d in dnas if d.get("quote_verified") is True),
+            "unverified": sum(1 for d in dnas if d.get("quote_verified") is False),
+            "not_checked": sum(1 for d in dnas if d.get("quote_verified") is None),
+        },
+        "gate": {
+            "enabled": len(gate_enabled),
+            "open": sum(1 for g in gate_enabled if g.get("open") is True),
+            "closed": sum(1 for g in gate_enabled if g.get("open") is False),
+        },
+        "human_review": {
+            "required": sum(1 for d in dnas if (d.get("human_review") or {}).get("required")),
+            "low_confidence_cells": sum(int(c.get("needs_human_review", 0)) for c in cells),
+        },
+        "unverified_cells_used_in_answer": sum(int(c.get("unverified_used_in_answer", 0)) for c in cells),
+        "traps": {
+            "total": len(traps),
+            "abstained": sum(1 for r in traps if r.answer_status == "abstained"),
+        },
+        "tokens": {"input": tokens_in, "output": tokens_out},
+        "cost": {"amount": cost},
     }
 
 

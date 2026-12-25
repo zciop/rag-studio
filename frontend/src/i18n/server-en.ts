@@ -837,4 +837,8 @@ export const SERVER: Readonly<Record<string, string>> = {
   "답변 규칙 {} ≠ {}": "answer rules {0} ≠ {1}",
   "스냅샷 {} ≠ {}": "snapshot {0} ≠ {1}",
   "검색 지표 단위 {} ≠ {}": "search metric unit {0} ≠ {1}",
+  "독해 점수가 없어 게이트를 열지 못했어요 — 점수 입력이 필요해요": "No reading score, so the gate could not open. A score input is needed.",
+  "독해 점수가 문턱보다 낮아 보류했어요": "Held back because the reading score is below the threshold.",
+  "근거가 없어 독해 게이트를 열 수 없어요": "The reading gate cannot open without evidence.",
+  "독해 게이트는 열렸지만 답으로 쓸 문장이 없어요": "The reading gate opened, but no sentence could be used as an answer.",
 };

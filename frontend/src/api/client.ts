@@ -371,6 +371,109 @@ export interface QueryResult {
   /** 앞뒤 청크를 함께 읽은 근거의 전체 원문(대표 청크 ID 기준) */
   evidence_context?: Record<string, string>;
   group_id?: string | null;
+  /** v6.1: 검색·재순위·게이트·검증·정리 5단계 실측 ms 타임라인. 측정하지 않은 단계는 null */
+  stage_timings?: StageTiming[];
+  quote_verification?: QuoteVerification;
+  quote_verified?: boolean | null;
+  evidence_dna?: EvidenceDna;
+}
+
+// ---------------------------------------------------------------- v6.1 Evidence DNA 영수증
+
+export type TimelineKey = "retrieve" | "rerank" | "gate" | "verify" | "format";
+
+export interface StageTiming {
+  key: TimelineKey | string;
+  duration_ms: number | null;
+  measured: boolean;
+  source: string;
+  steps: number | null;
+}
+
+export interface QuoteMatchSpan {
+  chunk_id: string;
+  start: number;
+  end: number;
+  page?: number | null;
+}
+
+export interface QuoteCitationCheck {
+  citation_id: string;
+  chunk_id: string;
+  evidence_no: number | null;
+  checked_sentences: number;
+  matched_sentences: number;
+  quote: string | null;
+  match_span: QuoteMatchSpan | null;
+  quote_verified: boolean | null;
+}
+
+export interface QuoteVerification {
+  quote_verified: boolean | null;
+  checked: number;
+  verified: number;
+  checked_sentences: number;
+  matched_sentences: number;
+  unmatched_sentences?: string[];
+  citations: QuoteCitationCheck[];
+}
+
+export interface CellReviewItem {
+  address: string | null;
+  sheet: string | null;
+  field: string | null;
+  reason: "unverified" | "low_confidence" | "no_confidence" | string | null;
+  confidence: number | null;
+}
+
+export interface CellEvidenceSummary {
+  total: number;
+  verified: number;
+  needs_human_review: number;
+  usable: number;
+  used_in_answer: number;
+  unverified_used_in_answer: number;
+  review_items: CellReviewItem[];
+}
+
+export interface GateInfo {
+  enabled: boolean;
+  open: boolean | null;
+  score: number | null;
+  threshold: number | null;
+  language: string | null;
+  scored: boolean;
+  best_index: number | null;
+  reason: string | null;
+  reader_sentence?: boolean;
+  score_kind?: string;
+  policy_model?: string;
+}
+
+export interface EvidenceDna {
+  version: number;
+  status: "verified" | "review_required" | "abstained" | "error" | "retrieve_only" | "no_answer" | "unverified" | string;
+  gate: GateInfo;
+  quote_verified: boolean | null;
+  quote: QuoteVerification;
+  cells: CellEvidenceSummary;
+  abstain_reason: string | null;
+  human_review: { required: boolean; reasons: string[] };
+  tokens: { input: number | null; output: number | null; measured: boolean; llm_called?: boolean };
+  cost: { amount: number | null; measured: boolean; paid_call?: boolean };
+  stage_total_ms: number | null;
+}
+
+export interface EvaluationEvidenceReceipt {
+  cases: number;
+  status: Record<string, number>;
+  quote: { verified: number; unverified: number; not_checked: number };
+  gate: { enabled: number; open: number; closed: number };
+  human_review: { required: number; low_confidence_cells: number };
+  unverified_cells_used_in_answer: number;
+  traps: { total: number; abstained: number };
+  tokens: { input: number; output: number };
+  cost: { amount: number };
 }
 
 export interface CompareResult {
@@ -564,7 +667,8 @@ export interface EvaluationSummary {
   by_turn?: { turn: number; n: number; metrics: Record<string, MetricResultInfo> }[];
   interpretation: { sentences: string[]; next_actions: string[] };
   generation_evidence?: { measured: number; retrieval_incomplete: number; generation_input_incomplete: number; complete: number };
-  diagnostic_priorities?: { cause: string; label: string; count: number; confirmed: number; case_result_ids: string[]; stages: string[]; strategy: string; action: string }[];
+  evidence_receipt?: EvaluationEvidenceReceipt;
+  diagnostic_priorities?:{ cause: string; label: string; count: number; confirmed: number; case_result_ids: string[]; stages: string[]; strategy: string; action: string }[];
   comparable_with: string[];
   created_at: string;
   ended_at: string | null;
@@ -598,7 +702,7 @@ export interface CaseResultInfo {
   cause: string | null;
   cause_label: string | null;
   confirmed_cause: string | null;
-  diagnosis: { human?: { score: number; note: string | null; at: string } | null; verdicts: GoldVerdict[]; hypotheses: Hypothesis[]; generation_evidence?: { gold: number; retrieved: number; supplied: number; missing_input_indices: number[]; status: "retrieval_incomplete" | "generation_input_incomplete" | "complete" } | null };
+  diagnosis: { human?: { score: number; note: string | null; at: string } | null; verdicts: GoldVerdict[]; hypotheses: Hypothesis[]; generation_evidence?: { gold: number; retrieved: number; supplied: number; missing_input_indices: number[]; status: "retrieval_incomplete" | "generation_input_incomplete" | "complete" } | null; evaluated_input?: { question?: string | null; answerable?: boolean | null } | null; evidence_dna?: EvidenceDna | null; stage_timings?: StageTiming[] | null; quote_verification?: QuoteVerification | null };
   note: string | null;
   latency_ms: number | null;
 }

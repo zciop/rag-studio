@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, apiUpload, errorMessage, type DatasetInfo, type MetricResultInfo } from "../../api/client";
-import { Button, Card, Notice, SelectField, Spinner } from "../../components/ui";
+import { Button, Card, Notice, SelectField, Spinner, Badge } from "../../components/ui";
 import { Modal } from "../../components/Modal";
 import type { Spec } from "../builder/types";
 import { tx, useLang, sx } from "../../i18n/tx";
@@ -274,10 +274,20 @@ export function RecommendationWizard({ pid, open, onClose, onApply, dirty }: { p
         </Card>}
         {r.warnings.map((w) => <Notice key={w} tone="warn">{sx(w)}</Notice>)}
         <div role="radiogroup" aria-label={tx("추천 구성 선택")} className="learning-stack">
-          {r.candidates.map((c) => <Card key={c.id}>
-            <label className="row"><input type="radio" name="recommended-config" checked={selected?.id === c.id} onChange={() => setChoice(c.id)} /><strong>{sx(c.label)}{r.recommended === c.id ? tx(" · 추천") : ""}</strong></label>
-            <p>{c.reasons.map((x) => sx(x)).join(" · ")}</p><p className="muted">{tx("{0} · 외부 API 비용 {1}원", c.tradeoffs.map((x) => sx(x)).join(" · "), c.cost_est)}</p>
-          </Card>)}
+          {r.candidates.map((c) => {
+            const active = selected?.id === c.id;
+            return (
+              <Card key={c.id} className={`choice-card ${active ? "is-selected" : ""}`}>
+                <button type="button" role="radio" aria-checked={active} className="choice-card__head" onClick={() => setChoice(c.id)}>
+                  <strong>{sx(c.label)}</strong>
+                  {r.recommended === c.id && <Badge tone="ok">{tx("추천")}</Badge>}
+                  {active && <Badge tone="neutral">{tx("선택됨")}</Badge>}
+                </button>
+                <p>{c.reasons.map((x) => sx(x)).join(" · ")}</p>
+                <p className="muted">{tx("{0} · 외부 API 비용 {1}원", c.tradeoffs.map((x) => sx(x)).join(" · "), c.cost_est)}</p>
+              </Card>
+            );
+          })}
         </div>
         {dirty && <label className="checkbox"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />{tx("저장하지 않은 현재 변경을 추천 구성으로 교체할게요.")}</label>}
       </>}

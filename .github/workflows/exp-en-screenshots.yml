@@ -31,3 +31,4 @@ jobs:
           git add docs/screenshots/en
           git commit -m "docs: README 영어 화면 그림"
           git push
+# 1798230393

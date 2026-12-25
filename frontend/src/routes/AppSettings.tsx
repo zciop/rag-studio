@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
-import { api, errorMessage, type BudgetSettings, type GeneralSettings, type SecuritySettings, type Usage } from "../api/client";
+import { api, errorMessage, type BudgetSettings, type GeneralSettings, type SecuritySettings, type UnresolvedCall, type Usage } from "../api/client";
 import { Badge, Button, Card, Checkbox, Notice, SelectField, Spinner, TextField } from "../components/ui";
 import { LoadProblems } from "../components/LoadProblems";
 import { useToast } from "../components/Toast";
@@ -11,7 +11,7 @@ import { DeploySettings } from "./DeploySettings";
 import { ModelsSettings } from "./ModelsSettings";
 import { OperationsSettings } from "./OperationsSettings";
 import { DefaultTemplatePanel } from "./TemplatesPage";
-import { tx, useLang } from "../i18n/tx";
+import { localeTag, tx, useLang } from "../i18n/tx";
 
 const SECTIONS: { key: string; label: string; step?: string }[] = [
   { key: "general", get label() { return tx("일반"); } },
@@ -145,6 +145,7 @@ function Budget() {
         {u && (u.unknown_reservations > 0 || u.unpriced_calls > 0) && (
           <Notice tone="warn">{tx("비용이 확인되지 않은 호출이 있어 추가 유료 호출을 차단해요. 제공자 실제 사용량 확인이 필요해요. 무료 검색·답변은 계속 사용할 수 있어요.")}</Notice>
         )}
+        {u && (u.unknown_reservations > 0 || u.unpriced_calls > 0) && <UnresolvedCalls />}
         {u && u.by_project.length > 0 && (
           <div className="table-scroll" tabIndex={0}><table className="table">
             <thead>
@@ -176,6 +177,62 @@ function Budget() {
         </Button>
       </Card>
     </>
+  );
+}
+
+/** 금액을 모르는 유료 호출을 정리한다. 제공자 화면에서 확인한 금액을 적으면 유료 호출을 다시 쓸 수 있다. */
+export function UnresolvedCalls() {
+  useLang();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["usage-unresolved"], queryFn: () => api.get<UnresolvedCall[]>("/usage/unresolved") });
+  const [cost, setCost] = useState<Record<string, string>>({});
+  const m = useMutation({
+    mutationFn: ({ id, amount }: { id: string; amount: number }) => api.post<UnresolvedCall[]>(`/usage/unresolved/${id}:resolve`, { cost: amount, confirmed: true }),
+    onSuccess: (left) => {
+      qc.setQueryData(["usage-unresolved"], left);
+      void qc.invalidateQueries({ queryKey: ["usage"] });
+    },
+  });
+  if (q.isError) return <Notice tone="err">{errorMessage(q.error)}</Notice>;
+  if (!q.data || q.data.length === 0) return null;
+  return (
+    <section aria-label={tx("금액 확인이 필요한 호출")}>
+      <h3 className="section-title">{tx("금액 확인이 필요한 호출")}</h3>
+      <p className="muted">{tx("제공자 사용량 화면에서 실제로 청구됐는지 확인한 뒤 금액을 적어 주세요. 청구되지 않았으면 0을 적으면 돼요.")}</p>
+      <div className="table-scroll" tabIndex={0}><table className="table">
+        <thead>
+          <tr>
+            <th>{tx("시각")}</th>
+            <th>{tx("모델")}</th>
+            <th>{tx("사유")}</th>
+            <th>{tx("최대 예상")}</th>
+            <th>{tx("실제 청구(원)")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {q.data.map((x) => {
+            const raw = cost[x.id] ?? "";
+            const amount = Number(raw);
+            const ready = raw.trim() !== "" && Number.isFinite(amount) && amount >= 0;
+            return (
+              <tr key={x.id}>
+                <td>{new Date(x.created_at).toLocaleString(localeTag())}</td>
+                <td className="mono">{x.model}{x.request_id ? ` · ${x.request_id}` : ""}</td>
+                <td className="mono">{x.error ?? "—"}</td>
+                <td>{x.estimate === null ? "—" : tx("{0}원", x.estimate.toLocaleString(localeTag()))}</td>
+                <td>
+                  <div className="row">
+                    <input className="input" inputMode="decimal" aria-label={tx("{0} 실제 청구 금액", x.model)} value={raw} onChange={(e) => setCost((c) => ({ ...c, [x.id]: e.target.value }))} />
+                    <Button size="sm" disabled={!ready || m.isPending} onClick={() => m.mutate({ id: x.id, amount })}>{tx("정리하기")}</Button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table></div>
+      {m.isError && <Notice tone="err">{errorMessage(m.error)}</Notice>}
+    </section>
   );
 }
 

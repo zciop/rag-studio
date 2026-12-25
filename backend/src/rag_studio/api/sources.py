@@ -288,6 +288,12 @@ def image_question(pid: str, doc_id: str, rev_id: str, s: DB, fs: FS, body: imag
     }
 
 
+@router.post("/projects/{pid}/sources/{doc_id}:vision-preview")
+def vision_preview(pid: str, doc_id: str, s: DB, fs: FS, body: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
+    get_project(s, pid)
+    return {"data": svc.vision_preview(s, _need_files(fs), pid, doc_id, body)}
+
+
 @router.post("/projects/{pid}/sources/{doc_id}:reparse", status_code=202)
 def reparse(pid: str, doc_id: str, s: DB, body: Annotated[dict[str, Any], Body()] = {}) -> dict[str, Any]:  # noqa: B006
     get_project(s, pid)

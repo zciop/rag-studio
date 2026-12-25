@@ -101,6 +101,8 @@ class BudgetReservation(Base):
     estimate: Mapped[float] = mapped_column(Float)
     state: Mapped[str] = mapped_column(String(16), index=True)  # reserved | settled | unknown | released
     actual_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # 호출 영수증: 요청 ID·응답 상태·지연 시간·재시도·요청과 응답 지문. 원문과 키는 넣지 않는다.
+    receipt: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

@@ -13,13 +13,12 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
+from .runtime.local_host import LOOPBACK
+
 
 class Mode(StrEnum):
     LOCAL = "local"
     VERCEL = "vercel"
-
-
-LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
 
 def default_data_dir() -> Path:

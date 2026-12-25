@@ -26,6 +26,7 @@ const REVIEW_REASON: Record<string, () => string> = {
   quote_unverified: () => tx("인용 원문 대조 불일치"),
   quote_not_checked: () => tx("인용 대조 안 됨"),
   quote_numbers_missing: () => tx("근거에 없는 숫자"),
+  answer_truncated: () => tx("출력 한도에서 잘린 답"),
   machine_read_source: () => tx("원본 이미지와 대조 안 함"),
 };
 

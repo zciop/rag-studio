@@ -42,6 +42,10 @@ class Provider(BaseModel):
 # 기본 꺼짐 — 명시로 켜기 전까지 어떤 호출도 하지 않는다.
 NEBIUS_BASE_URL = "https://api.tokenfactory.nebius.com/v1"
 NEBIUS_API_KEY_ENV = "NEBIUS_API_KEY"
+# 쓰려는 모델. Lightning은 자료마다 표기가 다르다(모델 페이지 '3.5', 카탈로그 주소 '3_5').
+# 실제 ID는 키를 받은 뒤 GET /v1/models(연결 화면의 '모델 확인')로 확인한다 — 아직 확인하지 못했다.
+NEBIUS_VL_MODEL = "nvidia/Nemotron-3.5-Super-VL"
+NEBIUS_MODELS = (NEBIUS_VL_MODEL, "nvidia/Nemotron-3_5-Lightning")
 
 
 def nebius_preset() -> Provider:

@@ -5,7 +5,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
+import random
+import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -18,7 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ..domain.providers import Price, PricingSettings, Provider, ProvidersSettings
-from ..errors import DomainError
+from ..errors import DomainError, NotFoundError
 from ..runtime import llm
 from ..storage.db import BudgetLock, BudgetReservation, Project, UsageRecord
 from ..storage.models_data import EvaluationRow, ExperimentCandidateRow
@@ -75,7 +79,7 @@ def unresolved_count(s: Session) -> int:
 
 def _uncertain(s: Session) -> bool:
     """실제 지출을 모르는 상태에서는 추가 유료 호출을 중지한다(무료 호출은 허용)."""
-    cutoff = datetime.now(UTC) - timedelta(minutes=10)
+    cutoff = datetime.now(UTC) - timedelta(minutes=STALE_MINUTES)
     stale = (
         select(func.count())
         .select_from(BudgetReservation)
@@ -244,7 +248,8 @@ def gate(
     if _uncertain(s):
         raise DomainError(
             "BUDGET_RECONCILIATION_REQUIRED",
-            "정산되지 않은 유료 호출이 있어 추가 유료 호출을 멈췄어요 — 실제 제공자 사용량을 확인하세요",
+            "정산되지 않은 유료 호출이 있어 추가 유료 호출을 멈췄어요"
+            " — 앱 설정 > 비용·사용량에서 실제 청구를 확인하고 정리하세요",
             status_code=409,
             stage="generate",
         )
@@ -399,12 +404,122 @@ def reserve(
     return rid, {**info, "reservation_id": rid}
 
 
+STALE_MINUTES = 10  # 이보다 오래 끝나지 않은 예약은 앱이 꺼져 정산되지 못한 것으로 본다
+RETRY_CODES = frozenset({"LLM_RATE_LIMIT", "LLM_OVERLOADED"})
+MAX_BACKOFF_S = 30.0
+SLEEP = time.sleep  # 테스트에서 기다리지 않게 바꾼다
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def open_items(s: Session) -> list[dict[str, Any]]:
+    """추가 유료 호출을 막고 있는 기록. 제공자 화면에서 실제 청구를 확인한 뒤 resolve로 정리한다."""
+    now = datetime.now(UTC)
+    rows = s.scalars(
+        select(BudgetReservation)
+        .where(
+            (BudgetReservation.state == "unknown")
+            | (
+                (BudgetReservation.state == "reserved")
+                & (BudgetReservation.created_at < now - timedelta(minutes=STALE_MINUTES))
+            )
+        )
+        .order_by(BudgetReservation.created_at)
+    ).all()
+    out = [
+        {
+            "id": r.id,
+            "project_id": r.project_id,
+            "provider": r.provider,
+            "model": r.model,
+            "state": r.state,
+            "estimate": r.estimate,
+            "created_at": r.created_at,
+            "error": (r.receipt or {}).get("error"),
+            "request_id": (r.receipt or {}).get("request_id"),
+        }
+        for r in rows
+    ]
+    # 예약 기록이 없던 시절의 사용량은 이번 달 것만 호출을 막는다(_uncertain과 같은 범위).
+    known = {(r.project_id, r.model, _aware(r.created_at)) for r in rows}
+    start = datetime(now.year, now.month, 1, tzinfo=UTC)
+    for u in s.scalars(select(UsageRecord).where(UsageRecord.created_at >= start, UsageRecord.cost_est.is_(None))):
+        if (u.project_id, u.model, _aware(u.created_at)) not in known:
+            out.append(
+                {
+                    "id": f"usage:{u.id}",
+                    "project_id": u.project_id,
+                    "provider": u.provider,
+                    "model": u.model,
+                    "state": "unknown",
+                    "estimate": None,
+                    "created_at": u.created_at,
+                    "error": None,
+                    "request_id": None,
+                }
+            )
+    return out
+
+
+def resolve(s: Session, item_id: str, cost: float) -> None:
+    """사용자가 제공자 화면에서 확인한 금액으로 정리한다. 청구되지 않았으면 0이다. 이미 끝난 기록은 바꾸지 않는다."""
+    if isinstance(cost, bool) or not isinstance(cost, int | float) or not math.isfinite(cost) or cost < 0:
+        raise DomainError("VALIDATION_ERROR", "실제 청구 금액은 0 이상의 숫자여야 해요", status_code=422)
+    if item_id not in {x["id"] for x in open_items(s)}:
+        raise NotFoundError("정산할 기록")
+    amount = float(cost)
+    try:
+        with Session(_engine(s)) as ledger, ledger.begin():
+            _lock(ledger)
+            if item_id.startswith("usage:"):
+                usage = ledger.get(UsageRecord, int(item_id.removeprefix("usage:")))
+                if usage is not None and usage.cost_est is None:
+                    usage.cost_est = amount
+                return
+            row = ledger.get(BudgetReservation, item_id)
+            if row is None or row.state not in ("unknown", "reserved"):
+                return
+            usage = ledger.scalar(
+                select(UsageRecord).where(
+                    UsageRecord.project_id == row.project_id,
+                    UsageRecord.model == row.model,
+                    UsageRecord.created_at == row.created_at,
+                    UsageRecord.cost_est.is_(None),
+                )
+            )
+            if usage is not None:
+                usage.cost_est = amount
+            elif amount > 0:
+                ledger.add(
+                    UsageRecord(
+                        project_id=row.project_id,
+                        provider=row.provider,
+                        model=row.model,
+                        cost_est=amount,
+                        created_at=row.created_at,
+                    )
+                )
+            now = datetime.now(UTC)
+            row.state, row.actual_cost, row.finished_at = "settled", amount, row.finished_at or now
+            row.receipt = {**(row.receipt or {}), "resolved_by": "owner", "resolved_at": now.isoformat()}
+    except SQLAlchemyError as e:
+        raise DomainError("BUDGET_STORAGE", "정산 결과를 저장하지 못했어요 — 다시 시도하세요", status_code=503) from e
+
+
 def _valid_tokens(value: int | None) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
 def settle(
-    s: Session, reservation_id: str, tokens_in: int | None, tokens_out: int | None, *, not_sent: bool = False
+    s: Session,
+    reservation_id: str,
+    tokens_in: int | None,
+    tokens_out: int | None,
+    *,
+    not_sent: bool = False,
+    receipt: dict[str, Any] | None = None,
 ) -> float | None:
     """예약 단가로 1회만 정산한다. 토큰 미상·전송 오류는 예약을 유지하고 추가 유료 호출을 차단한다."""
     try:
@@ -416,6 +531,8 @@ def settle(
             if row.state != "reserved":
                 return row.actual_cost
             row.finished_at = datetime.now(UTC)
+            if receipt is not None:
+                row.receipt = {**receipt, "tokens_in": tokens_in, "tokens_out": tokens_out}
             if not_sent:
                 row.state = "released"
                 return None
@@ -467,13 +584,78 @@ def call(
     trust_env: bool = True,
     cancel: Callable[[], bool] | None = None,
     context_tokens: int | None = None,
+    extra_body: Mapping[str, Any] | None = None,
+    retries: int = 0,
+    stage: str | None = None,
 ) -> tuple[llm.LLMReply, float | None, dict[str, Any]]:
     """Studio의 공통 유료 호출 경계: 예약 커밋 → 네트워크 → 독립 정산.
 
     messages의 content는 문자열 또는 비전 parts 목록일 수 있다.
     텍스트만 토큰 추정에 쓰고 image 토큰은 extra_input_tokens로 더한다.
     cancel을 주면 스트리밍으로 받으며 도중에 취소할 수 있다. 취소된 유료 호출은 사용량을 몰라 예약을 유지한다.
+    retries는 제공자가 생성 전에 거절한 429·529만 다시 보낸다. 과금됐을 수 있는 실패는 다시 보내지 않는다.
+    stage는 원장에 남기는 용도 이름이다(answer·judge·vision·smoke).
     """
+    for attempt in range(retries + 1):
+        try:
+            return _call_once(
+                s,
+                project_id,
+                p,
+                model,
+                messages,
+                max_tokens,
+                confirmed,
+                temperature=temperature,
+                transport=transport,
+                evaluation_id=evaluation_id,
+                deadline=deadline,
+                reservation_id=reservation_id if attempt == 0 else None,
+                approved_price=approved_price,
+                reservation_limit=reservation_limit,
+                response_format=response_format,
+                extra_input_tokens=extra_input_tokens,
+                trust_env=trust_env,
+                cancel=cancel,
+                context_tokens=context_tokens,
+                extra_body=extra_body,
+                receipt={"stage": stage, "retries": attempt},
+            )
+        except llm.LLMError as exc:
+            if attempt >= retries or not exc.rejected or exc.code not in RETRY_CODES:
+                raise
+            wait = exc.retry_after if exc.retry_after is not None else 2.0 * 4**attempt + random.random()
+            # 제공자가 정한 시간보다 일찍 보내지 않는다. 너무 길거나 문항 마감을 넘기면 기다리지 않고 끝낸다.
+            if wait > MAX_BACKOFF_S or (deadline is not None and time.monotonic() + wait >= deadline):
+                raise
+            SLEEP(wait)
+    raise AssertionError("unreachable")
+
+
+def _call_once(
+    s: Session,
+    project_id: str,
+    p: Provider,
+    model: str,
+    messages: Sequence[Mapping[str, Any]],
+    max_tokens: int,
+    confirmed: bool,
+    *,
+    temperature: float,
+    transport: httpx.BaseTransport | None,
+    evaluation_id: str | None,
+    deadline: float | None,
+    reservation_id: str | None,
+    approved_price: dict[str, Any] | None,
+    reservation_limit: float | None,
+    response_format: dict[str, Any] | None,
+    extra_input_tokens: int,
+    trust_env: bool,
+    cancel: Callable[[], bool] | None,
+    context_tokens: int | None,
+    extra_body: Mapping[str, Any] | None,
+    receipt: dict[str, Any],
+) -> tuple[llm.LLMReply, float | None, dict[str, Any]]:
     if s.info.get("remote"):
         raise DomainError("REMOTE_LOCAL_REQUIRED", "LLM 호출은 현재 로컬에서만 지원해요", status_code=409)
     if evaluation_id is not None:
@@ -488,6 +670,10 @@ def call(
         chat_kwargs["trust_env"] = False
     if response_format is not None:
         chat_kwargs["response_format"] = response_format
+    if extra_body:
+        if cancel is not None:
+            raise ValueError("extra_body는 스트리밍 호출에서 지원하지 않아요")
+        chat_kwargs["extra_body"] = extra_body
     send = llm.chat
     longest = 60.0
     if cancel is not None:
@@ -526,17 +712,32 @@ def call(
         # 예약 후 마감됐지만 네트워크 전송은 아직 하지 않았다.
         settle(s, rid, None, None, not_sent=True)
         raise
+    receipt |= {
+        "endpoint": urlsplit(p.base_url).hostname,
+        "request_sha256": hashlib.sha256(
+            json.dumps([model, list(messages), max_tokens, temperature], ensure_ascii=False, default=str).encode()
+        ).hexdigest(),
+        "approved_at": datetime.now(UTC).isoformat(),
+    }
+    started = time.monotonic()
+
+    def done(meta: Mapping[str, Any], **more: Any) -> dict[str, Any]:
+        return {**receipt, **meta, **more, "latency_ms": round((time.monotonic() - started) * 1000)}
+
     try:
         reply = send(cfg, messages, max_tokens, temperature, transport=transport, **chat_kwargs)
     except llm.LLMError as e:
-        # 연결 실패와 4xx 거절은 생성이 시작되지 않았다. 시간 초과·5xx·중단은 과금 여부를 몰라 예약을 유지한다.
-        settle(s, rid, None, None, not_sent=e.rejected or e.code == "API_KEY_MISSING")
+        # 연결 실패와 4xx·529 거절은 생성이 시작되지 않았다. 시간 초과·5xx·중단은 과금 여부를 몰라 예약을 유지한다.
+        # 답은 쓸 수 없어도 제공자가 사용량을 알려 줬으면 그 금액으로 정산한다.
+        tin, tout = e.tokens or (None, None)
+        not_sent = e.rejected or e.code == "API_KEY_MISSING"
+        settle(s, rid, tin, tout, not_sent=not_sent, receipt=done(e.meta, error=e.code))
         raise
     except Exception:
         # 전송 여부나 과금 여부를 확정할 수 없으므로 보수적으로 예약 유지.
-        settle(s, rid, None, None)
+        settle(s, rid, None, None, receipt=done({}, error="UNEXPECTED"))
         raise
-    cost = settle(s, rid, reply.tokens_in, reply.tokens_out)
+    cost = settle(s, rid, reply.tokens_in, reply.tokens_out, receipt=done(reply.meta, finish=reply.finish))
     # 늦게 도착했어도 이미 확인한 사용량은 정산한 뒤 시간 초과를 기록한다.
     llm.check_deadline(deadline)
     return reply, cost, {**info, "cost_status": "settled" if cost is not None else "unknown"}

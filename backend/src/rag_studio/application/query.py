@@ -325,8 +325,12 @@ def run_query(
                     transport=TRANSPORT,
                     evaluation_id=group_id if kind == "eval_case" else None,
                     deadline=deadline,
+                    retries=2 if prov.paid else 0,
+                    stage="answer",
                 )
                 gen_notes["budget"] = info
+                if reply.finish == "length":
+                    gen_notes["truncated"] = True  # 출력 한도에서 멈춘 답. 끝까지 쓴 답으로 보이지 않게 남긴다
                 res = gen.parse_llm_answer(reply.text, evidence)
                 if reply.tokens_in is not None and reply.tokens_out is not None:
                     tokens = TokenUsage(tokens_in=reply.tokens_in, tokens_out=reply.tokens_out)
@@ -504,6 +508,7 @@ def run_query(
         llm_called=llm_called,
         paid_call=paid_call,
         timings=timings,
+        truncated=gen_notes.get("truncated") is True,
     )
     extra = {
         "snapshot_id": snap.id,

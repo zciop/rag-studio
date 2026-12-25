@@ -143,6 +143,19 @@ def upload_many(s: Session, files: FileStore, pid: str, items: list[tuple[str, b
     return {"results": results, "job_id": job.id if job else None}
 
 
+def vision_preview(s: Session, files: FileStore, pid: str, doc_id: str, options: dict[str, Any]) -> dict[str, Any]:
+    """유료 비전 읽기를 누르기 전에 보여 줄 쪽 수·최대 비용·막는 이유. 외부 호출은 하지 않는다."""
+    doc = get_document(s, pid, doc_id)
+    rev = s.get(DocumentRevision, doc.current_revision_id or "")
+    if rev is None:
+        raise NotFoundError("리비전")
+    data = files.get(pid, rev.storage_key.split("/", 2)[2])
+    try:
+        return vision_parse.preview(s, files, pid, rev.kind, data, options)
+    except parsers.ParseError as exc:
+        raise DomainError(exc.code, exc.message, status_code=422) from exc
+
+
 def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
     final_test.lock(s)
     doc = get_document(s, pid, doc_id)
@@ -168,9 +181,11 @@ def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
         "confirm_cost",
         "pages",
         "pdf_layout",
+        "vision_refresh",
+        "vision_thinking",
     }
-    # confirm_cost는 한 번의 유료 재파싱 승인이다 — 이전 개정본에서 새 개정본으로 이어받지 않는다.
-    carried = {k: v for k, v in (rev.parse_options or {}).items() if k != "confirm_cost"}
+    # confirm_cost와 vision_refresh는 한 번의 유료 재파싱 승인이다 — 새 개정본으로 이어받지 않는다.
+    carried = {k: v for k, v in (rev.parse_options or {}).items() if k not in ("confirm_cost", "vision_refresh")}
     # PDF 읽기 방식은 하나만 쓴다. 새로 고른 방식이 앞서 쓰던 방식을 대신한다.
     if options.get("pdf_layout"):
         carried = {k: v for k, v in carried.items() if k not in ("ocr", "ocr_profile")}
@@ -182,7 +197,8 @@ def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
     merged = {**carried, **{k: v for k, v in options.items() if k in allowed}}
     if not vision_parse.requested(merged):
         # Nemotron VL을 쓰지 않는 개정본에는 남은 VL 옵션을 끌고 가지 않는다.
-        merged = {k: v for k, v in merged.items() if k not in ("provider_id", "confirm_cost", "pages")}
+        vision_only = ("provider_id", "confirm_cost", "pages", "vision_refresh", "vision_thinking")
+        merged = {k: v for k, v in merged.items() if k not in vision_only}
     seq = (s.scalar(select(func.max(DocumentRevision.seq)).where(DocumentRevision.document_id == doc.id)) or 0) + 1
     new = DocumentRevision(
         id=jobs.new_id("rev"),
@@ -332,7 +348,7 @@ def _ingest_one(s: Session, files: FileStore, pid: str, rev: DocumentRevision, c
             # 예약이 독립 트랜잭션이라 열린 쓰기 트랜잭션(예: final_test.lock)이 있으면 SQLite에서 막힌다.
             # 네트워크 호출 전에 지금 트랜잭션을 끝낸다(네트워크는 짧은 트랜잭션 밖에서만).
             s.commit()
-            res = vision_parse.parse_document(s, pid, rev.kind, data, rev.parse_options)
+            res = vision_parse.parse_document(s, pid, rev.kind, data, rev.parse_options, files)
         else:
             res = parsers.parse(rev.kind, data, rev.parse_options)
     except (parsers.ParseError, DomainError) as e:

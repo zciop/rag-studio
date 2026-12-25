@@ -9,12 +9,13 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import queue
 import socket
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from threading import Event, Thread
 from time import monotonic
 from typing import Any
@@ -36,7 +37,10 @@ FEATURES: dict[str, dict[str, Any]] = {
 
 
 class LLMError(Exception):
-    """rejected=True는 요청이 도달하지 못했거나 제공자가 생성 전에 거절(4xx)했다는 뜻이다."""
+    """rejected=True는 요청이 도달하지 못했거나 제공자가 생성 전에 거절(4xx·529)했다는 뜻이다.
+
+    tokens는 답은 쓸 수 없지만 제공자가 사용량을 알려 준 경우다. 금액을 정산할 수 있다.
+    """
 
     def __init__(
         self,
@@ -46,10 +50,13 @@ class LLMError(Exception):
         *,
         rejected: bool = False,
         retry_after: float | None = None,
+        tokens: tuple[int, int] | None = None,
+        meta: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(message)
         self.code, self.message, self.retryable = code, message, retryable
         self.rejected, self.retry_after = rejected, retry_after
+        self.tokens, self.meta = tokens, meta or {}
 
 
 def require_feature(kind: str, feature: str) -> None:
@@ -100,6 +107,8 @@ class LLMReply:
     tokens_in: int | None
     tokens_out: int | None
     finish: str | None = None  # stop | length | … (제공자가 준 값)
+    # 비용 원장에 남길 기록: request_id · status · cached_tokens · reasoning_tokens · response_sha256
+    meta: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -148,6 +157,24 @@ def installed_ollama_models(base_url: str, *, transport: httpx.BaseTransport | N
         raise LLMError("OLLAMA_CHECK_FAILED", "Ollama 연결과 모델 설치를 확인하세요") from exc
 
 
+def list_models(cfg: ProviderConfig, *, transport: httpx.BaseTransport | None = None) -> list[str]:
+    """OpenAI 호환 GET /v1/models의 모델 ID 목록. 토큰을 쓰지 않으며 질문이나 문서를 보내지 않는다."""
+    if cfg.kind != "openai_compat":
+        raise LLMError("CAPABILITY_UNSUPPORTED", "이 제공자는 모델 목록 확인을 지원하지 않아요", False, rejected=True)
+    base = cfg.base_url.rstrip("/")
+    url = f"{base}/models" if base.endswith("/v1") else f"{base}/v1/models"
+    try:
+        with httpx.Client(timeout=15.0, transport=transport, follow_redirects=False) as client:
+            data = _ok(client.get(url, headers={"Authorization": f"Bearer {cfg.api_key()}"})).get("data")
+            return sorted({m["id"] for m in data if isinstance(m.get("id"), str)})  # type: ignore[union-attr]
+    except httpx.TimeoutException as e:
+        raise LLMError("LLM_TIMEOUT", "15초 안에 답이 오지 않았어요", rejected=True) from e
+    except httpx.TransportError as e:
+        raise LLMError("LLM_UNREACHABLE", f"{base}에 연결하지 못했어요", rejected=True) from e
+    except (ValueError, TypeError, AttributeError, KeyError) as e:
+        raise LLMError("LLM_RESPONSE_INVALID", "제공자 응답 형식이 올바르지 않아요", retryable=False) from e
+
+
 def chat(
     cfg: ProviderConfig,
     messages: Sequence[Mapping[str, Any]],
@@ -157,8 +184,11 @@ def chat(
     *,
     trust_env: bool = True,
     response_format: dict[str, Any] | None = None,
+    extra_body: Mapping[str, Any] | None = None,
 ) -> LLMReply:
     """messages의 content는 문자열 또는 OpenAI 비전 parts 목록([{"type":"text",...},{"type":"image_url",...}]).
+
+    extra_body는 openai_compat 요청에만 더한다(예: 추론 끄기 chat_template_kwargs). 정해 둔 필드는 덮어쓰지 않는다.
 
     response_format(구조화 출력)은 openai_compat은 그대로, ollama는 format으로 옮겨 보낸다. anthropic은 막는다.
     """
@@ -179,9 +209,13 @@ def chat(
                     local["format"] = _ollama_format(response_format)
                 r = c.post(f"{base}/api/chat", json=local)
                 d = _ok(r)
-                return LLMReply(d["message"]["content"], d.get("prompt_eval_count"), d.get("eval_count"))
+                content = (d.get("message") or {}).get("content")
+                if not isinstance(content, str):
+                    raise LLMError("LLM_RESPONSE_INVALID", "제공자 응답에 답 본문이 없어요", retryable=False)
+                return LLMReply(content, d.get("prompt_eval_count"), d.get("eval_count"), d.get("done_reason"))
             if cfg.kind == "openai_compat":
                 body: dict[str, Any] = {
+                    **(extra_body or {}),
                     "model": cfg.model,
                     "messages": payload_messages,
                     "max_tokens": max_tokens,
@@ -195,14 +229,7 @@ def chat(
                     json=body,
                 )
                 d = _ok(r)
-                u = d.get("usage") or {}
-                try:
-                    content = d["choices"][0]["message"]["content"]
-                except (KeyError, IndexError, TypeError) as e:
-                    raise LLMError("LLM_RESPONSE_INVALID", "제공자 응답에 답 본문이 없어요", retryable=False) from e
-                if not isinstance(content, str):
-                    raise LLMError("LLM_RESPONSE_INVALID", "제공자 응답 본문 형식이 올바르지 않아요", retryable=False)
-                return LLMReply(content, u.get("prompt_tokens"), u.get("completion_tokens"))
+                return _openai_reply(d, r)
             if cfg.kind == "anthropic":
                 system = "\n".join(message_text(m["content"]) for m in messages if m["role"] == "system")
                 rest = [m for m in payload_messages if m["role"] != "system"]
@@ -220,14 +247,68 @@ def chat(
                 d = _ok(r)
                 u = d.get("usage") or {}
                 text = "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text")
-                return LLMReply(text, u.get("input_tokens"), u.get("output_tokens"))
+                finish = "length" if d.get("stop_reason") == "max_tokens" else d.get("stop_reason")
+                return LLMReply(text, u.get("input_tokens"), u.get("output_tokens"), finish, _reply_meta(r, d, text))
     except httpx.TimeoutException as e:
         raise LLMError(
-            "LLM_TIMEOUT", f"{cfg.timeout:.0f}초 안에 답이 오지 않았어요 — 근거가 없다는 뜻은 아니에요"
+            "LLM_TIMEOUT",
+            f"{cfg.timeout:.0f}초 안에 답이 오지 않았어요 — 근거가 없다는 뜻은 아니에요",
+            rejected=isinstance(e, httpx.ConnectTimeout),
         ) from e
-    except httpx.ConnectError as e:
-        raise LLMError("LLM_UNREACHABLE", f"{base}에 연결하지 못했어요 — 서버가 켜져 있는지 확인하세요") from e
+    except (httpx.ConnectError, httpx.ProxyError) as e:
+        raise LLMError(
+            "LLM_UNREACHABLE", f"{base}에 연결하지 못했어요 — 서버가 켜져 있는지 확인하세요", rejected=True
+        ) from e
+    except httpx.TransportError as e:
+        # 요청을 보낸 뒤 끊겼다. 생성됐을 수 있으므로 과금 여부를 모르는 것으로 둔다.
+        raise LLMError("LLM_STREAM_INTERRUPTED", "응답을 받는 도중 연결이 끊겼어요") from e
+    except (ValueError, AttributeError, IndexError, TypeError, KeyError) as e:
+        raise LLMError("LLM_RESPONSE_INVALID", "제공자 응답 형식이 올바르지 않아요", retryable=False) from e
     raise LLMError("PROVIDER_UNKNOWN", f"알 수 없는 제공자: {cfg.kind}", retryable=False)
+
+
+def _count(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def _reply_meta(r: httpx.Response, d: Mapping[str, Any], text: str) -> dict[str, Any]:
+    """원장에 남길 응답 기록. 답 원문은 넣지 않고 지문만 남긴다."""
+    usage = d.get("usage") or {}
+    details_in = usage.get("prompt_tokens_details") or {}
+    details_out = usage.get("completion_tokens_details") or {}
+    return {
+        "status": r.status_code,
+        "request_id": str(r.headers.get("x-request-id") or d.get("id") or "")[:120] or None,
+        "cached_tokens": _count(details_in.get("cached_tokens")),
+        "reasoning_tokens": _count(details_out.get("reasoning_tokens")),
+        "response_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+    }
+
+
+def _openai_reply(d: Mapping[str, Any], r: httpx.Response) -> LLMReply:
+    """OpenAI 호환 응답을 읽는다. 답이 비어 있어도 사용량이 있으면 함께 알려 금액을 정산하게 한다."""
+    usage = d.get("usage") or {}
+    tin, tout = _count(usage.get("prompt_tokens")), _count(usage.get("completion_tokens"))
+    tokens = (tin, tout) if tin is not None and tout is not None else None
+    choice = (d.get("choices") or [{}])[0] or {}
+    finish = choice.get("finish_reason")
+    content = (choice.get("message") or {}).get("content")
+    if not isinstance(content, str):
+        meta = _reply_meta(r, d, "") | {"finish": finish}
+        if finish == "length":
+            raise LLMError(
+                "LLM_OUTPUT_TRUNCATED",
+                "출력 한도 안에서 답을 만들지 못했어요 — 추론이 한도를 모두 썼을 수 있어요",
+                retryable=False,
+                tokens=tokens,
+                meta=meta,
+            )
+        raise LLMError(
+            "LLM_RESPONSE_INVALID", "제공자 응답에 답 본문이 없어요", retryable=False, tokens=tokens, meta=meta
+        )
+    return LLMReply(
+        content, usage.get("prompt_tokens"), usage.get("completion_tokens"), finish, _reply_meta(r, d, content)
+    )
 
 
 def _ollama_format(response_format: Mapping[str, Any]) -> Any:
@@ -422,6 +503,14 @@ def _ok(r: httpx.Response) -> dict[str, Any]:
         raise LLMError(
             "LLM_RATE_LIMIT",
             "요청 한도에 걸렸어요(429) — 잠시 뒤 다시 시도하세요",
+            rejected=True,
+            retry_after=_retry_after(r),
+        )
+    if r.status_code == 529:
+        # Nebius Token Factory: 서버가 붐벼 생성을 시작하지 않았다는 응답. 잠시 뒤 다시 보내라고 안내한다.
+        raise LLMError(
+            "LLM_OVERLOADED",
+            "제공자가 지금 붐벼 요청을 받지 않았어요(529) — 잠시 뒤 다시 시도하세요",
             rejected=True,
             retry_after=_retry_after(r),
         )

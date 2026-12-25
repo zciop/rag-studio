@@ -1,7 +1,7 @@
 # P2-02 Nebius 실호출 준비 — 명령·단가·예산 게이트·평가 체크리스트
 
 **상태: 실호출 0건.** 이 문서를 쓰는 동안 유료 외부 API 호출은 0회였고 `NEBIUS_API_KEY`도 없다.
-아래 명령은 2027년 1월 첫째 주에 Nebius AI Builder Program 크레딧($25 Token Factory + $25 AI Cloud)을 받은 뒤 실행한다.
+아래 순서는 2027년 1월 첫째 주에 Nebius AI Builder Program 크레딧($25 Token Factory + $25 AI Cloud)을 받은 뒤 실행한다.
 기존 provider 슬롯의 동작·게이트 순서는 `docs/STUDIO_NEBIUS_PROVIDER.md`를 따른다.
 
 ## 0. 한눈에
@@ -12,8 +12,9 @@
 | 키 | 환경 변수 이름만 저장: `NEBIUS_API_KEY` (값은 설정·repo에 남기지 않는다) |
 | 이번 달 상한 | **$5** (앱 예산 상한과 같은 값; 넘으면 즉시 중단) |
 | 예상 총액 | **$3.3 ~ $4.5 [추정]** ≪ $25 (아래 §3) |
-| 첫 호출 | smoke ≤ $0.10 — `nvidia/Nemotron-3.5-Lightning`, 16토큰 |
-| 하지 않는 것 | AI Cloud GPU 컴퓨트(사용 계획 없음) · 모델 가중치 다운로드 · 임의 모델 교체 |
+| 첫 호출 | smoke ≤ $0.10 — 앱의 '모델 확인' 뒤 Lightning 1회, 최대 64토큰 |
+| 데모 방식 | Vercel 배포본은 LLM을 부르지 못한다 → **로컬 설치 데모**를 기본으로 한다. 공개 주소가 꼭 필요하면 Nebius AI Cloud(+$25)에 읽기 전용 데모를 올릴지 2월에 정한다 |
+| 하지 않는 것 | AI Cloud GPU 학습·추론(사용 계획 없음) · 모델 가중치 다운로드 · 임의 모델 교체 |
 
 ## 1. 크레딧 수령과 먼저 확인할 것
 
@@ -23,25 +24,35 @@
 
 ## 2. 모델 ID와 공개 단가 (2026-12-25 조회, 바뀔 수 있음)
 
+**Lightning ID는 표기가 둘이다 [미확인].** 처음 이 문서는 `nvidia/Nemotron-3.5-Lightning`으로 적었지만, 2026-12-26에 본 Nebius
+모델 페이지는 `nvidia/Nemotron-3_5-Lightning`(밑줄)이다. 코드(`domain/providers.py`의 `NEBIUS_MODELS`)와 아래 표는 모델 페이지 표기를 쓴다.
+유료 호출 전에 앱의 **설정 → AI 모델·API → 모델 확인 (무료)** 로 `GET /v1/models` 목록과 맞춰 본다. 다르면 앱이 비슷한 ID를 보여 준다.
+
 | 용도 | 모델 ID | 입력 / 출력 (1M 토큰) | 메모 |
 |---|---|---|---|
-| 판정자(독해 게이트 교차 판정) | `nvidia/Nemotron-3.5-Lightning` | $0.06 / $0.24 | 이번 첫 실호출 대상 |
+| 판정자(독해 게이트 교차 판정) | `nvidia/Nemotron-3_5-Lightning` | $0.06 / $0.24 | 이번 첫 실호출 대상 |
 | 스캔 표 복구 (NVIDIA 특별상) | `nvidia/Nemotron-3.5-Super-VL` | $0.30 / $0.90 (캐시 $0.06) | 위험 영역만 |
 | 선택: 강한 모델 비교 | `nvidia/Nemotron-3-Ultra-550b-a55b` | $1.00 / $3.00 | 시간 남으면 |
 | 선택: 임베딩 비교 | `Qwen/Qwen3-Embedding-8B` | $0.01 / 1M | 0.3M 토큰 |
 | 대체 후보 | `Qwen/Qwen3-30B-A3B-Instruct-2507` · `openai/gpt-oss-120b` · `nvidia/Nemotron-3-Nano-30B-A3B` | $0.10/$0.30 · $0.15/$0.60 · $0.06/$0.24 | Lightning 실패 시에만 |
 
 단가 출처: Nebius 모델 페이지·모델 카탈로그(2026-12-25). 실제 청구액·리전 가용성은 받은 뒤 원장으로 확인한다.
+**출력 한도와 추정은 다른 값이다.** 4단계의 회당 출력 2,500토큰은 실제로 나올 양의 추정이고, 요청에 넣는 한도는 8,192토큰
+(`nemotron_vl.MAX_TOKENS`)이다. 큰 표가 한도에서 잘리면 결과를 버리고 `VISION_OUTPUT_TRUNCATED`로 알린다. 호출 전 예산 예약은
+한도(8,192) 기준이라 추정보다 크게 잡히고, 끝나면 실제 사용량으로 정산한다. 100회 모두 한도까지 쓰면 출력만 약 $0.74다.
+추론(reasoning)은 기본이 켜짐이고 `max_tokens`에 함께 세어진다(NVIDIA NIM 문서). 그래서 스캔 표 읽기는 `enable_thinking: false`를 보낸다.
+Nebius가 이 값을 받는지는 첫 호출에서 `reasoning_tokens`로 확인한다 **[미검증]**.
+
 산정식: `비용 = 입력토큰/1e6 × 입력단가 + 출력토큰/1e6 × 출력단가 + 캐시토큰/1e6 × 캐시단가`. 가격표에는 **KRW/1,000토큰**을 입력하되 위 단가와 환율·조회일을 메모로 남긴다.
 
 ## 3. 단계별 예상 비용과 상한
 
 | 단계 | 모델 | 가정(토큰) | 추정 $ | 상한 |
 |---|---|---|---|---|
-| 1 smoke | Lightning | 1~3회, 각 입력 <1K · 출력 16 | < 0.01 | **0.10** |
+| 1 smoke | Lightning | 1~3회, 각 입력 <1K · 출력 ≤64 | < 0.01 | **0.10** |
 | 2 판정자 실측 (ko·en bench·tune 중 판정 대상 ~800문항) | Lightning | 입력 1.2M · 출력 40K | 0.08 | 0.40 |
 | 3 답변 재측정 (답변 가능 ~600문항) | Lightning | 입력 0.9M · 출력 120K | 0.08 | 0.40 |
-| 4 스캔 표 A/B/C/D (20쪽, ~100회) | Super VL | 입력 0.5M · 출력 0.25M | 0.38 | 1.20 |
+| 4 스캔 표 A/B/C/D (20쪽, ~100회) | Super VL | 입력 0.5M · 출력 0.25M (회당 약 2,500) | 0.38 | 1.20 |
 | 5 선택: 강한 모델 비교 | Ultra-550b | 입력 0.9M · 출력 120K | 1.26 | 1.50 |
 | 5 선택: 임베딩 | Qwen3-Embedding-8B | 0.3M | 0.003 | 0.05 |
 | 재시도·실패·재측정 여유(약 2×) | — | — | 1.5 | — |
@@ -65,19 +76,20 @@ export NEBIUS_API_KEY='...'
 #      보안: 외부 전송 "물어보기" · 비용·사용량: 앱 예산 상한 $5 상당 KRW · 모델 단가 입력(§2)
 #      (같은 일을 하는 HTTP API: GET/PATCH /api/v1/settings/{section}, GET /api/v1/usage)
 
-# D-2  smoke 1회 (≤ $0.10) — 응답·usage 토큰·비용 원장 확인
-curl -sS https://api.tokenfactory.nebius.com/v1/chat/completions \
-  -H "Authorization: Bearer $NEBIUS_API_KEY" -H "Content-Type: application/json" \
-  -d '{"model":"nvidia/Nemotron-3.5-Lightning","max_tokens":16,"temperature":0,
-       "messages":[{"role":"user","content":"한국어로 한 단어만 답해라: 대한민국의 수도는?"}]}' \
-  | tee dist/nebius-smoke.json
-#   확인: HTTP 200, choices[0], usage.prompt_tokens/completion_tokens > 0 → 원장에 기록(§6 필드)
+# D-2  모델 확인(무료) → smoke 1회 (≤ $0.10). 직접 curl로 부르지 않는다 — 원장에 남지 않는다.
+#      화면: 설정 → AI 모델·API → 모델 확인 (무료) → 연결 테스트
+#      같은 일을 하는 HTTP API:
+#        POST /api/v1/providers/nebius:models
+#        POST /api/v1/providers/nebius:test  {"model":"nvidia/Nemotron-3_5-Lightning","confirm":true,"project_id":"...","sample":true}
+#   확인: ok, request_id, reservation_id, 사용량 → 원장에 같은 값(§6 필드)이 남았는지
 
 # D-3  ① 판정자 실측(2단계) ② 답변 재측정(3단계) ③ 스캔 표 A/B/C/D(4단계)
 #      각 단계 전: 예상 비용·문항 수·모델 ID를 보고 → 승인 → 실행 → 원장·영수증(§7)
-#      스캔 표 재파싱 경로(기존 구현): POST /api/v1/projects/{pid}/sources/{doc_id}:reparse
+#      스캔 표 화면: 자료 → 문서 → 'Nemotron VL로 스캔 쪽 읽기 (유료)' — 보낼 쪽·최대 비용·막는 이유를 먼저 보여 준다.
+#      같은 일을 하는 HTTP API: POST /api/v1/projects/{pid}/sources/{doc_id}:reparse
 #        body: {"ocr_profile":"nebius-nemotron-vl","provider_id":"nebius","confirm_cost":true,"pages":[...]}
-#      쪽을 비우면 텍스트 층이 없는 쪽만 보낸다(한 요청 최대 10쪽). 텍스트 층이 있는 PDF는 0회.
+#      쪽을 비우면 텍스트 층이 없는 쪽만 보낸다(한 번에 최대 10쪽). 텍스트 층이 있는 PDF는 0회.
+#      20쪽 문서는 두 번 실행한다. 두 번째 실행은 저장해 둔 1~10쪽을 다시 보내지 않고 11~20쪽만 보내 한 문서로 합친다.
 ```
 
 - **D-3 ① 판정자 실측**: `docs/P2_01B_READER_GATE.md`에서 고른 로컬 정책이 낸 판정과 Lightning 판정을 같은 문항에 붙여
@@ -88,23 +100,28 @@ curl -sS https://api.tokenfactory.nebius.com/v1/chat/completions \
 
 ## 5. 실패·재시도·중단 기준
 
-| 상황 | 행동 |
+앱이 하는 것과 사람이 하는 것을 나눠 적는다. 앱 동작은 `tests/backend/unit/test_audit_paid_calls.py`가 Mock으로 확인한다.
+
+| 상황 | 앱의 행동 | 사람의 행동 |
+|---|---|---|
+| HTTP 429 · 529(과부하) · 접속 실패 | 과금되지 않은 실패. 답변·판정·스캔 표에서 최대 2번 다시 시도(`Retry-After` 또는 2초 → 8초, 최대 30초) | 그래도 실패하면 그 단계 중단·보고 |
+| HTTP 400·401·403·404·422 | 다시 시도하지 않는다. 예약을 풀어 다음 호출을 막지 않는다 | 원인(키 권한·모델 ID·스키마) 기록 |
+| 그 밖의 5xx · 시간 초과 · 전송 중 끊김 · JSON이 아닌 응답 | **과금 여부를 모른다.** 다시 시도하지 않고 유료 호출을 멈춘다 | 제공자 사용량 화면에서 금액을 확인하고 앱 설정 → 비용·사용량 → '금액 확인이 필요한 호출'에서 정리한다(청구가 없으면 0) |
+| 답이 비었거나 한도에서 잘림(사용량은 있음) | 실제 사용량으로 정산하고 오류로 알린다. 다음 호출은 막지 않는다 | 한도·추론 설정을 확인한다 |
+| 스캔 표 뒤쪽 쪽에서 실패 | 앞서 읽은 쪽은 저장한다. 다시 실행하면 남은 쪽만 보낸다 | 원인 확인 뒤 다시 실행 |
+| 같은 단계에서 연속 3회 실패 | — | 단계 중단. 다른 모델로 **바꾸지 않고** 보고 |
+| 누적 비용 = $5 또는 예상의 2배 초과 | 예산 한도에서 호출을 막는다(2배 기준은 사람이 본다) | 즉시 중단. 남은 단계 보류 |
+| 응답의 셀·숫자가 원문과 대조 불일치 | — (4단계 D군에서 만든다) | 답에 쓰지 않고 실패 쪽·실패 유형으로 기록 |
+
+## 6. 원가 기록 필드 (원장에 남는 것)
+
+| 어디에 | 필드 |
 |---|---|
-| HTTP 429 · 5xx | 지수 백오프로 최대 3회(2초 → 8초 → 30초). 그래도 실패하면 그 단계 중단·보고 |
-| HTTP 400·401·403·404·422 | **재시도 금지.** 원인(키 권한·모델 ID·스키마) 기록 후 중단 |
-| 타임아웃(60초) | 1회만 재시도 |
-| 응답 JSON이 스키마와 다름 | 1회 재시도 후 실패로 기록(성공으로 세지 않음) |
-| 같은 단계에서 연속 3회 실패 | 단계 중단. 다른 모델로 **바꾸지 않고** 보고 |
-| 누적 비용 = $5 또는 예상의 2배 초과 | 즉시 중단. 남은 단계 보류 |
-| 응답의 셀·숫자가 원문과 대조 불일치 | 답에 쓰지 않고 실패 쪽·실패 유형으로 기록 |
-| 중단·중단 후 재개 | 재개 전 원장·체크포인트(처리한 문항 ID) 확인, 같은 문항 재과금 방지 |
+| 예산 예약(`BudgetReservation.receipt`) | `stage` · `endpoint` · `status` · `request_id` · `tokens_in` · `tokens_out` · `cached_tokens` · `reasoning_tokens` · `finish` · `retries` · `latency_ms` · `request_sha256` · `response_sha256` · `error` |
+| 예산 예약의 열 | 모델 · 단가를 적용한 추정액과 실제액 · 상태 · 시각 · 프로젝트 |
+| 앱이 남기지 않아 사람이 적는 것 | 환율 · 달러 금액 · 문항 해시 또는 쪽 번호 · 승인한 시각 · 메모 |
 
-## 6. 원가 기록 필드 (원장에 반드시 남기는 것)
-
-`timestamp` · `stage`(smoke/judge/answer-metric/scan-table) · `request_id` · `model` · `endpoint` · `status` ·
-`prompt_tokens` / `completion_tokens` / `cached_tokens` · `unit_price_in/out/cached` · `cost_usd` · `cumulative_usd` ·
-`retries` · `latency_ms` · `question_hash` 또는 `page_no` · `sha256(request body)` · `sha256(response text)` ·
-`approved_by`(사람 승인 시각) · `note`.
+답 원문과 키는 원장에 남기지 않는다. 캐시 단가는 아직 계산에 넣지 않아 캐시가 있으면 실제 청구가 추정보다 작을 수 있다.
 
 ## 7. 스캔 표 20쪽 A/B/C/D 평가 체크리스트
 
@@ -170,6 +187,6 @@ MediSimplifier(과거 1위: LLM 판정자 둘의 낮은 일치도 κ=0.11까지 
 ## 9. 이번 작업에서 하지 않은 것 / 미확인
 
 - 유료 외부 API 호출 **0회**, `NEBIUS_API_KEY` 없음, 크레딧 미수령, 모델 가중치 다운로드 없음.
-- Lightning 판정자 어댑터·평가 경로는 아직 없다(이 문서는 준비 문서만). 현재 repo에 있는 것: provider 프리셋(`nebius`, 기본 꺼짐), `budget` 게이트, `vision_parse`의 `nebius-nemotron-vl` 재파싱, `adapters/nemotron_vl.py`(결과에 `verified=False`, `confidence=None`, `OCR_UNVERIFIED` 경고).
+- Lightning을 독해 게이트 교차 판정자로 쓰는 평가 경로는 아직 없다. 앱의 기존 답변·LLM 판정 경로에서 모델로 고르는 것은 된다. 현재 repo에 있는 것: provider 프리셋(`nebius`, 기본 꺼짐), `budget` 게이트, `vision_parse`의 `nebius-nemotron-vl` 재파싱, `adapters/nemotron_vl.py`(쪽별 저장, 잘림 확인, 결과에 `verified=False`, `confidence=None`, `OCR_UNVERIFIED` 경고).
 - 공개 단가는 2026-12-25 조회값이고 실제 청구액·리전·모델 가용성은 미확인이다.
 - 크레딧 유효기간·Tavily 몫 포함 여부는 미확인(신청 화면에서 확인).

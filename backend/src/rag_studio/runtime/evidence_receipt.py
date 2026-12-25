@@ -501,6 +501,7 @@ def build_evidence_dna(
     llm_called: bool,
     paid_call: bool,
     timings: Sequence[dict[str, Any]] | None = None,
+    truncated: bool = False,
 ) -> dict[str, Any]:
     """응답·평가 기록에 남기는 Evidence DNA 요약(근거 상태·게이트·보류 사유·실측 토큰/비용)."""
     review_reasons: list[str] = []
@@ -519,6 +520,8 @@ def build_evidence_dna(
         review_reasons.append("quote_not_checked")
     if answer_status == "answered" and quote.get("machine_read"):
         review_reasons.append("machine_read_source")
+    if answer_status == "answered" and truncated:
+        review_reasons.append("answer_truncated")
     if cells.get("stored_formula_used", 0) > 0:
         notices.append("stored_formula_used")
     required = bool(review_reasons) and answer_status == "answered"

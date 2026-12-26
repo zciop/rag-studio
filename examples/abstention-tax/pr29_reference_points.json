@@ -1,0 +1,34 @@
+{
+  "note": "PR #29 실측 문서에 적힌 두 점. measured와 estimated를 섞지 않는다.",
+  "reference_points": [
+    {
+      "id": "pr29-same-new-questions-check-on",
+      "label": "PR #29 같은 새 문항 · 답 확인 기능 켬",
+      "chart_label": "PR #29 실측 92.7% / 5.5%",
+      "status": "measured",
+      "coverage": 0.927,
+      "hallucination_rate": 0.055,
+      "counts": {
+        "coverage": {
+          "numerator": 278,
+          "denominator": 300
+        },
+        "hallucination_rate": {
+          "numerator": 11,
+          "denominator": 200
+        }
+      },
+      "source": "PR #29 품질 보완 실측(2026-12-26): 영어 핵심 사실 92.7%(278/300), 영어 근거 없는 답 5.5%(11/200), 같은 새 문항"
+    },
+    {
+      "id": "pr29-raised-threshold-approx",
+      "label": "PR #29 문턱 상향 시 (약 80% / 약 2%)",
+      "chart_label": "PR #29 추정(약) 80% / 2%",
+      "status": "estimated",
+      "coverage": 0.8,
+      "hallucination_rate": 0.02,
+      "counts": null,
+      "source": "PR #29 실측 문서: '기준을 올려 2%로 낮추면 핵심 사실이 약 80%로 떨어진다' — 임계값·원자료 미보존 추정치"
+    }
+  ]
+}

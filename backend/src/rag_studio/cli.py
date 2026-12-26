@@ -1,4 +1,7 @@
-"""`rag-studio` 명령: DB 마이그레이션 후 127.0.0.1:8765에서 앱을 띄우고 브라우저를 연다."""
+"""`rag-studio` 명령: DB 마이그레이션 후 127.0.0.1:8765에서 앱을 띄우고 브라우저를 연다.
+
+`rag-studio table-check <pdf>` 서브커맨드는 앱을 띄우지 않고 오프라인 표 안전 검사 리포트만 낸다(runtime.table_check).
+"""
 
 from __future__ import annotations
 
@@ -12,13 +15,25 @@ from .storage.migrate import upgrade
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(prog="rag-studio", description="RAG Studio 로컬 실행")
+    args_list = list(sys.argv[1:] if argv is None else argv)
+    if args_list and args_list[0] == "table-check":
+        from .runtime.table_check import cli as table_check_cli
+
+        code = table_check_cli(args_list[1:])
+        if code:
+            raise SystemExit(code)
+        return
+    ap = argparse.ArgumentParser(
+        prog="rag-studio",
+        description="RAG Studio 로컬 실행",
+        epilog="표 안전 검사: rag-studio table-check <pdf>",
+    )
     ap.add_argument("--no-browser", action="store_true", help="브라우저를 열지 않음")
     ap.add_argument("--port", type=int, default=None)
     ap.add_argument("--local", action="store_true", help="클라우드 DB 환경 변수를 무시하고 로컬 SQLite로 실행")
     ap.add_argument("--migrate-only", action="store_true", help="DB 마이그레이션만 실행")
     ap.add_argument("--recover-legacy-db", action="store_true", help="0011 SQLite 누락 원장을 별도 복사본에서만 복구")
-    args = ap.parse_args(argv)
+    args = ap.parse_args(args_list)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]

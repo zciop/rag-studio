@@ -121,7 +121,7 @@ Per arm, in one table and one JSON file under `docs/` (plus a PR comment):
 
 ## 8. Registration record
 
-- Registered on **2026-12-26** in the pull request that adds this file (branch `feat/p0-docs-museum-bench`).
-- Registration commit: `PENDING` — the commit that first contains this file is filled in by the next commit and in the PR comment.
+- Registered on **2026-12-26** in pull request #32 (branch `feat/p0-docs-museum-bench`).
+- Registration commit: `2ac76a55a5395579f7f1849b0c63640b427e264d` — the commit that first contains this file (git blob id of this file at that commit: `75a8409623d529e8b6302c3f4735aeb72c628ff5`). This record line was added in the next commit; nothing else in this file changed.
 - State at registration: Nebius real calls **0**, paid API spend **$0**, `NEBIUS_API_KEY` absent.
 - The run needs the owner's approval before the first paid call; this file does not authorize spending by itself.

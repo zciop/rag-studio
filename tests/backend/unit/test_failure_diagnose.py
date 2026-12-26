@@ -321,7 +321,7 @@ def test_unsupported_trap_preset_diff():
 
 
 def test_threshold_preset_matches_measured_policy():
-    measured = {"ko": 0.867, "en": 5.24}
+    measured = {"ko": 0.867, "en": 4.3}
     for language, relaxed in measured.items():
         policy = reader_gate.policy_for(language).threshold
         preset = F.preset_for(
@@ -343,7 +343,7 @@ def test_threshold_preset_matches_measured_policy():
         "to": 0.867,
     }
     en = F.preset_for("threshold_too_strict", current_params={"reader_gate.language": "en"})["changes"][0]
-    assert en["to"] == 5.24 and en["from"] is None and en["from_known"] is False
+    assert en["to"] == 4.3 and en["from"] is None and en["from_known"] is False
 
     # 실측 정책이 아닌 현재 문턱은 같은 비율로 완화한다.
     custom = F.preset_for(

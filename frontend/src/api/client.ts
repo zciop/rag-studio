@@ -424,7 +424,7 @@ export interface QuoteCitationCheck {
 }
 
 /** exact: 글자 일치 · paraphrased: 바꿔 씀(뜻은 확인 안 함) · numbers_missing: 근거에 없는 숫자 · mismatch: 원문에 없음 */
-export type QuoteState = "exact" | "paraphrased" | "numbers_missing" | "mismatch";
+export type QuoteState = "exact" | "paraphrased" | "numbers_missing" | "mismatch" | "calculated";
 
 export interface QuoteVerification {
   quote_verified: boolean | null;
@@ -456,6 +456,7 @@ export interface CellEvidenceSummary {
   unverified_used_in_answer: number;
   /** 다시 계산해 확인하지 않고 답에 쓴, Excel이 저장한 수식 결과 */
   stored_formula_used?: number;
+  filled_formula_used?: number;
   /** 답에 필요했지만 가렸거나, 그 때문에 답을 보류하게 한 셀 */
   review_in_answer?: number;
   review_items: CellReviewItem[];

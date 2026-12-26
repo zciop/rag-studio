@@ -169,7 +169,7 @@ def answer(q: Query, owner: Annotated[str | None, Header(alias="X-Export-Owner")
         if result.status == "error":
             raise HTTPException(status_code=503, detail=(result.error or {}).get("code", "LOCAL_MODEL_FAILED"))
     else:
-        result = answering.portable(rewritten, evidence, p, _reader)
+        result = answering.portable(rewritten, evidence, p, _reader, art=art)
     if generate.verify_citations(result.citations, [item.chunk_id for item in evidence]):
         raise HTTPException(status_code=500, detail="Invalid citation")
     out: dict[str, Any] = {

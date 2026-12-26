@@ -5,6 +5,7 @@
 - ko: 게이트 `onnx-community/bge-reranker-v2-m3-ONNX` q8 cross-encoder logit
       + 문장 선택 `onnx-community/mdeberta-v3-base-squad2-ONNX` fp32 span
 - en: 게이트·문장 선택 모두 `holisticon/deberta-v3-large-squad2-onnx` fp32 margin
+      + 1등 근거만 ko 게이트와 같은 cross-encoder로 한 번 더 확인
 
 모델 가중치는 Hugging Face 모델 카드의 `license: None`(미표기)이라 기본 번들에 넣지 않는다.
 이 모듈은 파일을 내려받지 않는다. 앱의 모델 라이브러리가 설치한 폴더(`load_policy_reader`)나 로컬 파일 경로만 받는다.
@@ -68,7 +69,7 @@ READER_MODELS: dict[str, ReaderModelSpec] = {
         repo="onnx-community/bge-reranker-v2-m3-ONNX",
         revision="6f5ff65298512715a1e669753bc754d2bc8f367b",
         file="onnx/model_quantized.onnx",
-        note="ko 게이트 cross logit (q8, 571 MB)",
+        note="ko 게이트 cross logit, en 1등 근거 확인 (q8, 571 MB)",
     ),
     "ko_span": ReaderModelSpec(
         key="ko_span",
@@ -88,15 +89,17 @@ READER_MODELS: dict[str, ReaderModelSpec] = {
     ),
 }
 
+_SUPPORT_MODELS = {"en": "ko_gate"}
 _LANGUAGE_MODELS: dict[str, tuple[str, str | None]] = {"ko": ("ko_gate", "ko_span"), "en": ("en", None)}
 
 
 @dataclass(frozen=True)
 class PolicyModelSpecs:
-    """한 언어 정책이 쓰는 모델 명세. sentence는 문장 선택 모델이 따로 없으면 None."""
+    """한 언어 정책이 쓰는 모델 명세. sentence·support는 따로 쓰지 않으면 None."""
 
     gate: ReaderModelSpec
     sentence: ReaderModelSpec | None = None
+    support: ReaderModelSpec | None = None
 
 
 def model_specs(language: str) -> PolicyModelSpecs:
@@ -113,7 +116,11 @@ def model_specs(language: str) -> PolicyModelSpecs:
         raise ValueError(f"{language} 문장 선택 모델이 reader_gate 정책과 달라요: {sentence_spec.repo}")
     if (gate_spec.kind == "cross") != (policy.score == "logit"):
         raise ValueError(f"{language} 게이트 점수 종류가 모델 종류와 달라요: {policy.score}")
-    return PolicyModelSpecs(gate=gate_spec, sentence=sentence_spec)
+    support_key = _SUPPORT_MODELS.get(language)
+    support_spec = READER_MODELS[support_key] if support_key is not None else None
+    if (support_spec.repo if support_spec else None) != policy.support_model:
+        raise ValueError(f"{language} 확인 모델이 reader_gate 정책과 달라요")
+    return PolicyModelSpecs(gate=gate_spec, sentence=sentence_spec, support=support_spec)
 
 
 class InputSpec(Protocol):
@@ -435,6 +442,7 @@ class PolicyReader:
     policy: gate.ReaderPolicy
     gate_runner: ReaderRunner
     sentence_runner: ReaderRunner | None = None
+    support_runner: ReaderRunner | None = None
 
     def answer(
         self,
@@ -453,6 +461,7 @@ class PolicyReader:
             self.policy,
             self.gate_runner,
             self.sentence_runner,
+            self.support_runner,
             max_sentences=max_sentences,
             min_overlap=min_overlap,
             deduplicate=deduplicate,
@@ -470,6 +479,7 @@ class PolicyReader:
         """LLM 답변 앞에서 판정만 한다. 닫히거나 모델 실행이 실패하면 보류 결과를, 열리면 None을 돌려준다."""
         try:
             scores = [x.score for x in _score_all(self.gate_runner, question, evidence, checkpoint)]
+            scores = _with_support(scores, self.policy, self.support_runner, question, evidence, checkpoint)
         except LLMError:
             raise  # 시간 초과·취소는 모델 실패가 아니다
         except Exception as exc:  # 모델·세션 오류는 답하지 않는 쪽(보류)으로 닫는다
@@ -482,7 +492,7 @@ class PolicyReader:
 def reader_files(language: str) -> list[ReaderModelSpec]:
     """한 언어 정책에 필요한 모델 명세."""
     specs = model_specs(language)
-    return [m for m in (specs.gate, specs.sentence) if m is not None]
+    return [m for m in (specs.gate, specs.sentence, specs.support) if m is not None]
 
 
 def missing_models(root: Path, language: str, *, verify: bool = False) -> list[ReaderModelSpec]:
@@ -501,6 +511,7 @@ def load_policy_reader(root: Path, language: str) -> PolicyReader:
         language,
         gate_model=root / specs.gate.id / specs.gate.file,
         sentence_model=root / specs.sentence.id / specs.sentence.file if specs.sentence else None,
+        support_model=root / specs.support.id / specs.support.file if specs.support else None,
     )
 
 
@@ -511,6 +522,8 @@ def build_policy_reader(
     gate_tokenizer: Path | None = None,
     sentence_model: Path | None = None,
     sentence_tokenizer: Path | None = None,
+    support_model: Path | None = None,
+    support_tokenizer: Path | None = None,
     max_length: int = 512,
     session_factory: SessionFactory = load_onnx_session,
     tokenizer_factory: TokenizerFactory = load_tokenizer,
@@ -518,7 +531,7 @@ def build_policy_reader(
     """언어 정책(ko·en)대로 로컬 ONNX 파일에서 PolicyReader를 만든다. 네트워크·다운로드 0.
 
     ko는 문장 선택 모델(mdeberta fp32)이 정책의 일부라 sentence_model이 필수다.
-    en은 게이트 모델 하나가 문장 선택까지 하므로 sentence_model을 받지 않는다.
+    en은 게이트 모델이 문장 선택까지 하므로 sentence_model을 받지 않고, 1등 근거를 확인할 support_model이 필수다.
     """
     policy = gate.policy_for(language)
     specs = model_specs(language)
@@ -526,6 +539,9 @@ def build_policy_reader(
         raise ValueError(f"{language} 정책은 문장 선택 모델이 필요해요: sentence_model 경로를 넘겨 주세요")
     if specs.sentence is None and sentence_model is not None:
         raise ValueError(f"{language} 정책은 게이트 모델 하나로 문장 선택까지 해요: sentence_model을 넘기지 마세요")
+    if (specs.support is None) != (support_model is None):
+        need = "필요해요" if specs.support else "쓰지 않아요"
+        raise ValueError(f"{language} 정책은 1등 근거를 확인하는 모델이 {need}: support_model")
     gate_runner = build_runner(
         specs.gate,
         gate_model,
@@ -546,7 +562,18 @@ def build_policy_reader(
             session_factory=session_factory,
             tokenizer_factory=tokenizer_factory,
         )
-    return PolicyReader(policy=policy, gate_runner=gate_runner, sentence_runner=sentence_runner)
+    support_runner: ReaderRunner | None = None
+    if specs.support is not None and support_model is not None:
+        support_runner = build_runner(
+            specs.support,
+            support_model,
+            support_tokenizer,
+            score_kind="logit",
+            max_length=max_length,
+            session_factory=session_factory,
+            tokenizer_factory=tokenizer_factory,
+        )
+    return PolicyReader(policy, gate_runner, sentence_runner, support_runner)
 
 
 def _abstain(decision: gate.GateDecision, reason: str, **extra: Any) -> gen.GenResult:
@@ -573,12 +600,30 @@ def _score_all(
     return out
 
 
+def _with_support(
+    scores: list[float],
+    policy: gate.ReaderPolicy,
+    runner: ReaderRunner | None,
+    question: str,
+    evidence: Sequence[gen.EvidenceItem],
+    checkpoint: Callable[[], None] | None = None,
+) -> list[float]:
+    """정책이 확인 모델을 쓰면 1등 근거만 한 번 더 점수화해 더한다. 러너가 없으면 문턱이 맞지 않으므로 실패한다."""
+    if policy.support_model is None or not scores:
+        return scores
+    if runner is None or runner.kind != "logit":
+        raise ValueError("이 정책은 1등 근거를 확인하는 관련도 모델이 필요해요")
+    best = max(range(len(scores)), key=lambda i: scores[i])
+    return gate.supported(scores, policy, _score_all(runner, question, [evidence[best]], checkpoint)[0].score)
+
+
 def read(
     question: str,
     evidence: Sequence[gen.EvidenceItem],
     policy: gate.ReaderPolicy,
     gate_runner: ReaderRunner,
     sentence_runner: ReaderRunner | None = None,
+    support_runner: ReaderRunner | None = None,
     *,
     max_sentences: int = 3,
     min_overlap: float = 0.5,
@@ -604,6 +649,8 @@ def read(
             raise ValueError("이 정책에는 문장 선택 모델이 없어요")
         if gate_runner.kind != "logit":
             raise ValueError("QA 게이트 러너가 span을 내므로 sentence_runner를 따로 넘기지 마세요")
+    if policy.support_model is not None and (support_runner is None or support_runner.kind != "logit"):
+        raise ValueError("이 정책은 1등 근거를 확인하는 관련도 모델이 필요해요: support_runner")
 
     if not evidence:
         return gate.gated_extractive(
@@ -612,13 +659,15 @@ def read(
 
     try:
         gate_scores = _score_all(gate_runner, question, evidence, checkpoint)
+        scores = _with_support(
+            [item.score for item in gate_scores], policy, support_runner, question, evidence, checkpoint
+        )
     except LLMError:
         raise  # 시간 초과·취소는 모델 실패가 아니다
     except Exception as exc:  # 모델·세션 오류는 답하지 않는 쪽(보류)으로 닫는다
         decision = gate.decide([], policy.threshold)
         return _abstain(decision, READER_FAILED, reader_error=type(exc).__name__), decision
 
-    scores = [item.score for item in gate_scores]
     spans: list[tuple[int, int] | None] | None = None
     if gate_runner.kind != "logit":
         spans = [item.span for item in gate_scores]

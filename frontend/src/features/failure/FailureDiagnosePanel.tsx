@@ -28,7 +28,7 @@ const PRESET_TEXT: Record<FailureTag, { label: () => string; description: () => 
   table_parse_broken: {
     label: () => tx("표 다시 읽기"),
     description: () =>
-      tx("표가 깨졌거나 신뢰도가 낮은 문항이에요. 표를 다시 읽는 수정은 아직 지원하지 않아요."),
+      tx("값을 믿기 어려워 보류한 표의 칸 때문에 답하지 못한 문항이에요. 결과가 없던 수식 칸은 다시 읽어 채울 수 있어요."),
   },
   unsupported_trap: {
     label: () => tx("근거 없으면 답하지 않기"),
@@ -307,13 +307,13 @@ export function FailureDiagnosePanel({
                           {isThis && running ? tx("다시 평가 중…") : tx("같은 질문으로 다시 평가")}
                         </Button>
                       ) : (
-                        <Badge tone="neutral">
+                        item.tag !== "table_parse_broken" && <Badge tone="neutral">
                           {item.apply_blockers.some((b) => b.code === "PRESET_NOT_WIRED") ? tx("아직 지원하지 않아요") : tx("지금은 적용할 수 없어요")}
                         </Badge>
                       )}
                     </header>
                     <p className="failure-fix__desc">{preset.description()}</p>
-                    <div className="table-scroll" tabIndex={0}><table className="table failure-diff">
+                    {item.tag !== "table_parse_broken" && <div className="table-scroll" tabIndex={0}><table className="table failure-diff">
                       <thead>
                         <tr>
                           <th>{tx("설정")}</th>
@@ -332,13 +332,14 @@ export function FailureDiagnosePanel({
                           </tr>
                         ))}
                       </tbody>
-                    </table></div>
+                    </table></div>}
                     {item.applicable && item.target_nodes.length > 0 && (
                       <p className="field__hint">
                         {tx("바꿀 노드: {0}", item.target_nodes.join(", "))}
                       </p>
                     )}
-                    {item.apply_blockers.map((b, i) => (
+                    {item.tag === "table_parse_broken" && <TableRecovery pid={pid} eid={eid} />}
+                    {item.apply_blockers.filter((b) => !(item.tag === "table_parse_broken" && b.code === "PRESET_NOT_WIRED")).map((b, i) => (
                       <Notice key={`${b.code}-${i}`} tone="warn">
                         {blockerText(b)}
                       </Notice>
@@ -384,6 +385,54 @@ export function FailureDiagnosePanel({
         </>
       )}
     </Card>
+  );
+}
+
+type Recovery = {
+  cases: number;
+  documents: { document_id: string; name: string; held: number; filled: number; cells: { address: string; before: string; after: string | null }[] }[];
+  job_ids: string[];
+};
+
+/** 보류된 수식 칸을 로컬에서 다시 계산해 읽는다. 먼저 채워질 칸을 보여 주고, 승인하면 새 자료 버전을 만든다. */
+function TableRecovery({ pid, eid }: { pid: string; eid: string }) {
+  useLang();
+  const path = `/projects/${pid}/evaluations/${eid}/table-recovery`;
+  const preview = useQuery({
+    queryKey: ["table-recovery", pid, eid],
+    queryFn: () => api.post<Recovery>(path, { confirmed: false }),
+  });
+  const apply = useMutation({ mutationFn: () => api.post<Recovery>(path, { confirmed: true }) });
+  if (preview.isLoading) return <Spinner />;
+  if (preview.isError || !preview.data) return <Notice tone="warn">{errorMessage(preview.error)}</Notice>;
+  const docs = preview.data.documents.filter((d) => d.filled > 0);
+  if (apply.data) {
+    return (
+      <Notice tone="ok">
+        {tx("표를 다시 읽은 새 자료 버전을 만들고 있어요. 자료 화면에서 끝난 것을 확인하고, 검색 색인을 새로 만든 뒤 다시 평가하세요.")}{" "}
+        <Link to={`/projects/${pid}/sources`}>{tx("자료 화면으로")}</Link>
+      </Notice>
+    );
+  }
+  if (docs.length === 0) {
+    return <Notice tone="neutral">{tx("다시 읽어도 채울 수 있는 칸이 없어요. Excel에서 다시 계산해 저장한 뒤 올려 주세요.")}</Notice>;
+  }
+  return (
+    <div className="failure-recovery">
+      <p className="field__hint">{tx("파일에 결과가 없던 수식 칸을 이 컴퓨터에서 계산해 채워요. 원래 자료 버전과 평가는 그대로 남아요.")}</p>
+      <ul>
+        {docs.map((d) => (
+          <li key={d.document_id}>
+            <strong>{d.name}</strong> {tx("보류된 칸 {0}개 중 {1}개를 채울 수 있어요", d.held, d.filled)}
+            {d.cells[0]?.after && <div className="mono">{d.cells[0].after}</div>}
+          </li>
+        ))}
+      </ul>
+      <Button variant="primary" size="sm" disabled={apply.isPending} onClick={() => apply.mutate()}>
+        {apply.isPending ? tx("표를 다시 읽는 중…") : tx("표 다시 읽기")}
+      </Button>
+      {apply.isError && <Notice tone="warn">{errorMessage(apply.error)}</Notice>}
+    </div>
   );
 }
 

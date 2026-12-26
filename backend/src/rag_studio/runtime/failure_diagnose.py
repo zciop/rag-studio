@@ -47,7 +47,7 @@ _DEFAULT_TOP_K = 20
 _DEFAULT_EVIDENCE_K = 5
 # docs/P2_01B_READER_GATE.md §4에서 실측한 '한 단계 낮은 문턱'.
 # 고른 정책 문턱(reader_gate.POLICIES)과의 비율만큼 완화한다.
-_RELAXED_THRESHOLD: dict[str, float] = {"ko": 0.867, "en": 5.24}
+_RELAXED_THRESHOLD: dict[str, float] = {"ko": 0.867, "en": 4.3}
 
 _PRESET_TEXT: dict[str, tuple[str, str]] = {
     "retrieval_miss": (

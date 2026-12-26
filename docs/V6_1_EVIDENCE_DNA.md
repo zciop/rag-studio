@@ -80,6 +80,7 @@ Builder dry-run(`POST …/pipelines/default:dry-run`), 평가 문항 기록(`dia
     - `recalculated`: 저장된 수식 결과를 지원하는 산술 범위에서 다시 계산해 같았다. `verified=true, confidence=1.0`.
     - `stored_formula`: 다시 계산하지 못했지만 Excel이 파일에 저장한 결과가 있다. 답에 쓰되 `verified=false`로 두고
       "저장된 수식 결과"라고 밝힌다.
+    - `filled_formula`: 저장된 결과가 없어 표 다시 읽기에서 직접 계산했다. 같은 규칙으로 답에 쓰되 `verified=false`다.
     - 비어 있음: 저장된 결과가 없거나, 다시 계산한 값과 다르거나, 다른 파일을 가리키는 수식, Excel 오류값. 사람 검토 보류.
   - `runtime/generate.extractive`: 질문이 묻는 칸이 보류 셀이면 그 행을 답으로 쓰지 않는다. 쓸 행이 없으면 답을 보류하고
     어느 셀 때문인지 사유에 적는다(`notes.withheld_cells`).

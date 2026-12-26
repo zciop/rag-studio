@@ -75,6 +75,21 @@ The candidate answers fewer unsupported questions but also refuses more answerab
 - **Charts (100, qwen2.5vl:3b):** the expected answer appears in 76/100. That model has a non-commercial research license and is not shipped.
 - **Auto-improvement: 6/10.** The first run got 4/10 and exposed a product bug: similar candidates used up every trial slot. After the fix the same questions were measured again, which is a limitation.
 
+## Measured again after quality work (December 26, 2026)
+
+The tables above stay as the first record. Goals and scoring did not change, and the new questions were fixed before the run (`benchmarks/quality-questions-v1.json`).
+
+| Goal | First run | Now, same questions | Now, new questions | Verdict on new questions |
+|---|---|---|---|---|
+| Table facts ≥ 90% | 27/100 | 49/100 | 86/200 (43.0%) | **FAIL** |
+| English facts ≥ 90%, Reader Gate on | 267/300 | not run | 278/300 (92.7%) | PASS |
+| English unsupported ≤ 2%, Reader Gate on | 13/200 | not run | 11/200 (5.5%) | **FAIL** |
+| Auto-improvement ≥ 70% | 6/10 | 7/10 | 7/10 | PASS |
+
+- **Table calculation** is a new answer setting, off by default. It reads the question with rules, picks cells and shows the formula and cell addresses. It uses no model. 42 of its 94 calculated answers were still wrong, almost always because it picked a similar table from another company; the screen names other documents that match equally well.
+- **Why 90% is out of reach here:** the public questions do not name the company, and only 136 of the 200 new questions have all their numbers inside the table. The rest need the report text.
+- **Auto-improvement** now re-measures the real response time before using the one-time final questions, and tries the answer settings once more after a gain. The second change came after seeing 6/10 on the first new questions, so those were removed and new ones drawn, except for the two cross-lingual cases where too few questions were left.
+
 ## Data not used
 
 FinanceBench (no license file found), DocVQA (needs an account and accepted terms), SpreadsheetBench (edits sheets; this product is read-only), MIRACL (1.48 million Korean passages do not fit a CPU runner), MLDR (license and size not confirmed).

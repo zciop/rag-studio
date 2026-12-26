@@ -68,6 +68,7 @@ export function QuoteBadge({ verified, state, machineRead }: {
   if (verified === true && machineRead) return <Badge tone="warn">{tx("읽은 글과 일치 · 원본 미대조")}</Badge>;
   if (verified === false && state === "paraphrased") return <Badge tone="neutral">{tx("바꿔 쓴 문장 · 뜻 미확인")}</Badge>;
   if (verified === false && state === "numbers_missing") return <Badge tone="warn">{tx("근거에 없는 숫자")}</Badge>;
+  if (verified === true && state === "calculated") return <Badge tone="ok">{tx("표의 칸에서 계산")}</Badge>;
   if (verified === true) return <Badge tone="ok">QUOTE VERIFIED</Badge>;
   if (verified === false) return <Badge tone="warn">{tx("원문 대조 불일치")}</Badge>;
   return <Badge tone="neutral">{tx("대조 전")}</Badge>;
@@ -145,6 +146,9 @@ export function EvidenceDnaReceipt({ dna }: { dna: EvidenceDna | null | undefine
         <span>{tx("검증 셀 {0} / 전체 {1}", cells.verified, cells.total)}</span>
         {(cells.stored_formula_used ?? 0) > 0 && (
           <span>{tx("Excel이 저장한 수식 결과 {0}개 사용 · 다시 계산해 확인하지 못했어요", cells.stored_formula_used)}</span>
+        )}
+        {(cells.filled_formula_used ?? 0) > 0 && (
+          <span>{tx("파일에 결과가 없어 직접 계산한 수식 값 {0}개 사용", cells.filled_formula_used ?? 0)}</span>
         )}
       </div>
       <div className="dna-receipt__row">

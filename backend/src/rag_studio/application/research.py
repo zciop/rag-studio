@@ -706,7 +706,7 @@ def run_step(ctx: jobs.JobContext) -> None:
     r = _Run(ctx)
     if not r.live:
         return
-    if ctx.params["phase"] in ("measure", "verify", "opt_chunks", "opt_measure", "opt_final"):
+    if ctx.params["phase"] in ("measure", "verify", "opt_chunks", "opt_measure", "opt_speed", "opt_final"):
         with r.session() as s:
             run = r.open(s)
             if any(j.status == "interrupted" for j in _waited(s, r.pid, run.state.get("wait") or {})):

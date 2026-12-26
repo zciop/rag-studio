@@ -1,0 +1,85 @@
+name: Studio quality check
+# 표 계산, 영어 Reader Gate, 자동 개선의 전후를 같은 문항으로 잰다. 공개 자료와 로컬 모델만 쓰고 유료 API·외부 추론은 부르지 않는다.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONUTF8: "1"
+  HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+  HF_HUB_DISABLE_TELEMETRY: "1"
+jobs:
+  measure:
+    name: 품질 / ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: reader-1, models: reader, args: 'reader --set new --shard 1/4'}
+          - {id: reader-2, models: reader, args: 'reader --set new --shard 2/4'}
+          - {id: reader-3, models: reader, args: 'reader --set new --shard 3/4'}
+          - {id: reader-4, models: reader, args: 'reader --set new --shard 4/4'}
+          - {id: table-new, models: e5, args: 'table --set new'}
+          - {id: table-bench, models: e5, args: 'table --set bench'}
+          - {id: improve-new-1, models: rank, args: 'improve --set new --only ko-작은-조각,ko-나쁜-BM25-값'}
+          - {id: improve-new-2, models: rank, args: 'improve --set new --only en-작은-조각,en-글자-토크나이저'}
+          - {id: improve-new-3, models: rank, args: 'improve --set new --only en-나쁜-BM25-값,ko-답이-너무-김'}
+          - {id: improve-new-4, models: rank, args: 'improve --set new --only en-근거-없이-답함,en-답이-너무-김'}
+          - {id: improve-new-5, models: rank, args: 'improve --set new --only ko-질문-en-자료,en-질문-ko-자료'}
+          - {id: improve-bench-1, models: rank, args: 'improve --set bench --only ko-작은-조각,ko-나쁜-BM25-값'}
+          - {id: improve-bench-2, models: rank, args: 'improve --set bench --only en-작은-조각,en-글자-토크나이저'}
+          - {id: improve-bench-3, models: rank, args: 'improve --set bench --only en-나쁜-BM25-값,ko-답이-너무-김'}
+          - {id: improve-bench-4, models: rank, args: 'improve --set bench --only en-근거-없이-답함,en-답이-너무-김'}
+          - {id: improve-bench-5, models: rank, args: 'improve --set bench --only ko-질문-en-자료,en-질문-ko-자료'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - name: 공개 자료 받고 해시 확인(저장소에 넣지 않음)
+        run: |
+          uv run --no-sync python scripts/studio_benchmark.py fetch --file benchmarks/public-data-v1.json --out data --only qa,tables,belebele --cases 100
+          mv data/belebele data/qa/belebele
+      - name: 로컬 모델 설치(제품의 모델 라이브러리와 같은 코드, 고정 revision)
+        env: {KIND: "${{ matrix.models }}"}
+        run: |
+          uv run --no-sync python - <<'PY'
+          import json, os, urllib.request
+          from pathlib import Path
+          from rag_studio.application import model_library, optional_models
+          from rag_studio.runtime import reader_onnx
+          root, kind = Path("models"), os.environ["KIND"]
+          print(bool(model_library.download(root)))
+          ids = {"e5": [], "rank": ["onnx.bge_m3_q8", "onnx.bge_reranker_v2_m3_q8"]}.get(kind)
+          for mid in ids if ids is not None else [m.id for m in reader_onnx.reader_files("en")]:
+              print(mid, bool(optional_models.download(root, mid)))
+          if kind == "reader":  # 변환본과 원 모델의 공식 페이지에 적힌 라이선스
+              repos = [m.repo for m in reader_onnx.READER_MODELS.values()]
+              for repo in [*repos, "BAAI/bge-reranker-v2-m3", "microsoft/mdeberta-v3-base", "microsoft/deberta-v3-large",
+                           "timpal0l/mdeberta-v3-base-squad2", "deepset/deberta-v3-large-squad2"]:
+                  try:
+                      with urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}", timeout=30) as r:
+                          got = json.load(r)
+                      card = got.get("cardData") or {}
+                      print("LICENSE", repo, card.get("license"), "base:", card.get("base_model"),
+                            [t for t in got.get("tags", []) if t.startswith(("license:", "base_model:"))])
+                  except Exception as e:
+                      print("LICENSE", repo, type(e).__name__)
+          PY
+          rm -rf ~/.cache/huggingface
+      - name: 실행
+        env: {ARGS: "${{ matrix.args }}", ID: "${{ matrix.id }}"}
+        run: |
+          read -ra RUN <<< "$ARGS"
+          uv run --no-sync python scripts/studio_quality_check.py "${RUN[@]}" --data data --models models --out "dist/$ID.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quality-${{ matrix.id }}
+          path: dist/*.json

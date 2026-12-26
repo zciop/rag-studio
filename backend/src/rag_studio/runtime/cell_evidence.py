@@ -126,6 +126,9 @@ def summarize(cells: Iterable[dict[str, Any]]) -> dict[str, Any]:
         "stored_formula_used": sum(
             1 for c in items if c.get("used_in_answer") and c.get("value_basis") == "stored_formula"
         ),
+        "filled_formula_used": sum(
+            1 for c in items if c.get("used_in_answer") and c.get("value_basis") == "filled_formula"
+        ),
         "review_in_answer": sum(1 for c in items if c.get("review_in_answer")),
         "unverified_used_in_answer": sum(1 for c in items if c.get("used_in_answer") and c.get("needs_human_review")),
         "review_items": [
@@ -152,13 +155,27 @@ def sanitize_text(text: str, cells: Sequence[dict[str, Any]]) -> str:
         part = cell.get("part") if isinstance(cell, dict) else None
         if not (isinstance(part, str) and part and cell.get("needs_human_review")):
             continue
-        head = part.split(":", 1)[0].strip() if ":" in part else (cell.get("cell_ref") or {}).get("address", "")
-        if part in out and head:
+        # 머리글에 쌍점이 있어도('매출 (단위: 원)') 머리글은 그대로 두고 값만 가린다.
+        named = "): " in part
+        head = part.split("): ", 1)[0] + ")" if named else part.split(":", 1)[0].strip() if ":" in part else ""
+        head = head or (cell.get("cell_ref") or {}).get("address", "")
+        if not head:
+            continue
+        if part in out:
             out = out.replace(part, f"{head}: {REVIEW_PLACEHOLDER}")
+            continue
+        # 청크 경계가 이 칸을 갈랐으면 값의 일부가 남는다. 앞뒤 끝에 걸친 조각도 가린다.
+        keep = len(head)
+        tail = next((n for n in range(min(len(part), len(out)), keep, -1) if out.endswith(part[:n])), 0)
+        if tail:
+            out = f"{out[:-tail]}{head}: {REVIEW_PLACEHOLDER}"
+        size = next((n for n in range(min(len(part) - 1, len(out)), 0, -1) if out.startswith(part[-n:])), 0)
+        if size and re.match(r"\s*(?:\||\n|$)", out[size:]):
+            out = f"{REVIEW_PLACEHOLDER}{out[size:]}"
     return out
 
 
-_STORED_MARK = "(저장된 수식 결과)"
+_STORED_MARK = re.compile(r"\((?:저장된|직접 계산한) 수식 결과\)$")
 
 
 def appears_in(cell: dict[str, Any], answer: str | None) -> bool:
@@ -173,7 +190,7 @@ def appears_in(cell: dict[str, Any], answer: str | None) -> bool:
         return True
     if re.search(r"[A-Z]{1,3}\d+ \(", answer):
         return False  # 행을 그대로 옮긴 답이다. 다른 행에 같은 값이 있어도 이 셀을 쓴 것은 아니다.
-    needle = normalize_value(value.removesuffix(_STORED_MARK))
+    needle = normalize_value(_STORED_MARK.sub("", value))
     pattern = rf"(?<![\w.]){re.escape(needle)}(?![\d.]*\d)"
     return bool(needle) and re.search(pattern, normalize_value(answer)) is not None
 

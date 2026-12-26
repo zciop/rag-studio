@@ -33,6 +33,10 @@ class ReaderPolicy:
     score: ScoreKind
     threshold: float
     sentence_model: str | None = None  # span 문장을 고르는 모델. 게이트 모델이 QA면 비워 둔다
+    # 1등 근거 하나를 다른 모델로 한 번 더 본다: 점수 = 게이트 점수 + support_weight × 관련도 로짓 + support_offset
+    support_model: str | None = None
+    support_weight: float = 0.0
+    support_offset: float = 0.0
 
     def __post_init__(self) -> None:
         if self.score not in SCORE_KINDS:
@@ -55,6 +59,10 @@ POLICIES: dict[str, ReaderPolicy] = {
         model="holisticon/deberta-v3-large-squad2-onnx",
         score="margin",
         threshold=6.33,
+        # 가중치는 tune 문항의 로지스틱 회귀(0.2578 ÷ 0.1854), offset은 고른 문턱 4.70을 예전 척도 6.33에 맞춘 값이다.
+        support_model="onnx-community/bge-reranker-v2-m3-ONNX",
+        support_weight=1.39,
+        support_offset=1.63,
     ),
 }
 
@@ -109,6 +117,14 @@ def decide(scores: Sequence[float], threshold: float) -> GateDecision:
     best = max(range(len(scores)), key=lambda i: scores[i])
     score = float(scores[best])
     return GateDecision(score >= threshold, score, threshold, best)
+
+
+def supported(scores: Sequence[float], policy: ReaderPolicy, logit: float) -> list[float]:
+    """1등 근거의 점수에 두 번째 모델의 관련도를 더한 점수 목록. 나머지 근거는 판정에 쓰지 않는다."""
+    best = max(range(len(scores)), key=lambda i: scores[i])
+    out = [float("-inf")] * len(scores)
+    out[best] = scores[best] + policy.support_weight * logit + policy.support_offset
+    return out
 
 
 def closed_reason(evidence: Sequence[gen.EvidenceItem]) -> str:

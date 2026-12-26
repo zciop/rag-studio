@@ -215,7 +215,7 @@ def answer_question(query: str, history: list[str] | None = None) -> dict[str, A
                 rewritten, evidence, p, _reader, lambda: portable_llm.answer(rewritten, evidence, p)
             )
         else:
-            result = answering.portable(rewritten, evidence, p, _reader)
+            result = answering.portable(rewritten, evidence, p, _reader, art=art)
     except Exception as exc:
         return _abstain(q, "ANSWER_FAILED", str(exc)[:500], capability)
     if result.status == "error":

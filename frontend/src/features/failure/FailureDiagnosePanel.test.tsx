@@ -16,9 +16,12 @@ const BASE = {
 };
 const RERUN = { evaluation_id: "e2", job_id: "j", tag: "unsupported_trap", label: "", preset_label: "", changes: [], applied_nodes: [], version_id: "v", version_seq: 2, status: "stopped", executed: 0, total: 3, ended_at: null };
 
-function show(diagnosis: object) {
+const NOTHING = { cases: 1, documents: [], job_ids: [] };
+
+function show(diagnosis: object, recovery: object = NOTHING) {
   const fetcher = vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
-    const data = init?.method === "POST" ? { evaluation_id: "e3", tag: "unsupported_trap" }
+    const data = String(url).endsWith("table-recovery") ? { ...recovery, job_ids: String(init?.body).includes("true") ? ["job"] : [] }
+      : init?.method === "POST" ? { evaluation_id: "e3", tag: "unsupported_trap" }
       : String(url).endsWith("failure-diagnosis") ? diagnosis : { id: "e2", executed: 0, total: 3, ended_at: null };
     return Promise.resolve(new Response(JSON.stringify({ data }), { status: 200, headers: { "Content-Type": "application/json" } }));
   });
@@ -32,10 +35,23 @@ afterEach(() => vi.unstubAllGlobals());
 describe("FailureDiagnosePanel", () => {
   it("할 수 없는 수정은 이유를 말하고, 없는 설정을 바꾸라고 하지 않는다", async () => {
     show(BASE);
-    expect(await screen.findByText("이 수정은 아직 지원하지 않아요. 지금은 원인만 알려 드려요.")).toBeInTheDocument();
+    expect(await screen.findByText("다시 읽어도 채울 수 있는 칸이 없어요. Excel에서 다시 계산해 저장한 뒤 올려 주세요.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "표 다시 읽기" })).toBeNull();
     expect(screen.getByText("지금 구성에서는 후보를 더 찾아도 상위 결과가 바뀌지 않아요.", { exact: false })).toBeInTheDocument();
     expect(screen.queryByText("직접 바꾼 뒤", { exact: false })).toBeNull();
     expect(screen.getAllByRole("button", { name: "같은 질문으로 다시 평가" })).toHaveLength(1);
+  });
+
+  it("채울 수 있는 칸을 먼저 보여 주고, 누를 때만 새 자료 버전을 만든다", async () => {
+    const cells = [{ address: "표!D2", before: "D2 (합계): 수식 계산값 미검증", after: "D2 (합계): 250 (직접 계산한 수식 결과)" }];
+    const fetcher = show(BASE, { cases: 1, documents: [{ document_id: "d", name: "매출.xlsx", held: 2, filled: 1, cells }] });
+    expect(await screen.findByText("보류된 칸 2개 중 1개를 채울 수 있어요", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("D2 (합계): 250 (직접 계산한 수식 결과)")).toBeInTheDocument();
+    const sent = () => fetcher.mock.calls.filter(([url]) => String(url).endsWith("table-recovery")).map(([, init]) => String(init?.body));
+    expect(sent().every((x) => !x.includes("true"))).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "표 다시 읽기" }));
+    expect(await screen.findByText("표를 다시 읽은 새 자료 버전을 만들고 있어요.", { exact: false })).toBeInTheDocument();
+    expect(sent().at(-1)).toContain("true");
   });
 
   it("취소된 재실행은 멈췄다고 알리고 다시 누를 수 있다", async () => {
@@ -44,7 +60,7 @@ describe("FailureDiagnosePanel", () => {
     const button = screen.getByRole("button", { name: "같은 질문으로 다시 평가" });
     expect(button).toBeEnabled();
     fireEvent.click(button);
-    await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true));
+    await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => String(url).endsWith("failure-fix") && init?.method === "POST")).toBe(true));
   });
 
   it("다시 실행할 수 없는 평가에서는 버튼을 끄고 이유를 보여 준다", async () => {

@@ -276,6 +276,11 @@ function AnswerCard({ pid, r, selected, onCite, onTrace }: { pid: string; r: Que
           {errorText(run.error)} <span className="mono">({run.error.code})</span>
         </Notice>
       )}
+      {tableOthers(r.generation).length > 0 && (
+        <Notice tone="warn">
+          {tx("다른 문서에도 같은 정도로 맞는 표가 있어요: {0}. 질문에 회사나 문서 이름을 넣어 보세요.", tableOthers(r.generation).join(", "))}
+        </Notice>
+      )}
       {run.citations.length > 0 && (
         <CitationCards
           citations={run.citations}
@@ -307,6 +312,12 @@ function AnswerCard({ pid, r, selected, onCite, onTrace }: { pid: string; r: Que
 }
 
 /** 인용 카드: QUOTE VERIFIED 배지와 원문 일치 위치를 함께 보여 준다. */
+/** 표 계산 답일 때, 같은 정도로 맞는 표가 있던 다른 문서 이름. */
+function tableOthers(generation: Record<string, unknown> | undefined): string[] {
+  const table = generation?.table as { other_documents?: string[] } | undefined;
+  return table?.other_documents ?? [];
+}
+
 function CitationCards({ citations, check, selected, onCite }: {
   citations: RunCitation[];
   check?: QuoteVerification;

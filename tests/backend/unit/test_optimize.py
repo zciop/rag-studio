@@ -202,6 +202,56 @@ def test_stages_then_one_final_test_then_approval_and_rollback(client: TestClien
     assert active(client, x) == x["vid"]
 
 
+def test_slow_winner_is_dropped_before_the_final_questions(client: TestClient, app, monkeypatch):
+    """캐시 때문에 빨라 보인 구성은 최종 문항을 쓰기 전에 캐시 없이 다시 재고, 한도를 넘으면 그 앞 구성으로 돌아간다."""
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    real = auto_optimize._measured
+
+    def slow_without_cache(s: Any, row: Any) -> dict[str, Any]:
+        got = real(s, row)
+        return (
+            got
+            if auto_optimize.evaluations.summary(s, row)["execution"]["cache_enabled"]
+            else {**got, "p95_ms": 99_999.0}
+        )
+
+    monkeypatch.setattr(auto_optimize, "_measured", slow_without_cache)
+    run = optimize(client, app, x, stages=["search"], cache=True)
+    assert run["status"] == "completed" and active(client, x) == x["vid"]
+    assert run["recommended_version_id"] is None and run["review"] is None
+    assert "최종 문항은 쓰지 않았어요" in run["reason"]
+
+
+def test_interrupted_speed_check_never_spends_the_final_questions(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    real = auto_optimize._measured
+
+    def half(s: Any, row: Any) -> dict[str, Any]:
+        got = real(s, row)
+        cached = auto_optimize.evaluations.summary(s, row)["execution"]["cache_enabled"]
+        return got if cached else {**got, "executed": got["total"] - 1}
+
+    monkeypatch.setattr(auto_optimize, "_measured", half)
+    run = optimize(client, app, x, stages=["search"], cache=True)
+    assert run["status"] == "completed" and run["review"] is None and run["recommended_version_id"] is None
+    assert "응답 시간을 다 재지 못해" in run["reason"]
+
+
+def test_generation_is_tried_once_more_after_a_gain(client: TestClient, app, monkeypatch):
+    """답변 설정 하나를 받아들이면 남은 설정을 한 번만 더 시험한다. 이미 잰 구성은 다시 재지 않는다."""
+    x = setup(client, app, answer=True)
+    run = optimize(client, app, x, stages=["generation"], mode="answer", limits={"max_evaluations": 12})
+    stages = [r["stage"] for r in run["rounds"]]
+    gained = run["rounds"][0]["accepted_version_id"] is not None
+    assert stages == (["generation"] * 2 if gained else ["generation"])
+    tried = [c["version_id"] for r in run["rounds"] for c in r["candidates"][1:]]
+    assert len(tried) == len(set(tried))
+    tight = optimize(client, app, x, stages=["generation"], mode="answer", limits={"max_evaluations": 4})
+    assert [r["stage"] for r in tight["rounds"]] == ["generation"]  # 평가 횟수 한도는 그대로 지킨다
+
+
 def test_final_questions_are_used_once_and_never_in_search(client: TestClient, app, monkeypatch):
     x = setup(client, app)
     force(monkeypatch, WIDE)

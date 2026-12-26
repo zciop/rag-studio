@@ -298,5 +298,5 @@ def parse(kind: str, data: bytes, options: dict[str, Any] | None = None) -> Pars
         case "xlsx":
             from .xlsx_parser import parse_xlsx
 
-            return parse_xlsx(data)
+            return parse_xlsx(data, fill_formulas=bool(options.get("xlsx_fill_formulas")))
     raise ParseError("FILE_UNSUPPORTED", f"지원하지 않는 형식: {kind}")

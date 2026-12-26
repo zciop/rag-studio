@@ -255,6 +255,76 @@ def _run_eval(client: TestClient, app, pid: str, **body: Any) -> dict[str, Any]:
     return client.get(f"/api/v1/projects/{pid}/evaluations/{eid}").json()["data"]
 
 
+def test_table_recovery_fills_formulas_without_saved_results(client: TestClient, app):
+    """결과가 저장되지 않은 수식 칸은 보류된다. 다시 읽기는 미리 보여 주고, 승인하면 새 자료 버전에서만 채운다."""
+    import io
+
+    from openpyxl import Workbook
+
+    book = Workbook()
+    sheet = book.worksheets[0]
+    for row in (
+        ["구분", "1월", "2월", "합계"],
+        ["서울 매출", 120, 130, "=B2+C2"],
+        ["부산 매출", 70, 90, "=VLOOKUP(1,A1:B2,2)"],
+    ):
+        sheet.append(row)
+    out = io.BytesIO()
+    book.save(out)
+    pid = client.post("/api/v1/projects", json={"name": "표 다시 읽기"}).json()["data"]["id"]
+    mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    client.post(f"/api/v1/projects/{pid}/sources", files={"files": ("매출.xlsx", out.getvalue(), mime)})
+    drain(app)
+    client.post(f"/api/v1/projects/{pid}/snapshots", json={})
+    drain(app)
+    spec = {
+        "schema_version": 1,
+        "nodes": [
+            {"id": "src", "type": "source.snapshot", "params": {"snapshot_id": ""}},
+            {"id": "bm25_idx", "type": "index.bm25", "params": {}},
+            {"id": "q", "type": "query.input", "params": {}},
+            {"id": "bm25", "type": "retrieve.bm25", "params": {"k": 5}},
+            {"id": "ans", "type": "answer.extractive", "params": {}},
+        ],
+        "edges": [["src", "bm25_idx"], ["q", "bm25"], ["bm25_idx", "bm25"], ["q", "ans"], ["bm25", "ans"]],
+        "lanes": {"offline": ["src", "bm25_idx"], "online": ["q", "bm25", "ans"]},
+    }
+    assert client.put(f"/api/v1/projects/{pid}/pipelines/default/draft", json=spec).is_success
+    client.post(f"/api/v1/projects/{pid}/indexes", json={})
+    drain(app)
+    version = client.post(f"/api/v1/projects/{pid}/pipelines/default/versions", json={"note": "표"}).json()["data"]
+    did = client.post(f"/api/v1/projects/{pid}/datasets", json={"name": "표"}).json()["data"]["id"]
+    csv = "question,answerable,type,gold_doc,gold_quote\n서울 매출 합계는?,true,table,매출.xlsx,서울 매출\n"
+    client.post(f"/api/v1/projects/{pid}/datasets/{did}:import", json={"format": "csv", "text": csv})
+    for c in client.get(f"/api/v1/projects/{pid}/datasets/{did}/cases").json()["data"]:
+        client.patch(f"/api/v1/projects/{pid}/cases/{c['id']}", json={"review_status": "reviewed"})
+    ev = _run_eval(
+        client, app, pid, dataset_id=did, version_id=version["id"], mode="answer", k=5, metrics=["abstention_accuracy"]
+    )
+    diag = client.get(f"/api/v1/projects/{pid}/evaluations/{ev['id']}/failure-diagnosis").json()["data"]
+    assert diag["counts"]["table_parse_broken"] == 1, diag["cases"]
+
+    url = f"/api/v1/projects/{pid}/evaluations/{ev['id']}/table-recovery"
+    before = client.get(f"/api/v1/projects/{pid}/sources").json()["data"][0]
+    seen = client.post(url, json={}).json()["data"]
+    (doc,) = seen["documents"]
+    assert (doc["held"], doc["filled"]) == (2, 1) and seen["job_ids"] == []  # VLOOKUP은 계산하지 못해 그대로 보류
+    assert doc["cells"][0]["address"].endswith("!D2") and "250 (직접 계산한 수식 결과)" in doc["cells"][0]["after"]
+    assert client.get(f"/api/v1/projects/{pid}/sources").json()["data"][0] == before  # 미리보기는 바꾸지 않는다
+
+    assert len(client.post(url, json={"confirmed": True}).json()["data"]["job_ids"]) == 1
+    drain(app)
+    client.post(f"/api/v1/projects/{pid}/snapshots", json={})
+    drain(app)
+    client.post(f"/api/v1/projects/{pid}/indexes", json={})
+    drain(app)
+    r = client.post(f"/api/v1/projects/{pid}/query", json={"question": "서울 매출 합계는?", "mode": "answer"}).json()
+    assert r["data"]["run"]["answer_status"] == "answered" and "250" in r["data"]["run"]["answer"]
+    assert r["data"]["evidence_dna"]["cells"]["unverified_used_in_answer"] == 0
+    again = client.post(url, json={"confirmed": True})
+    assert again.status_code == 400 and again.json()["error"]["code"] == "TABLE_RECOVERY_EMPTY"
+
+
 def test_failure_fix_api_diagnose_rerun_and_receipt(client: TestClient, app):
     pid, did, vid = _setup_channel(client, app)
     before = _run_eval(client, app, pid, dataset_id=did, version_id=vid, mode="retrieve", k=2, metrics=["recall"])

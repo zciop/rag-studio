@@ -11,6 +11,7 @@ A small, **public-domain** sample of real documents whose tables break local par
 | File | What it holds |
 |---|---|
 | [`gold_cells_sample.jsonl`](gold_cells_sample.jsonl) | 72 gold cells — 40 from EN-1 (cross-checked against the official Census XLSX) and 32 from EN-2 (verified from the page image). One record per cell |
+| [`census_columns/`](census_columns/README.md) | 35 questions on Table A-1 asked to the app itself: raw answers, settings, scorer |
 | [`trap_questions.jsonl`](trap_questions.jsonl) | 9 questions — 2 gold, 2 column-confusion, 1 out-of-scope (must abstain), 1 glyph-broken chart, 1 OCR misread (`684,29 lr`), 1 OCR label line, 1 scrambled header |
 
 Every record carries the document URL, SHA-256, page numbers, the text-layer line as extracted, and how the value was verified.

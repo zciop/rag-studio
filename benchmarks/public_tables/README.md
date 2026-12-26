@@ -11,6 +11,7 @@ English: [README.en.md](README.en.md)
 | 파일 | 내용 |
 |---|---|
 | [`gold_cells_sample.jsonl`](gold_cells_sample.jsonl) | 골드 셀 72개 — EN-1 40개(공식 Census XLSX와 교차검증), EN-2 32개(쪽 이미지에서 확인). 셀 1개 = 1줄 |
+| [`census_columns/`](census_columns/README.md) | 35 questions on Table A-1 asked to the app itself: raw answers, settings, scorer |
 | [`trap_questions.jsonl`](trap_questions.jsonl) | 질문 9개 — 골드 2, 열 혼동 2, 범위 밖(기권해야 함) 1, 글리프 깨진 그림 1, OCR 오식(`684,29 lr`) 1, OCR 행 라벨 줄 1, 헤더 순서 뒤섞임 1 |
 
 모든 줄에는 문서 URL·SHA-256·쪽 번호·텍스트 층 추출 원문·검증 방법이 들어 있습니다.

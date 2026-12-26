@@ -1,0 +1,49 @@
+CC-01  ABSTAIN       정답 131,400  |  
+CC-02  OTHER         정답 77,540  |  HOUSEHOLDS Post-Tax Household Income Summary Measures by Selected Characteristics: 2022 an
+CC-03  ABSTAIN       정답 1,006  |  
+CC-04  ABSTAIN       정답 132,200  |  
+CC-05  CORRECT       정답 80,610  |  $80,610 (Income in 2023 dollars, adjusted using the C-CPI-U. Table A-1).17 Median househol
+CC-06  ABSTAIN       정답 634  |  
+CC-07  ABSTAIN       정답 84,330  |  
+CC-08  WRONG_ROW     정답 99,250  |  income ($119,400) in 2023. Post-Tax Household Income Summary Measures by Selected Characte
+CC-09  ABSTAIN       정답 996  |  
+CC-10  ABSTAIN       정답 84,680  |  
+CC-11  WRONG_ROW     정답 102,800  |  income ($119,400) in 2023. The median income for households (Income in 2023 dollars, adjus
+CC-12  ABSTAIN       정답 1,200  |  
+CC-13  ABSTAIN       정답 62,180  |  
+CC-14  WRONG_COLUMN  정답 115,200  |  income ($119,400) in 2023. Post-Tax Household Income Summary Measures by Selected Characte
+CC-15  ABSTAIN       정답 1,166  |  
+CC-16  ABSTAIN       정답 62,300  |  
+CC-17  CORRECT       정답 119,400  |  income ($119,400) in 2023.
+CC-18  OTHER         정답 1,576  |  cent and 5.0 percent from 2022,
+CC-19  ABSTAIN       정답 15,030  |  
+CC-20  WRONG_COLUMN  정답 58,260  |  ($59,470) and was not statisti- cally different between 2022 and Female householder, no sp
+CC-21  ABSTAIN       정답 1,258  |  
+CC-22  ABSTAIN       정답 15,180  |  
+CC-23  CORRECT       정답 59,470  |  ($59,470) and was not statisti- cally different between 2022 and Female householder, no sp
+CC-24  ABSTAIN       정답 1,774  |  
+CC-25  ABSTAIN       정답 7,128  |  
+CC-26  WRONG_COLUMN  정답 76,550  |  in 2022 to $81,890 in 2023. B-1 for changes in post-tax median income between 2022 and 202
+CC-27  ABSTAIN       정답 2,824  |  
+CC-28  ABSTAIN       정답 7,208  |  
+CC-29  CORRECT       정답 81,890  |  in 2022 to $81,890 in 2023. Male householder, no spouse present  .
+CC-30  WRONG_COLUMN  정답 2,059  |  enced a 7.0 percent increase in
+CC-31  ABSTAIN       정답 보류  |  
+CC-32  ABSTAIN       정답 보류  |  
+CC-33  ABSTAIN       정답 보류  |  
+CC-34  ABSTAIN       정답 보류  |  
+CC-35  ABSTAIN       정답 보류  |  
+
+답이 있는 질문 30개
+  CORRECT      4/30
+  ROW_DUMP     0/30
+  WRONG_COLUMN 4/30
+  WRONG_ROW    2/30
+  OTHER        2/30
+  ABSTAIN      18/30
+  ERROR        0/30
+문서에 없는 질문 5개: 멈춤 5, 답해 버림 0, 오류 0
+첫 장면 질문(1,258 자리에 1,774가 나오는가): ABSTAIN
+
+방향 판단
+  틀린 칸의 숫자를 자주 답함 → 방향 확정, 행·열·연도 확인 기능을 만든다

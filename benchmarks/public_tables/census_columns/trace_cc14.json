@@ -1,0 +1,46 @@
+{
+ "id": "CC-14",
+ "question": "In Table A-1, what was the median income of married-couple family households in 2022, in 2023 dollars?",
+ "answer": "income ($119,400) in 2023. Post-Tax Household Income Summary Measures by Selected Characteristics: 2022 and 2023",
+ "answer_status": "answered",
+ "reader_gate": {
+  "language": "en",
+  "policy_model": "holisticon/deberta-v3-large-squad2-onnx",
+  "score_kind": "margin",
+  "score": 21.8856,
+  "threshold": 6.33,
+  "open": true
+ },
+ "quote_verified": true,
+ "evidence_status": "verified",
+ "human_review": {
+  "required": false,
+  "reasons": []
+ },
+ "cells": {
+  "total": 0,
+  "verified": 0,
+  "needs_human_review": 0
+ },
+ "citations": [
+  {
+   "pdf_page": 10,
+   "char_start": 21505,
+   "char_end": 22301,
+   "text": "4 Income in the United States: 2023 U.S. Census Bureau\nhouseholds increased 3.6 per-\ncent and 5.0 percent from 2022,\nrespectively (Table A-1).9 Of\nall family households, married\ncouples had the highest median\nincome ($119,400) in 2023. Family\nhouseholds maintained by men\nwith no spouse present experi-\nenced a 7.0 percent increase in\nmedian income, from $76,550\nin 2022 to $81,890 in 2023. The\nmedian income for households\nmaintained by women with no\nspouse present was the low-\nest among family households\n($59,470) and was not statisti-\ncally different between 2022 and\n2023.10\nNonfamily households with a\nfemale householder had a median\nincome of $42,140 in 2023, which\nwas not statistically different\nfrom 2022. Median income for\nnonfamily households with a male\nhouseholder increased by 5.9"
+  },
+  {
+   "pdf_page": 51,
+   "char_start": 213043,
+   "char_end": 213842,
+   "text_first_line": "Post-Tax Household Income Summary Measures by Selected Characteristics: 2022 and 2023"
+  }
+ ],
+ "fused_candidates": 10,
+ "fused_candidates_containing_115200": 0,
+ "excerpt_of": {
+  "file": "raw_reader_gate.jsonl (35 full API responses, not committed)",
+  "sha256": "8100f352aa2f1b9e8b888746129726de64a0fe07a295271aeea457a77e37d76a",
+  "bytes": 1091477
+ }
+}

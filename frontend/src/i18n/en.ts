@@ -1741,6 +1741,8 @@ export const EN: Readonly<Record<string, string>> = {
   "원문 대조 불일치": "Not in source",
   "원본 이미지와 대조 안 함": "Not checked against the original image",
   "근거에 없는 숫자": "Number not in source",
+  "표의 칸에서 계산": "Calculated from table cells",
+  "다른 문서에도 같은 정도로 맞는 표가 있어요: {0}. 질문에 회사나 문서 이름을 넣어 보세요.": "Other documents have tables that match equally well: {0}. Try adding a company or document name to the question.",
   "출력 한도에서 잘린 답": "Answer cut off at the output limit",
   "금액 확인이 필요한 호출": "Calls that need a cost check",
   "제공자 사용량 화면에서 실제로 청구됐는지 확인한 뒤 금액을 적어 주세요. 청구되지 않았으면 0을 적으면 돼요.": "Check your provider's usage page, then enter the amount you were billed. Enter 0 if nothing was billed.",

@@ -119,6 +119,11 @@ class AnswerExtractiveP(ReaderP):
     )
     deduplicate: bool = Field(False, title="중복 근거 문장 제거")
     rare_terms: bool = Field(False, title="희귀 핵심어 우선 (실험)", description="입력 근거 내 드문 질문 단어에 가중치")
+    tables: bool = Field(
+        False,
+        title="표 계산",
+        description="엑셀 표를 묻는 질문이면 맞는 칸을 찾아 계산. 확실하지 않으면 문장으로 답함",
+    )
 
 
 class AnswerLLMP(ReaderP):

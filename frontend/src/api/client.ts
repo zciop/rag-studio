@@ -424,7 +424,7 @@ export interface QuoteCitationCheck {
 }
 
 /** exact: 글자 일치 · paraphrased: 바꿔 씀(뜻은 확인 안 함) · numbers_missing: 근거에 없는 숫자 · mismatch: 원문에 없음 */
-export type QuoteState = "exact" | "paraphrased" | "numbers_missing" | "mismatch";
+export type QuoteState = "exact" | "paraphrased" | "numbers_missing" | "mismatch" | "calculated";
 
 export interface QuoteVerification {
   quote_verified: boolean | null;

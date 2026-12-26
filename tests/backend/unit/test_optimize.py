@@ -202,6 +202,27 @@ def test_stages_then_one_final_test_then_approval_and_rollback(client: TestClien
     assert active(client, x) == x["vid"]
 
 
+def test_slow_winner_is_dropped_before_the_final_questions(client: TestClient, app, monkeypatch):
+    """캐시 때문에 빨라 보인 구성은 최종 문항을 쓰기 전에 캐시 없이 다시 재고, 한도를 넘으면 그 앞 구성으로 돌아간다."""
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    real = auto_optimize._measured
+
+    def slow_without_cache(s: Any, row: Any) -> dict[str, Any]:
+        got = real(s, row)
+        return (
+            got
+            if auto_optimize.evaluations.summary(s, row)["execution"]["cache_enabled"]
+            else {**got, "p95_ms": 99_999.0}
+        )
+
+    monkeypatch.setattr(auto_optimize, "_measured", slow_without_cache)
+    run = optimize(client, app, x, stages=["search"], cache=True)
+    assert run["status"] == "completed" and active(client, x) == x["vid"]
+    assert run["recommended_version_id"] is None and run["review"] is None
+    assert "최종 문항은 쓰지 않았어요" in run["reason"]
+
+
 def test_final_questions_are_used_once_and_never_in_search(client: TestClient, app, monkeypatch):
     x = setup(client, app)
     force(monkeypatch, WIDE)

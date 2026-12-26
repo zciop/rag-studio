@@ -1338,6 +1338,24 @@
       "when_to_change": "Compare on the same DEV with exact terms and similar meanings"
     }
   },
+  "tables": {
+    "term": "표 계산",
+    "short": "엑셀 표를 묻는 질문이면 맞는 칸을 찾아 차이, 증감률, 합계, 평균을 직접 계산해요.",
+    "analogy": "표에서 필요한 칸에 표시하고 계산기로 셈하기",
+    "when_to_change": "엑셀 자료에 숫자를 묻는 질문이 많을 때 켜고, 같은 DEV에서 잘못 고른 칸이 없는지 비교하세요",
+    "related": [
+      "extractive_answer"
+    ],
+    "aliases": [
+      "param.answer.extractive.tables"
+    ],
+    "en": {
+      "term": "Table calculation",
+      "short": "For questions about Excel tables, finds the matching cells and calculates differences, changes, sums and averages.",
+      "analogy": "Marking the cells you need and using a calculator",
+      "when_to_change": "Turn it on when many questions ask for numbers in Excel files, and check on the same DEV that the right cells are used"
+    }
+  },
   "deduplicate": {
     "term": "중복 문장 제거",
     "short": "동일 문장을 한 번만 답변에 넣어 제한된 문장 수를 낭비하지 않아요.",

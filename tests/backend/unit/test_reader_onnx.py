@@ -346,6 +346,8 @@ def en_reader(margin: float) -> ronnx.PolicyReader:
     return ronnx.PolicyReader(
         policy=policy,
         gate_runner=ronnx.QaRunner(qa_session(span, span_logit=10.0, null_logit=null), FakeTokenizer(), kind="margin"),
+        # 확인 모델의 몫(가중치 × 로짓 + offset)이 0이 되게 해 문턱만 본다
+        support_runner=StubRunner(-policy.support_offset / policy.support_weight),
     )
 
 
@@ -380,10 +382,25 @@ def test_ko_without_sentence_runner_keeps_extractive_answer():
 # ---------------------------------------------------------------- 예외 안전성
 
 
+def test_en_support_changes_only_the_best_evidence_and_is_required():
+    policy = gate.policy_for("en")
+    qa = StubRunner(5.0, kind="margin", span=(0, 5))
+    weak, strong = StubRunner(-3.0), StubRunner(3.0)
+    closed = ronnx.read(EN_Q, EN_PARTS, policy, qa, support_runner=weak)[1]
+    opened = ronnx.read(EN_Q, EN_PARTS, policy, qa, support_runner=strong)[1]
+    assert not closed.open and closed.score == pytest.approx(5.0 - 3 * 1.39 + 1.63)
+    assert opened.open and opened.score == pytest.approx(5.0 + 3 * 1.39 + 1.63)
+    assert strong.calls == 1  # 1등 근거 하나만 다시 본다
+    with pytest.raises(ValueError):
+        ronnx.read(EN_Q, EN_PARTS, policy, qa)
+    result, decision = ronnx.read(EN_Q, EN_PARTS, policy, qa, support_runner=RaisingRunner())
+    assert not decision.open and result.notes["reader_error"] == "RuntimeError"
+
+
 def test_gate_inference_failure_abstains():
     policy = gate.policy_for("en")
     failing = ronnx.QaRunner(raising_session(RuntimeError("onnx 실패")), FakeTokenizer(), kind="margin")
-    result, decision = ronnx.read(EN_Q, EN_PARTS, policy, failing)
+    result, decision = ronnx.read(EN_Q, EN_PARTS, policy, failing, support_runner=StubRunner(0.0))
     assert not decision.open and decision.score == float("-inf") and decision.best_index is None
     assert result.status == "abstained" and result.answer is None and result.citations == []
     assert result.notes["reason"] == "독해 모델 실행에 실패해 보류했어요"
@@ -420,7 +437,7 @@ def test_sentence_runner_failure_falls_back_to_extractive():
 
 def test_empty_evidence_abstains_without_calling_runner():
     runner = StubRunner(9.0, kind="margin")
-    result, decision = ronnx.read(EN_Q, [], gate.policy_for("en"), runner)
+    result, decision = ronnx.read(EN_Q, [], gate.policy_for("en"), runner, support_runner=StubRunner(0.0))
     assert not decision.open and decision.best_index is None and runner.calls == 0
     assert result.status == "abstained" and result.notes["reason"] == "근거가 없어 독해 게이트를 열 수 없어요"
 

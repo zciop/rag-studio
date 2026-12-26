@@ -61,11 +61,11 @@ BGE_RERANKER = OptionalModel(
 )
 
 
-def _reader(key: str, name: str, note: str, language: str) -> OptionalModel:
+def _reader(key: str, name: str, note: str, *languages: str) -> OptionalModel:
     spec = READER_MODELS[key]
 
     def used_by(kind: str, p: dict[str, Any]) -> bool:
-        return kind.startswith("answer.") and p.get("reader_gate") == language
+        return kind.startswith("answer.") and p.get("reader_gate") in languages
 
     return OptionalModel(spec.id, name, spec.repo, spec.revision, spec.file, note, used_by)
 
@@ -73,9 +73,10 @@ def _reader(key: str, name: str, note: str, language: str) -> OptionalModel:
 READERS = (
     _reader(
         "ko_gate",
-        "Reader Gate 한국어 1/2 (BGE Reranker v2 M3 · 판정)",
-        "다운로드 약 571 MB. 한국어는 두 모델이 모두 필요해요. 변환본에 라이선스 표기가 없어요.",
+        "Reader Gate 한국어 1/2 · 영어 2/2 (BGE Reranker v2 M3 · 판정)",
+        "다운로드 약 571 MB. 한국어와 영어 모두 이 모델이 필요해요. 변환본에 라이선스 표기가 없어요.",
         "ko",
+        "en",
     ),
     _reader(
         "ko_span",
@@ -85,8 +86,8 @@ READERS = (
     ),
     _reader(
         "en",
-        "Reader Gate 영어 (DeBERTa v3 Large SQuAD2)",
-        "다운로드 약 1.74 GB. CPU에서는 질문당 몇 초가 걸릴 수 있어요. 변환본에 라이선스 표기가 없어요.",
+        "Reader Gate 영어 1/2 (DeBERTa v3 Large SQuAD2)",
+        "다운로드 약 1.74 GB. 영어는 두 모델이 모두 필요해요. CPU에서는 질문당 몇 초가 걸릴 수 있어요. 변환본에 라이선스 표기가 없어요.",
         "en",
     ),
 )

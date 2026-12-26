@@ -159,6 +159,8 @@ export const nodeEn: Record<string, string> = {
   "param.answer.extractive.deduplicate.title": "Remove duplicate evidence sentences",
   "param.answer.extractive.rare_terms.title": "Prioritize rare keywords (experimental)",
   "param.answer.extractive.rare_terms.desc": "Weight question words that are rare within the input evidence",
+  "param.answer.extractive.tables.title": "Table calculation",
+  "param.answer.extractive.tables.desc": "For questions about Excel tables, find the matching cells and calculate. Falls back to sentences when unsure",
   "param.answer.extractive.reader_gate.title": "Reader Gate",
   "param.answer.extractive.reader_gate.desc": "When on, a local model first checks whether the evidence holds an answer and declines if not. Install the model in settings",
   "param.answer.extractive.reader_threshold.title": "Reader Gate threshold",

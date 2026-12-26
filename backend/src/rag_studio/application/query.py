@@ -245,7 +245,17 @@ def run_query(
         evidence = _evidence(cands, art, notes, p.evidence_k)
         # 앞뒤 청크를 함께 읽었으면 화면·판정도 생성에 쓴 근거 전체를 보게 한다.
         evidence_context = {e.chunk_id: e.text for e in evidence if len(e.member_ids()) > 1}
-        if gate_options is None and p.reader_gate != "off":
+        table_result: gen.GenResult | None = None
+        t_table = time.perf_counter()
+        if answer_node.type == "answer.extractive" and p.tables:
+            table_found = answering.table(rewritten, evidence, art)
+            if table_found is not None:
+                table_result, evidence = table_found
+                gate_options = None  # 칸을 찾아 계산한 답은 문장용 독해 판정을 거치지 않는다
+        table_ms = (time.perf_counter() - t_table) * 1000
+        if table_result is not None:
+            pass
+        elif gate_options is None and p.reader_gate != "off":
             gate_options = {"language": p.reader_gate, "scores": None, "spans": None, "source": "model"}
         elif (
             gate_options is not None
@@ -293,7 +303,9 @@ def run_query(
             gen_notes["reader_gate"] = gate_info
         g0 = time.perf_counter()
         if answer_node.type == "answer.extractive":
-            if gate_result is not None:
+            if table_result is not None:
+                res = table_result
+            elif gate_result is not None:
                 res = gate_result
             elif execution_cache is not None and art.fingerprint is not None:
                 cached = execution_cache.compute(
@@ -454,12 +466,13 @@ def run_query(
             support={e.chunk_id: e.member_ids() for e in evidence},
             generated=answer_node.type == "answer.llm",
             machine_read={cid for cid, rec in art.corpus.items() if rec.meta.get("machine_read")},
+            table=res.notes.get("table"),
         )
         verify_ms = round((time.perf_counter() - t_verify) * 1000, 3)
         stages.append(
             Stage(
                 name=f"{answer_node.id}:{answer_node.type}",
-                latency_ms=round((time.perf_counter() - g0) * 1000, 3),
+                latency_ms=round((time.perf_counter() - g0) * 1000 + table_ms, 3),
                 candidates=[
                     Candidate(chunk_id=e.chunk_id, rank=i, score=0.0, score_type=ScoreType.RRF)
                     for i, e in enumerate(evidence, 1)

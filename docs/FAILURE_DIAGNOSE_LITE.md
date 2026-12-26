@@ -89,9 +89,9 @@ unsupported_trap  >  table_parse_broken  >  retrieval_miss  >  threshold_too_str
 | `retrieval_miss` | top_k 상향 | `retrieve.k`, `answer.evidence_k` | `max(2k, k+10)` / `max(2k, k+5)`. 기본값(20/5) 기준 20→40, 5→10 |
 | `table_parse_broken` | VL 복구 대상 지정 | `table_recovery.enabled`, `table_recovery.targets` | `enabled→true`, `targets→` 그 태그로 분류된 `case_id`를 정렬·중복 제거. 대상이 0건이면 `ValueError` |
 | `unsupported_trap` | Reader Gate 활성화 | `reader_gate.enabled` | `→true` (이미 켜져 있으면 `from=true, to=true`로 그대로 보여 준다) |
-| `threshold_too_strict` | 문턱 완화 | `reader_gate.threshold` | `현재 문턱 × (실측 완화 문턱 ÷ 정책 문턱)`, 소수 셋째 자리 반올림. ko 1.026→**0.867**, en 6.33→**5.24** |
+| `threshold_too_strict` | 문턱 완화 | `reader_gate.threshold` | `현재 문턱 × (실측 완화 문턱 ÷ 정책 문턱)`, 소수 셋째 자리 반올림. ko 1.026→**0.867**, en 6.33→**4.3** |
 
-- 완화 비율의 근거는 `docs/P2_01B_READER_GATE.md` §4의 실측 두 문턱이다(ko 1.026/0.867, en 6.33/5.24). 정책 문턱은 `reader_gate.POLICIES`에서 읽는다. 독해 게이트를 재지 않은 언어는 `ValueError` — 없는 숫자를 만들지 않는다. `reader_gate.language`를 주지 않으면 `ko`.
+- 완화 비율의 근거는 `docs/P2_01B_READER_GATE.md` §4의 실측 두 문턱이다(ko 1.026/0.867, en 6.33/4.3). 정책 문턱은 `reader_gate.POLICIES`에서 읽는다. 독해 게이트를 재지 않은 언어는 `ValueError` — 없는 숫자를 만들지 않는다. `reader_gate.language`를 주지 않으면 `ko`.
 - 기본값(현재 값을 모를 때의 기준)은 `runtime/nodes.py`의 `RetrieveP.k=20`, `AnswerExtractiveP.evidence_k=5`, 그리고 언어별 정책 문턱이다. 이 값은 `to`를 제안할 때만 쓰고 `from`으로 내보내지 않는다.
 - **diff 형식**: `{"path": "retrieve.k", "from": 20, "from_known": true, "to": 40}`. 현재 값이 없으면 `from: null, from_known: false` — 현재 값을 지어내지 않는다.
 

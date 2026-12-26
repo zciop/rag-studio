@@ -500,7 +500,8 @@ def _measure(r: core._Run) -> None:
             if paired["only_in_one"]:
                 reasons.append("채점된 문항이 기준과 달라요")
             # 캐시를 쓴 DEV 지연은 실제 속도가 아니다. 지연 한도는 캐시 없는 최종 평가에서 본다.
-            if not r.input["cache"] and (report["p95_ms"] is None or report["p95_ms"] > r.limits.max_p95_ms):
+            # 다만 캐시는 시간을 줄이기만 하므로, 캐시를 쓰고도 한도를 넘으면 실제로도 넘는다.
+            if (report["p95_ms"] or 0) > r.limits.max_p95_ms or (not r.input["cache"] and report["p95_ms"] is None):
                 reasons.append("p95 지연 한도를 넘었거나 재지 못했어요")
             if paired["diff"] < -1e-12:
                 reasons.insert(0, "DEV 평균이 낮아졌어요")
@@ -514,6 +515,9 @@ def _measure(r: core._Run) -> None:
         if chosen is not None:
             version = s.get(PipelineVersion, chosen["version_id"])
             assert version is not None
+            # 최종 시험 전에 느린 것으로 드러나면 돌아갈 자리를 남긴다.
+            kept = {x: state.get(x) for x in RETURN_KEYS}
+            state["accepted"] = [*state.get("accepted", []), {"stage": pending["stage"], **kept}]
             state.update(
                 current_spec=version.spec, current_version_id=version.id, current_evaluation_id=chosen["evaluation_id"]
             )
@@ -565,12 +569,62 @@ def _moved(s: Session, r: core._Run) -> str | None:
     return "탐색하는 동안 자료가 바뀌었어요" if core.sources_changed(s, r.pid, r.cfg) else None
 
 
+RETURN_KEYS = ("current_spec", "current_version_id", "current_evaluation_id", "snapshot_id", "chunk_config")
+
+
+def _check_speed(s: Session, r: core._Run, run: ResearchRunRow, state: dict[str, Any]) -> bool:
+    """캐시로 탐색했으면 최종 후보의 실제 응답 시간을 DEV 문항으로 먼저 잰다. 접수했으면 True.
+
+    한 번뿐인 최종 문항을 쓴 뒤에야 느린 구성이 떨어지는 일을 막는다.
+    """
+    if not r.input["cache"] or r.expired or state["current_version_id"] in state.get("speed", {}):
+        return False
+    request = {
+        "dataset_id": r.input["dataset_id"],
+        "version_id": state["current_version_id"],
+        "split": "dev",
+        "mode": r.input["mode"],
+        "k": r.input["k"],
+        "metrics": [primary(r.input["mode"])],
+        "limits": {"timeout_s": 60},
+    }
+    if evaluations.preflight(s, r.pid, request)["blockers"]:
+        return False
+    ev, job_id = evaluations.create(s, r.pid, request)
+    ev.preflight = {**ev.preflight, "deadline_at": state["deadline_at"]}
+    core._enqueue(s, run, state, "opt_speed", job_ids=[job_id], speed_evaluation_id=ev.id)
+    return True
+
+
+def _speed(r: core._Run) -> None:
+    with r.session() as s:
+        run = r.open(s)
+        state = copy.deepcopy(run.state)
+        got = _measured(s, evaluations.get_evaluation(s, r.pid, r.ctx.params["speed_evaluation_id"]))
+        whole = got["executed"] == got["total"]
+        slow = whole and got["p95_ms"] is not None and got["p95_ms"] > r.limits.max_p95_ms
+        version = state["current_version_id"]
+        state["speed"] = {**state.get("speed", {}), version: {"p95_ms": got["p95_ms"], "complete": whole}}
+        note: dict[str, Any] = {"stage": "speed", "version_id": version, "p95_ms": got["p95_ms"], "slow": slow}
+        if slow and state.get("accepted"):
+            back = state["accepted"].pop()
+            state.update({x: back[x] for x in RETURN_KEYS})
+            note["skipped"] = (
+                f"캐시 없이 재니 p95가 {got['p95_ms']:.0f} ms로 한도를 넘어 "
+                f"{plan.LABELS[back['stage']]} 단계 전의 구성으로 돌아갔어요"
+            )
+        core._step(s, run, "stage", "engine", note)
+        _final(s, r, run, state)
+
+
 def _final(s: Session, r: core._Run, run: ResearchRunRow, state: dict[str, Any]) -> None:
     state["pareto"] = _pareto(state, r.input["cache"])
     if state["current_spec"] == r.cfg["baseline_spec"] or state["current_version_id"] == r.cfg["source_version_id"]:
         return core._finish(s, run, state, "completed", f"DEV에서 나아진 후보가 없어 {KEPT}. 최종 문항은 쓰지 않았어요")
     if r.expired:
         return core._finish(s, run, state, "completed", f"시간 한도에 닿아 최종 평가를 하지 못했어요. {KEPT}")
+    if _check_speed(s, r, run, state):
+        return None
     state["recommended_version_id"] = state["current_version_id"]
     state["recommended_diff"] = _chunk_diff(r.cfg["chunk_config"], state["chunk_config"]) + diff(
         r.cfg["baseline_spec"], state["current_spec"]
@@ -663,7 +717,7 @@ def _judge(r: core._Run) -> None:
             core._finish(s, run, state, "awaiting_approval", "최종 평가를 통과했어요. 승인하면 적용돼요")
 
 
-core.PHASES.update(opt_next=_next, opt_chunks=_chunks, opt_measure=_measure, opt_final=_judge)
+core.PHASES.update(opt_next=_next, opt_chunks=_chunks, opt_measure=_measure, opt_speed=_speed, opt_final=_judge)
 
 
 # ---------------------------------------------------------------- 결과 파일

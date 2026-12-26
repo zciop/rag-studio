@@ -68,6 +68,7 @@ export function QuoteBadge({ verified, state, machineRead }: {
   if (verified === true && machineRead) return <Badge tone="warn">{tx("읽은 글과 일치 · 원본 미대조")}</Badge>;
   if (verified === false && state === "paraphrased") return <Badge tone="neutral">{tx("바꿔 쓴 문장 · 뜻 미확인")}</Badge>;
   if (verified === false && state === "numbers_missing") return <Badge tone="warn">{tx("근거에 없는 숫자")}</Badge>;
+  if (verified === true && state === "calculated") return <Badge tone="ok">{tx("표의 칸에서 계산")}</Badge>;
   if (verified === true) return <Badge tone="ok">QUOTE VERIFIED</Badge>;
   if (verified === false) return <Badge tone="warn">{tx("원문 대조 불일치")}</Badge>;
   return <Badge tone="neutral">{tx("대조 전")}</Badge>;

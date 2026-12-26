@@ -177,6 +177,20 @@ def _cit_fields(c: Any) -> tuple[str, str, int | None, int | None]:
     )
 
 
+def _cell_at(text: str, cell: dict[str, Any]) -> tuple[int, int] | None:
+    """청크 글에서 'B4 (머리글): 값' 칸의 위치. 주소와 값이 함께 있어야 한다."""
+    for m in re.finditer(rf"(?<![A-Z0-9]){re.escape(cell['address'])} \(", text):
+        end = re.search(r" \| (?=[A-Z]{1,3}\d+ \()|\n", text[m.start() :])
+        piece = text[m.start() : m.start() + end.start()] if end else text[m.start() :]
+        if re.search(rf"\): ?{re.escape(str(cell['value']))}(?![\d.])", piece):
+            return m.start(), m.start() + len(piece)
+    return None
+
+
+def _cell_in(text: str, cell: dict[str, Any]) -> bool:
+    return _cell_at(text, cell) is not None
+
+
 def verify_quotes(
     answer: str | None,
     citations: Sequence[Any],
@@ -185,6 +199,7 @@ def verify_quotes(
     support: dict[str, list[str]] | None = None,
     generated: bool = False,
     machine_read: Collection[str] = (),
+    table: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """답 문장마다 인용한 근거 청크 글 안에 그대로 존재하는지 결정론 대조한다.
 
@@ -193,6 +208,7 @@ def verify_quotes(
     - quote_verified는 글자가 같은지만 뜻한다. generated=True(LLM이 쓴 답)면 글자가 다르다는 이유로 틀렸다고 하지 않고
       quote_state로 구분한다: exact(글자 일치) · paraphrased(바꿔 씀, 뜻은 확인 안 함) ·
       numbers_missing(인용한 근거에 없는 숫자가 답에 있음) · mismatch(옮겨 적은 답인데 원문에 없음).
+    - table은 표 계산 답의 칸 목록이다. 답 문장 대신 쓴 칸이 인용한 청크에 있는지 보고 calculated로 표시한다.
     - machine_read는 OCR·비전 모델이 읽은 청크다. 글자가 같아도 원본 이미지와 같다는 뜻은 아니어서 따로 표시한다.
     """
     citations = list(citations)
@@ -234,6 +250,36 @@ def verify_quotes(
         if chunk_id not in folded_cache:
             folded_cache[chunk_id] = _fold(text)
         return _span_in(folded_cache[chunk_id], len(text), quote)
+
+    if table is not None:
+        for idx, row in per.items():
+            sources = (support or {}).get(row["chunk_id"]) or [row["chunk_id"]]
+            cells = [c for c in table["cells"] if c["chunk_id"] in sources]
+            hits = [c for c in cells if _cell_in(texts.get(c["chunk_id"], ""), c)]
+            row["checked_sentences"], row["matched_sentences"] = len(cells), len(hits)
+            row["quote_verified"] = len(hits) == len(cells) if cells else None
+            row["machine_read"] = any(cid in machine_read for cid in sources)
+            page = _cit_fields(citations[idx])[3]
+            at = _cell_at(texts[hits[0]["chunk_id"]], hits[0]) if hits else None
+            if at is not None:
+                row["quote"] = f"{hits[0]['address']}: {hits[0]['value']}"
+                row["match_span"] = {"chunk_id": hits[0]["chunk_id"], "start": at[0], "end": at[1], "page": page}
+        rows = list(per.values())
+        judged = [r for r in rows if r["quote_verified"] is not None]
+        total, hit = sum(r["checked_sentences"] for r in rows), sum(r["matched_sentences"] for r in rows)
+        whole = bool(judged) and total >= len(table["cells"]) and hit == total
+        return {
+            "quote_verified": whole,
+            "quote_state": "calculated" if whole else "mismatch",
+            "machine_read": any(r["machine_read"] for r in rows),
+            "missing_numbers": [],
+            "checked": len(judged),
+            "verified": sum(1 for r in judged if r["quote_verified"]),
+            "checked_sentences": total,
+            "matched_sentences": hit,
+            "unmatched_sentences": [],
+            "citations": rows,
+        }
 
     checked_sentences = 0
     matched_sentences = 0

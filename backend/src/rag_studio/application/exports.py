@@ -548,7 +548,7 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
             p: Any = params_of(spec, answer_node.id)
             rewritten = next((n["question"] for n in notes if n["kind"] == "answer_query"), q)
             evidence = answer_evidence.collect(cands, art, notes, p.evidence_k)
-            result = answering.portable(rewritten, evidence, p, pipelines.reader_factory)
+            result = answering.portable(rewritten, evidence, p, pipelines.reader_factory, art=art)
             fixture["answer_result"] = {
                 "answer": result.answer,
                 "answer_status": result.status,

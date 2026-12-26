@@ -4,6 +4,8 @@ _Translation of the main parts of [the Korean document](../P2_02_REAL_CALL_PREP.
 
 **Status: 0 real calls.** No API key exists yet. Everything below was tested against a mock server only. Real calls are planned for January and February 2027 and wait for the owner's approval.
 
+**Pre-registration:** the hypothesis, targets, four arms and hard cost cap of the live run are fixed in [P2_02_PREREGISTRATION.md](P2_02_PREREGISTRATION.md) before any paid call.
+
 ## At a glance
 
 | Item | Value |
@@ -44,7 +46,7 @@ Prices were read on 2026-12-25 from the Nebius model pages. The Lightning ID app
 | C | Only the risky regions to Super VL |
 | D | Group C, then deterministic checks (numbers, totals, row and column counts). Cells that fail go to a person and are not used in answers |
 
-Measured per group: cell accuracy, number of calls, tokens, cost, cells held back, and good cells held back by mistake. Five pages are measured first. If there is no effect, the report will say so. The pages, the gold cells and groups C and D are not built yet.
+Measured per group: cell accuracy, number of calls, tokens, cost, cells held back, and good cells held back by mistake. Five pages are measured first. If there is no effect, the report will say so. The 20 pages and the 240 gold cells were frozen on 2026-12-26 (`benchmarks/scan-tables-v1.pdf`, `benchmarks/scan-tables-v1.json`); the risk detector (C) and the deterministic checks (D) are not built yet. Thresholds, cost cap and pass/fail rules: [P2_02_PREREGISTRATION.md](P2_02_PREREGISTRATION.md).
 
 ## Unknown until the first real call
 

@@ -1,33 +1,28 @@
 # RAG Studio
 
-**Changed your RAG? Find out whether it actually got better, and make it say "I don't know" when the document doesn't have the answer.**
+**Your team's RAG answers questions the documents never answer — and looks better when it does. Prove every change fixed it: same questions, before/after, and [`abstention accuracy`](docs/en/P2_01B_READER_GATE.md).**
 
-RAG Studio is a local-first workbench to build, evaluate, optimize, and export RAG pipelines. Bring your documents, wire a pipeline on a node canvas, check every answer against the cited span of the original text, score it on a fixed question set under identical conditions, and export a standalone package that runs without the Studio.
+RAG Studio is a local-first workbench that treats **abstention accuracy** — how often a RAG stops when the document does not hold the answer, and how often it keeps answering when it should — as a first-class metric. Bring your documents, wire a pipeline on a node canvas, check every answer against the cited span of the original text, score it on a fixed question set under identical conditions, and export a standalone package that runs without the Studio.
 
 - **Problem:** a RAG change that looks better in a demo can quietly answer more questions it should refuse. RAG Studio measures both sides on the same questions and shows the denominator.
 - **Result so far:** with the same retrieval, turning on a small local reading model (Reader Gate) cut answers to unanswerable English trap questions from 71/100 to 11/100, and raised answers that contain the correct fact from 74.3% to 87.7%, on questions set aside before the run. It still misses the goals we set. [Table and limits](#claim--evidence).
-- **Role of Nebius and NVIDIA Nemotron:** `nvidia/Nemotron-3.5-Super-VL` on Nebius Token Factory is there to read only the scanned pages that have no text layer, and a cheaper Nemotron model to cross-check the gate. The connection, budget lock, receipts and screens are built and tested against a mock server. **Real calls so far: 0**, so there is no Nebius result on this page yet. Real calls are planned for January and February 2027 ([plan](docs/en/P2_02_REAL_CALL_PREP.md)).
+- **Open first (no install, no sign-in, $0):** [1-minute Replay · Silent Failure Museum · 30-second quiz](docs/replay/index.html) — one static HTML file · [public table-failure sample](benchmarks/public_tables/README.en.md) · [pre-registration for the Nebius live run](docs/en/P2_02_PREREGISTRATION.md)
+- **Role of Nebius and NVIDIA Nemotron:** `nvidia/Nemotron-3.5-Super-VL` on Nebius Token Factory is there to read only the scanned pages that have no text layer, and a cheaper Nemotron model to cross-check the gate. The connection, budget lock, receipts and screens are built and tested against a mock server. **Real calls so far: 0**, so there is no Nebius result on this page yet. Real calls are planned for January and February 2027 ([plan](docs/en/P2_02_REAL_CALL_PREP.md), [pre-registration](docs/en/P2_02_PREREGISTRATION.md)).
 - **Try it:** [Quick start](#quick-start-local). It runs on your own machine (SQLite and local folders on `127.0.0.1`) and needs no paid API.
 
 ![Playground: an answer with its cited source, English UI](docs/screenshots/en/playground.png)
 
 > **Status:** early-stage (`0.0.1`), single-user, local mode only. The interface is in Korean and English. Most working documents are in Korean; the ones that back the claims on this page have English versions in [docs/en](docs/en). Korean README: [README.ko.md](README.ko.md).
 
-## What changed since December 18, 2026
+## Built since December 18, 2026 (new vs existing)
 
-This project existed before the hackathon. The first commit is dated December 1, 2026. Up to `4ae4be6` (December 16) there were 692 commits: the local Studio with its canvas, evaluation, experiments and export. Everything below came after December 18 and can be checked with `git log --since=2026-12-18` and the linked pull requests.
+RAG Studio existed before the hackathon: first commit December 1, 2026, and 692 commits by `4ae4be6` (December 16) built the local Studio. Everything below was added between December 18 and 26, 2026 (PR #1 to #29, plus this PR) and can be checked with `git log --since=2026-12-18`.
 
-| Area | What was added or changed | Where |
-|---|---|---|
-| Nebius and Nemotron | Token Factory provider, per-page Nemotron VL reading of scanned pages with a cost confirmation screen, budget reservation and settlement, call receipts, retry rules. Mock-tested, 0 real calls | #2, #17, #26 |
-| Knowing when not to answer | Reader Gate rules, local ONNX reading models, then the gate as an answer-node setting that Playground, evaluation and exports share | #17, #19, #27 |
-| Benchmark | 1,400 public questions with goals written down first, and the goals it missed | #16, #28 |
-| Evidence | Evidence view with a literal quote check and per-cell confidence; formula cells answered from the saved result and labeled as such | #21, #25 |
-| Failure to fix | Failed questions grouped by cause, a suggested setting, and a before/after rerun on the same questions | #20, #23, #27 |
-| Retrieval, research loop and evaluation | Cross-lingual retrieval and document structure, research runs under one budget, evaluation contracts, external RAG checks | #9 to #14 |
-| Export | Exported packages usable from Python, CLI, HTTP and MCP without the Studio | #3, #15 |
-| Safety | Local server rejects other hosts and origins, "exclude source text" exports no longer leak spreadsheet cells, wider secret patterns | #25 to #27 |
-| Interface | Full English UI, responsive layout, light and dark themes | #5, #6, #8, #24 |
+1. **Abstention accuracy, measured.** Reader Gate — a local reading model that refuses when evidence is weak — became an answer-node setting shared by Playground, evaluation and exports: English trap questions answered 79/100 → 8/100, and on new questions 71/100 → 11/100 (#17, #19, #27).
+2. **A fixed 1,400-question public benchmark.** Goals written down before measuring, denominators on every score, and the goals it missed published on page one (#16, #28).
+3. **Evidence and a failure-to-fix loop.** Literal quote check, per-cell confidence, formula cells labeled as saved results, four failure tags with a one-click before/after rerun on the same questions (#20, #21, #23, #25).
+4. **Nebius Token Factory + `nvidia/Nemotron-3.5-Super-VL` slot.** Per-page scan reading with budget reservation, receipts, retry rules and a confirmation screen — mock-tested, **0 real calls so far** (#2, #17, #26).
+5. **Public proof and packaging.** Full English UI, responsive light/dark themes, localhost-only server, export to Python/CLI/HTTP/MCP — plus the public table-failure sample, the Silent Failure Museum with a 30-second quiz, and the pre-registered VL experiment plan (this PR; #3, #5, #6, #8, #15, #24).
 
 ## Claim → Evidence
 
@@ -45,22 +40,44 @@ This project existed before the hackathon. The first commit is dated December 1,
 
 The new questions, the thresholds and the goals were committed before the run ([benchmarks/reader-gate-new-questions-v1.json](benchmarks/reader-gate-new-questions-v1.json)). None of them was used to pick a threshold. Details: [docs/en/P2_01B_READER_GATE.md](docs/en/P2_01B_READER_GATE.md).
 
+### December 26 quality update (PR #29) — measured, goals still missed
+
+| Goal (written first) | First run | New questions, before → after | Verdict |
+|---|---|---|---|
+| Table questions correct ≥ 90% | 27/100 | 25.0% → **43.0%** (86/200) | **FAIL** |
+| English: answer contains the correct fact ≥ 90% | 87.7% | 91.0% → **92.7%** (278/300) | PASS |
+| English: answered without evidence ≤ 2% | 7% | 6.0% → **5.5%** (11/200) | **FAIL** |
+| Auto-improvement ≥ 7/10 | 6/10 | 6/10 → **7/10** | PASS |
+
+- **Trade-off, stated plainly:** lowering the unsupported-answer threshold to the 2% goal drops correct facts to about 80%. With the free local models the two goals cannot be met together.
+- The first-run 87.7% and 7% were measured on different new questions, so the effect is the same-new-questions column. Table calculation and the English evidence check are new settings, **off by default**. **Paid API calls: $0.** [Details](docs/en/P2_01_BENCHMARK.md)
+
 ### Honest limits (read before quoting the table)
 
 - **Goals.** The goals written before measuring were a correct fact in at least 90% of answers and unsupported answers in at most 2%. **On new questions neither language meets both.** Korean meets the first (93.3%) and misses the second (4%). English misses both (87.7%, and 14/200 = 7%).
-- **After the update on December 26** the English gate also checks its best passage with the Korean gate's reranker. On another 500 new questions it gave 278/300 correct facts (92.7%) and answered 11/200 without evidence (5.5%), so the 2% goal is still missed. Questions about tables improved from 50/200 to 86/200 with the new table calculation, far below 90%. Both are off by default. Auto-improvement fixed 7 of 10 planted problems on new questions (goal 7). [Details](docs/en/P2_01_BENCHMARK.md)
+- **After the update on December 26** (table above) the English gate also checks its best passage with the Korean gate's reranker; table calculation and the English evidence check are off by default, and the 2% goal is still missed (5.5%).
 - **New questions, partly familiar text.** The new questions were never used before, but many of them come from the same Wikipedia paragraphs as earlier ones, because the public sets are small.
 - **Against the plain keyword (BM25) default** several things change at once, so that comparison does not show the effect of the gate. The default answers 86/100 trap questions with 80.3% correct facts in English, and 17/100 not-in-corpus questions with 85.3% in Korean.
 - **Off by default.** The gate needs models of 1.7 to 2.3 GB per language, installed from Settings, and adds about 1 to 4 seconds per question on a 4-core CPU. The three model cards state no license, so the models are never bundled.
 - **Extractive answers only.** Answers written by a 7B local model mostly exceed the 60-second limit on a 4-core CPU, so they could not be measured fully.
 - **Quotes.** "Quote found in source" means the characters match. It does not mean the answer is right, and paraphrased answers are shown as "not a literal quote".
 
+## How is this different from Ragas / DeepEval / LangSmith?
+
+| Tool | Main role | Before/after A/B judge | `abstention` as a first-class metric | Risky-page VL recovery | Verification receipt · MCP export |
+|---|---|---|---|---|---|
+| `Ragas` / `DeepEval` | Scoring libraries | △ assemble it yourself | ✕ | ✕ | ✕ |
+| `LangSmith` | Tracing and observability | △ tied to a hosted platform | △ custom metric | ✕ | ✕ |
+| **RAG Studio** | **Improvement-verification workbench** | **○ same conditions, automatic** | **○ built in** | **○ selective, risky pages only** | **○ built in** |
+
 ## Why this is not another single-use RAG app
 
 - **A fixed A/B benchmark with denominators.** Conditions have to match (snapshot, dataset version, metric definition) before two candidates are compared, and every score carries its denominator (`eligible`, `scored`, `failed`, `unsupported`, `excluded`, `N`) — an unsupported metric is N/A, never 0 or success. [docs/en/P2_01_BENCHMARK.md](docs/en/P2_01_BENCHMARK.md) runs 1,400 questions from 7 public datasets across Korean/English, cross-lingual, dialogue, tables and charts, and reports the goals it missed on its first page: key facts ≥90%, unsupported answers ≤2%, and auto-improvement ≥70% (it fixed 6 of 10 planted problems in the first run).
 - **Abstention is a first-class metric.** Abstention accuracy, error vs. abstention, and "answered a question with no evidence" are separate columns, not an afterthought.
+- **A recorded replay anyone can open.** [docs/replay/index.html](docs/replay/index.html) shows the same questions before and after, the Silent Failure Museum (four public documents that failed quietly) and a 30-second quiz — one static HTML file, no install, no sign-in, no network call, $0.
+- **A public table-failure sample.** [benchmarks/public_tables](benchmarks/public_tables/README.en.md) lists two U.S. federal public-domain documents (Census P60-282, Federal Reserve Bulletin Oct 1995), 72 verified gold cells, 9 gold and trap questions — including the `684,29 lr` OCR misread that `needs_ocr = 0` lets through — and the synthetic 20-page scan-table set (240 cells, 40 questions).
 - **Cell-level confidence with a human-review path (planned).** Spreadsheet answers already return source row/cell addresses and the revision hash. The planned scan-table experiment ([docs/en/P2_02_REAL_CALL_PREP.md](docs/en/P2_02_REAL_CALL_PREP.md)) will store a 0–1 confidence and page/coordinate evidence per cell, mark only deterministically verified cells as verified, and send low-confidence cells to a human review list instead of the answer. This is a design with a checklist, not a result.
-- **Korean and English, tables and scanned tables included.** Korean (KorQuAD 1.0, Kiwi tokenizer) and English (SQuAD 2.0) are both benchmarked with the same rules; read-only Decimal aggregation covers CSV/XLSX merged headers, formulas and currency; scanned Korean table pages (20 pages, ~200 gold cells, A/B/C/D) are planned, not measured.
+- **Korean and English, tables and scanned tables included.** Korean (KorQuAD 1.0, Kiwi tokenizer) and English (SQuAD 2.0) are both benchmarked with the same rules; read-only Decimal aggregation covers CSV/XLSX merged headers, formulas and currency; the synthetic 20-page Korean scan-table set (240 gold cells, 40 questions) is frozen by hash and the A/B/C/D experiment is pre-registered ([docs/en/P2_02_PREREGISTRATION.md](docs/en/P2_02_PREREGISTRATION.md)) — planned, not measured.
 
 ## Visual preview
 
@@ -173,6 +190,9 @@ Most documents are written in Korean; the Korean README is [README.ko.md](README
 - [docs/en/P2_01B_READER_GATE.md](docs/en/P2_01B_READER_GATE.md) — Reader Gate measurements, thresholds and limits (the Claim → Evidence table) · [Korean](docs/P2_01B_READER_GATE.md)
 - [docs/en/P2_01_BENCHMARK.md](docs/en/P2_01_BENCHMARK.md) — the unified free benchmark and the goals it missed · [Korean](docs/P2_01_BENCHMARK.md)
 - [docs/en/P2_02_REAL_CALL_PREP.md](docs/en/P2_02_REAL_CALL_PREP.md) — Nebius real-call plan, budget gates, scan-table checklist (0 calls so far) · [Korean](docs/P2_02_REAL_CALL_PREP.md)
+- [docs/en/P2_02_PREREGISTRATION.md](docs/en/P2_02_PREREGISTRATION.md) — pre-registration of the January–February VL experiment: hypothesis, targets T1–T8, four arms, $3–5 hard cap, `TARGET MISSED` rule
+- [docs/replay/index.html](docs/replay/index.html) — 1-minute Replay, Silent Failure Museum, 30-second quiz (static HTML, $0, no network)
+- [benchmarks/public_tables](benchmarks/public_tables/README.en.md) — public table-failure benchmark v1 (EN-1 Census, EN-2 Federal Reserve Bulletin), gold cells and trap questions · [한국어](benchmarks/public_tables/README.md)
 - [docs/PLAN.md](docs/PLAN.md) — product and technical specification (v3.1)
 - [docs/SCREENS.md](docs/SCREENS.md) — screen specifications
 - [docs/TASKS.md](docs/TASKS.md) · [docs/progress.md](docs/progress.md) — step checklist and development log

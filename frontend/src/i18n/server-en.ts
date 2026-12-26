@@ -291,6 +291,7 @@ export const ERRORS: Readonly<Record<string, string>> = {
   STORAGE_ERROR: "Check the file storage.",
   STORAGE_NOT_CONFIGURED: "File storage is not connected.",
   STORAGE_REQUIRED: "Source storage is needed.",
+  TABLE_RECOVERY_EMPTY: "Reading again would not fill any cell. Recalculate and save the file in Excel, then upload it.",
   TABLE_UNSUPPORTED: "Choose a parsed table file up to 5 MB.",
   TEMPLATE_SECRET: "A setup containing a secret cannot be saved.",
   TEST_SPLIT_RESERVED: "The research agent reads only dev evaluations.",

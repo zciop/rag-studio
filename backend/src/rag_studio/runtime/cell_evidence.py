@@ -126,6 +126,9 @@ def summarize(cells: Iterable[dict[str, Any]]) -> dict[str, Any]:
         "stored_formula_used": sum(
             1 for c in items if c.get("used_in_answer") and c.get("value_basis") == "stored_formula"
         ),
+        "filled_formula_used": sum(
+            1 for c in items if c.get("used_in_answer") and c.get("value_basis") == "filled_formula"
+        ),
         "review_in_answer": sum(1 for c in items if c.get("review_in_answer")),
         "unverified_used_in_answer": sum(1 for c in items if c.get("used_in_answer") and c.get("needs_human_review")),
         "review_items": [
@@ -158,7 +161,7 @@ def sanitize_text(text: str, cells: Sequence[dict[str, Any]]) -> str:
     return out
 
 
-_STORED_MARK = "(저장된 수식 결과)"
+_STORED_MARK = re.compile(r"\((?:저장된|직접 계산한) 수식 결과\)$")
 
 
 def appears_in(cell: dict[str, Any], answer: str | None) -> bool:
@@ -173,7 +176,7 @@ def appears_in(cell: dict[str, Any], answer: str | None) -> bool:
         return True
     if re.search(r"[A-Z]{1,3}\d+ \(", answer):
         return False  # 행을 그대로 옮긴 답이다. 다른 행에 같은 값이 있어도 이 셀을 쓴 것은 아니다.
-    needle = normalize_value(value.removesuffix(_STORED_MARK))
+    needle = normalize_value(_STORED_MARK.sub("", value))
     pattern = rf"(?<![\w.]){re.escape(needle)}(?![\d.]*\d)"
     return bool(needle) and re.search(pattern, normalize_value(answer)) is not None
 

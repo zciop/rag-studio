@@ -6,6 +6,7 @@ Docs Proc 패턴(P2_02_REAL_CALL_PREP.md): 셀·필드마다 신뢰도(0~1)와 �
 
 엑셀이 파일에 저장해 둔 수식 결과(value_basis="stored_formula")는 따로 다룬다. 다시 계산해 확인하지 못했으므로
 verified=false로 두되, 파일에 적힌 값 그대로라서 답에는 쓰고 "저장된 수식 결과"라고 밝힌다.
+표 다시 읽기에서 직접 계산한 값(value_basis="filled_formula")도 견줄 값이 없으므로 같은 규칙을 쓴다.
 """
 
 from __future__ import annotations
@@ -19,7 +20,9 @@ CONFIDENCE_THRESHOLD = 0.8
 
 ReviewReason = Literal["unverified", "low_confidence", "no_confidence"]
 #: literal=셀에 적힌 값, recalculated=다시 계산해 같음을 확인한 수식, stored_formula=저장된 결과를 그대로 읽은 수식
-ValueBasis = Literal["literal", "recalculated", "stored_formula"]
+#: filled_formula=저장된 결과가 없어 다시 읽을 때 직접 계산한 수식
+ValueBasis = Literal["literal", "recalculated", "stored_formula", "filled_formula"]
+UNCONFIRMED: tuple[str, ...] = ("stored_formula", "filled_formula")  # 답에 쓰되 검증됨으로 두지 않는 수식 결과
 
 
 class _Model(BaseModel):
@@ -52,7 +55,7 @@ class CellEvidence(_Model):
     @model_validator(mode="after")
     def _rule(self) -> CellEvidence:
         """<0.8 또는 미검증(또는 신뢰도 없음) → 사람 검토 보류 + 답변 근거 미사용. 저장된 수식 결과만 예외."""
-        if self.value_basis == "stored_formula" and self.verified:
+        if self.value_basis in UNCONFIRMED and self.verified:
             raise ValueError("다시 계산하지 않은 수식 결과를 검증됨으로 둘 수 없습니다")
         review = review_reason(self.confidence, self.verified, self.value_basis)
         if self.needs_human_review != (review is not None):
@@ -66,7 +69,7 @@ class CellEvidence(_Model):
 
 def review_reason(confidence: float | None, verified: bool, basis: ValueBasis | None = None) -> ReviewReason | None:
     """결정론 판정: <0.8 → low_confidence, 미검증 → unverified, 신뢰도 없음 → no_confidence."""
-    if basis == "stored_formula" and not verified:
+    if basis in UNCONFIRMED and not verified:
         return None
     if not verified:
         return "unverified"

@@ -9,7 +9,8 @@
   기록이 없는 값은 비워 두고 태그를 지어내지 않는다.
 - 재실행은 기존 파이프라인 버전을 바꾸지 않고 온라인 파라미터만 바꾼 새 버전을 만들어
   같은 평가셋·같은 문항으로 평가 Job을 제출한다. 파이프라인 버전 설정에 실제로 있는 값
-  (retrieve.k, answer.evidence_k, reader_gate.*)만 적용한다. table_recovery.*는 아직 지원하지 않는다.
+  (retrieve.k, answer.evidence_k, reader_gate.*)만 적용한다. 표 깨짐은 설정이 아니라 자료를 고치는 일이라
+  `table_recovery`가 따로 맡는다: 보류된 수식 칸을 로컬에서 다시 계산해 읽은 새 자료 버전을 만든다.
   바꿔도 결과가 같을 제안(예: 검색기 하나에서 후보만 더 찾기)이나 모델이 없는 제안은 이유를 돌려주고 실행하지 않는다.
   유료 외부 호출이 필요한 재실행은 차단한다.
 """
@@ -24,12 +25,22 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..adapters import parsers
 from ..domain.schemas import Locator
 from ..errors import DomainError
 from ..runtime import failure_diagnose as fd
 from ..runtime.nodes import REGISTRY, validate_spec
-from ..storage.models_data import CaseResultRow, EvalCaseRow, EvaluationRow, Job, Pipeline, PipelineVersion
-from . import evaluations, jobs, pipelines
+from ..storage.files import FileStore
+from ..storage.models_data import (
+    CaseResultRow,
+    DocumentRevision,
+    EvalCaseRow,
+    EvaluationRow,
+    Job,
+    Pipeline,
+    PipelineVersion,
+)
+from . import evaluations, jobs, pipelines, sources
 from .pipelines import parse_spec
 
 # 평가 "통과" 판정에 쓰는 하드 지표. 상태가 scored이고 값이 1 미만이면 실패로 본다.
@@ -426,6 +437,83 @@ def diagnosis(s: Session, pid: str, eid: str) -> dict[str, Any]:
     linked = _linked_reruns(s, pid, ev.id)
     result["latest_rerun"] = _rerun_out(s, linked[0]) if linked else None
     return result
+
+
+# ---------------------------------------------------------------- 깨진 표 다시 읽기(로컬, 외부 호출 없음)
+
+MAX_RECOVERY_DOCS = 10
+FILL = {"xlsx_fill_formulas": True}
+
+
+def _held(result: parsers.ParseResult) -> dict[str, str]:
+    """사람 검토로 보류된 칸: '시트!주소' → 화면에 보일 글."""
+    return {
+        f"{b.meta.get('sheet')}!{c['address']}": str(c["part"])
+        for b in result.blocks
+        for c in b.meta.get("cells") or []
+        if c.get("needs_human_review")
+    }
+
+
+def table_recovery(s: Session, files: FileStore, pid: str, eid: str, *, confirmed: bool) -> dict[str, Any]:
+    """표 깨짐 문항이 읽은 엑셀을 메모리에서 다시 읽어 채워지는 칸을 보여 준다. 승인하면 새 자료 버전을 만든다.
+
+    기존 자료 버전과 평가는 그대로 둔다. 직접 계산한 값은 답에 쓰되 검증됨으로 올리지 않는다."""
+    ev = evaluations.get_evaluation(s, pid, eid)
+    broken = {
+        o.case_id
+        for o in observations_of(s, ev)
+        if (found := fd.classify_case(o)).failed and found.tag == "table_parse_broken"
+    }
+    ids: dict[str, None] = {}
+    for row in evaluations.results_of(s, ev.id):
+        if row.case_id in broken:
+            for cand in row.candidates or []:
+                locator = cand.get("locator") if isinstance(cand, dict) else None
+                if isinstance(locator, dict) and locator.get("document_id"):
+                    ids.setdefault(str(locator["document_id"]))
+    documents: list[dict[str, Any]] = []
+    for doc_id in list(ids)[:MAX_RECOVERY_DOCS]:
+        try:
+            doc = sources.get_document(s, pid, doc_id)
+        except DomainError:
+            continue  # 평가한 뒤 지운 자료
+        rev = s.get(DocumentRevision, doc.current_revision_id or "")
+        if rev is None or rev.kind != "xlsx" or rev.parse_status != "parsed":
+            continue
+        data = files.get(pid, rev.storage_key.split("/", 2)[2])
+        try:
+            before = _held(parsers.parse(rev.kind, data, rev.parse_options))
+            again = parsers.parse(rev.kind, data, {**(rev.parse_options or {}), **FILL})
+        except parsers.ParseError:
+            continue
+        after = _held(again)
+        parts = {
+            f"{b.meta.get('sheet')}!{c['address']}": str(c["part"])
+            for b in again.blocks
+            for c in b.meta.get("cells") or []
+        }
+        filled = [name for name in before if name not in after]
+        if before:
+            documents.append(
+                {
+                    "document_id": doc.id,
+                    "name": doc.name,
+                    "held": len(before),
+                    "filled": len(filled),
+                    "cells": [{"address": n, "before": before[n], "after": parts.get(n)} for n in filled[:20]],
+                }
+            )
+    targets = [d for d in documents if d["filled"]]
+    started: list[str] = []
+    if confirmed:
+        if not targets:
+            raise DomainError(
+                "TABLE_RECOVERY_EMPTY",
+                "다시 읽어도 채울 수 있는 칸이 없어요. Excel에서 다시 계산해 저장한 뒤 올려 주세요",
+            )
+        started = [sources.reparse(s, pid, d["document_id"], dict(FILL)) for d in targets]
+    return {"evaluation_id": ev.id, "cases": len(broken), "documents": documents, "job_ids": started}
 
 
 # ---------------------------------------------------------------- 승인한 프리셋으로 같은 질문셋 재실행

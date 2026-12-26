@@ -147,6 +147,9 @@ export function EvidenceDnaReceipt({ dna }: { dna: EvidenceDna | null | undefine
         {(cells.stored_formula_used ?? 0) > 0 && (
           <span>{tx("Excel이 저장한 수식 결과 {0}개 사용 · 다시 계산해 확인하지 못했어요", cells.stored_formula_used)}</span>
         )}
+        {(cells.filled_formula_used ?? 0) > 0 && (
+          <span>{tx("파일에 결과가 없어 직접 계산한 수식 값 {0}개 사용", cells.filled_formula_used ?? 0)}</span>
+        )}
       </div>
       <div className="dna-receipt__row">
         <strong>{tx("토큰")}</strong>

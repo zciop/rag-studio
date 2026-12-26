@@ -33,7 +33,7 @@ MIN_LOOKUP = 0.95  # 값 하나를 찾는 질문은 문장 고르기도 잘하�
 _ROW = re.compile(r"^시트 (?P<sheet>[^\n]+?) / 행 (?P<row>\d+) \| ", re.M)
 _CELL_SPLIT = re.compile(r" \| (?=[A-Z]{1,3}\d+ \()")
 _CELL = re.compile(r"(?P<col>[A-Z]{1,3})(?P<row>\d+) \((?P<head>.*?)\): ?(?P<value>.*)", re.S)
-_STORED = " (저장된 수식 결과)"
+_STORED = re.compile(r" \((?:저장된|직접 계산한) 수식 결과\)$")
 
 # ---------------------------------------------------------------- 표
 
@@ -204,7 +204,7 @@ def rows_of(text: str) -> Iterable[tuple[str, int, list[tuple[str, int, str]]]]:
         for part in _CELL_SPLIT.split(body):
             c = _CELL.fullmatch(part)
             if c:
-                value = " ".join(c["value"].removesuffix(_STORED).split())
+                value = " ".join(_STORED.sub("", c["value"]).split())
                 cells.append((c["col"] + c["row"], _column(c["col"]), value))
         yield m["sheet"], int(m["row"]), cells
 

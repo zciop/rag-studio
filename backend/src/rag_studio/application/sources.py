@@ -164,6 +164,7 @@ def parse_options(rev: DocumentRevision, options: dict[str, Any]) -> dict[str, A
     """앞 리비전에서 이어받는 것까지 합친, 다음 읽기의 설정. 비용 미리보기와 실제 실행이 함께 쓴다."""
     allowed = {
         "csv_header",
+        "xlsx_fill_formulas",
         "ocr",
         "ocr_profile",
         "image_psm",

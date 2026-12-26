@@ -456,6 +456,7 @@ export interface CellEvidenceSummary {
   unverified_used_in_answer: number;
   /** 다시 계산해 확인하지 않고 답에 쓴, Excel이 저장한 수식 결과 */
   stored_formula_used?: number;
+  filled_formula_used?: number;
   /** 답에 필요했지만 가렸거나, 그 때문에 답을 보류하게 한 셀 */
   review_in_answer?: number;
   review_items: CellReviewItem[];

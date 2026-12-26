@@ -106,8 +106,60 @@ def _formula_basis(
     return {name for name, ok in verified.items() if ok}, problems
 
 
-def parse_xlsx(data: bytes) -> ParseResult:
-    from .xlsx_layout import cell_text, header_names, read_layout, suggest_header
+def _label_text(head: list[list[Any]], anchors: dict[tuple[int, int], tuple[int, int]], row_no: int, col: int) -> str:
+    """머리글 칸의 글. 묶인 칸은 묶음의 첫 칸을 읽는다."""
+    from .xlsx_layout import cell_text
+
+    r, c = anchors.get((row_no, col), (row_no, col))
+    value = head[r - 1][c - 1] if r <= len(head) and c <= len(head[r - 1]) else None
+    return cell_text(value) if value is not None else ""
+
+
+def _filled_formulas(
+    title: str,
+    grid: list[list[tuple[Any, str, str]]],
+    problems: dict[str, str],
+    saved: dict[tuple[str, int, int], Any],
+    broken: set[tuple[str, int, int]],
+) -> dict[str, str]:
+    """저장된 결과가 없는 수식을 지원하는 산술 범위에서 직접 계산한 값. 하나라도 읽지 못하는 칸을 쓰는 수식은 뺀다."""
+    from decimal import Decimal, DecimalException, localcontext
+
+    from ..runtime.excel_formula import Calculator
+
+    cached = {f"{get_column_letter(c)}{r}" for t, r, c in saved if t == title}
+    errors = {f"{get_column_letter(c)}{r}" for t, r, c in broken if t == title}
+    values: dict[str, Any] = {}
+    formulas: set[str] = set()
+    for row_no, row in enumerate(grid, 1):
+        for col, (raw, kind, _) in enumerate(row, 1):
+            if raw is not None:
+                name = f"{get_column_letter(col)}{row_no}"
+                values[name] = raw
+                if kind == "f":
+                    formulas.add(name)
+    # 저장된 값과 달라 보류한 수식을 거쳐 계산하면 어느 값이 맞는지 알 수 없다.
+    unsure = {n for n in problems if n in cached} | errors
+    out: dict[str, str] = {}
+    for name in sorted(n for n in problems if n not in cached and n not in errors):
+        calc = Calculator(values, formulas)
+        try:
+            with localcontext() as ctx:
+                ctx.prec = 50
+                number = calc.cell(name)
+                if unsure & calc.dependencies.keys():
+                    continue
+                ctx.prec = 15  # Excel이 보여 주는 유효숫자
+                number = +number
+            out[name] = str(int(number)) if number == number.to_integral_value() else format(number.normalize(), "f")
+        except (ValueError, DecimalException, RecursionError):
+            continue
+    return out if all(Decimal(v).is_finite() for v in out.values()) else {}
+
+
+def parse_xlsx(data: bytes, *, fill_formulas: bool = False) -> ParseResult:
+    """fill_formulas를 켜면 저장된 결과가 없는 수식 칸을 직접 계산해 채운다(표 다시 읽기)."""
+    from .xlsx_layout import header_names, read_layout, suggest_header
 
     validate_archive(data)
     blocks: list[ParsedBlock] = []
@@ -151,6 +203,7 @@ def parse_xlsx(data: bytes) -> ParseResult:
         for title, layout, grid in sheets:
             recalculated, problems = _formula_basis(title, grid, cached, broken)
             confirmed += len(recalculated)
+            filled = _filled_formulas(title, grid, problems, cached, broken) if fill_formulas else {}
             hidden_rows += sum(
                 1 for r in layout.hidden_rows if r <= len(grid) and any(v[0] is not None for v in grid[r - 1])
             )
@@ -160,12 +213,9 @@ def parse_xlsx(data: bytes) -> ParseResult:
             first, lines = suggest_header(head, layout)
             detected = detected or (first, lines) != (1, 1)
 
-            def label_text(row_no: int, col: int, head: Any = head, anchors: Any = anchors) -> str:
-                r, c = anchors.get((row_no, col), (row_no, col))
-                value = head[r - 1][c - 1] if r <= len(head) and c <= len(head[r - 1]) else None
-                return cell_text(value) if value is not None else ""
-
-            names = header_names([[label_text(r, c) for c in range(1, width + 1)] for r in range(first, first + lines)])
+            names = header_names(
+                [[_label_text(head, anchors, r, c) for c in range(1, width + 1)] for r in range(first, first + lines)]
+            )
             by_row: dict[int, list[tuple[int, tuple[int, int]]]] = {}
             for (r, c), anchor in anchors.items():
                 # 아래로 묶인 이름표만 채운다. 옆으로 묶인 칸은 첫 칸 하나로 충분하다.
@@ -200,7 +250,10 @@ def parse_xlsx(data: bytes) -> ParseResult:
                     if kind == "f":
                         stored = cached.get((title, row_no, col))
                         value = "수식 계산값 미검증" if stored is None else f"{_cell_value(stored)} (저장된 수식 결과)"
-                        if addr not in problems:
+                        if addr in filled:
+                            basis = "filled_formula"
+                            value = f"{filled[addr]} (직접 계산한 수식 결과)"
+                        elif addr not in problems:
                             basis = "recalculated" if addr in recalculated else "stored_formula"
                         elif stored is not None:
                             mismatched += 1

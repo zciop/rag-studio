@@ -12,10 +12,12 @@ from ..application import evaluations as svc
 from ..application import failure_fix, improvement_cycle, learning, rubric_scoring
 from ..application.projects import get_project
 from ..errors import DomainError
-from .deps import JsonBody, db_session
+from ..storage.files import FileStore
+from .deps import JsonBody, db_session, file_store
 
 router = APIRouter(prefix="/api/v1", tags=["evaluations"])
 DB = Annotated[Session, Depends(db_session, scope="function")]
+FS = Annotated[FileStore | None, Depends(file_store)]
 
 
 @router.get("/evaluation-metrics")
@@ -105,6 +107,15 @@ def failure_fix_rerun(pid: str, eid: str, s: DB, body: JsonBody) -> dict[str, An
     """승인한 diff를 새 파이프라인 버전에 적용해 같은 질문셋으로 재실행 Job을 제출한다."""
     get_project(s, pid)
     return {"data": failure_fix.rerun(s, pid, eid, body)}
+
+
+@router.post("/projects/{pid}/evaluations/{eid}/table-recovery")
+def table_recovery(pid: str, eid: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
+    """표 깨짐 문항의 엑셀을 로컬에서 다시 읽는다. confirmed가 true일 때만 새 자료 버전을 만든다."""
+    get_project(s, pid)
+    if fs is None:
+        raise DomainError("STORAGE_NOT_CONFIGURED", "파일 저장소가 연결되지 않았어요", status_code=503)
+    return {"data": failure_fix.table_recovery(s, fs, pid, eid, confirmed=body.get("confirmed") is True)}
 
 
 @router.get("/projects/{pid}/evaluations/{eid}/failure-receipt")

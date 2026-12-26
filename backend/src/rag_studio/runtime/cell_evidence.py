@@ -1,4 +1,4 @@
-"""표·필드 셀 근거의 결정론 판정 헬퍼(Docs Proc 패턴).
+"""표·필드 셀 근거의 결정론 판정 헬퍼(셀 검증 패턴).
 
 - 셀 근거마다 confidence(0~1)·cell_ref(행/열 좌표)·verified·needs_human_review를 만든다.
 - 판정: 신뢰도 < 0.8 또는 미검증(신뢰도 없음 포함) → needs_human_review=true, usable_as_evidence=false.

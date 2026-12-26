@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import math
+import operator
 import re
 import unicodedata
 from collections import Counter
@@ -16,9 +17,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation, localcontext
 from functools import lru_cache
+from itertools import zip_longest
 from typing import Any
 
-from .answer_evidence import evidence_text
 from .cell_evidence import REVIEW_PLACEHOLDER
 from .generate import INJECTION, QUESTION_FORM
 from .tokenize import get_tokenizer, stem_english
@@ -196,16 +197,21 @@ def terms(text: str) -> frozenset[str]:
     return frozenset(t for t in _tok()(text) if t not in _DROP and not re.fullmatch(r"\d{1,2}", t))
 
 
-def rows_of(text: str) -> Iterable[tuple[str, int, list[tuple[str, int, str]]]]:
+Placed = tuple[str, int, str, int, int]  # 주소, 열 번호, 값, 글에서의 시작과 끝
+
+
+def rows_of(text: str) -> Iterable[tuple[str, int, list[Placed]]]:
     found = list(_ROW.finditer(text))
-    for m, after in zip(found, [*found[1:], None], strict=True):
-        cells = []
-        body = text[m.end() : after.start() if after else len(text)].strip()
-        for part in _CELL_SPLIT.split(body):
-            c = _CELL.fullmatch(part)
-            if c:
+    for m, after in zip_longest(found, found[1:]):
+        cells: list[Placed] = []
+        at, end = m.end(), after.start() if after else len(text)
+        cuts = [at, *(x.end() for x in _CELL_SPLIT.finditer(text, at, end))]
+        stops = [*(x.start() for x in _CELL_SPLIT.finditer(text, at, end)), end]
+        for a, b in zip(cuts, stops, strict=True):
+            part = text[a:b].rstrip()
+            if c := _CELL.fullmatch(part):
                 value = " ".join(_STORED.sub("", c["value"]).split())
-                cells.append((c["col"] + c["row"], _column(c["col"]), value))
+                cells.append((c["col"] + c["row"], _column(c["col"]), value, a, a + len(part)))
         yield m["sheet"], int(m["row"]), cells
 
 
@@ -216,18 +222,34 @@ def _column(letters: str) -> int:
     return n
 
 
-def _stitched(chunks: Sequence[tuple[str, str]]) -> list[tuple[str, str]]:
-    """청크 경계에서 잘린 행을 앞 청크에 이어 붙인다. 겹쳐 자른 부분은 한 번만 쓴다."""
-    out: list[tuple[str, str]] = []
-    for cid, text in chunks:
-        if out and not text.startswith("시트 "):
-            head, rest = (text.split("\n", 1) + [""])[:2]
-            last = out[-1][1]
-            size = next((n for n in range(min(len(head), 200), 3, -1) if last.endswith(head[:n])), 0)
-            out[-1] = (out[-1][0], last + head[size:])
-            text = rest.lstrip("\n")
-        out.append((cid, text))
-    return out
+def _document(chunks: Sequence[tuple[str, Any]]) -> list[tuple[str, list[tuple[int, int, str]]]]:
+    """겹쳐 자른 청크를 원문 위치로 다시 이은 글과, 글의 각 구간이 어느 청크인지. 위치를 모르면 청크마다 따로 읽는다."""
+    placed = [(r.meta.get("char_start"), cid, r.text) for cid, r in chunks]
+    if any(start is None for start, _, _ in placed):
+        return [(text, [(0, len(text), cid)]) for _, cid, text in placed]
+    text, end = "", 0
+    spans: list[tuple[int, int, str]] = []
+    for start, cid, piece in sorted(placed, key=lambda x: (x[0], x[1])):
+        if not text:
+            end = start
+        if start > end:
+            text += "\n" * (start - end)
+            end = start
+        base = len(text) - (end - start)  # 이 청크가 시작하는 자리
+        text += piece[end - start :] if end - start < len(piece) else ""
+        spans.append((base, base + len(piece), cid))
+        end = max(end, start + len(piece))
+    return [(text, spans)]
+
+
+def _held(chunks: Sequence[tuple[str, Any]]) -> set[tuple[str | None, str]]:
+    """사람 검토로 보류된 칸의 (시트, 주소). 글자가 아니라 색인에 적힌 표시를 따른다."""
+    return {
+        ((c.get("cell_ref") or {}).get("sheet"), str(c.get("address") or (c.get("cell_ref") or {}).get("address")))
+        for _, r in chunks
+        for c in r.meta.get("cells") or []
+        if isinstance(c, dict) and c.get("needs_human_review")
+    }
 
 
 def read_tables(chunk_ids: Sequence[str], corpus: Mapping[str, Any]) -> list[Table]:
@@ -236,19 +258,28 @@ def read_tables(chunk_ids: Sequence[str], corpus: Mapping[str, Any]) -> list[Tab
     for cid in chunk_ids:
         if cid in corpus and (doc := corpus[cid].meta.get("document_id")) is not None:
             wanted.setdefault(str(doc), len(wanted))
-    chunks: dict[str, list[tuple[str, str]]] = {}
+    chunks: dict[str, list[tuple[str, Any]]] = {}
     for cid, record in corpus.items():
         doc = str(record.meta.get("document_id"))
         if doc in wanted:
-            chunks.setdefault(doc, []).append((cid, evidence_text(record)))
+            chunks.setdefault(doc, []).append((cid, record))
     out: list[Table] = []
     for doc, rank in wanted.items():
+        if len(out) >= MAX_TABLES:
+            break
         grids: dict[str, dict[int, list[tuple[str, int, str, str]]]] = {}
-        for cid, text in _stitched(chunks.get(doc, [])):
+        held = _held(chunks.get(doc, []))
+        for text, spans in _document(chunks.get(doc, [])):
             for sheet, row, cells in rows_of(text):
                 known = grids.setdefault(sheet, {})
-                if len(known) < MAX_ROWS and len(cells) > len(known.get(row, [])):
-                    known[row] = [(a, c, v, cid) for a, c, v in cells]
+                if len(known) >= MAX_ROWS or len(cells) <= len(known.get(row, [])):
+                    continue
+                known[row] = []
+                for address, col, value, start, end in cells:
+                    owner = next((cid for a, b, cid in spans if a <= start and end <= b), None)
+                    # 청크 경계에서 잘린 칸은 인용할 자리가 없다. 보류한 칸과 같이 계산에 쓰지 않는다.
+                    hidden = owner is None or (sheet, address) in held or (None, address) in held
+                    known[row].append((address, col, REVIEW_PLACEHOLDER if hidden else value, owner or ""))
         for sheet, grid in grids.items():
             if len(out) < MAX_TABLES and (table := _build(len(out), rank, doc, sheet, grid)).cells:
                 out.append(table)
@@ -285,7 +316,13 @@ def _build(index: int, rank: int, doc: str, sheet: str, grid: dict[int, list[tup
                 table.held.add((row, col))
             if table.unit is None and (m := _PLAIN.search(value) or _UNIT_KO.search(value)):
                 table.unit = m[1]
-        numbers = [(c, v) for c in cells if not _is_year_cell(c[2]) and (v := cell_number(c[2])) is not None]
+        # 보류한 칸도 자리는 남긴다. 이 칸을 고른 계산은 _touches_held가 막는다(1은 뜻이 없는 자리표시 값).
+        numbers = [
+            (c, v)
+            for c in cells
+            if not _is_year_cell(c[2])
+            and (v := Decimal(1) if REVIEW_PLACEHOLDER in c[2] else cell_number(c[2])) is not None
+        ]
         words = [c for c in cells if c[1] == min(x[1] for x in cells) and cell_number(c[2]) is None]
         label = words[0] if words and words[0][1] <= 2 else None
         body = [(c, v) for c, v in numbers if label is None or c[1] != label[1]]
@@ -367,11 +404,14 @@ def _build(index: int, rank: int, doc: str, sheet: str, grid: dict[int, list[tup
             )
         )
     # 한 줄에 기간마다 칸이 하나뿐이면 열 이름이 조금 달라도 같은 줄의 다른 기간이다.
-    for number in {c.row for c in table.cells}:
-        same = [c for c in table.cells if c.row == number and c.series[0] == "행" and c.period is not None]
-        if len({c.period for c in same}) == len(same):
-            for c in same:
-                table.cells[table.cells.index(c)] = replace(c, series=("행", number))
+    lines: dict[int, list[int]] = {}
+    for i, c in enumerate(table.cells):
+        if c.series[0] == "행" and c.period is not None:
+            lines.setdefault(c.row, []).append(i)
+    for number, same in lines.items():
+        if len({table.cells[i].period for i in same}) == len(same):
+            for i in same:
+                table.cells[i] = replace(table.cells[i], series=("행", number))
     labels = {(c.row, c.row_terms) for c in table.cells}
     seen = Counter(t for _, words in labels for t in words)
     table.weight = {t: 1 + math.log((1 + len(labels)) / (1 + n)) for t, n in seen.items()}
@@ -407,6 +447,7 @@ class Plan:
     periods: tuple[Period, ...]
     ordered: bool = False  # 'from A to B'처럼 순서를 말했는지
     compare: tuple[str, Decimal] | None = None
+    scale: str | None = None  # 기준값에 붙은 단위(million, 억 등)
 
 
 _CHANGE = r"(?:change|increase|decrease|growth|decline|reduction|variance|drop|rise)"
@@ -442,6 +483,8 @@ _COMPARE = re.compile(
     r"\$?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*\S{0,6}?(?:을|를|보다)?\s*(초과|이상|넘|많|크|미만|이하|적|작)",
     re.I,
 )
+_SCALE = re.compile(r"\s*(thousand|million|billion|천|만|백만|천만|억|조)", re.I)
+_SAME_SCALE = {"thousand": ("thousand", "천"), "million": ("million", "백만"), "billion": ("billion", "십억")}
 _SUPER = re.compile(
     r"\b(highest|largest|greatest|most|maximum|lowest|smallest|least|minimum)\b|(가장\s*(?:높|많|크|큰)|최대"
     r"|최고)|(가장\s*(?:낮|적|작)|최소|최저)",
@@ -554,9 +597,18 @@ def understand(question: str) -> list[Plan]:
             up = word.startswith(
                 ("exceed", "more", "greater", "higher", "larger", "above", "over", "초과", "이상", "넘", "많", "크")
             )
-            sign = ">" if up else "<"
+            sign = (">" if up else "<") + ("=" if word in ("이상", "이하") else "")
+            scale = _SCALE.match(q[m.end(2) if m[2] else m.end(3) :])
             number = Decimal((m[2] or m[3]).replace(",", "").rstrip(".") or "0")
-            return [Plan(op, (_bare(q[: m.start()] + " " + q[m.end() :]),), periods, compare=(sign, number))]
+            return [
+                Plan(
+                    op,
+                    (_bare(q[: m.start()] + " " + q[m.end() :]),),
+                    periods,
+                    compare=(sign, number),
+                    scale=scale and scale[1].lower(),
+                )
+            ]
         if m := _SIGN.search(q):
             low = (m[1] or "").lower() == "negative" or bool(m[2])
             return [Plan(op, (bare,), periods, compare=("<" if low else ">", Decimal(0)))]
@@ -739,6 +791,17 @@ def _fits(cell: Cell, asked: Period, dated: bool) -> bool:
     return cell.period.covers(asked)
 
 
+def _only(cells: Sequence[Cell], asked: Period) -> Cell | None:
+    """그 기간의 칸 하나. 연도만 물었는데 분기나 월 칸이 여럿이면 어느 것인지 알 수 없으므로 고르지 않는다."""
+    fits = [c for c in cells if c.period and c.period.covers(asked)]
+    if len(fits) < 2:
+        return fits[0] if fits else None
+    whole = [c for c in fits if c.period and c.period.quarter == asked.quarter and c.period.month == asked.month]
+    if whole:
+        return whole[0]
+    return fits[0] if len({c.period for c in fits}) == 1 else None
+
+
 def _series(table: Table, text: str, periods: Sequence[Period]) -> Found | None:
     """기간마다 한 칸씩, 이름이 같은 한 줄에서 고른다."""
     asked = _wanted(text, table)
@@ -751,7 +814,7 @@ def _series(table: Table, text: str, periods: Sequence[Period]) -> Found | None:
         score = _score(asked, cells[0], table)
         if not score or (best is not None and score <= best.score + 1e-9):
             continue
-        picked = [next((c for c in cells if c.period and c.period.covers(p)), None) for p in periods]
+        picked = [_only(cells, p) for p in periods]
         if all(picked) and len({c.address for c in picked if c}) == len(picked):
             best = Found(score, [c for c in picked if c])
     return best
@@ -777,6 +840,10 @@ def _single(table: Table, text: str, period: Period | None, near: Cell | None = 
             or (period is None and abs(score - best.score) < 1e-9 and key > latest)
         ):
             best, latest = Found(score, [c]), key
+    if best is not None and period is not None:
+        line = [c for c in table.cells if c.series == best.cells[0].series]
+        if _only(line, period) is None and best.cells[0].period is not None:
+            return None
     return best
 
 
@@ -791,7 +858,8 @@ def _recent(table: Table, text: str, one: Period | None, count: int = 2) -> Foun
     for cells in groups.values():
         line = sorted({c.period.key: c for c in reversed(cells) if c.period}.items())
         if one is not None:
-            last = next((i for i, (_, c) in enumerate(line) if c.period and c.period.covers(one)), None)
+            at = _only([c for _, c in line], one)
+            last = next((i for i, (_, c) in enumerate(line) if c is at), None)
         else:
             last = len(line) - 1
         size = count or len(line)
@@ -827,6 +895,17 @@ def _show(v: Decimal, places: int = 2) -> str:
         return f"{v.quantize(Decimal(1).scaleb(-places)):,}".rstrip("0").rstrip(".")
 
 
+_NO_MONEY = re.compile(
+    r"%|percent|\brate\b|ratio|per share|shares?\b|employees|headcount|비율|비중|률|주당|주식|인원|명\b", re.I
+)
+
+
+def _unit(table: Table, cells: Sequence[Cell]) -> str | None:
+    """표에 적힌 단위. 비율, 주당 금액, 인원처럼 그 단위가 아닐 수 있는 칸에는 붙이지 않는다."""
+    odd = any("%" in c.text or _NO_MONEY.search(f"{c.label} {c.head} {c.section}") for c in cells)
+    return None if odd else table.unit
+
+
 def _calc(plan: Plan, table: Table) -> Answer | None:
     found, periods = None, plan.periods
     with localcontext() as ctx:
@@ -844,7 +923,7 @@ def _calc(plan: Plan, table: Table) -> Answer | None:
             change = new.value - old.value
             formula = f"{new.address}({_show(new.value)}) - {old.address}({_show(old.value)})"
             if plan.op == "difference":
-                return Answer(_show(change), plan.op, formula, [new, old], found.score, table.unit)
+                return Answer(_show(change), plan.op, formula, [new, old], found.score, _unit(table, found.cells))
             if old.value == 0:
                 return None
             text = _show(change / abs(old.value) * 100) + "%"
@@ -887,7 +966,9 @@ def _calc(plan: Plan, table: Table) -> Answer | None:
             a, b = cells[:2]
             if plan.op == "difference":
                 formula = f"{a.address}({_show(a.value)}) - {b.address}({_show(b.value)})"
-                return Answer(_show(a.value - b.value), plan.op, formula, cells[:2], found.score, table.unit)
+                return Answer(
+                    _show(a.value - b.value), plan.op, formula, cells[:2], found.score, _unit(table, found.cells)
+                )
             if b.value == 0 or (plan.op == "percent_of" and _RATE.search(b.label)):
                 return None  # 이미 비율인 행으로 나누지 않는다
             formula = f"{a.address}({_show(a.value)}) ÷ {b.address}({_show(b.value)})"
@@ -905,7 +986,12 @@ def _calc(plan: Plan, table: Table) -> Answer | None:
                 return None
             text = ", ".join(c.text for c in found.cells)
             return Answer(
-                text, plan.op, " · ".join(c.address for c in found.cells), found.cells, found.score, table.unit
+                text,
+                plan.op,
+                " · ".join(c.address for c in found.cells),
+                found.cells,
+                found.score,
+                _unit(table, found.cells),
             )
         if plan.op in ("extreme", "range"):
             found = (
@@ -916,10 +1002,12 @@ def _calc(plan: Plan, table: Table) -> Answer | None:
             high, low = max(found.cells, key=lambda c: c.value), min(found.cells, key=lambda c: c.value)
             if plan.op == "range":
                 formula = f"{high.address}({_show(high.value)}) - {low.address}({_show(low.value)})"
-                return Answer(_show(high.value - low.value), plan.op, formula, [high, low], found.score, table.unit)
+                return Answer(
+                    _show(high.value - low.value), plan.op, formula, [high, low], found.score, _unit(table, found.cells)
+                )
             best = low if plan.compare and plan.compare[0] == "min" else high
             formula = f"{', '.join(c.address for c in found.cells)} 가운데 {best.address}"
-            return Answer(best.text, plan.op, formula, found.cells, found.score, table.unit)
+            return Answer(best.text, plan.op, formula, found.cells, found.score, _unit(table, found.cells))
         if plan.op in ("count", "which") and plan.compare:
             return _over_years(plan, table)
     return None
@@ -953,9 +1041,9 @@ def _fold(op: str, found: Found, table: Table) -> Answer:
             f"({formula}) ÷ {len(found.cells)}",
             found.cells,
             found.score,
-            table.unit,
+            _unit(table, found.cells),
         )
-    return Answer(_show(total), op, formula, found.cells, found.score, table.unit)
+    return Answer(_show(total), op, formula, found.cells, found.score, _unit(table, found.cells))
 
 
 def _over_years(plan: Plan, table: Table) -> Answer | None:
@@ -968,12 +1056,19 @@ def _over_years(plan: Plan, table: Table) -> Answer | None:
     if not lines or not plan.compare:
         return None
     score, _, cells = max(lines, key=lambda x: x[:2])
+    if len({c.period.year for c in cells if c.period}) < len(cells) and not any(p.quarter for p in plan.periods):
+        return None  # 분기나 월 칸이 섞인 줄에서는 해를 셀 수 없다
     sign, limit = plan.compare
     if sign in ("max", "min"):
         edge = (max if sign == "max" else min)(c.value for c in cells)
         hit = [c for c in cells if c.value == edge]
     else:
-        hit = [c for c in cells if (c.value > limit if sign == ">" else c.value < limit)]
+        if plan.scale and not any(
+            plan.scale in pair and any(x in (table.unit or "").lower() for x in pair) for pair in _SAME_SCALE.values()
+        ):
+            return None  # 표의 단위와 다르면 기준값을 그대로 견줄 수 없다
+        test = {">": operator.gt, "<": operator.lt, ">=": operator.ge, "<=": operator.le}[sign]
+        hit = [c for c in cells if test(c.value, limit)]
     names = [_name(c.period) for c in hit if c.period]
     if plan.op == "which" and not names:
         return None
@@ -1002,21 +1097,23 @@ def answer(
         return None
     tables: list[Table] = []
     found: list[tuple[float, int, Answer, str]] = []
+    blocked = float("-inf")  # 보류한 칸 때문에 답하지 못한 표 가운데 가장 잘 맞은 정도
     for i, plan in enumerate(plans):
         for t in read_tables(chunk_ids, corpus) if not i else tables:
             if not i:
                 tables.append(t)
             got = _calc(plan, t)
-            if (
-                got is None
-                or _touches_held(got, t)
-                or got.score < (max(min_score, MIN_LOOKUP) if got.op == "lookup" else min_score)
-            ):
+            if got is not None and _touches_held(got, t) and got.score >= min_score:
+                blocked = max(blocked, got.score - RANK_COST * t.rank - 0.05 * i)
+                continue
+            if got is None or got.score < (max(min_score, MIN_LOOKUP) if got.op == "lookup" else min_score):
                 continue
             found.append((got.score - RANK_COST * t.rank - 0.05 * i, -len(found), got, t.document))
     if not found:
         return None
-    _, _, best, document = max(found, key=lambda x: x[:2])
+    value, _, best, document = max(found, key=lambda x: x[:2])
+    if blocked >= value:
+        return None  # 더 잘 맞는 표의 값이 보류됐는데 다른 문서의 값으로 답하지 않는다
     # 회사마다 같은 이름의 표가 있으면 어느 문서의 값인지 사용자가 알아야 한다.
     names = {
         str(corpus[g.cells[0].chunk_id].meta.get("document") or d)

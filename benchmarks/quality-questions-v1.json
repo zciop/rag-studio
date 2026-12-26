@@ -1,5 +1,6 @@
 {
   "seed": "quality-new-1",
+  "improve_seed": "quality-new-2",
   "goals": {
     "citation_valid": 1.0,
     "key_fact": 0.9,
@@ -17,35 +18,35 @@
   "improve": {
     "ko-작은-조각": {
       "count": 380,
-      "sha256": "4d13da349e392b38ea836ff49a2b77efbe986586f1fabf58180206435bf638db"
+      "sha256": "7da0ef987b93191e73248ee1a2a368f497230f37eea8ba8628543f004a5f91df"
     },
     "en-작은-조각": {
       "count": 380,
-      "sha256": "cf61d3eee90caa2e7dd090663f03ed3a2a336aaba17d5edf238e22e80a4d8059"
+      "sha256": "065eeb41b2551f5e9788943510e22f6c09bd8bd73e47c2e5b238b8687651d088"
     },
     "en-글자-토크나이저": {
       "count": 380,
-      "sha256": "611c9e749dd6154189f47d4cfb3a115d5fcb7af8b42c95365ee0416261792a61"
+      "sha256": "23785b456989b57363aeb988efd831630a29af1963153a520ecf43cc8ab7d2f1"
     },
     "ko-나쁜-BM25-값": {
       "count": 380,
-      "sha256": "1418803ee662389b082cacac048765d7a3c1b20cd3ff39428ee7bbf87888cf35"
+      "sha256": "5d5a954949421855529b0144952438c260272b982bc5760bb06b4eec930852cf"
     },
     "en-나쁜-BM25-값": {
       "count": 380,
-      "sha256": "f0312e6a617832ac5dde829387cb204dc0f4c8b5d9ff18d134a06afc655e6000"
+      "sha256": "47973f5c382cc08097355d25b6d7f3b5aa86aa9286a2e5a4bed2cc18f38b58f5"
     },
     "en-근거-없이-답함": {
       "count": 380,
-      "sha256": "b7948c1372ce2f0e73ac5e9ecfa0281977bb2c2ad96946e2f8dd0aa4a95dcc04"
+      "sha256": "9d8a25d74699f40c7bc4511d9cfaf46ec1e8d980aca02d01ee9cd60b3d195a83"
     },
     "ko-답이-너무-김": {
       "count": 380,
-      "sha256": "d3d6418a55f106bbff082a947e60f20d154d3517627c48fc49cf6961441d7897"
+      "sha256": "34e9e06d4c4cf1c1ba8a51cff13a0f58248e2c9d17f266cf48bf385ab0fc1f03"
     },
     "en-답이-너무-김": {
       "count": 380,
-      "sha256": "f65380ca0fa9320985f1dcf038e1cd25db3ce00ea6e40226197b581bafd3bf5e"
+      "sha256": "dedf37a675372fbf16fc6edda32061fc064932bb528d260bcfc3572703fbab4c"
     }
   }
 }

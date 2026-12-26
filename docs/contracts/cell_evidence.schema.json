@@ -130,7 +130,8 @@
           "enum": [
             "literal",
             "recalculated",
-            "stored_formula"
+            "stored_formula",
+            "filled_formula"
           ],
           "type": "string"
         },

@@ -614,6 +614,9 @@ def _speed(r: core._Run) -> None:
                 f"{plan.LABELS[back['stage']]} 단계 전의 구성으로 돌아갔어요"
             )
         core._step(s, run, "stage", "engine", note)
+        if not whole and not r.expired:
+            reason = f"최종 후보의 실제 응답 시간을 다 재지 못해 멈췄어요. {KEPT}. 최종 문항은 쓰지 않았어요"
+            return core._finish(s, run, state, "completed", reason)
         _final(s, r, run, state)
 
 

@@ -294,7 +294,8 @@ uv run --no-sync python scripts/check_secrets.py
 ### 10-3. 자동 적용 범위와 정직한 한계
 
 - 지금 파이프라인 버전 설정에 실제로 있어 자동 재실행으로 적용할 수 있는 경로는 **`retrieve.k`와 `answer.evidence_k`뿐**이다(온라인 레인 파라미터라 색인 재구축이 필요 없다 — 구축 레인 해시가 달라지면 차단한다).
-- `reader_gate.enabled`, `reader_gate.threshold`, `table_recovery.enabled`, `table_recovery.targets`는 평가 실행 경로에 아직 없는 값(독해 게이트 모델 점수 입력·표 복구 노드 없음)이라, UI에 diff는 보여 주되 **`PRESET_NOT_WIRED` 블로커와 "수동 적용 필요"**로 표시하고 자동 재실행 버튼을 내주지 않는다. 값을 지어내어 적용하지 않는다.
+- `reader_gate.enabled`, `reader_gate.threshold`는 2026-12-26(PR #27)부터 답변 노드 설정이라 모델이 설치돼 있으면 자동 재실행으로 적용한다.
+- **표 깨짐**은 파이프라인 설정이 아니라 자료를 고치는 일이라 `table_recovery.*`는 그대로 `PRESET_NOT_WIRED`다. 대신 화면의 **표 다시 읽기**(`POST /evaluations/{eid}/table-recovery`)가 맡는다(10-4).
 - 재실행은 현재 활성 버전·기존 버전을 바꾸지 않는다(새 버전은 비활성 후보, 자동 활성화 없음).
 - **같은 질문셋 강제**: 새 평가 전 점검의 `case_ids` 순서와 `case_input_sha256`이 원래 평가와 같아야 한다. 다르면 `FIX_QUESTION_SET_CHANGED`로 차단한다.
 - **무료 로컬 경로만**: `est_cost`가 0이 아니거나 차단 사유가 있으면 `FIX_PAID_BLOCKED`/`FIX_RERUN_BLOCKED`로 차단한다. 유료 외부 호출 0건, 원격(Vercel)·최종 test·외부 RAG 평가·미완료 평가는 `FIX_RERUN_NOT_ELIGIBLE`이다.
@@ -318,3 +319,12 @@ PLAYWRIGHT_BROWSERS_PATH=/workspace/.cache/ms-playwright pnpm --dir frontend exe
 
 - 백엔드: 실제 BM25 k=1 파이프라인·문서 2개·문항 1개 평가에서 `retrieval_miss` 진단 → 승인 → `retrieve.k 1→11`·`answer.evidence_k 5→10` 새 버전 → 같은 문항 재실행 → recall 0→1 영수증(improved 1, net_delta +1)을 API로 검증한다. 적용 불가 경로(`PRESET_NOT_WIRED`), 노드 없음, 범위 초과도 단위 테스트로 고정한다.
 - E2E: 위 흐름을 실제 화면에서 버튼 클릭으로 돌려 영수증 표시까지 확인하고, 라이트·다크·영문·모바일(390)에서 디자인 감사(좌/상단 강조선·라디오 원·생짜 file input·진단 카드 가로 넘침)와 axe serious/critical 0건을 확인한다.
+
+### 10-4. 표 다시 읽기 (로컬, 외부 호출 없음)
+
+- 대상: 표 깨짐으로 분류된 문항이 찾은 엑셀. 결과가 저장되지 않아 보류한 수식 칸을 `runtime/excel_formula.py`의 산술 범위(`+ - * /`, `SUM·AVERAGE·MIN·MAX`, 같은 시트)에서 직접 계산해 채운다.
+- 먼저 메모리에서만 읽어 채워질 칸을 보여 준다. 승인하면 `xlsx_fill_formulas` 설정으로 새 자료 버전을 만들고, 원래 버전과 평가는 그대로 둔다. 색인을 새로 만들고 다시 평가하는 일은 사용자가 한다.
+- 채운 값에는 "(직접 계산한 수식 결과)"를 붙이고 `value_basis="filled_formula"`, `verified=false`로 둔다. 견줄 저장 값이 없어 검증됨으로 올리지 않는다.
+- 채우지 않는 칸: 지원하지 않는 함수, 다른 파일 참조, Excel 오류값, 저장된 값이 다시 계산한 값과 다른 수식과 그 값을 쓰는 수식.
+- 글자 없는 스캔 표를 다시 읽는 일은 이 기능에 없다. 1~2월 실제 호출에서 Super VL로 확인한다.
+- 시험: `test_failure_fix_wiring.py`(실제 업로드부터 답까지), `e2e/step108`(화면). '기준이 너무 엄격' 화면은 점수가 고정된 가짜 판독기로 시험하며 모델 정확도를 재지 않는다.

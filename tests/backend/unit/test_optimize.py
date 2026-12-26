@@ -223,6 +223,22 @@ def test_slow_winner_is_dropped_before_the_final_questions(client: TestClient, a
     assert "최종 문항은 쓰지 않았어요" in run["reason"]
 
 
+def test_interrupted_speed_check_never_spends_the_final_questions(client: TestClient, app, monkeypatch):
+    x = setup(client, app)
+    force(monkeypatch, WIDE)
+    real = auto_optimize._measured
+
+    def half(s: Any, row: Any) -> dict[str, Any]:
+        got = real(s, row)
+        cached = auto_optimize.evaluations.summary(s, row)["execution"]["cache_enabled"]
+        return got if cached else {**got, "executed": got["total"] - 1}
+
+    monkeypatch.setattr(auto_optimize, "_measured", half)
+    run = optimize(client, app, x, stages=["search"], cache=True)
+    assert run["status"] == "completed" and run["review"] is None and run["recommended_version_id"] is None
+    assert "응답 시간을 다 재지 못해" in run["reason"]
+
+
 def test_final_questions_are_used_once_and_never_in_search(client: TestClient, app, monkeypatch):
     x = setup(client, app)
     force(monkeypatch, WIDE)

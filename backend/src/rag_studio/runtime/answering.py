@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from . import answer_evidence, engine, table_answer
+from . import answer_evidence, engine
 from . import generate as gen
 from .cross_encoder import installed_files
 from .reader_gate import GateDecision
@@ -36,6 +36,8 @@ def table(
     question: str, evidence: Sequence[gen.EvidenceItem], art: engine.Artifacts
 ) -> tuple[gen.GenResult, list[gen.EvidenceItem]] | None:
     """표 질문이면 칸을 찾아 계산한 답과, 쓴 칸의 청크를 더한 근거. 맞는 칸을 확신하지 못하면 None."""
+    from . import table_answer  # 표 계산을 켠 구성만 형태소 분석 패키지가 필요하다
+
     index = next(iter(art.bm25.values()), None)
     chunks = table_answer.table_chunks(question, [m for e in evidence for m in e.member_ids()], index, art.corpus)
     got = table_answer.answer(question, chunks, art.corpus)

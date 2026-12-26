@@ -24,13 +24,14 @@ def corpus(rows: list[list[Any]], name: str = "income.xlsx", size: int = 800) ->
     buffer = BytesIO()
     book.save(buffer)
     out: dict[str, ChunkRecord] = {}
-    text = ""
+    text, at = "", 0
     for block in [*(b.text for b in parse_xlsx(buffer.getvalue()).blocks), None]:
         if block is None or len(text) + len(block) > size:
             if text:
                 out[f"{name}#{len(out)}"] = ChunkRecord(
-                    f"{name}#{len(out)}", text.strip(), {"document_id": name, "document": name}
+                    f"{name}#{len(out)}", text.strip(), {"document_id": name, "document": name, "char_start": at}
                 )
+                at += len(text)
             text = ""
         text += (block or "") + "\n\n"
     return out
@@ -158,3 +159,71 @@ def test_text_is_not_a_number(text: str) -> None:
 def test_decimal_arithmetic_is_exact() -> None:
     got = ask("What is the total fees in 2018 and 2019?", [["", "2019", "2018"], ["Total fees", 0.1, 0.2]])
     assert got is not None and got.text == "0.3"
+
+
+# ---------------------------------------------------------------- 독립 검토에서 찾은 결함
+
+
+def cut(rows: list[list[Any]], size: int, name: str = "t.xlsx", held: tuple[str, ...] = ()) -> dict[str, ChunkRecord]:
+    """행 중간에서도 잘리는 고정 길이 청크. held에 적은 칸은 사람 검토로 보류한다."""
+    whole = corpus(rows, name, size=10**6)[f"{name}#0"].text
+    cells = [{"address": a, "cell_ref": {"sheet": "Sheet", "address": a}, "needs_human_review": True} for a in held]
+    meta = {"document_id": name, "document": name, "cells": cells}
+    return {
+        f"{name}#{i}": ChunkRecord(f"{name}#{i}", whole[at : at + size], {**meta, "char_start": at})
+        for i, at in enumerate(range(0, len(whole), size))
+    }
+
+
+def test_rows_longer_than_a_chunk_cite_the_chunk_that_holds_the_cell():
+    rows = [["(In millions)", *(f"December 31, {y}" for y in range(2005, 2025))], ["Net sales", *range(1000, 1020)]]
+    for size in (120, 333, 800):
+        c = cut(rows, size)
+        got = ta.answer("What was net sales in 2024?", list(c), c)
+        if got is not None:  # 칸이 경계에서 잘렸으면 답하지 않는다
+            assert got.text == "1019" and all(f"{x.address} (" in c[x.chunk_id].text for x in got.cells)
+    c = cut(rows, 800)
+    assert ta.answer("What was net sales in 2024?", list(c), c) is not None
+
+
+def test_withheld_cells_never_reach_a_calculation():
+    rows = [["연도", "매출 금액 (단위: 백만원)"], ["2021년", 100], ["2022년", 987654], ["2023년", 300]]
+    for size in range(30, 200, 7):
+        c = cut(rows, size, held=("B3",))
+        for question in ("매출 금액 평균은?", "매출 금액이 가장 큰 해는?", "2022년 매출 금액은?"):
+            got = ta.answer(question, list(c), c)
+            assert got is None or ("987654" not in got.text and "B3" not in got.formula), (size, question, got)
+            assert got is None or got.op == "lookup", (size, question)  # 한 칸을 뺀 평균·최댓값을 내지 않는다
+
+
+def test_another_documents_value_is_not_used_when_the_best_table_is_withheld():
+    rows = [["(In millions)", "2019", "2018"], ["Net sales", 90, 70]]
+    alpha = cut(rows, 10**6, "alpha.xlsx", held=("B2",))
+    beta = cut([rows[0], ["Net sales", 77, 70]], 10**6, "beta.xlsx")
+    c = {**alpha, **beta}
+    question = "What was the difference in net sales between 2018 and 2019 for alpha?"
+    assert ta.answer(question, list(c), c) is None
+    assert (ta.answer(question, list(beta), beta) or 0).text == "7"  # type: ignore[union-attr]
+
+
+def test_a_year_is_not_answered_with_one_of_its_quarters():
+    rows = [["(In millions)", "Q1 2019", "Q2 2019", "Q3 2019", "Q4 2019"], ["Net sales", 100, 200, 300, 400]]
+    assert ask("What was net sales in 2019?", rows) is None
+    got = ask("What was net sales in the second quarter of 2019?", rows)
+    assert got is not None and got.text == "200"
+
+
+def test_inclusive_limits_and_scale_words():
+    rows = [["(단위: 백만원)", "2024년", "2023년", "2022년"], ["매출액", 1500, 1200, 1000]]
+    more, less = ask("어느 해에 매출액이 1200 이상이었나?", rows), ask("어느 해에 매출액이 1200 이하였나?", rows)
+    assert more is not None and more.text == "2024, 2023"
+    assert less is not None and less.text == "2023, 2022"
+    english = [["(In millions)", "2019", "2018", "2017"], ["Net sales", 1100, 1000, 800]]
+    assert ask("How many years did net sales exceed $1.2 billion?", english) is None  # 단위가 달라 견줄 수 없다
+
+
+def test_money_unit_is_not_attached_to_rates():
+    rows = [["(단위: 백만원)", "2024년", "2023년"], ["매출액", 1500, 1200], ["영업이익률", "20%", "18%"]]
+    rate, money = ask("2024년 영업이익률은?", rows), ask("2024년 매출액은?", rows)
+    assert rate is not None and rate.text == "20%" and rate.unit is None
+    assert money is not None and money.unit == "백만원"

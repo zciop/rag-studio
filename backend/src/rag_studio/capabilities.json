@@ -484,11 +484,12 @@
    ],
    "evidence": [
     "tests/backend/unit/test_generation.py",
-    "tests/backend/unit/test_answer_integrity.py"
+    "tests/backend/unit/test_answer_integrity.py",
+    "tests/backend/unit/test_table_answer.py"
    ],
    "limits": {
-    "ko": "문장을 그대로 골라요. 요약·계산·비교는 하지 못해요",
-    "en": "Copies sentences; cannot summarise, calculate, or compare"
+    "ko": "문장을 그대로 골라요. 요약은 못 하고, 계산은 표 계산을 켰을 때 엑셀 표에서만 해요. 비슷한 표가 여러 문서에 있으면 다른 문서의 값을 고를 수 있어요",
+    "en": "Copies sentences and cannot summarise. It calculates only from Excel tables when table calculation is on, and can pick another document's value when several documents hold similar tables"
    }
   },
   "answer.llm": {

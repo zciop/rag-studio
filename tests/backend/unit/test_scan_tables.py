@@ -8,7 +8,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
-import studio_scan_tables as scan  # noqa: E402
+import studio_scan_tables as scan  # noqa: E402  # pyright: ignore[reportMissingImports]
 
 
 def perfect(page: dict[str, Any]) -> dict[str, Any]:

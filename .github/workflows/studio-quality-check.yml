@@ -2,6 +2,8 @@ name: Studio quality check
 # 표 계산, 영어 Reader Gate, 자동 개선의 전후를 같은 문항으로 잰다. 공개 자료와 로컬 모델만 쓰고 유료 API·외부 추론은 부르지 않는다.
 on:
   workflow_dispatch:
+  push:
+    branches: [exp/quality-check]
 permissions:
   contents: read
 concurrency:
@@ -83,3 +85,37 @@ jobs:
         with:
           name: quality-${{ matrix.id }}
           path: dist/*.json
+  e2e108:
+    name: E2E (ubuntu, 실제 백엔드 + axe + 3폭 스크린샷)
+    runs-on: ubuntu-24.04
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: frontend
+      - run: pnpm e2e step108 step106
+        working-directory: frontend
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - run: uv pip install argon2-cffi==25.1.0
+      - run: uv run --no-sync pytest -q

@@ -1,0 +1,18 @@
+{
+  "min": {
+    "abstention_accuracy": 0.9,
+    "answer_accuracy": 0.8
+  },
+  "max": {
+    "hallucinated_when_should_abstain": 0.05,
+    "false_abstention": 0.1
+  },
+  "max_drop": {
+    "abstention_accuracy": 0.02,
+    "answer_accuracy": 0.05
+  },
+  "max_rise": {
+    "hallucinated_when_should_abstain": 0.02,
+    "false_abstention": 0.05
+  }
+}

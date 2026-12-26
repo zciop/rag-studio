@@ -1,0 +1,172 @@
+name: rag-studio-gate
+
+# M7 · 재사용 PR Gate 워크플로 초안 (오프라인 · 유료 API 0건 · 의존성 설치 0)
+#
+# PR마다 `scripts/judge_external.py`로 "이 PR의 답안 JSONL"을 기준선 답안과 같은 정답셋으로 채점해
+# 기권 정확도(abstention_accuracy)·환각률(hallucinated_when_should_abstain)이 회귀하면
+# PR 코멘트에 `⚠️ Blocking merge: ...` 초안을 남기고 작업을 exit 1로 실패시킨다(머지 차단).
+#
+# 이 파일은 토큰의 `.github/workflows/` 쓰기 제한을 피하려고 docs/workflows/publish-pypi.yml과 같은 관례로
+# docs/workflows/에 둔다. 쓰는 법:
+#   1) 이 파일을 `.github/workflows/rag-studio-gate.yml`로 복사한다.
+#   2) 아래 기본 경로 4개를 내 팀의 파일로 바꾼다(또는 workflow_call inputs로 넘긴다).
+#        answers_path           이 PR이 만든 답안: {"id", "answer", "abstained", "citations"}
+#        baseline_answers_path  저장소에 있는 기준선 답안(같은 형식)
+#        gold_path              정답셋: {"id", "expected", "should_abstain"}
+#        policy_path            게이트 정책: {"min": {...}, "max": {...}, "max_drop": {...}, "max_rise": {...}}
+#      기본값은 이 저장소의 오프라인 예시(examples/pr-gate/)라서 복사하자마자 스모크로 돌아간다.
+#   3) 차단 장면을 로컬에서 재현하려면:
+#        python scripts/judge_external.py --answers examples/pr-gate/answers.baseline.jsonl \
+#          --gold examples/pr-gate/gold.jsonl --out-json dist/pr-gate/baseline.json --quiet
+#        python scripts/judge_external.py --answers examples/pr-gate/answers.regressed.jsonl \
+#          --gold examples/pr-gate/gold.jsonl --baseline dist/pr-gate/baseline.json \
+#          --policy examples/pr-gate/gate-policy.json --comment-out dist/pr-gate/gate-comment.md
+#      → exit 1, gate-comment.md 첫 줄: "⚠️ Blocking merge: 기권 정확도 (abstention_accuracy) dropped ..."
+#   4) 포크에서 온 PR은 GITHUB_TOKEN이 읽기 전용이라 코멘트 등록이 거절된다(continue-on-error로 게이트 판정과 분리).
+#      그때도 job summary와 artifact(pr-gate-receipt)에는 같은 코멘트 초안이 남는다.
+
+on:
+  pull_request:
+  workflow_call:
+    inputs:
+      answers_path:
+        description: "채점할 이 PR의 답안 JSONL"
+        type: string
+        required: false
+        default: "examples/pr-gate/answers.candidate.jsonl"
+      baseline_answers_path:
+        description: "기준선 답안 JSONL"
+        type: string
+        required: false
+        default: "examples/pr-gate/answers.baseline.jsonl"
+      gold_path:
+        description: "정답셋 JSONL"
+        type: string
+        required: false
+        default: "examples/pr-gate/gold.jsonl"
+      policy_path:
+        description: "PR Gate 정책 JSON"
+        type: string
+        required: false
+        default: "examples/pr-gate/gate-policy.json"
+      label:
+        description: "성적표·코멘트에 표시할 이름"
+        type: string
+        required: false
+        default: "PR candidate"
+  workflow_dispatch:
+    inputs:
+      answers_path:
+        description: "채점할 답안 JSONL"
+        type: string
+        required: false
+        default: "examples/pr-gate/answers.candidate.jsonl"
+      baseline_answers_path:
+        description: "기준선 답안 JSONL"
+        type: string
+        required: false
+        default: "examples/pr-gate/answers.baseline.jsonl"
+      gold_path:
+        description: "정답셋 JSONL"
+        type: string
+        required: false
+        default: "examples/pr-gate/gold.jsonl"
+      policy_path:
+        description: "PR Gate 정책 JSON"
+        type: string
+        required: false
+        default: "examples/pr-gate/gate-policy.json"
+      label:
+        description: "성적표·코멘트에 표시할 이름"
+        type: string
+        required: false
+        default: "manual run"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: rag-studio-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: RAG 회귀 게이트 (오프라인 외부 채점)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONUTF8: "1"
+      ANSWERS_PATH: ${{ inputs.answers_path || 'examples/pr-gate/answers.candidate.jsonl' }}
+      BASELINE_ANSWERS_PATH: ${{ inputs.baseline_answers_path || 'examples/pr-gate/answers.baseline.jsonl' }}
+      GOLD_PATH: ${{ inputs.gold_path || 'examples/pr-gate/gold.jsonl' }}
+      POLICY_PATH: ${{ inputs.policy_path || 'examples/pr-gate/gate-policy.json' }}
+      LABEL: ${{ inputs.label || 'PR candidate' }}
+    steps:
+      - name: 저장소 받기
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 파이썬 3.12 준비 (표준 라이브러리만 써서 의존성 설치 없음)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 기준선 채점
+        run: |
+          python scripts/judge_external.py \
+            --answers "$BASELINE_ANSWERS_PATH" \
+            --gold "$GOLD_PATH" \
+            --label baseline \
+            --out-json dist/pr-gate/baseline.json \
+            --out-md dist/pr-gate/baseline.md \
+            --quiet
+
+      - name: 이 PR 채점 + PR Gate 판정 (실패해도 코멘트를 남기도록 종료 코드를 보관)
+        id: gate
+        run: |
+          set +e
+          python scripts/judge_external.py \
+            --answers "$ANSWERS_PATH" \
+            --gold "$GOLD_PATH" \
+            --label "$LABEL" \
+            --baseline dist/pr-gate/baseline.json \
+            --policy "$POLICY_PATH" \
+            --out-json dist/pr-gate/candidate.json \
+            --out-md dist/pr-gate/candidate.md \
+            --comment-out dist/pr-gate/gate-comment.md \
+            --quiet
+          code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          if [ -f dist/pr-gate/gate-comment.md ]; then
+            cat dist/pr-gate/gate-comment.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+
+      - name: PR 코멘트 등록 (차단이면 ⚠️ Blocking merge, 통과면 ✅)
+        if: always() && github.event_name == 'pull_request' && steps.gate.outputs.exit_code != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ ! -f dist/pr-gate/gate-comment.md ]; then
+            echo "코멘트 초안이 없어 건너뜁니다(입력 오류로 판정 전에 멈춘 경우)."
+            exit 0
+          fi
+          gh pr comment "$PR_NUMBER" --edit-last --create-if-none --body-file dist/pr-gate/gate-comment.md
+
+      - name: 판정 영수증 artifact 업로드
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-gate-receipt
+          path: dist/pr-gate/
+          if-no-files-found: warn
+
+      - name: 게이트 실패로 머지 차단 (exit 1)
+        if: steps.gate.outputs.exit_code != '0'
+        run: |
+          echo "::error title=PR Gate 차단::기권 정확도·환각률 회귀 또는 입력 오류. dist/pr-gate/gate-comment.md와 artifact pr-gate-receipt를 확인하세요."
+          exit 1

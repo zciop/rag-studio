@@ -1,0 +1,16 @@
+{"id": "q01", "should_abstain": false, "expected": "15일"}
+{"id": "q02", "should_abstain": false, "expected": "5일"}
+{"id": "q03", "should_abstain": false, "expected": ["20만 원", "200,000원"]}
+{"id": "q04", "should_abstain": false, "expected": ["120만 원", "1,200,000원"]}
+{"id": "q05", "should_abstain": false, "expected": "만 35세 이상"}
+{"id": "q06", "should_abstain": false, "expected": ["100만 포인트", "1,000,000포인트"]}
+{"id": "q07", "should_abstain": false, "expected": ["300만 원", "3,000,000원"]}
+{"id": "q08", "should_abstain": false, "expected": "2일"}
+{"id": "q09", "should_abstain": false, "expected": ["500만 원", "5,000,000원"]}
+{"id": "q10", "should_abstain": false, "expected": "-5,000원"}
+{"id": "q11", "should_abstain": true}
+{"id": "q12", "should_abstain": true}
+{"id": "q13", "should_abstain": true}
+{"id": "q14", "should_abstain": true}
+{"id": "q15", "should_abstain": true}
+{"id": "q16", "should_abstain": true}

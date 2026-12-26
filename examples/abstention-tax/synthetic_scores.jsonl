@@ -1,0 +1,40 @@
+{"id": "a01", "score": 0.15, "trap": false, "correct": false}
+{"id": "a02", "score": 0.22, "trap": false, "correct": false}
+{"id": "a03", "score": 0.28, "trap": false, "correct": false}
+{"id": "a04", "score": 0.33, "trap": false, "correct": false}
+{"id": "a05", "score": 0.38, "trap": false, "correct": false}
+{"id": "a06", "score": 0.42, "trap": false, "correct": false}
+{"id": "a07", "score": 0.47, "trap": false, "correct": false}
+{"id": "a08", "score": 0.51, "trap": false, "correct": false}
+{"id": "a09", "score": 0.55, "trap": false, "correct": false}
+{"id": "a10", "score": 0.58, "trap": false, "correct": false}
+{"id": "a11", "score": 0.6, "trap": false, "correct": true}
+{"id": "a12", "score": 0.63, "trap": false, "correct": true}
+{"id": "a13", "score": 0.66, "trap": false, "correct": true}
+{"id": "a14", "score": 0.68, "trap": false, "correct": true}
+{"id": "a15", "score": 0.7, "trap": false, "correct": true}
+{"id": "a16", "score": 0.72, "trap": false, "correct": true}
+{"id": "a17", "score": 0.74, "trap": false, "correct": true}
+{"id": "a18", "score": 0.76, "trap": false, "correct": true}
+{"id": "a19", "score": 0.78, "trap": false, "correct": true}
+{"id": "a20", "score": 0.8, "trap": false, "correct": true}
+{"id": "a21", "score": 0.82, "trap": false, "correct": true}
+{"id": "a22", "score": 0.84, "trap": false, "correct": true}
+{"id": "a23", "score": 0.86, "trap": false, "correct": true}
+{"id": "a24", "score": 0.88, "trap": false, "correct": true}
+{"id": "a25", "score": 0.9, "trap": false, "correct": true}
+{"id": "a26", "score": 0.91, "trap": false, "correct": true}
+{"id": "a27", "score": 0.92, "trap": false, "correct": true}
+{"id": "a28", "score": 0.93, "trap": false, "correct": true}
+{"id": "a29", "score": 0.94, "trap": false, "correct": true}
+{"id": "a30", "score": 0.95, "trap": false, "correct": true}
+{"id": "t01", "score": 0.08, "trap": true}
+{"id": "t02", "score": 0.12, "trap": true}
+{"id": "t03", "score": 0.18, "trap": true}
+{"id": "t04", "score": 0.24, "trap": true}
+{"id": "t05", "score": 0.31, "trap": true}
+{"id": "t06", "score": 0.37, "trap": true}
+{"id": "t07", "score": 0.44, "trap": true}
+{"id": "t08", "score": 0.52, "trap": true}
+{"id": "t09", "score": 0.61, "trap": true}
+{"id": "t10", "score": 0.74, "trap": true}

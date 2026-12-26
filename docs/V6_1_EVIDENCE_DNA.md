@@ -65,7 +65,7 @@ Builder dry-run(`POST …/pipelines/default:dry-run`), 평가 문항 기록(`dia
 - 점수 없이 `reader_gate: true`만 주면 닫힌 판정 + 사유 `독해 점수가 없어 게이트를 열지 못했어요 — 점수 입력이 필요해요`.
 - 점수 개수가 근거 개수와 다르면 422 `VALIDATION_ERROR`.
 
-## 4. 셀 신뢰도·저신뢰 사람 검토 계약 (`Docs Proc` 패턴)
+## 4. 셀 신뢰도·저신뢰 사람 검토 계약 (셀 검증 패턴)
 
 - 계약: `domain/evidence.py`의 `CellRef`(행/열 좌표·A1 주소) · `CellEvidence`(`confidence` 0~1, `verified`,
   `needs_human_review`, `usable_as_evidence`, `reason`, `used_in_answer`).

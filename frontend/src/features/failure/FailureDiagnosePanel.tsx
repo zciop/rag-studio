@@ -313,7 +313,7 @@ export function FailureDiagnosePanel({
                       )}
                     </header>
                     <p className="failure-fix__desc">{preset.description()}</p>
-                    <div className="table-scroll" tabIndex={0}><table className="table failure-diff">
+                    {item.tag !== "table_parse_broken" && <div className="table-scroll" tabIndex={0}><table className="table failure-diff">
                       <thead>
                         <tr>
                           <th>{tx("설정")}</th>
@@ -332,7 +332,7 @@ export function FailureDiagnosePanel({
                           </tr>
                         ))}
                       </tbody>
-                    </table></div>
+                    </table></div>}
                     {item.applicable && item.target_nodes.length > 0 && (
                       <p className="field__hint">
                         {tx("바꿀 노드: {0}", item.target_nodes.join(", "))}

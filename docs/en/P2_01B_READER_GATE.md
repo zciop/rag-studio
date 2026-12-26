@@ -66,7 +66,7 @@ An earlier version of this document listed easier working goals for English (≥
 | Language | Gate | Threshold | Sentence model | Size |
 |---|---|---|---|---|
 | Korean | `onnx-community/bge-reranker-v2-m3-ONNX` (q8), logit | ≥ 1.026 | `onnx-community/mdeberta-v3-base-squad2-ONNX` (fp32) | 571 MB + 1.15 GB |
-| English | `holisticon/deberta-v3-large-squad2-onnx` (fp32), span minus null | ≥ 6.33 | same model | 1.74 GB |
+| English | `holisticon/deberta-v3-large-squad2-onnx` (fp32), span minus null | ≥ 6.33 (on the combined score below) | same model | 1.74 GB + 571 MB |
 
 The threshold is the lowest one that keeps unsupported answers under 80% of the working goal on a separate tuning split (different questions and different articles).
 
@@ -82,7 +82,20 @@ The threshold is the lowest one that keeps unsupported answers under 80% of the 
 
 - The P2-01 tables were looked at during the same analysis that chose the rule, so they are not a held-out test. The new questions are, apart from the repeated paragraphs.
 - It adds about 1.7 seconds (English) to 2.2 seconds (Korean) per question on a 4-core CPU, computed from the per-passage time.
-- The three model cards state no license. The models are optional installs, never bundled.
+- The three converted model cards state no license. The base models do: `BAAI/bge-reranker-v2-m3` is Apache-2.0, `microsoft/mdeberta-v3-base` and `microsoft/deberta-v3-large` are MIT. The two DeBERTa conversions do not say which fine-tuned model they came from, so the models stay optional installs and are never bundled.
 - 8-bit quantization ruins the mDeBERTa reader (AUC .768 against .955 in Korean), so that model runs in full precision.
 - It covers extractive answers. Local 7B generation passes the 60-second limit and was not measured.
 - The planned cross-check with a Nemotron model has not run. Real calls so far: 0.
+
+## English gate update (December 26, 2026)
+
+The best passage is now checked once more with the reranker the Korean gate already uses: `score = reader margin + 1.39 × relevance logit + 1.63`, same threshold of 6.33. The weight comes from a regression on the tuning questions. The questions below were fixed (commit `38c2e35`) before the run (`51891926279`), through the product's question API with real local models.
+
+| 300 answerable, 100 not in corpus, 100 trap | Gate off | Previous gate | Current gate | Goal |
+|---|---|---|---|---|
+| Correct fact | 232/300 | 273/300 (91.0%) | **278/300 (92.7%)** | ≥ 90%: met |
+| Answered without evidence | 75/200 | 12/200 (6.0%) | **11/200 (5.5%)** | ≤ 2%: **missed** |
+| Refused, answerable | 43/300 | 23/300 | 19/300 | |
+
+- The previous gate also passed 90% on this set, so the set is easier than the earlier one (87.7%). On the same questions the change is small: 5 more correct facts and 1 fewer unsupported answer.
+- No threshold meets both goals. Offline, cutting unsupported answers to 2% drops correct facts to about 80%.

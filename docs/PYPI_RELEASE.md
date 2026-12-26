@@ -191,11 +191,11 @@ build-backend = "hatchling.build"
 
 | 키 | HF 저장소 | revision (full SHA) | 파일 | 크기 | 역할 | 라이선스 필드 |
 |---|---|---|---|---|---:|---|---|
-| `ko_gate` | `onnx-community/bge-reranker-v2-m3-ONNX` | `6f5ff65298512715a1e669753bc754d2bc8f367b` | `onnx/model_quantized.onnx` (q8) | 571 MB (570,727,094 B) | ko 게이트 cross logit ≥ 1.026 | **None** |
+| `ko_gate` | `onnx-community/bge-reranker-v2-m3-ONNX` | `6f5ff65298512715a1e669753bc754d2bc8f367b` | `onnx/model_quantized.onnx` (q8) | 571 MB (570,727,094 B) | ko 게이트 cross logit ≥ 1.026, en 1등 근거 확인 | **None** |
 | `ko_span` | `onnx-community/mdeberta-v3-base-squad2-ONNX` | `2ff2ab03627f6f3e83c3570d8c937caee33b47b5` | `onnx/model.onnx` (fp32) | 1.15 GB | ko 문장 선택 span | **None** |
 | `en` | `holisticon/deberta-v3-large-squad2-onnx` | `d778f8e97285e7f2c3715dd865fb4157576d90b1` | `model.onnx` (fp32) | 1.74 GB | en 게이트·문장 선택 margin ≥ 6.33 | **None** |
 
-- 세 저장소 모두 HF 모델 카드 `cardData.license`가 `None`(미표기)이다. 원 모델(`BAAI/bge-reranker-v2-m3`, `microsoft/mdeberta-v3-base`, `microsoft/deberta-v3-large`)의 라이선스 허용 범위도 확인하지 않았다 → **제품 번들·PyPI 패키지·SBOM에 넣지 않는다**. 사용자가 라이선스를 직접 확인하고 선택 설치한다.
+- 세 저장소 모두 HF 모델 카드 `cardData.license`가 `None`(미표기)이다. 원 모델은 `BAAI/bge-reranker-v2-m3` Apache-2.0, `microsoft/mdeberta-v3-base`·`microsoft/deberta-v3-large` MIT지만(2026-12-26 조회), 두 DeBERTa 변환본은 어느 학습본에서 바꿨는지 적지 않았다 → **제품 번들·PyPI 패키지·SBOM에 넣지 않는다**. 사용자가 라이선스를 직접 확인하고 선택 설치한다.
 - 또한 `bge-reranker-v2-m3-ONNX`의 비양자화 `onnx/model.onnx`(657 KB)는 외부 데이터 `onnx/model.onnx_data`(2.27 GB)가 함께 필요하다. q8 파일은 단일 파일(570,727,094 B)이다.
 - 토크나이저는 각 저장소 루트의 `tokenizer.json`이다(onnex 폴더 아래가 아니라 저장소 루트 → `build_runner`의 `_find_tokenizer`가 모델 옆·위 폴더에서 찾는다).
 

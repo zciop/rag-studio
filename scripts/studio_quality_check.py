@@ -25,6 +25,9 @@ from rag_studio.application import pipelines
 
 QUESTIONS = Path(__file__).resolve().parents[1] / "benchmarks" / "quality-questions-v1.json"
 SEED = "quality-new-1"
+# 자동 개선은 첫 새 문항의 결과를 보고 답변 단계를 한 번 더 돌게 고쳤다. 그 문항도 빼고 다시 뽑는다.
+# 언어 교차 두 가지는 남은 문항이 모자라 첫 새 문항을 그대로 쓴다.
+IMPROVE_SEED = "quality-new-2"
 BENCH_TABLES = (60, 40)
 NEW_TABLES = (120, 80)
 IMPROVE_SIZES = {"dev": 80, "test": 150, "holdout": 150}
@@ -59,15 +62,17 @@ def tables(folder: Path, name: str) -> list[dict[str, Any]]:
 
 
 def fresh_file(path: Path, name: str, out: Path) -> Path:
-    """P2-01의 자동 개선에서 이 실패에 쓴 질문을 뺀 자료 파일."""
-    _, sets = sb.base.load(path, 400, IMPROVE_SIZES, f"{sb.SEED}:{name}")
-    seen = {r["question"] for rows in sets.values() for r in rows}
-    body = json.loads(path.read_text(encoding="utf-8"))
-    for article in body["data"]:
-        for p in article["paragraphs"]:
-            p["qas"] = [q for q in p["qas"] if q["question"] not in seen]
+    """P2-01과 첫 새 문항에서 이 실패에 쓴 질문을 뺀 자료 파일."""
     target = out / f"{name}-{path.name}"
-    target.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
+    target.write_bytes(path.read_bytes())
+    for seed in ("p2-01", SEED):
+        _, sets = sb.base.load(target, 400, IMPROVE_SIZES, f"{seed}:{name}")
+        seen = {r["question"] for rows in sets.values() for r in rows}
+        body = json.loads(target.read_text(encoding="utf-8"))
+        for article in body["data"]:
+            for p in article["paragraphs"]:
+                p["qas"] = [q for q in p["qas"] if q["question"] not in seen]
+        target.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
     return target
 
 
@@ -89,7 +94,7 @@ def improve_sets(folder: Path, name: str, out: Path) -> tuple[list[str], dict[st
             at += n
         return [got["docs"][d] for d in ids], sets, plan["pair"][1]
     file = fresh_file(folder / f"{plan['language']}.json", name, out)
-    texts, sets = sb.base.load(file, 400, IMPROVE_SIZES, f"{SEED}:{name}")
+    texts, sets = sb.base.load(file, 400, IMPROVE_SIZES, f"{IMPROVE_SEED}:{name}")
     return texts, sets, plan["language"]
 
 
@@ -100,6 +105,7 @@ def fixed_lists(a: argparse.Namespace) -> dict[str, Any]:
     rows = tables(a.data / "tables", "new")
     out: dict[str, Any] = {
         "seed": SEED,
+        "improve_seed": IMPROVE_SEED,
         "goals": sb.GOALS,
         "reader_en": {"count": len(ids), "sha256": digest(ids)},
         "tables": {"count": len(rows), "sha256": digest([r["id"] for r in rows])},
@@ -228,7 +234,7 @@ def measure_improve(a: argparse.Namespace) -> dict[str, Any]:
             expect("improve", [r["id"] for part in IMPROVE_SIZES for r in ready[1][part]], name)
             sb.base.load = lambda *_, ready=ready: ready[:2]
             sb.cross_sets = lambda *_, ready=ready: ready
-            sb.SEED = SEED  # 답 없는 질문(traps)의 표본 순서
+            sb.SEED = IMPROVE_SEED  # 답 없는 질문(traps)의 표본 순서
             try:
                 got = sb.track_improve(argparse.Namespace(**{**vars(b), "only": name}))
             finally:

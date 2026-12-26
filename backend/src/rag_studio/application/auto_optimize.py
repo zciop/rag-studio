@@ -539,6 +539,10 @@ def _measure(r: core._Run) -> None:
         )
         core._step(s, run, "remeasure", "engine", state["rounds"][-1])
         state["stage"] += 1
+        if chosen is not None and pending["stage"] == "generation" and not state.get("generation_again"):
+            # 답변 길이와 보류 기준은 서로 다른 문제를 고친다. 하나를 받아들였으면 남은 것도 한 번 더 시험한다.
+            state["generation_again"] = True
+            state["stages"].append("generation")
         _advance(s, r, run, state)
 
 
@@ -613,6 +617,8 @@ def _speed(r: core._Run) -> None:
                 f"캐시 없이 재니 p95가 {got['p95_ms']:.0f} ms로 한도를 넘어 "
                 f"{plan.LABELS[back['stage']]} 단계 전의 구성으로 돌아갔어요"
             )
+        elif got["p95_ms"] is not None:
+            note["skipped"] = f"캐시 없이 잰 p95 {got['p95_ms']:.0f} ms"
         core._step(s, run, "stage", "engine", note)
         if not whole and not r.expired:
             reason = f"최종 후보의 실제 응답 시간을 다 재지 못해 멈췄어요. {KEPT}. 최종 문항은 쓰지 않았어요"

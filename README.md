@@ -6,7 +6,7 @@ RAG Studio is a local-first workbench that treats **abstention accuracy** — ho
 
 - **Problem:** a RAG change that looks better in a demo can quietly answer more questions it should refuse. RAG Studio measures both sides on the same questions and shows the denominator.
 - **Result so far:** with the same retrieval, turning on a small local reading model (Reader Gate) cut answers to unanswerable English trap questions from 71/100 to 11/100, and raised answers that contain the correct fact from 74.3% to 87.7%, on questions set aside before the run. It still misses the goals we set. [Table and limits](#claim--evidence).
-- **Open first (no install, no sign-in, $0):** [1-minute Replay · Silent Failure Museum · 30-second quiz](docs/replay/index.html) — one static HTML file · [public table-failure sample](benchmarks/public_tables/README.en.md) · [pre-registration for the Nebius live run](docs/en/P2_02_PREREGISTRATION.md)
+- **Open first (no install, no sign-in, $0):** [a wrong cell from our own app · 1-minute Replay · Silent Failure Museum · 30-second quiz](https://zciop.github.io/rag-studio/) — one static page ([source file](docs/replay/index.html)) · [public table-failure sample](benchmarks/public_tables/README.en.md) · [pre-registration for the Nebius live run](docs/en/P2_02_PREREGISTRATION.md)
 - **Role of Nebius and NVIDIA Nemotron:** `nvidia/Nemotron-3.5-Super-VL` on Nebius Token Factory is there to read only the scanned pages that have no text layer, and a cheaper Nemotron model to cross-check the gate. The connection, budget lock, receipts and screens are built and tested against a mock server. **Real calls so far: 0**, so there is no Nebius result on this page yet. Real calls are planned for January and February 2027 ([plan](docs/en/P2_02_REAL_CALL_PREP.md), [pre-registration](docs/en/P2_02_PREREGISTRATION.md)).
 - **Try it:** [Quick start](#quick-start-local). It runs on your own machine (SQLite and local folders on `127.0.0.1`) and needs no paid API.
 
@@ -16,13 +16,14 @@ RAG Studio is a local-first workbench that treats **abstention accuracy** — ho
 
 ## Built since December 18, 2026 (new vs existing)
 
-RAG Studio existed before the hackathon: first commit December 1, 2026, and 692 commits by `4ae4be6` (December 16) built the local Studio. Everything below was added between December 18 and 26, 2026 (PR #1 to #29, plus this PR) and can be checked with `git log --since=2026-12-18`.
+RAG Studio existed before the hackathon: first commit December 1, 2026, and 692 commits by `4ae4be6` (December 16) built the local Studio. Everything below was added between December 18 and 26, 2026 (PR #1 to #32) and can be checked with `git log --since=2026-12-18`.
 
 1. **Abstention accuracy, measured.** Reader Gate — a local reading model that refuses when evidence is weak — became an answer-node setting shared by Playground, evaluation and exports: English trap questions answered 79/100 → 8/100, and on new questions 71/100 → 11/100 (#17, #19, #27).
 2. **A fixed 1,400-question public benchmark.** Goals written down before measuring, denominators on every score, and the goals it missed published on page one (#16, #28).
 3. **Evidence and a failure-to-fix loop.** Literal quote check, per-cell confidence, formula cells labeled as saved results, four failure tags with a one-click before/after rerun on the same questions (#20, #21, #23, #25).
 4. **Nebius Token Factory + `nvidia/Nemotron-3.5-Super-VL` slot.** Per-page scan reading with budget reservation, receipts, retry rules and a confirmation screen — mock-tested, **0 real calls so far** (#2, #17, #26).
-5. **Public proof and packaging.** Full English UI, responsive light/dark themes, localhost-only server, export to Python/CLI/HTTP/MCP — plus the public table-failure sample, the Silent Failure Museum with a 30-second quiz, and the pre-registered VL experiment plan (this PR; #3, #5, #6, #8, #15, #24).
+5. **Public proof and packaging.** Full English UI, responsive light/dark themes, localhost-only server, export to Python/CLI/HTTP/MCP — plus the public table-failure sample, the Silent Failure Museum with a 30-second quiz, and the pre-registered VL experiment plan (#3, #5, #6, #8, #15, #24, #32).
+6. **Offline checkers for any RAG or PDF.** An answer scorer with a pull-request gate, a table safety check for PDFs, and three smaller tools (#30, #31). They are separate commands, not part of the app's answers: [Offline tools](#offline-tools-run-from-source).
 
 ## Claim → Evidence
 
@@ -58,6 +59,7 @@ The new questions, the thresholds and the goals were committed before the run ([
 - **After the update on December 26** (table above) the English gate also checks its best passage with the Korean gate's reranker; table calculation and the English evidence check are off by default, and the 2% goal is still missed (5.5%).
 - **New questions, partly familiar text.** The new questions were never used before, but many of them come from the same Wikipedia paragraphs as earlier ones, because the public sets are small.
 - **Against the plain keyword (BM25) default** several things change at once, so that comparison does not show the effect of the gate. The default answers 86/100 trap questions with 80.3% correct facts in English, and 17/100 not-in-corpus questions with 85.3% in Korean.
+- **Wrong cells still get through on tables.** In a small check (one Census table, 35 questions, 30 of them with an answer in it), turning the gate on gave 4 correct answers and 6 from the wrong cell (4 wrong column, 2 wrong row); 18 stopped and 2 held no table value. With the gate off there were 0 correct and 0 wrong cells. Asked for a 2022 value, the app answered with 2023. Nothing in the app catches this yet. [Questions, raw answers and scorer](benchmarks/public_tables/census_columns/README.md)
 - **Off by default.** The gate needs models of 1.7 to 2.3 GB per language, installed from Settings, and adds about 1 to 4 seconds per question on a 4-core CPU. The three model cards state no license, so the models are never bundled.
 - **Extractive answers only.** Answers written by a 7B local model mostly exceed the 60-second limit on a 4-core CPU, so they could not be measured fully.
 - **Quotes.** "Quote found in source" means the characters match. It does not mean the answer is right, and paraphrased answers are shown as "not a literal quote".
@@ -68,13 +70,13 @@ The new questions, the thresholds and the goals were committed before the run ([
 |---|---|---|---|---|---|
 | `Ragas` / `DeepEval` | Scoring libraries | △ assemble it yourself | ✕ | ✕ | ✕ |
 | `LangSmith` | Tracing and observability | △ tied to a hosted platform | △ custom metric | ✕ | ✕ |
-| **RAG Studio** | **Improvement-verification workbench** | **○ same conditions, automatic** | **○ built in** | **○ selective, risky pages only** | **○ built in** |
+| **RAG Studio** | **Improvement-verification workbench** | **○ same conditions, automatic** | **○ built in** | **△ mock-tested, 0 real calls: pages without a text layer only** | **△ MCP export built in; receipt checker is a separate script** |
 
 ## Why this is not another single-use RAG app
 
 - **A fixed A/B benchmark with denominators.** Conditions have to match (snapshot, dataset version, metric definition) before two candidates are compared, and every score carries its denominator (`eligible`, `scored`, `failed`, `unsupported`, `excluded`, `N`) — an unsupported metric is N/A, never 0 or success. [docs/en/P2_01_BENCHMARK.md](docs/en/P2_01_BENCHMARK.md) runs 1,400 questions from 7 public datasets across Korean/English, cross-lingual, dialogue, tables and charts, and reports the goals it missed on its first page: key facts ≥90%, unsupported answers ≤2%, and auto-improvement ≥70% (it fixed 6 of 10 planted problems in the first run).
 - **Abstention is a first-class metric.** Abstention accuracy, error vs. abstention, and "answered a question with no evidence" are separate columns, not an afterthought.
-- **A recorded replay anyone can open.** [docs/replay/index.html](docs/replay/index.html) shows the same questions before and after, the Silent Failure Museum (four public documents that failed quietly) and a 30-second quiz — one static HTML file, no install, no sign-in, no network call, $0.
+- **A recorded replay anyone can open.** [The Replay](https://zciop.github.io/rag-studio/) opens with a wrong answer from our own app, then shows the same questions before and after, the Silent Failure Museum (four tables a local parser broke or missed: three from U.S. federal documents, one synthetic set) and a 30-second quiz — one static HTML file, no install, no sign-in, no network call, $0.
 - **A public table-failure sample.** [benchmarks/public_tables](benchmarks/public_tables/README.en.md) lists two U.S. federal public-domain documents (Census P60-282, Federal Reserve Bulletin Oct 1995), 72 verified gold cells, 9 gold and trap questions — including the `684,29 lr` OCR misread that `needs_ocr = 0` lets through — and the synthetic 20-page scan-table set (240 cells, 40 questions).
 - **Cell-level confidence with a human-review path (planned).** Spreadsheet answers already return source row/cell addresses and the revision hash. The planned scan-table experiment ([docs/en/P2_02_REAL_CALL_PREP.md](docs/en/P2_02_REAL_CALL_PREP.md)) will store a 0–1 confidence and page/coordinate evidence per cell, mark only deterministically verified cells as verified, and send low-confidence cells to a human review list instead of the answer. This is a design with a checklist, not a result.
 - **Korean and English, tables and scanned tables included.** Korean (KorQuAD 1.0, Kiwi tokenizer) and English (SQuAD 2.0) are both benchmarked with the same rules; read-only Decimal aggregation covers CSV/XLSX merged headers, formulas and currency; the synthetic 20-page Korean scan-table set (240 gold cells, 40 questions) is frozen by hash and the A/B/C/D experiment is pre-registered ([docs/en/P2_02_PREREGISTRATION.md](docs/en/P2_02_PREREGISTRATION.md)) — planned, not measured.
@@ -98,6 +100,21 @@ uv run python scripts/reproduce_p2_01b.py --json     # JSON only
 This checks the rule and the arithmetic; **it does not reproduce the benchmark**. The script uses no network, model or paid call, so the zeros in its output are constants and not measurements. It runs the deterministic Reader Gate policy on small synthetic Korean/English cases (answers at the threshold, abstains just below it, closes with no evidence, ignores span sentences for multi-chunk evidence), checks the score boundaries (`score ≥ threshold` opens, empty evidence closes), and re-checks the numbers printed in `docs/P2_01B_READER_GATE.md` — fraction-to-percentage arithmetic, thresholds, model IDs, `license: None`, 7B BLOCKED, paid calls 0. It exits non-zero if any check fails.
 
 To re-measure with the real models, run the `Studio Reader Gate benchmark` workflow (Reader Gate on and off through the product) or `Studio unified free benchmark` (everything else).
+
+## Offline tools (run from source)
+
+These work on your own files, with no model, no network and no paid call. **They are not connected to the Studio's ingestion or answers yet.** The package is not on PyPI, so run them from a clone after `uv sync --locked`. Their printed text is in Korean; JSON field names are in English.
+
+| Tool | What it checks | Try it on files in this repo |
+|---|---|---|
+| Table safety check | Pages where a table may be misread, totals and growth rates that do not add up, tables cut off between pages | `uv run rag-studio table-check benchmarks/scan-tables-v1.pdf` |
+| External RAG scorer | Accuracy, abstention accuracy and answers given without evidence, for any RAG's answers in JSONL | `uv run python scripts/judge_external.py --answers examples/pr-gate/answers.baseline.jsonl --gold examples/pr-gate/gold.jsonl` |
+| Abstention tax curve | How the answer rate and the unsupported-answer rate trade off as the threshold moves | `uv run python scripts/abstention_tax_curve.py --items examples/abstention-tax/synthetic_scores.jsonl` |
+| Table parser comparison | pypdf and pdfplumber side by side on one PDF; the Docling and VL rows are placeholders and run nothing | `uv run python scripts/table_parser_benchmark.py benchmarks/scan-tables-v1.pdf` |
+| Cell receipt check | Whether a cell's text and page still match the original PDF, by hash. Nothing in the app writes these receipts yet | `uv run python scripts/verify_receipt.py --receipt receipt.json --pdf doc.pdf` |
+
+- **Pull-request gate:** with `--baseline` and `--policy` the scorer exits with code 1 when abstention accuracy drops, and writes a comment draft. A workflow you can copy is in [docs/workflows/rag-studio-gate.yml](docs/workflows/rag-studio-gate.yml); it is not active in this repository.
+- **Number copy lock** (`number_copy_lock.py`) is library code with tests only. It has no command and the app does not call it.
 
 ## What it does
 
@@ -191,7 +208,8 @@ Most documents are written in Korean; the Korean README is [README.ko.md](README
 - [docs/en/P2_01_BENCHMARK.md](docs/en/P2_01_BENCHMARK.md) — the unified free benchmark and the goals it missed · [Korean](docs/P2_01_BENCHMARK.md)
 - [docs/en/P2_02_REAL_CALL_PREP.md](docs/en/P2_02_REAL_CALL_PREP.md) — Nebius real-call plan, budget gates, scan-table checklist (0 calls so far) · [Korean](docs/P2_02_REAL_CALL_PREP.md)
 - [docs/en/P2_02_PREREGISTRATION.md](docs/en/P2_02_PREREGISTRATION.md) — pre-registration of the January–February VL experiment: hypothesis, targets T1–T8, four arms, $3–5 hard cap, `TARGET MISSED` rule
-- [docs/replay/index.html](docs/replay/index.html) — 1-minute Replay, Silent Failure Museum, 30-second quiz (static HTML, $0, no network)
+- [Replay](https://zciop.github.io/rag-studio/) — first scene, 1-minute Replay, Silent Failure Museum, 30-second quiz (static HTML, $0, no network) · [source file](docs/replay/index.html)
+- [benchmarks/public_tables/census_columns](benchmarks/public_tables/census_columns/README.md) — 35 questions on Census Table A-1: raw answers, settings, scorer
 - [benchmarks/public_tables](benchmarks/public_tables/README.en.md) — public table-failure benchmark v1 (EN-1 Census, EN-2 Federal Reserve Bulletin), gold cells and trap questions · [한국어](benchmarks/public_tables/README.md)
 - [docs/PLAN.md](docs/PLAN.md) — product and technical specification (v3.1)
 - [docs/SCREENS.md](docs/SCREENS.md) — screen specifications

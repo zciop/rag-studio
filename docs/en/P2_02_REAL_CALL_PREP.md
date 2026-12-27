@@ -46,7 +46,7 @@ Prices were read on 2026-12-25 from the Nebius model pages. The Lightning ID app
 | C | Only the risky regions to Super VL |
 | D | Group C, then deterministic checks (numbers, totals, row and column counts). Cells that fail go to a person and are not used in answers |
 
-Measured per group: cell accuracy, number of calls, tokens, cost, cells held back, and good cells held back by mistake. Five pages are measured first. If there is no effect, the report will say so. The 20 pages and the 240 gold cells were frozen on 2026-12-26 (`benchmarks/scan-tables-v1.pdf`, `benchmarks/scan-tables-v1.json`); the risk detector (C) and the deterministic checks (D) are not built yet. Thresholds, cost cap and pass/fail rules: [P2_02_PREREGISTRATION.md](P2_02_PREREGISTRATION.md).
+Measured per group: cell accuracy, number of calls, tokens, cost, cells held back, and good cells held back by mistake. Five pages are measured first. If there is no effect, the report will say so. The 20 pages and the 240 gold cells were frozen on 2026-12-26 (`benchmarks/scan-tables-v1.pdf`, `benchmarks/scan-tables-v1.json`); first versions of the risk detector (`table_risk.py`) and of the deterministic checks (`table_audit.py`, `number_copy_lock.py`) now exist as separate offline code. `rag-studio table-check` runs the first two; `number_copy_lock` has only been run by its tests. **None of them is connected to document ingestion, to the answer step or to this experiment**, so groups C and D cannot run yet. Thresholds, cost cap and pass/fail rules: [P2_02_PREREGISTRATION.md](P2_02_PREREGISTRATION.md).
 
 ## Unknown until the first real call
 

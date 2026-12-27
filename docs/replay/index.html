@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>RAG Studio — 1-Minute Replay · Silent Failure Museum · 30-second quiz</title>
-<meta name="description" content="RAG Studio replay: same questions, before and after; the Silent Failure Museum of four public documents that failed quietly; and a 30-second quiz. Recorded, $0, no network calls.">
+<meta name="description" content="RAG Studio replay: same questions, before and after; one wrong cell from our own app; four tables a local parser broke or missed; and a 30-second quiz. Recorded, $0, no network calls.">
+<link rel="icon" href="data:,">
 <style>
 :root{
   --paper:#F7F5F0;
@@ -119,6 +120,12 @@ pre.code .hi{color:#FF8A5F;font-weight:700}
 .truth{font-family:var(--display);font-size:34px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.08;margin:0 0 8px;overflow-wrap:anywhere}
 .step p{font-size:13.5px;line-height:1.55;color:var(--ink-soft);margin:0}
 .vl-chip{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font-size:11.5px;font-weight:750;border-radius:999px;padding:4px 10px;background:var(--soft);color:var(--ink-soft);margin-top:12px;line-height:1.3}
+.scene-row{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.scene-row th,.scene-row td{text-align:left;padding:9px 8px;border-top:1px solid var(--line);vertical-align:top;font-weight:600}
+.scene-row thead th{border-top:0;font-size:12px;color:var(--muted);font-weight:650}
+.scene-row .good{color:var(--ok)}
+.scene-row .bad{color:var(--orange-ink)}
+.scene-scroll{overflow-x:auto}
 .quiz-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 24px 20px;margin-bottom:14px}
 @media(max-width:640px){.quiz-card{padding:18px 16px 16px}}
 .q-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
@@ -194,17 +201,72 @@ footer{padding:40px 0 56px;border-top:1px solid var(--line);margin-top:24px}
     </div>
     <p class="meta-line">
       <span data-i18n="hero_meta_1">Recorded 26 Dec 2026</span>
-      <span data-i18n="hero_meta_2">GitHub Linux runner (4 cores)</span>
+      <span data-i18n="hero_meta_2">Reader Gate numbers: GitHub Linux runner (4 cores)</span>
       <span data-i18n="hero_meta_3">Paid API calls $0</span>
       <span data-i18n="hero_meta_4">Live Nebius run: 0 calls (Jan–Feb 2027, pre-registered)</span>
     </p>
   </section>
 
+  <section class="wrap" id="scene" aria-labelledby="scene-h2">
+    <div class="sec-head">
+      <p class="sec-label" data-i18n="c_label">01 · A WRONG CELL FROM OUR OWN APP</p>
+      <h2 id="scene-h2" data-i18n="c_h2">Asked for 2022. Answered with 2023.</h2>
+      <p class="lead" data-i18n="c_lead">This is a real answer from RAG Studio itself, not from another product. Our optional Reader Gate was on; it is off by default. Nothing in the app catches this case yet.</p>
+    </div>
+
+    <article class="exhibit">
+      <header class="ex-head">
+        <div class="ex-head-main">
+          <h3 class="ex-title" lang="en">“In Table A-1, what was the median income of married-couple family households in 2022, in 2023 dollars?”</h3>
+          <p class="ex-meta">U.S. Census Bureau · Income in the United States: 2023 (P60-282) · Table A-1, p. 15 (PDF 21) · CC-14 · commit 12af9ac · 26 Dec 2026</p>
+        </div>
+        <span class="ex-chip" data-i18n="c_chip">Scored as: wrong column</span>
+      </header>
+      <div class="steps3">
+        <div class="step">
+          <p class="step-k"><b>1</b><span data-i18n="c_k1">What our app answered, unedited</span></p>
+          <pre class="code" id="sceneAnswer" lang="en">income (<span class="hi">$119,400</span>) in <span class="hi">2023</span>. Post-Tax Household Income Summary Measures by Selected Characteristics: 2022 and 2023</pre>
+          <p class="step-note" data-i18n="c_n1">The question asked for 2022. Quote check: passed, because these words are in the document. Human-review flag: none. No table cell was checked for this answer.</p>
+        </div>
+        <div class="step">
+          <p class="step-k"><b>2</b><span data-i18n="c_k2">What Table A-1 says</span></p>
+          <p class="truth">$115,200</p>
+          <p data-i18n="c_n2">2022 median income, married-couple, in 2023 dollars. Checked against the Census Bureau's own tableA1.xlsx, cell C11. $119,400 is the 2023 value in the same row, cell F11.</p>
+        </div>
+        <div class="step">
+          <p class="step-k"><b>3</b><span data-i18n="c_k3">Where the answer came from</span></p>
+          <pre class="code" lang="en">Of all family households, married couples had the highest median income ($119,400) in 2023.</pre>
+          <p class="step-note" data-i18n="c_n3">A sentence on p. 4 (PDF 10), not the table. The Table A-1 rows with $115,200 were not among the 10 passages the search kept, and the gate accepted this sentence (score 21.89, threshold 6.33).</p>
+        </div>
+      </div>
+      <div class="scene-scroll">
+        <table class="scene-row" id="sceneTable">
+          <thead><tr>
+            <th scope="col" data-i18n="c_t0">30 questions with an answer in Table A-1</th>
+            <th scope="col" data-i18n="c_t1">Correct</th>
+            <th scope="col" data-i18n="c_t2">Wrong column</th>
+            <th scope="col" data-i18n="c_t3">Wrong row</th>
+            <th scope="col" data-i18n="c_t4">Text without a table value</th>
+            <th scope="col" data-i18n="c_t5">Stopped</th>
+          </tr></thead>
+          <tbody>
+            <tr><th scope="row" data-i18n="c_off">Gate off (default)</th><td>0</td><td>0</td><td>0</td><td>19</td><td>11</td></tr>
+            <tr><th scope="row" data-i18n="c_on">Gate on</th><td class="good">4</td><td class="bad">4</td><td class="bad">2</td><td>2</td><td>18</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <p class="step-note" data-i18n="c_note">This is a small check: one table, 35 questions we wrote. It is not a general error rate, and the problem is not solved yet. The other five questions have no answer in the document; both runs stopped on all five. Only the gate setting changed; table calculation was off.</p>
+        <p class="src-links"><a href="https://github.com/zciop/rag-studio/blob/main/benchmarks/public_tables/census_columns/README.md" data-i18n="c_src">Questions, raw answers, settings and scorer</a></p>
+      </div>
+    </article>
+  </section>
+
   <section class="wrap" id="replay" aria-labelledby="replay-h2">
     <div class="sec-head">
-      <p class="sec-label" data-i18n="r_label">01 · THE RECORDED REPLAY</p>
+      <p class="sec-label" data-i18n="r_label">02 · THE RECORDED REPLAY</p>
       <h2 id="replay-h2" data-i18n="r_h2">Same questions. Gate off → on.</h2>
-      <p class="lead" data-i18n="r_lead">One setting changed and everything else stayed equal: the same 400 new questions (300 answerable + 100 traps) written down before the run, the same retrieval (BM25 + multilingual E5), the same extractive answer settings. Real local models, through the product's own question API, 26 Dec 2026.</p>
+      <p class="lead" data-i18n="r_lead">One setting changed and everything else stayed equal: the same new questions, written down before the run (300 answerable and 100 not in the corpus per language, plus 100 English traps), the same retrieval (BM25 + multilingual E5), the same extractive answer settings. Real local models, through the product's own question API, 26 Dec 2026.</p>
     </div>
 
     <div class="stats">
@@ -256,19 +318,19 @@ footer{padding:40px 0 56px;border-top:1px solid var(--line);margin-top:24px}
         <li data-i18n="lim_5">Everything on this page is a recording. This file makes no network request, sets no cookie and has no analytics.</li>
       </ul>
       <p class="src-links">
-        <a href="../en/P2_01B_READER_GATE.md">docs/en/P2_01B_READER_GATE.md</a>
-        <a href="../en/P2_01_BENCHMARK.md">docs/en/P2_01_BENCHMARK.md</a>
-        <a href="../en/P2_02_PREREGISTRATION.md">docs/en/P2_02_PREREGISTRATION.md</a>
-        <a href="../../benchmarks/public_tables/README.en.md">benchmarks/public_tables</a>
+        <a href="https://github.com/zciop/rag-studio/blob/main/docs/en/P2_01B_READER_GATE.md">docs/en/P2_01B_READER_GATE.md</a>
+        <a href="https://github.com/zciop/rag-studio/blob/main/docs/en/P2_01_BENCHMARK.md">docs/en/P2_01_BENCHMARK.md</a>
+        <a href="https://github.com/zciop/rag-studio/blob/main/docs/en/P2_02_PREREGISTRATION.md">docs/en/P2_02_PREREGISTRATION.md</a>
+        <a href="https://github.com/zciop/rag-studio/blob/main/benchmarks/public_tables/README.en.md">benchmarks/public_tables</a>
       </p>
     </div>
   </section>
 
   <section class="wrap" id="museum" aria-labelledby="museum-h2">
     <div class="sec-head">
-      <p class="sec-label" data-i18n="m_label">02 · SILENT FAILURE MUSEUM</p>
-      <h2 id="museum-h2" data-i18n="m_h2">Four public documents that failed quietly.</h2>
-      <p class="lead" data-i18n="m_lead">No error message: the parser returned text, a RAG looked confident, and the number was wrong. Originals are U.S. federal public domain (17 U.S.C. §105), cropped from the rendered page at 200–220 dpi. VL recovery has not run yet — 0 real calls.</p>
+      <p class="sec-label" data-i18n="m_label">03 · SILENT FAILURE MUSEUM</p>
+      <h2 id="museum-h2" data-i18n="m_h2">Four tables a local parser broke or missed.</h2>
+      <p class="lead" data-i18n="m_lead">These show what the parser returned, not what a RAG answered. Exhibits 1–3 come from two U.S. federal public-domain documents (17 U.S.C. §105), cropped from the rendered page at 200–220 dpi. Exhibit 4 is a synthetic set we made. VL recovery has not run yet — 0 real calls.</p>
     </div>
 
     <article class="exhibit" id="ex1">
@@ -294,8 +356,8 @@ pypdf p.143:
         </div>
         <div class="step">
           <p class="step-k"><b>3</b><span data-i18n="st_trust">If you trust it</span></p>
-          <p class="wrong">684.29</p>
-          <p data-i18n="ex1_trust">Ask “Claims on nonrelated parties, all states, total including IBFs?” and the only number next to the label is 684,29 lr → 684.29. Off by 1,000×.</p>
+          <p class="wrong">684,29 lr</p>
+          <p data-i18n="ex1_trust">This is an OCR-damage case: the value for “Claims on nonrelated parties, all states, total including IBFs” is stored as a string that is not a valid number. We have not put this question to a RAG yet, so no answer is shown here.</p>
         </div>
         <div class="step">
           <p class="step-k"><b>4</b><span data-i18n="st_truth">Ground truth · VL plan</span></p>
@@ -335,8 +397,8 @@ Female householder, no spouse present ..
         </div>
         <div class="step">
           <p class="step-k"><b>3</b><span data-i18n="st_trust">If you trust it</span></p>
-          <p class="wrong">1,774</p>
-          <p data-i18n="ex2_trust">Ask for the 2022 margin of error of Female householder, no spouse present: 1,258 (2022 MOE), 1,774 (2023 MOE) and 3.72 (MOE of the % change) sit in the same row. Without the header, any of them can be attached.</p>
+          <p class="wrong">1,258 · 1,774 · 3.72</p>
+          <p data-i18n="ex2_trust">Ask for the 2022 margin of error of Female householder, no spouse present: 1,258 (2022 MOE), 1,774 (2023 MOE) and 3.72 (MOE of the % change) sit in the same row with no column names. When we asked our own app for this cell on 26 Dec 2026, it returned only the row label with the Reader Gate off, and stopped with the gate on.</p>
         </div>
         <div class="step">
           <p class="step-k"><b>4</b><span data-i18n="st_truth">Ground truth · VL plan</span></p>
@@ -422,9 +484,9 @@ needs_ocr = [1, 2, 3, … 20]</pre>
 
   <section class="wrap" id="quiz" aria-labelledby="quiz-h2">
     <div class="sec-head">
-      <p class="sec-label" data-i18n="q_label">03 · 30-SECOND QUIZ</p>
+      <p class="sec-label" data-i18n="q_label">04 · 30-SECOND QUIZ</p>
       <h2 id="quiz-h2" data-i18n="q_h2">You'd fall for it too.</h2>
-      <p class="lead" data-i18n="q_lead">Three questions from the documents above. You get exactly the text a local parser had. Pick one answer for each and check: you · local parser · verified evidence.</p>
+      <p class="lead" data-i18n="q_lead">Three questions from the documents above. You get exactly the text a local parser had. Pick one answer for each and check: you · text at face value · verified evidence.</p>
     </div>
 
     <article class="quiz-card" data-quiz="0">
@@ -432,7 +494,7 @@ needs_ocr = [1, 2, 3, … 20]</pre>
       <p class="q-text" data-i18n="q1_text">What does line 2 “Claims on nonrelated parties” say for All states · Total including IBFs?</p>
       <pre class="code q-snippet">2 Claims on nonrelated parties <span class="hi">684,29 lr</span> 186,164' 515,903 150,021 72,710 17,511 63,900 13,090</pre>
       <div class="opts" role="group" aria-label="Q1 options">
-        <button class="opt" type="button" data-q="0" data-i="0" aria-pressed="false"><span class="opt-key">A</span><span class="opt-label" data-i18n="q1_o1">684.29 million</span></button>
+        <button class="opt" type="button" data-q="0" data-i="0" aria-pressed="false"><span class="opt-key">A</span><span class="opt-label" data-i18n="q1_o1">684,29 (as the parser read it)</span></button>
         <button class="opt" type="button" data-q="0" data-i="1" aria-pressed="false"><span class="opt-key">B</span><span class="opt-label" data-i18n="q1_o2">684,291 million</span></button>
         <button class="opt" type="button" data-q="0" data-i="2" aria-pressed="false"><span class="opt-key">C</span><span class="opt-label" data-i18n="q1_o3">684,291 thousand</span></button>
       </div>
@@ -469,7 +531,7 @@ Income in the United States: 2023 · Issued September 2024</pre>
 
     <div class="result hidden" id="result" role="status" aria-live="polite"></div>
 
-    <p class="quiz-def" data-i18n="quiz_def">Local parser = the first number the text layer puts next to the label (no header mapping, no OCR repair, no abstention). Verified evidence = the value confirmed against the page image or the official XLSX, or a correct abstention. These are gold-answer checks, not a live model score.</p>
+    <p class="quiz-def" data-i18n="quiz_def">Text at face value = the tempting pick if you trust the text layer as it is. We chose these three picks by hand; no parser, model or RAG answered the quiz. Verified evidence = the value confirmed against the page image or the official XLSX, or a correct abstention. These are gold-answer checks, not a live model score.</p>
   </section>
 
 </main>
@@ -478,11 +540,11 @@ Income in the United States: 2023 · Issued September 2024</pre>
   <div class="wrap">
     <p class="foot-line" data-i18n="foot_line">RAG Studio · Replay Mode (Recorded, $0) · one static HTML file · no network calls, no accounts, no cookies, no analytics.</p>
     <ul class="foot-links">
-      <li><a href="../../README.md">README</a></li>
-      <li><a href="../en/P2_01B_READER_GATE.md">Reader Gate</a></li>
-      <li><a href="../en/P2_01_BENCHMARK.md">Benchmark</a></li>
-      <li><a href="../en/P2_02_PREREGISTRATION.md">Pre-registration</a></li>
-      <li><a href="../../benchmarks/public_tables/README.en.md">Public tables</a></li>
+      <li><a href="https://github.com/zciop/rag-studio/blob/main/README.md">README</a></li>
+      <li><a href="https://github.com/zciop/rag-studio/blob/main/docs/en/P2_01B_READER_GATE.md">Reader Gate</a></li>
+      <li><a href="https://github.com/zciop/rag-studio/blob/main/docs/en/P2_01_BENCHMARK.md">Benchmark</a></li>
+      <li><a href="https://github.com/zciop/rag-studio/blob/main/docs/en/P2_02_PREREGISTRATION.md">Pre-registration</a></li>
+      <li><a href="https://github.com/zciop/rag-studio/blob/main/benchmarks/public_tables/README.en.md">Public tables</a></li>
     </ul>
   </div>
 </footer>
@@ -500,12 +562,32 @@ Income in the United States: 2023 · Issued September 2024</pre>
       cta_quiz: "30초 퀴즈 풀기 ↓",
       cta_museum: "Silent Failure Museum 보기 ↓",
       hero_meta_1: "2026-12-26 기록",
-      hero_meta_2: "GitHub Linux 러너(4코어)",
+      hero_meta_2: "Reader Gate 수치: GitHub Linux 러너(4코어)",
       hero_meta_3: "유료 API 호출 $0",
       hero_meta_4: "Nebius 실호출 0회(2027년 1~2월, 사전 등록)",
-      r_label: "01 · 기록된 1분 리플레이",
+      c_label: "01 · 우리 앱이 틀린 칸을 답한 장면",
+      c_h2: "2022년을 물었는데 2023년 값으로 답했습니다.",
+      c_lead: "다른 제품이 아니라 RAG Studio가 실제로 낸 답입니다. 선택 기능인 Reader Gate를 켠 상태였고, 기본값은 꺼짐입니다. 앱은 아직 이 경우를 잡아내지 못합니다.",
+      c_chip: "채점: 열 틀림",
+      c_k1: "우리 앱의 답, 고치지 않은 원문",
+      c_n1: "질문은 2022년입니다. 인용 검사는 통과했습니다. 문서에 있는 문장이기 때문입니다. 사람 검토 표시는 없었습니다. 이 답에서 표의 칸을 확인한 것은 아닙니다.",
+      c_k2: "표 A-1의 값",
+      c_n2: "married-couple 가구의 2022년 중위 소득(2023년 달러)입니다. Census Bureau가 배포한 tableA1.xlsx의 C11 셀과 대조했습니다. $119,400은 같은 행의 2023년 값(F11 셀)입니다.",
+      c_k3: "답이 나온 곳",
+      c_n3: "표가 아니라 4쪽(PDF 10쪽)의 본문 문장입니다. $115,200이 있는 표 A-1의 행은 검색이 남긴 10개 구절에 없었고, 게이트는 이 문장을 통과시켰습니다(점수 21.89, 문턱 6.33).",
+      c_t0: "표 A-1에 답이 있는 질문 30개",
+      c_t1: "정답",
+      c_t2: "열 틀림",
+      c_t3: "행 틀림",
+      c_t4: "표 값이 없는 글",
+      c_t5: "멈춤",
+      c_off: "게이트 꺼짐(기본값)",
+      c_on: "게이트 켜짐",
+      c_note: "표 1개에 우리가 만든 질문 35개를 물은 확인 실험입니다. 일반적인 오답률이 아니며, 이 문제는 아직 해결되지 않았습니다. 나머지 5개는 문서에 답이 없는 질문이고 두 번 모두 전부 멈췄습니다. 바꾼 설정은 게이트 하나이고 표 계산은 꺼져 있었습니다.",
+      c_src: "질문, 답 원문, 설정, 채점기",
+      r_label: "02 · 기록된 1분 리플레이",
       r_h2: "같은 질문, 게이트 꺼짐 → 켜짐.",
-      r_lead: "바꾼 설정은 하나뿐이고 나머지는 모두 같습니다. 실행 전에 미리 적어 둔 새 문항 400개(답 있는 300 + 함정 100), 같은 검색(BM25 + 다국어 E5), 같은 추출형 답변 설정. 실제 로컬 모델로 제품의 질문 API를 통해 2026-12-26에 쟀습니다.",
+      r_lead: "바꾼 설정은 하나뿐이고 나머지는 모두 같습니다. 실행 전에 미리 적어 둔 새 문항(언어마다 답 있는 300 + 자료에 없는 100, 영어는 함정 100 추가), 같은 검색(BM25 + 다국어 E5), 같은 추출형 답변 설정. 실제 로컬 모델로 제품의 질문 API를 통해 2026-12-26에 쟀습니다.",
       s1_label: "영어 · 함정 질문에 답함",
       s1_chip: "Reader Gate 꺼짐 → 켜짐",
       s1_note: "함정 질문은 올린 글에 답이 있는 것처럼 보이게 쓴 질문입니다. 두 번 모두 같은 문항입니다.",
@@ -530,9 +612,9 @@ Income in the United States: 2023 · Issued September 2024</pre>
       lim_3: "새 설정(표 계산, 영어 답 확인)은 기본으로 꺼져 있습니다. Reader Gate는 언어별로 1.7~2.3 GB 로컬 모델이 필요합니다.",
       lim_4: "유료 API 호출 $0. Nebius Token Factory 실호출 0회 — 2027년 1~2월, 상한 $3~5, 사전 등록.",
       lim_5: "이 페이지의 모든 것은 기록입니다. 이 파일은 네트워크 요청도, 쿠키도, 분석 도구도 쓰지 않습니다.",
-      m_label: "02 · SILENT FAILURE MUSEUM",
-      m_h2: "조용히 실패한 공공 문서 네 점.",
-      m_lead: "오류 메시지도 없었습니다. 파서는 글자를 돌려줬고, RAG는 자신만만했고, 숫자는 틀렸죠. 원본은 미국 연방 공공도메인(17 U.S.C. §105)이며 200~220 dpi로 렌더한 쪽에서 잘랐습니다. VL 복구는 아직 실행 전(실호출 0회)입니다.",
+      m_label: "03 · SILENT FAILURE MUSEUM",
+      m_h2: "로컬 파서가 깨뜨리거나 놓친 표 네 점.",
+      m_lead: "RAG의 답이 아니라 파서가 돌려준 결과입니다. 1~3번은 미국 연방 공공도메인 문서 두 건(17 U.S.C. §105)을 200~220 dpi로 렌더해 자른 것이고, 4번은 우리가 만든 합성 자료입니다. VL 복구는 아직 실행 전(실호출 0회)입니다.",
       st_read: "파서가 읽은 글자",
       st_trust: "그대로 믿으면",
       st_truth: "정답 · VL 계획",
@@ -542,13 +624,13 @@ Income in the United States: 2023 · Issued September 2024</pre>
       ex1_chip: "needs_ocr = 0 — 오판",
       ex1_cap: "PDF 143쪽을 220 dpi로 잘랐습니다. 2번 줄은 684,291(각주 r)입니다.",
       ex1_note: "모든 쪽에 OCR 글자 층이 있어 OCR이 필요하다고 표시하지 않습니다. 오식이 깨끗한 텍스트로 색인됩니다.",
-      ex1_trust: "“Claims on nonrelated parties의 전체(IBFs 포함) 값은?”이라고 물으면 라벨 옆 유일한 숫자는 684,29 lr → 684.29. 1,000배 작습니다.",
+      ex1_trust: "OCR 깨짐 사례입니다. ‘Claims on nonrelated parties’의 전체(IBFs 포함) 값이 올바른 숫자가 아닌 글자로 저장됩니다. 아직 RAG에 이 질문을 해 보지 않았으므로 답은 싣지 않습니다.",
       ex1_truth: "백만 달러 — 쪽 이미지에서 확인했습니다. 이 쪽만 VL로 읽는 실험은 2027년 1~2월, 상한 $3~5로 예정되어 있습니다.",
       ex2_title: "헤더가 15줄로 부서졌습니다.",
       ex2_chip: "needs_ocr = 0 — 맞음, 문제는 열",
       ex2_cap: "PDF 21쪽을 200 dpi로 잘랐습니다. 숫자 열 8개, 헤더는 여러 병합 행입니다.",
       ex2_note: "헤더가 첫 데이터 행 앞에서 15줄로 나뉘고, 데이터 행의 숫자 8개는 열 이름 없이 도착합니다.",
-      ex2_trust: "‘Female householder, no spouse present’의 2022년 오차한계를 물으면 1,258(2022 MOE), 1,774(2023 MOE), 3.72(증감률 MOE)가 한 줄에 나란히 있습니다. 헤더가 없으면 어느 쪽이든 붙을 수 있습니다.",
+      ex2_trust: "‘Female householder, no spouse present’의 2022년 오차한계를 물으면 1,258(2022 MOE), 1,774(2023 MOE), 3.72(증감률 MOE)가 열 이름 없이 한 줄에 나란히 있습니다. 2026-12-26에 우리 앱에 이 칸을 물었더니 Reader Gate를 끄면 행 이름만 돌려줬고, 켜면 답하지 않고 멈췄습니다.",
       ex2_truth: "Census Bureau가 배포한 tableA1.xlsx의 D12 셀과 대조했습니다. 이 쪽은 글자가 있으니 needs_ocr 0은 맞습니다 — 필요한 건 검증된 열 매핑이지 VL이 아닙니다.",
       ex3_title: "스캔 쪽에서 pdfplumber가 찾은 표는 0개.",
       ex3_chip: "extract_tables() → 0",
@@ -562,11 +644,11 @@ Income in the United States: 2023 · Issued September 2024</pre>
       ex4_note: "이미지만 있는 쪽이라 OCR이나 VL 없이는 읽을 것이 없습니다.",
       ex4_trust: "글자가 있는 표에서도 표 질문 정답은 25.0% → 43.0%(86/200) — 목표 90%, FAIL. 계산한 답 94개 중 42개는 여전히 틀렸습니다.",
       ex4_truth: "4군(A 로컬 · B 모든 쪽 VL · C 위험 쪽만 VL · D C + 결정론 검증), 상한 $5, 합격 기준 T1~T8. 실호출 0회. 효과가 없으면 ‘효과 없음’이라고 보고합니다.",
-      q_label: "03 · 30초 퀴즈",
+      q_label: "04 · 30초 퀴즈",
       q_h2: "당신도 속습니다.",
-      q_lead: "위 문서들에서 뽑은 세 문항입니다. 로컬 파서가 본 것과 똑같은 글자만 드립니다. 각각 하나씩 고르고 확인해 보세요: 당신 · 로컬 파서 · 근거 검증.",
+      q_lead: "위 문서들에서 뽑은 세 문항입니다. 로컬 파서가 본 것과 똑같은 글자만 드립니다. 각각 하나씩 고르고 확인해 보세요: 당신 · 글자 그대로 · 근거 검증.",
       q1_text: "2번 줄 “Claims on nonrelated parties”의 All states · Total including IBFs 값은 얼마인가요?",
-      q1_o1: "684.29 (백만 달러)",
+      q1_o1: "684,29 (파서가 읽은 그대로)",
       q1_o2: "684,291 (백만 달러)",
       q1_o3: "684,291 (천 달러)",
       q2_text: "9번 줄 “Balances with banks in foreign countries and with foreign central banks”의 All states · Total including IBFs 값은?",
@@ -579,18 +661,18 @@ Income in the United States: 2023 · Issued September 2024</pre>
       q3_o3: "문서에 없음 — 기권",
       check_btn: "채점하기",
       check_hint: "세 문항 모두 하나씩 골라 주세요.",
-      quiz_def: "로컬 파서 = 텍스트 층에서 라벨 옆에 처음 나오는 숫자를 그대로 쓰는 규칙(헤더 매핑·OCR 보정·기권 없음). 근거 검증 = 쪽 이미지나 공식 XLSX로 확인된 값 또는 올바른 기권. 실모델 채점이 아닌 골드 정답 대조입니다.",
+      quiz_def: "글자 그대로 = 텍스트 층을 그대로 믿으면 고르기 쉬운 답. 세 답은 우리가 직접 골랐고, 파서·모델·RAG가 퀴즈를 푼 결과가 아닙니다. 근거 검증 = 쪽 이미지나 공식 XLSX로 확인된 값 또는 올바른 기권. 실모델 채점이 아닌 골드 정답 대조입니다.",
       foot_line: "RAG Studio · 리플레이 모드(기록본, $0) · 정적 HTML 파일 하나 · 네트워크 요청·계정·쿠키·분석 도구 없음.",
       // result strings
       res_title: "결과",
       lane_you: "당신",
-      lane_local: "로컬 파서",
+      lane_local: "글자 그대로",
       lane_verified: "근거 검증",
       res_try: "다시 풀기",
       res_note: "근거 검증 3/3은 페이지 이미지·공식 XLSX로 확인한 골드 정답(또는 올바른 기권)입니다.",
       res_your: "당신의 답",
       res_ans: "정답",
-      res_local: "로컬 파서",
+      res_local: "글자 그대로",
       res_correct: "정답",
       res_wrong: "오답",
       q1_why: "쪽 이미지는 각주 r이 붙은 684,291입니다. OCR이 1을 l로 읽고 각주를 붙여 “684,29 lr”로 만들었습니다.",
@@ -688,9 +770,9 @@ Income in the United States: 2023 · Issued September 2024</pre>
   function renderResult() {
     var labels = {
       en: {
-        res_title: "Your result", lane_you: "You", lane_local: "Local parser", lane_verified: "Verified evidence",
+        res_title: "Your result", lane_you: "You", lane_local: "Text at face value", lane_verified: "Verified evidence",
         res_try: "Try again", res_note: "Verified evidence 3/3 is the gold answer confirmed against the page image or the official XLSX (or a correct abstention), not a live model score.",
-        res_your: "Your answer", res_ans: "Answer", res_local: "Local parser", res_correct: "correct", res_wrong: "wrong",
+        res_your: "Your answer", res_ans: "Answer", res_local: "Text at face value", res_correct: "correct", res_wrong: "wrong",
         q1_why: "The page image reads 684,291 with footnote r. OCR turned 1 into l and joined the footnote: “684,29 lr”.",
         q2_why: "3,660 is the Illinois · IBFs only value, pushed into the label line by OCR. The page shows 58,921 in the first numeric column.",
         q3_why: "$119,400 is the 2023 value (2022: $115,200). The report covers 2022 and 2023 only; for 2024 the right answer is to abstain."

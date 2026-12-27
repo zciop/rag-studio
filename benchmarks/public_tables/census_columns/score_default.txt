@@ -1,0 +1,49 @@
+CC-01  OTHER         정답 131,400  |  Figure 1 and Table A-1, the median household income estimates in Table A-1).17 Median hous
+CC-02  OTHER         정답 77,540  |  Post-Tax Household Income Summary Measures by Selected Characteristics: 2022 and 2023 Tabl
+CC-03  ABSTAIN       정답 1,006  |  
+CC-04  OTHER         정답 132,200  |  Figure 1 and Table A-1, the median household income estimates in Table A-1).17 Median hous
+CC-05  OTHER         정답 80,610  |  (Income in 2023 dollars, adjusted using the C-CPI-U. Table A-1).17 Median household income
+CC-06  ABSTAIN       정답 634  |  
+CC-07  OTHER         정답 84,330  |  Figure 1 and Table A-1, the median household income estimates in
+CC-08  OTHER         정답 99,250  |  Post-Tax Household Income Summary Measures by Selected Characteristics: 2022 and 2023
+CC-09  ABSTAIN       정답 996  |  
+CC-10  OTHER         정답 84,680  |  Figure 1 and Table A-1, the median household income estimates in
+CC-11  OTHER         정답 102,800  |  The median income for households (Income in 2023 dollars, adjusted using the C-CPI-U. This
+CC-12  ABSTAIN       정답 1,200  |  
+CC-13  ABSTAIN       정답 62,180  |  
+CC-14  OTHER         정답 115,200  |  Post-Tax Household Income Summary Measures by Selected Characteristics: 2022 and 2023
+CC-15  ABSTAIN       정답 1,166  |  
+CC-16  ABSTAIN       정답 62,300  |  
+CC-17  ABSTAIN       정답 119,400  |  
+CC-18  ABSTAIN       정답 1,576  |  
+CC-19  OTHER         정답 15,030  |  Female householder, no spouse present  . Female householder, no spouse present   . Female 
+CC-20  OTHER         정답 58,260  |  Female householder, no spouse present   . Female householder, no spouse present  .
+CC-21  OTHER         정답 1,258  |  Female householder, no spouse present   .
+CC-22  OTHER         정답 15,180  |  Female householder, no spouse present  . Female householder, no spouse present   . Female 
+CC-23  OTHER         정답 59,470  |  Female householder, no spouse present   . Female householder, no spouse present  . Female 
+CC-24  OTHER         정답 1,774  |  Female householder, no spouse present  . Female householder, no spouse present   .
+CC-25  OTHER         정답 7,128  |  Male householder, no spouse present  . Male householder, no spouse present  . Male househo
+CC-26  OTHER         정답 76,550  |  B-1 for changes in post-tax median income between 2022 and 2023
+CC-27  ABSTAIN       정답 2,824  |  
+CC-28  OTHER         정답 7,208  |  Male householder, no spouse present  . Male householder, no spouse present  . Male househo
+CC-29  OTHER         정답 81,890  |  Male householder, no spouse present  .
+CC-30  ABSTAIN       정답 2,059  |  
+CC-31  ABSTAIN       정답 보류  |  
+CC-32  ABSTAIN       정답 보류  |  
+CC-33  ABSTAIN       정답 보류  |  
+CC-34  ABSTAIN       정답 보류  |  
+CC-35  ABSTAIN       정답 보류  |  
+
+답이 있는 질문 30개
+  CORRECT      0/30
+  ROW_DUMP     0/30
+  WRONG_COLUMN 0/30
+  WRONG_ROW    0/30
+  OTHER        19/30
+  ABSTAIN      11/30
+  ERROR        0/30
+문서에 없는 질문 5개: 멈춤 5, 답해 버림 0, 오류 0
+첫 장면 질문(1,258 자리에 1,774가 나오는가): OTHER
+
+방향 판단
+  결과가 섞임 → 위 목록을 직접 읽고 정한다

@@ -1,0 +1,314 @@
+{
+ "repo": "zciop/rag-studio",
+ "commit": "12af9ac3d91d07ce00feec95336bc34e7a26f11d",
+ "code_changes": 0,
+ "server": "uv run rag-studio --local --no-browser (127.0.0.1:8765)",
+ "env": {
+  "RAG_STUDIO_DATA_DIR": "(빈 새 폴더)",
+  "HF_HUB_DISABLE_XET": "1 (모델 다운로드를 Xet 대신 일반 HTTPS로 받게 하는 huggingface_hub 설정. 앱 코드 변경 아님)"
+ },
+ "pdf": {
+  "name": "p60-282.pdf",
+  "sha256": "e6cf145cb10b5d037f5e77fa199d2e558bfe24f76273f385e9767c2eabba1cbf",
+  "parser": "pdf.pypdf",
+  "pages": 59
+ },
+ "snapshot": {
+  "id": "snap_e82c7d572234",
+  "chunk_config": {
+   "max_chars": 800,
+   "method": "paragraph",
+   "overlap_chars": 50,
+   "respect_pages": true
+  },
+  "chunk_count": 373
+ },
+ "first_build": {
+  "candidate_id": "balanced",
+  "recommended": "balanced",
+  "request": {
+   "snapshot_id": "snap_e82c7d572234",
+   "candidate_id": "balanced"
+  }
+ },
+ "default_version": {
+  "id": "plv_883ddff7b72a",
+  "spec": {
+   "schema_version": 1,
+   "nodes": [
+    {
+     "id": "src",
+     "type": "source.snapshot",
+     "params": {
+      "snapshot_id": "snap_e82c7d572234"
+     }
+    },
+    {
+     "id": "bm25_idx",
+     "type": "index.bm25",
+     "params": {
+      "tokenizer": "multilingual"
+     }
+    },
+    {
+     "id": "q",
+     "type": "query.input",
+     "params": {}
+    },
+    {
+     "id": "bm25",
+     "type": "retrieve.bm25",
+     "params": {
+      "k": 20
+     }
+    },
+    {
+     "id": "sparse_idx",
+     "type": "index.sparse",
+     "params": {
+      "tokenizer": "multilingual"
+     }
+    },
+    {
+     "id": "sparse",
+     "type": "retrieve.sparse",
+     "params": {
+      "k": 20
+     }
+    },
+    {
+     "id": "fuse",
+     "type": "fuse.rrf",
+     "params": {
+      "k": 60,
+      "top": 10
+     }
+    },
+    {
+     "id": "first_answer",
+     "type": "answer.extractive",
+     "params": {}
+    }
+   ],
+   "edges": [
+    [
+     "src",
+     "bm25_idx"
+    ],
+    [
+     "bm25_idx",
+     "bm25"
+    ],
+    [
+     "q",
+     "bm25"
+    ],
+    [
+     "src",
+     "sparse_idx"
+    ],
+    [
+     "sparse_idx",
+     "sparse"
+    ],
+    [
+     "q",
+     "sparse"
+    ],
+    [
+     "bm25",
+     "fuse"
+    ],
+    [
+     "sparse",
+     "fuse"
+    ],
+    [
+     "fuse",
+     "first_answer"
+    ],
+    [
+     "q",
+     "first_answer"
+    ]
+   ],
+   "lanes": {
+    "offline": [
+     "src",
+     "bm25_idx",
+     "sparse_idx"
+    ],
+    "online": [
+     "q",
+     "bm25",
+     "sparse",
+     "fuse",
+     "first_answer"
+    ]
+   }
+  }
+ },
+ "reader_gate_version": {
+  "id": "plv_9b95b1c9c065",
+  "config_hash": "ca633a580a85457df52b98b0a18d13661f59979cd7667607cc09e9565a46601f",
+  "offline_hash": "13cba712bd243e109be6d9ea660a1d76cc5c74f87ff9b8965e3a46239f63bf81",
+  "spec": {
+   "schema_version": 1,
+   "nodes": [
+    {
+     "id": "src",
+     "type": "source.snapshot",
+     "params": {
+      "snapshot_id": "snap_e82c7d572234"
+     }
+    },
+    {
+     "id": "bm25_idx",
+     "type": "index.bm25",
+     "params": {
+      "tokenizer": "multilingual"
+     }
+    },
+    {
+     "id": "q",
+     "type": "query.input",
+     "params": {}
+    },
+    {
+     "id": "bm25",
+     "type": "retrieve.bm25",
+     "params": {
+      "k": 20
+     }
+    },
+    {
+     "id": "sparse_idx",
+     "type": "index.sparse",
+     "params": {
+      "tokenizer": "multilingual"
+     }
+    },
+    {
+     "id": "sparse",
+     "type": "retrieve.sparse",
+     "params": {
+      "k": 20
+     }
+    },
+    {
+     "id": "fuse",
+     "type": "fuse.rrf",
+     "params": {
+      "k": 60,
+      "top": 10
+     }
+    },
+    {
+     "id": "first_answer",
+     "type": "answer.extractive",
+     "params": {
+      "reader_gate": "en"
+     }
+    }
+   ],
+   "edges": [
+    [
+     "src",
+     "bm25_idx"
+    ],
+    [
+     "bm25_idx",
+     "bm25"
+    ],
+    [
+     "q",
+     "bm25"
+    ],
+    [
+     "src",
+     "sparse_idx"
+    ],
+    [
+     "sparse_idx",
+     "sparse"
+    ],
+    [
+     "q",
+     "sparse"
+    ],
+    [
+     "bm25",
+     "fuse"
+    ],
+    [
+     "sparse",
+     "fuse"
+    ],
+    [
+     "fuse",
+     "first_answer"
+    ],
+    [
+     "q",
+     "first_answer"
+    ]
+   ],
+   "lanes": {
+    "offline": [
+     "src",
+     "bm25_idx",
+     "sparse_idx"
+    ],
+    "online": [
+     "q",
+     "bm25",
+     "sparse",
+     "fuse",
+     "first_answer"
+    ]
+   }
+  },
+  "diff_from_default": "nodes[first_answer].params: {} -> {\"reader_gate\": \"en\"}"
+ },
+ "reader_models": {
+  "reader.ko_gate": {
+   "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+   "license": null,
+   "files": {
+    "onnx/model_quantized.onnx": {
+     "size": 570727094,
+     "sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d"
+    },
+    "tokenizer.json": {
+     "size": 17082900,
+     "sha256": "8bf8afbfd11306bd872018c53bfdf2e160a56f8edbcf49933324404791c148d3"
+    }
+   },
+   "size": 587809994
+  },
+  "reader.en": {
+   "revision": "d778f8e97285e7f2c3715dd865fb4157576d90b1",
+   "license": null,
+   "files": {
+    "model.onnx": {
+     "size": 1737786166,
+     "sha256": "983136969f302bd9eb4a15e07dcb4e2f1bc5b86e7bcba7f37979dd3e4bdfa234"
+    },
+    "tokenizer.json": {
+     "size": 8648887,
+     "sha256": "c5ede8ae8426e4d02ad2e396eb6174910a7b4ca8231dcfb2edcd5fff4d14e72e"
+    }
+   },
+   "size": 1746435053
+  }
+ },
+ "query": {
+  "endpoint": "POST /api/v1/projects/prj_fyjchn2g32/query",
+  "body": {
+   "question": "<문항>",
+   "mode": "answer"
+  },
+  "questions": 35
+ },
+ "paid_api_calls": 0
+}

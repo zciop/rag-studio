@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from rag_studio.runtime import number_copy_lock as ncl
+
+
+def _named(value: str, row: str, unit: str, cols: str = "금액") -> dict[str, Any]:
+    """행·열·연도·단위 이름을 모두 아는 칸."""
+    return {"value": value, "axes": {"rows": row, "cols": cols, "year": 2024, "unit": unit}}
 
 
 def test_registry_from_grid_builds_cell_ids_and_hashes() -> None:
@@ -31,8 +38,12 @@ def test_registry_from_pages_combines_tables() -> None:
 
 
 def test_bind_replaces_slots_with_verified_values() -> None:
-    reg = ncl.registry_from_grid([["항목", "2023", "2022"], ["매출액", "1,576", "1,400"]], page=3, table=1)
+    rows = [["항목", "2023", "2022"], ["매출액", "1,576", "1,400"]]
     template = "2023년 매출은 {{cell:p3.t1.r2.c2}}달러, 작년은 {{ cell:p3.t1.r2.c3 }}달러입니다."
+    # 표에 단위가 없으면 '달러'가 맞는지 알 수 없다. 단위를 알려 주면 통과한다
+    blank = ncl.bind(template, ncl.registry_from_grid(rows, page=3, table=1), allow_literals=["2023"])
+    assert blank["status"] == "REVIEW" and {w["kind"] for w in blank["warnings"]} == {"unit_blank"}
+    reg = ncl.registry_from_grid(rows, page=3, table=1, unit="달러")
     out = ncl.bind(template, reg, allow_literals=["2023"])
     assert out["status"] == "BOUND" and out["warnings"] == []
     assert out["text"] == "2023년 매출은 1,576달러, 작년은 1,400달러입니다."
@@ -55,8 +66,10 @@ def test_bind_catches_llm_typo_number_outside_slot() -> None:
 
 
 def test_bind_accepts_number_equal_to_verified_cell_even_if_reformatted() -> None:
-    reg = {"p3.t1.r2.c2": "1,576"}
-    out = ncl.bind("매출 1576달러 ({{cell:p3.t1.r2.c2}})", reg)
+    text = "매출 1576달러 ({{cell:p3.t1.r2.c2}})"
+    out = ncl.bind(text, {"p3.t1.r2.c2": "1,576"})  # 값만 알고 이름을 모르는 칸
+    assert out["status"] == "REVIEW" and not [w for w in out["warnings"] if w["code"] == "UNBOUND_NUMBER"]
+    out = ncl.bind(text, {"p3.t1.r2.c2": _named("1,576", "매출", "달러")})
     assert out["status"] == "BOUND" and out["warnings"] == []
 
 
@@ -83,13 +96,17 @@ def test_allow_literals_permits_explicit_numbers() -> None:
     reg = {"p3.t1.r2.c2": "1,576"}
     template = "2024년 2분기 매출은 {{cell:p3.t1.r2.c2}}달러입니다."
     assert ncl.bind(template, reg)["status"] == "UNBOUND_NUMBER"
-    allowed = ncl.bind(template, reg, allow_literals=["2024", "2"])
+    allowed = ncl.bind(template, reg, allow_literals=["2024", "2"])  # 허용한 숫자여도 칸의 이름을 모르면 통과가 아니다
+    assert allowed["status"] == "REVIEW" and not [w for w in allowed["warnings"] if w["code"] == "UNBOUND_NUMBER"]
+    named = {"p3.t1.r2.c2": _named("1,576", "매출", "달러", cols="2024년 2분기")}
+    allowed = ncl.bind(template, named, allow_literals=["2024", "2"])
     assert allowed["status"] == "BOUND" and allowed["warnings"] == []
 
 
 def test_percent_and_currency_tokens_are_checked() -> None:
     reg = {"p1.t1.r2.c2": "25%"}
-    ok = ncl.bind("증가율 {{cell:p1.t1.r2.c2}}", reg)
+    assert ncl.bind("증가율 {{cell:p1.t1.r2.c2}}", reg)["status"] == "REVIEW"
+    ok = ncl.bind("증가율 {{cell:p1.t1.r2.c2}}", {"p1.t1.r2.c2": _named("25%", "증가율", "%")})
     assert ok["status"] == "BOUND"
     bad = ncl.bind("증가율 {{cell:p1.t1.r2.c2}} (다른 표 52%)", reg)
     assert bad["status"] == "UNBOUND_NUMBER" and bad["warnings"][0]["token"] == "52%"

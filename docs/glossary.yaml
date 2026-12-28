@@ -1637,6 +1637,24 @@
       "when_to_change": "When dates, amounts or names must be in the answer"
     }
   },
+  "answer_value_match": {
+    "term": "정답 값 일치",
+    "short": "정답의 값을 말하고 다른 값은 섞지 않았는지예요. 정답 숫자가 여러 숫자 사이에 끼어 있기만 하면 0점이에요.",
+    "analogy": "보기를 모두 적어 낸 답안은 맞은 것으로 치지 않기",
+    "when_to_change": "금액·개수처럼 값 하나를 정확히 답해야 할 때",
+    "related": [
+      "key_fact_recall"
+    ],
+    "aliases": [
+      "metric.answer_value_match"
+    ],
+    "en": {
+      "term": "Answer value match",
+      "short": "Whether the answer states the expected value and no competing values. Listing the right number among others scores 0.",
+      "analogy": "Writing down every option doesn't count as a correct answer",
+      "when_to_change": "When the answer must be one exact value, such as an amount or a count"
+    }
+  },
   "cross_language": {
     "term": "질문과 자료의 언어가 다를 때",
     "short": "질문과 찾은 자료의 언어가 다르면 단어 검색 결과를 섞을지, 의미 검색만 쓸지 정해요. 기본은 지금처럼 섞기예요.",

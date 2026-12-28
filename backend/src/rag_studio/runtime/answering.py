@@ -8,7 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from . import answer_evidence, engine
+from . import answer_evidence, document_scope, engine
 from . import generate as gen
 from .cross_encoder import installed_files
 from .reader_gate import GateDecision
@@ -36,8 +36,34 @@ TABLE_OPS = {
 }
 
 
+def scoped(
+    question: str, evidence: Sequence[gen.EvidenceItem], art: engine.Artifacts, k: int, *, pull: bool
+) -> tuple[document_scope.Scope, list[gen.EvidenceItem], gen.GenResult | None]:
+    """질문이 가리킨 문서로 근거를 좁힌다. 그 문서가 자료에 없거나 근거가 없으면 보류를 함께 돌려준다."""
+    scope = document_scope.find(question, art)
+    if scope.absent:
+        reason = f"질문이 가리킨 문서가 자료에 없어요: {scope.absent}"
+        notes = {"reason": reason, "absent_document": scope.absent}
+        return scope, list(evidence), gen.GenResult(None, [], "abstained", notes=notes)
+    if not scope.documents:
+        return scope, list(evidence), None
+    kept = document_scope.narrow(scope, evidence, art, k, pull=pull)
+    if kept:
+        return scope, kept, None
+    names = ", ".join(scope.names[:3])
+    notes = {"reason": f"질문이 가리킨 문서에서 근거를 찾지 못했어요: {names}", "document_scope": list(scope.names)}
+    return scope, kept, gen.GenResult(None, [], "abstained", notes=notes)
+
+
+def _within(chunks: Sequence[str], art: engine.Artifacts, documents: frozenset[str]) -> list[str]:
+    return [c for c in chunks if not documents or str(art.corpus[c].meta.get("document_id")) in documents]
+
+
 def table(
-    question: str, evidence: Sequence[gen.EvidenceItem], art: engine.Artifacts
+    question: str,
+    evidence: Sequence[gen.EvidenceItem],
+    art: engine.Artifacts,
+    documents: frozenset[str] = frozenset(),
 ) -> tuple[gen.GenResult, list[gen.EvidenceItem]] | None:
     """표 질문이면 칸을 찾아 계산한 답과, 쓴 칸의 청크를 더한 근거. 맞는 칸을 확신하지 못하면 None.
 
@@ -46,6 +72,11 @@ def table(
 
     index = next(iter(art.bm25.values()), None)
     chunks = table_answer.table_chunks(question, [m for e in evidence for m in e.member_ids()], index, art.corpus)
+    if documents:
+        own = document_scope.labels_of(art).chunks
+        allowed = {c for d in documents for c in own.get(d, ())}
+        more = index.search(question, table_answer.SEARCH_K, allowed=allowed) if index is not None else []
+        chunks = list(dict.fromkeys([*_within(chunks, art, documents), *(c for c, _ in more)]))
     got, withheld = table_answer.resolve(question, chunks, art.corpus)
     if withheld is not None:
         return _withhold(withheld.cells, art), list(evidence)
@@ -171,6 +202,7 @@ def stop_unverified_number(
     *,
     generated: bool,
     tables: bool = False,
+    documents: frozenset[str] = frozenset(),
 ) -> gen.GenResult:
     """추출형·생성형 답이 함께 거치는 숫자 확인. 어긋나면 답 대신 양쪽 값을 남기고 보류한다.
 
@@ -181,7 +213,7 @@ def stop_unverified_number(
 
     members = [m for e in evidence for m in e.member_ids() if m in art.corpus]
     index = next(iter(art.bm25.values()), None)
-    chunks = table_answer.table_chunks(question, members, index, art.corpus)
+    chunks = _within(table_answer.table_chunks(question, members, index, art.corpus), art, documents)
     found = None
     if generated:  # 생성한 답은 근거로 준 문서의 표하고만 견준다
         docs = {art.corpus[m].meta.get("document_id") for m in members}
@@ -219,6 +251,7 @@ def extractive(
     p: Any,
     reader: PolicyReader | None = None,
     checkpoint: Checkpoint | None = None,
+    titles: frozenset[str] = frozenset(),
 ) -> tuple[gen.GenResult, GateDecision | None]:
     """추출형 답. 판독기가 있으면 판정을 함께 돌려준다."""
     if reader is None:
@@ -229,6 +262,7 @@ def extractive(
             p.min_overlap,
             deduplicate=p.deduplicate,
             rare_terms=p.rare_terms,
+            titles=titles,
         )
         return res, None
     return reader.answer(
@@ -257,20 +291,37 @@ def portable(
     factory: ReaderFactory,
     llm: Callable[[], gen.GenResult] | None = None,
     art: engine.Artifacts | None = None,
+    pull: bool = True,
 ) -> gen.GenResult:
     """내보낸 패키지의 답. llm이 없으면 추출형, 있으면 판독기가 연 질문에만 LLM을 부른다.
 
-    표 계산이 검색 근거 밖의 칸을 썼으면 evidence(목록)에 그 청크를 더한다."""
-    if llm is None and p.tables and art is not None and (found := table(question, evidence, art)) is not None:
+    질문이 가리킨 문서로 좁히거나 표 계산이 검색 근거 밖의 칸을 썼으면 evidence(목록)를 그 근거로 바꾼다.
+    pull은 자료를 거르는 단계가 없을 때만 켠다."""
+    scope = document_scope.Scope(question)
+    if llm is None and art is not None:
+        scope, kept, held = scoped(question, evidence, art, p.evidence_k, pull=pull)
+        if isinstance(evidence, list):
+            evidence[:] = kept
+        if held is not None:
+            return held
+        question, evidence = scope.question, evidence if isinstance(evidence, list) else kept
+    if (
+        llm is None
+        and p.tables
+        and art is not None
+        and (found := table(question, evidence, art, scope.documents)) is not None
+    ):
         if isinstance(evidence, list):
             evidence[:] = found[1]
         return found[0]
     reader = reader_of(p, factory)
     if llm is None:
-        res = extractive(question, evidence, p, reader)[0]
+        res = extractive(question, evidence, p, reader, titles=scope.titles)[0]
         if art is None:
             return res
-        return stop_unverified_number(question, res, evidence, art, generated=False, tables=p.tables)
+        return stop_unverified_number(
+            question, res, evidence, art, generated=False, tables=p.tables, documents=scope.documents
+        )
     if reader is not None:
         closed, _ = reader.judge(question, evidence)
         if closed is not None:

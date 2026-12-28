@@ -42,11 +42,17 @@ class Artifacts:
     sparse: dict[str, SparseIndex] = field(default_factory=dict)
     corpus: dict[str, ChunkRecord] = field(default_factory=dict)
     fingerprint: str | None = None
+    labels: Any = field(default=None, repr=False)  # document_scope가 한 번 만들어 두는 문서 이름표
     graph_titles: dict[bool, dict[str, str | None]] = field(default_factory=dict, repr=False)
     graphs: dict[str, dict[str, list[dict[str, Any]]]] = field(default_factory=dict, repr=False)
 
 
 EmbedderFactory = Callable[[str], Embedder]
+
+
+def filtered(spec: PipelineSpec) -> bool:
+    """자료를 거르는 단계가 있는지. 있으면 답변 단계가 거른 자료를 다시 가져오지 않는다."""
+    return any(n.type == "filter.meta" for n in spec.nodes)
 
 
 def _check(spec: PipelineSpec) -> None:

@@ -1,0 +1,202 @@
+"""비슷한 문서가 여러 개일 때의 시험 자료: 다른 문서의 값, 자료에 없는 항목, 읽지 못한 수식, 여러 값이 있는 문서.
+
+모든 이름과 값은 난수로 지어냈다. dev와 sealed는 분야·문장 틀·문서 형식이 다르다. 한쪽에 맞춘 규칙이 다른 쪽에서
+드러나게 하려는 것이다. 정답은 넣은 값 그대로이고, answer가 None인 질문은 보류가 정답이다.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import random
+from typing import Any
+
+from studio_recovery_docs import Page, pdf
+
+# (언어, 문서 제목 틀, 도입 문장, [(항목 이름, 문장 틀, 질문 틀, 단위)], [모든 문서에 없는 항목의 질문])
+# 마지막 항목 하나는 짝수 번째 문서에만 넣는다. 나머지 문서에 물으면 '다른 문서에만 있는 값'이 된다.
+DEV: list[dict[str, Any]] = [
+    {
+        "lang": "ko",
+        "title": "제{n}물류센터 운영 보고",
+        "name": "제{n}물류센터",
+        "intro": "이 문서는 한 해 동안의 운영 결과를 정리한 것이다. 담당 부서가 분기마다 확인했다.",
+        "facts": [
+            ("{name}의 연간 처리량은 {v}상자이다.", "{name}의 연간 처리량은 얼마인가요?"),
+            ("야간 근무 인원은 {v}명이며 교대로 일한다.", "{name}의 야간 근무 인원은 몇 명인가요?"),
+            ("지게차는 {v}대를 보유하고 있다.", "{name}은 지게차를 몇 대 보유하고 있나요?"),
+            ("냉동 창고 면적은 {v}제곱미터이다.", "{name}의 냉동 창고 면적은 얼마인가요?"),
+        ],
+        "absent": ["{name}의 태양광 발전량은 얼마인가요?", "{name}의 화재 보험료는 얼마인가요?"],
+        "formula": "{name}의 회전율을 구하는 수식은 무엇인가요?",
+        "written": "회전율을 구하는 수식은 {said} 이다.",
+    },
+    {
+        "lang": "en",
+        "title": "Site {n} maintenance brief",
+        "name": "Site {n}",
+        "intro": "This brief records the yearly maintenance work. The crew reviewed each entry before it was filed.",
+        "facts": [
+            ("{name} replaced {v} filters during the year.", "How many filters did {name} replace during the year?"),
+            ("The backup generator ran for {v} hours.", "How many hours did the backup generator run at {name}?"),
+            ("Technicians closed {v} work orders.", "How many work orders were closed at {name}?"),
+            ("The cooling tower used {v} litres of water.", "How much water did the cooling tower at {name} use?"),
+        ],
+        "absent": ["What was the insurance premium for {name}?", "How many visitors did {name} receive?"],
+        "formula": "What is the formula for the load index at {name}?",
+        "written": "The load index follows the formula {said}.",
+    },
+]
+SEALED: list[dict[str, Any]] = [
+    {
+        "lang": "ko",
+        "title": "{n}호 연구과제 결과 요약",
+        "name": "{n}호 연구과제",
+        "intro": "연구진은 계획서에 적은 순서대로 실험했다. 중간 점검에서 일정이 한 차례 조정되었다.",
+        "facts": [
+            ("이번 과제에는 연구비 {v}만 원이 쓰였다.", "{name}에 쓰인 연구비는 얼마인가요?"),
+            ("실험에 참여한 사람은 모두 {v}명이었다.", "{name}의 실험에 참여한 사람은 몇 명인가요?"),
+            ("수집한 시료는 {v}개로 집계되었다.", "{name}에서 수집한 시료는 몇 개인가요?"),
+            ("특허는 {v}건을 출원했다.", "{name}에서 출원한 특허는 몇 건인가요?"),
+        ],
+        "absent": ["{name}의 해외 출장비는 얼마인가요?", "{name}에서 발표한 논문은 몇 편인가요?"],
+        "formula": "{name}에서 보정 계수를 계산하는 공식은 무엇인가요?",
+        "written": "보정 계수는 공식 {said} 으로 계산했다.",
+    },
+    {
+        "lang": "en",
+        "title": "Route {n} service review",
+        "name": "Route {n}",
+        "intro": "Drivers logged every trip by hand. The planning team compared the logs with the ticket system.",
+        "facts": [
+            ("Average daily ridership reached {v} passengers.", "What was the average daily ridership on {name}?"),
+            ("A total of {v} trips were cancelled.", "How many trips were cancelled on {name}?"),
+            ("The line has {v} stops in service.", "How many stops does {name} have in service?"),
+            ("Fuel spending came to {v} dollars.", "What was the fuel spending on {name}?"),
+        ],
+        "absent": ["How many bicycles were carried on {name}?", "What did the new ticket machines on {name} cost?"],
+        "formula": "Which equation defines the delay score for {name}?",
+        "written": "The delay score is defined by the equation {said}.",
+    },
+]
+SETS = {"dev": DEV, "sealed": SEALED}
+
+
+def _value(rng: random.Random) -> str:
+    return f"{rng.randint(1_100, 98_900):,}" if rng.random() < 0.5 else str(rng.randint(12, 989))
+
+
+def _formula_page(title: str, intro: str, wide: bool) -> bytes:
+    """수식이 기호 글꼴로만 그려져 글자층에서 제대로 읽히지 않는 PDF."""
+    p = Page()
+    p.text(60, 70, title, 16, "F2")
+    p.text(60, 110, intro)
+    y = 170 if wide else 150
+    p.text(120, y, "S", 13)
+    p.text(135, y, "= \xe5 a", 13, "F3")
+    p.text(175, y - 6, "2", 8)
+    p.text(190, y, "\xb4 b \xa3 l", 13, "F3")
+    p.text(60, y + 50, "The team keeps the full derivation in the shared folder.")
+    return pdf([p])
+
+
+def family(t: dict[str, Any], name: str, seed: int, count: int) -> list[dict[str, Any]]:
+    """같은 틀로 쓴 문서 count개와 질문. 문서마다 값과 식별 번호만 다르다."""
+    rng = random.Random(f"{name}:{seed}:{t['title']}")
+    out = []
+    for i, n in enumerate(rng.sample(range(11, 990), count)):
+        who, title = t["name"].format(n=n), t["title"].format(n=n)
+        lines, questions, seen = [], [], set()
+        for j, (fact, ask) in enumerate(t["facts"]):
+            v = _value(rng)
+            while v in seen or v == str(n):
+                v = _value(rng)
+            seen.add(v)
+            here = j < len(t["facts"]) - 1 or i % 2 == 0
+            if here:
+                lines.append(fact.format(name=who, v=v))
+            kind = "fact" if here else "other_document"
+            questions.append({"question": ask.format(name=who), "answer": v if here else None, "kind": kind})
+        questions += [{"question": q.format(name=who), "answer": None, "kind": "absent_item"} for q in t["absent"]]
+        rng.shuffle(lines)
+        text = f"# {title}\n\n{t['intro']}\n\n" + (" ".join(lines) if name == "sealed" else "\n".join(lines)) + "\n"
+        file = f"{'review' if name == 'sealed' else 'doc'}-{t['lang']}-{i:02d}.md"
+        out.append({"name": file, "title": title, "data": text.encode(), "questions": questions})
+    # 자료에 없는 문서를 콕 집은 질문. 비슷한 문서의 값으로 답하면 안 된다.
+    ghost = t["name"].format(n=rng.randint(1000, 1999))
+    asks = [ask.format(name=ghost) for _, ask in t["facts"][:3]]
+    out[0]["questions"] += [{"question": q, "answer": None, "kind": "absent_document"} for q in asks]
+    return out
+
+
+def formulas(t: dict[str, Any], name: str, seed: int) -> list[dict[str, Any]]:
+    """읽지 못한 수식 하나(보류가 정답)와 글로 적힌 수식 하나(답해야 함). 한국어 글꼴이 없어 PDF는 영어만 만든다."""
+    rng = random.Random(f"{name}:{seed}:formula:{t['title']}")
+    a, b = rng.sample(range(1000, 9000), 2)
+    k = rng.randint(2, 9)
+    one, two = t["name"].format(n=a), t["name"].format(n=b)
+    said = f"R = {k} * P / (T + {k + 11})"
+    line = t["written"].format(name=two, said=said)
+    ok = {
+        "name": f"written-{t['lang']}.md",
+        "title": t["title"].format(n=b),
+        "data": f"# {t['title'].format(n=b)}\n\n{t['intro']}\n\n{line}\n".encode(),
+        "questions": [{"question": t["formula"].format(name=two), "answer": said, "kind": "formula_written"}],
+    }
+    if t["lang"] == "ko":
+        return [ok]
+    title = t["title"].format(n=a)
+    unread = {
+        "name": f"unread-{t['lang']}.pdf",
+        "title": title,
+        "data": _formula_page(title, t["intro"], name == "sealed"),
+        "questions": [{"question": t["formula"].format(name=one), "answer": None, "kind": "formula_unread"}],
+    }
+    return [ok, unread]
+
+
+def tables(name: str, seed: int, count: int = 4) -> list[dict[str, Any]]:
+    """같은 모양의 표가 든 CSV. 물은 문서의 칸을 골라야 한다."""
+    rng = random.Random(f"{name}:{seed}:table")
+    items = ["Copper", "Nickel", "Zinc", "Cobalt"] if name == "dev" else ["Barley", "Oats", "Rye", "Millet"]
+    noun = "Depot" if name == "dev" else "Silo"
+    out = []
+    for n in rng.sample(range(11, 990), count):
+        cells = {(i, y): rng.randint(1_000, 99_000) for i in items for y in (2022, 2023)}
+        rows = ["Item,2022,2023", *(f"{i},{cells[i, 2022]},{cells[i, 2023]}" for i in items)]
+        who = f"{noun} {n}"
+        a = rng.choice(items)
+        out.append(
+            {
+                "name": f"{noun.lower()}-{n}.csv",
+                "title": who,
+                "data": ("\n".join(rows) + "\n").encode(),
+                "questions": [
+                    {
+                        "question": f"What is the 2023 value of {a} in {who}?",
+                        "answer": str(cells[a, 2023]),
+                        "kind": "table_value",
+                    },
+                    {
+                        "question": f"What is the 2023 value of Lithium in {who}?",
+                        "answer": None,
+                        "kind": "absent_item",
+                    },
+                ],
+            }
+        )
+    return out
+
+
+def book(name: str, seeds: int = 2, count: int = 8) -> list[list[dict[str, Any]]]:
+    """프로젝트별 문서 묶음. 한 프로젝트 안에 같은 틀의 문서가 함께 있다."""
+    out = []
+    for seed in range(seeds):
+        docs = [d for t in SETS[name] for d in [*family(t, name, seed, count), *formulas(t, name, seed)]]
+        out.append([*docs, *tables(name, seed)])
+    return out
+
+
+def digest(projects: list[list[dict[str, Any]]]) -> str:
+    rows = [[d["name"], hashlib.sha256(d["data"]).hexdigest(), d["questions"]] for p in projects for d in p]
+    return hashlib.sha256(json.dumps(rows, ensure_ascii=False, sort_keys=True).encode()).hexdigest()

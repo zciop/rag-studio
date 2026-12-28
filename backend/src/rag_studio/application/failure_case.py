@@ -219,7 +219,7 @@ def measures(s: Session, pid: str, ev: EvaluationRow, reader: Reader) -> dict[st
     """평가 하나의 정답·오답·보류·오류 수와 응답 시간·메모리·비용. 재지 못한 값은 None이다."""
     rows = evaluations.results_of(s, ev.id)
     outcomes = {r.case_id: fc.outcome(facts(s, pid, ev, r, reader)) for r in rows}
-    count = {k: sum(v == k for v in outcomes.values()) for k in ("right", "wrong", "held", "error", "unknown")}
+    count = {k: sum(v == k for v in outcomes.values()) for k in ("right", "mixed", "wrong", "held", "error", "unknown")}
     judged = len(rows) - count["unknown"]
     times = [r.latency_ms for r in rows if r.latency_ms is not None]
     costs = [_payload(s, pid, r.run_id).get("evidence_dna", {}).get("cost") or {} for r in rows]

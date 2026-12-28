@@ -27,7 +27,7 @@ from .language import HANGUL, normalize_for_search
 from .tokenize import NUMBER, get_tokenizer, stem_english
 
 # 답변 규칙 버전. 구성 해시가 같아도 규칙이 다르면 결과가 달라지므로 Run에 함께 기록한다.
-ANSWER_RULES_VERSION = "5"
+ANSWER_RULES_VERSION = "6"
 
 # 'a.m.'·'p.m.' 뒤에서는 문장을 자르지 않는다.
 SENT_SPLIT = re.compile(r"(?<=[.!?。])(?<!\b[apAP]\.[mM]\.)\s+|\n+")
@@ -182,7 +182,7 @@ def _spelled_out(short: str, text: str) -> bool:
     return re.search(rf"\b{(rf'[\w’-]*\s+{minor}').join(re.escape(c) for c in short)}\w", text, re.I) is not None
 
 
-def missing_anchors(question: str, evidence: Sequence[EvidenceItem]) -> list[str]:
+def missing_anchors(question: str, evidence: Sequence[EvidenceItem], titles: frozenset[str] = frozenset()) -> list[str]:
     """영어 질문이 콕 집은 이름·숫자 가운데 근거 어디에도 없는 것. 다른 대상의 설명을 답으로 내지 않기 위한 확인이다.
 
     첫 단어가 아닌데 대문자로 시작하는 단어와 두 자리 이상 숫자만 본다. 철자가 조금 다른 이름은 같은 이름으로 본다.
@@ -212,7 +212,7 @@ def missing_anchors(question: str, evidence: Sequence[EvidenceItem]) -> list[str
         and text[: m.start()].strip()
         and (_TITLE.search(text[: m.start()]) or not _SENTENCE_END.search(text[: m.start()]))
     }
-    source = "\n".join(e.text for e in evidence)
+    source = "\n".join([*(e.text for e in evidence), *sorted(titles)])
     source += "\n" + re.sub(r"\b([A-Za-z])\.(?=[A-Za-z]\b)", r"\1", source)  # U.S. → US
     body = _bare(source)
     digits = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", body)
@@ -250,6 +250,50 @@ def usable_sentence(question: str, sentence: str, tokenizer: str = "multilingual
     return not cell_evidence.withheld_answer(sentence, lambda text: bool(matched_terms(q, text, set(tok(text)))))
 
 
+@dataclass(frozen=True)
+class Need:
+    """질문이 답의 모양을 정한 경우. 그 모양이 없는 문장은 질문과 낱말이 겹쳐도 답이 아니다."""
+
+    kind: str
+    reason: str
+
+    def says(self, sentence: str) -> bool:
+        if self.kind == "quantity":
+            return _QUANTITY.search(sentence) is not None
+        return _FORMULA.search(sentence) is not None and not _UNREAD_FORMULA.search(sentence)
+
+
+_ASKS_QUANTITY = re.compile(r"\bhow\s+(?:many|much)\b|몇\s*[가-힣]|얼마(?!나\s*(?:잘|자주|중요))", re.I)
+_QUANTITY = re.compile(
+    r"\d|\b(?:no|none|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty"
+    r"|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|dozens?|half|quarter|third|double"
+    r"|twice|both|all|most|every|several|few|single|couple|pair)\b"
+    r"|[한두세네]\s?(?:명|개|번|차례|가지|곳|배|편|권|대|건|살|달|해|사람|마리|종|척|쌍)|다섯|여섯|일곱|여덟|아홉|열\s?[가-힣]|스무"
+    r"|[일이삼사오육칠팔구십백천만억수]+\s?(?:명|개|번|차례|가지|곳|배|편|권|대|건|원|년|세|평)|절반|모두|전부|대부분|하나|둘|셋|넷",
+    re.I,
+)
+_ASKS_FORMULA = re.compile(
+    r"\b(?:what|which)\s+(?:is\s+|was\s+)?(?:the\s+)?(?:\w+\s+)?(?:formula|equation)\b"
+    r"|수식|계산식|(?:구하|계산하|산출하)는\s*(?:공식|식)",
+    re.I,
+)
+_FORMULA = re.compile(
+    r"[=≤≥≈∝∑∏∫√]|\\(?:frac|sum|sqrt|int|prod|le|ge)\b|[\w)]\s*[×÷*/^]\s*[\w(]"
+    r"|\b(?:divided|multiplied)\s+by\b|\b(?:sum|product|ratio)\s+of\b|나눈|곱한|더한|뺀",
+    re.I,
+)
+# 기호 글꼴의 글자가 일반 글자로 잘못 읽힌 흔적(∑→å, ×→´, ≤→£). 수식의 뜻이 달라져 있다.
+_UNREAD_FORMULA = re.compile("[\ue000-\uf8ff\ufffd]|(?:^|[\\s\\w)])[å´£³¹»¶òÖ¥](?=[\\s(\\w])")
+
+
+def _needs(question: str) -> Need | None:
+    if _ASKS_FORMULA.search(question):
+        return Need("formula", "수식을 글로 확인하지 못해 보류했어요 — 원본에서 수식 영역을 확인하세요")
+    if _ASKS_QUANTITY.search(question):
+        return Need("quantity", "물은 수량을 말한 문장이 근거에 없어요")
+    return None
+
+
 def extractive(
     question: str,
     evidence: Sequence[EvidenceItem],
@@ -259,6 +303,7 @@ def extractive(
     *,
     deduplicate: bool = False,
     rare_terms: bool = False,
+    titles: frozenset[str] = frozenset(),
 ) -> GenResult:
     """질문 핵심어와 가장 많이 겹치는 근거 문장을 고른다. 기준을 넘는 문장이 없으면 보류.
     지시문으로 감지된 문장은 답에 넣지 않는다(데이터로만 취급)."""
@@ -268,9 +313,11 @@ def extractive(
     if not q:
         return GenResult(None, [], "abstained", notes={"reason": "질문에서 핵심어를 찾지 못했어요"})
     notes: dict[str, Any] = {"injection_suspected": sorted(flagged)} if flagged else {}
-    if evidence and (absent := missing_anchors(question, evidence)):
+    if evidence and (absent := missing_anchors(question, evidence, titles)):
         reason = f"질문에 나온 이름이나 숫자가 근거에 없어요: {', '.join(absent[:5])}"
         return GenResult(None, [], "abstained", notes={**notes, "reason": reason, "missing_anchors": absent})
+    needs = _needs(question)
+    unfit: list[str] = []
     scored: list[tuple[float, int, int, str, str]] = []
     term_sets: dict[tuple[int, int], set[str]] = {}
     owner: dict[tuple[int, int], str] = {}
@@ -285,14 +332,17 @@ def extractive(
         for member_id, member_text in e.members or ((e.chunk_id, e.text),):
             for sent in split_sentences(member_text):
                 si += 1
-                if INJECTION.search(sent):
-                    continue
+                if INJECTION.search(sent) or sent.strip(" #*\t") in titles:
+                    continue  # 문서 제목은 어느 문서인지를 말할 뿐 답이 아니다
                 found = matched_terms(q, sent, set(tok(sent)))
                 # 내용어가 둘뿐일 때 한 단어만 같은 문장은 기본 기준(0.34)을 넘지 않게 1/3로 본다.
                 share = 1 / 3 if len(q) == 2 and len(found) == 1 else len(found) / len(q)
                 if share >= min_overlap and (hidden := cell_evidence.withheld_answer(sent, asked)):
                     # 물어본 칸이 사람 검토 보류다. 나머지 칸만으로 답하면 값 없는 답이 '답함'이 된다.
                     withheld += [{"chunk_id": member_id, "address": a, "field": label} for a, label in hidden]
+                    continue
+                if share >= min_overlap and needs is not None and not needs.says(sent):
+                    unfit.append(member_id)
                     continue
                 scored.append((share, ei, si, sent, e.chunk_id))
                 owner[ei, si] = member_id
@@ -321,6 +371,8 @@ def extractive(
         names = ", ".join(f"{c['address']} ({c['field']})" for c in withheld[:3])
         reason = f"답에 필요한 셀이 사람 검토 보류라 답하지 않았어요: {names}"
         return GenResult(None, [], "abstained", notes={**notes, "reason": reason})
+    if not chosen and needs is not None and unfit:
+        return GenResult(None, [], "abstained", notes={**notes, "reason": needs.reason, "needs": needs.kind})
     if not chosen:
         return GenResult(None, [], "abstained", notes={**notes, "reason": "질문과 충분히 겹치는 근거 문장이 없어요"})
     chosen.sort(key=lambda x: (x[1], x[2]))  # 원문 순서로

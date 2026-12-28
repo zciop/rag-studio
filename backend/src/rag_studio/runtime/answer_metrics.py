@@ -9,6 +9,7 @@ from collections import Counter
 from collections.abc import Sequence
 
 from ..domain.schemas import MetricStatus, MetricValue
+from .answer_match import contains, grade
 from .language import detect
 
 ANSWER_TEXT_METRICS = ("answer_exact_match", "answer_char_f1")
@@ -16,7 +17,8 @@ ANSWER_TEXT_METRICS = ("answer_exact_match", "answer_char_f1")
 # answer_lang_f1: 영어는 SQuAD 방식의 단어 F1, 한국어·일본어·중국어는 문자 F1.
 # answer_overall_f1: 답 없는 문항까지 넣은 값(SQuAD 2.0 방식). 답할 수 있으면 언어별 F1, 답이 없으면 보류해야 1.
 # key_fact_recall: 사용자가 적은 핵심 사실 가운데 답에 글자 그대로 들어 있는 비율. 의미 판정이 아니다.
-EXTRA_TEXT_METRICS = ("answer_lang_f1", "answer_overall_f1", "key_fact_recall")
+# answer_value_match: 정답의 값을 말하고 다른 값은 섞지 않았으면 1. 정답 숫자가 들어 있기만 하면 0이다.
+EXTRA_TEXT_METRICS = ("answer_lang_f1", "answer_overall_f1", "key_fact_recall", "answer_value_match")
 
 
 def normalize(text: str) -> str:
@@ -66,13 +68,17 @@ def language_f1(answer: str, reference: str) -> float:
 
 
 def extra_values(
+    question: str,
     answer: str | None,
     reference: str | None,
     answerable: bool,
     status: str | None,
     error: str | None,
     facts: Sequence[str] = (),
+    table_result: str | None = None,
 ) -> dict[str, MetricValue]:
+    """table_result는 표에서 계산한 답의 결과 값. 계산에 쓴 재료를 '섞인 다른 값'으로 세지 않으려고 따로 받는다."""
+
     def scored(value: float) -> MetricValue:
         return MetricValue(status=MetricStatus.SCORED, value=value)
 
@@ -85,14 +91,22 @@ def extra_values(
             "answer_lang_f1": failed if answerable and normalize(reference or "") else no_reference,
             "answer_overall_f1": failed if not answerable or normalize(reference or "") else no_reference,
             "key_fact_recall": failed if known else no_facts,
+            "answer_value_match": failed if answerable and normalize(reference or "") else no_reference,
         }
     if not answerable:
         overall = scored(float(status == "abstained"))
-        return {"answer_lang_f1": no_reference, "answer_overall_f1": overall, "key_fact_recall": no_facts}
+        return {
+            "answer_lang_f1": no_reference,
+            "answer_overall_f1": overall,
+            "key_fact_recall": no_facts,
+            "answer_value_match": no_reference,
+        }
     text = "" if status == "abstained" else answer
     if text is None:
         unknown = MetricValue(status=MetricStatus.UNSUPPORTED, reason="답변 문자열 없음")
         return dict.fromkeys(EXTRA_TEXT_METRICS, unknown)
     f1 = scored(language_f1(text, reference or "")) if normalize(reference or "") else no_reference
-    recall = scored(sum(f in normalize(text) for f in known) / len(known)) if known else no_facts
-    return {"answer_lang_f1": f1, "answer_overall_f1": f1, "key_fact_recall": recall}
+    recall = scored(sum(contains(text, f) for f in known) / len(known)) if known else no_facts
+    found = grade(text and (table_result or text), reference, question)
+    value = no_reference if found is None else scored(float(found == "right"))
+    return {"answer_lang_f1": f1, "answer_overall_f1": f1, "key_fact_recall": recall, "answer_value_match": value}

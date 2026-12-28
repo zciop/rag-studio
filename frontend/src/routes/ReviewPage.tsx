@@ -6,6 +6,7 @@ import { api, errorMessage, type Block, type CellReviewData, type ChunkItem, typ
 import { Badge, Button, Card, EmptyState, Notice, Segmented, Spinner } from "../components/ui";
 import { LoadProblems } from "../components/LoadProblems";
 import { CellComparison } from "../features/evidence/CellComparison";
+import { RegionRecovery } from "../features/recovery/RegionRecovery";
 import { cellRange } from "../features/evidence/sourceLink";
 import { useI18n } from "../i18n";
 import { tx, useLang } from "../i18n/tx";
@@ -20,13 +21,14 @@ interface DocDetail {
   revisions: Revision[];
 }
 
-type View = "text" | "original" | "cells";
+type View = "text" | "original" | "cells" | "regions";
+const VIEWS: readonly string[] = ["cells", "regions"];
 
 export function ReviewPage() {
   useLang();
   const { pid = "", doc = "" } = useParams();
   const [params, setParams] = useSearchParams();
-  const [view, setView] = useState<View>(params.get("view") === "cells" ? "cells" : "text");
+  const [view, setView] = useState<View>(VIEWS.includes(params.get("view") ?? "") ? (params.get("view") as View) : "text");
   const [selected, setSelected] = useState<string | null>(null);
   const qc = useQueryClient();
   const listRef = useRef<HTMLOListElement>(null);
@@ -113,6 +115,13 @@ export function ReviewPage() {
     <iframe className="raw-frame" title={tx("원본 파일")} src={raw} sandbox="" />
   );
 
+  const openRevision = (id: string) => {
+    const next = new URLSearchParams(params);
+    next.set("rev", id);
+    for (const k of ["start", "end", "cell"]) next.delete(k); // 앞 버전의 위치다
+    setParams(next);
+    void qc.invalidateQueries({ queryKey: ["source", pid, doc] });
+  };
   const goPage = (n: number) => {
     const next = new URLSearchParams(params);
     next.set("page", String(n));
@@ -148,6 +157,7 @@ export function ReviewPage() {
           options={[
             { value: "text", label: tx("추출 텍스트") },
             { value: "original", label: rev.kind === "pdf" ? tx("원본 PDF") : isImage ? tx("원본 이미지") : tx("원본 파일") },
+            ...(rev.kind === "pdf" ? [{ value: "regions" as const, label: tx("읽기 점검") }] : []),
             ...(hasCells ? [{ value: "cells" as const, label: tx("표 비교") }] : []),
           ]}
         />
@@ -171,16 +181,18 @@ export function ReviewPage() {
 
       {linkedRange && <Notice tone={linkedVisible ? undefined : "warn"}>{linkedVisible ? tx("연결된 근거 위치 {0}–{1}자", start, end) : tx("이 쪽에서 연결된 원문 범위를 확인할 수 없어요.")}</Notice>}
       {linkedVisible && cell && !cellHit && <Notice tone="warn">{tx("{0} 칸의 자리를 정하지 못해 연결된 범위까지만 표시해요.", cell)}</Notice>}
-      {view === "cells" && cells.data && hasCells ? (
+      {view === "regions" && rev.kind === "pdf" ? (
+        ready && <RegionRecovery
+          key={revId} pid={pid} doc={doc} revId={revId}
+          failed={rev.parse_status === "error" ? rev.parse_error?.message ?? "" : null}
+          onStarted={openRevision}
+          onPage={(n) => { goPage(n); setView("original"); }}
+          onCells={() => setView("cells")}
+        />
+      ) : view === "cells" && cells.data && hasCells ? (
         <CellComparison
           key={revId} pid={pid} doc={doc} data={cells.data} page={page} original={original}
-          onSaved={(id) => {
-            const next = new URLSearchParams(params);
-            next.set("rev", id);
-            for (const k of ["start", "end", "cell"]) next.delete(k); // 앞 버전의 위치다
-            setParams(next);
-            void qc.invalidateQueries({ queryKey: ["source", pid, doc] });
-          }}
+          onSaved={openRevision}
         />
       ) : <div className="split">
         <section className="split__source card" aria-label={tx("원문")}>

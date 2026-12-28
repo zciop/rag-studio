@@ -158,9 +158,13 @@ def sanitize_text(text: str, cells: Sequence[dict[str, Any]]) -> str:
         part = cell.get("part") if isinstance(cell, dict) else None
         if not (isinstance(part, str) and part and cell.get("needs_human_review")):
             continue
+        # 글에서 옮긴 문장(sentence)은 앞부분에도 숫자가 있을 수 있어 주소만 남긴다.
         # 머리글에 쌍점이 있어도('매출 (단위: 원)') 머리글은 그대로 두고 값만 가린다.
         named = "): " in part
-        head = part.split("): ", 1)[0] + ")" if named else part.split(":", 1)[0].strip() if ":" in part else ""
+        if cell.get("sentence"):
+            head = str(cell.get("address") or "")
+        else:
+            head = part.split("): ", 1)[0] + ")" if named else part.split(":", 1)[0].strip() if ":" in part else ""
         head = head or (cell.get("cell_ref") or {}).get("address", "")
         if not head:
             continue

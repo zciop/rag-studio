@@ -34,6 +34,30 @@ def fake_english_reader() -> None:
     pipelines.reader_factory = lambda language: fake if language == "en" else factory(language)
 
 
+def region_fixtures() -> Path:
+    """그림 영역 판독기의 시험용 응답(MOCK)과 그 문서. 모델과 네트워크 없이 읽기 점검 화면을 시험한다."""
+    import hashlib
+    import json
+
+    from studio_recovery_docs import document
+
+    from rag_studio.adapters import page_regions
+
+    folder = DATA / "regions"
+    folder.mkdir()
+    replies = {}
+    for kind in ("ruled", "chart", "text"):
+        doc = document(kind, "e2e")
+        (folder / f"{kind}.pdf").write_bytes(doc["data"])
+        found = [r for p in page_regions.analyze(doc["data"])["pages"] for r in p["regions"] if r["need"] == "image"]
+        pairs = zip(found, doc["regions"], strict=False)
+        replies[hashlib.sha256(doc["data"]).hexdigest()] = {r["id"]: made["output"] for r, made in pairs}
+        (folder / f"{kind}.json").write_text(json.dumps(doc["questions"], ensure_ascii=False), encoding="utf-8")
+    path = folder / "replies.json"
+    path.write_text(json.dumps(replies, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
 def main() -> None:
     port = sys.argv[1] if len(sys.argv) > 1 else "8790"
     shutil.rmtree(DATA, ignore_errors=True)
@@ -45,6 +69,7 @@ def main() -> None:
     from rag_studio.cli import main as cli
 
     fake_english_reader()
+    os.environ["RAG_STUDIO_REGION_FIXTURES"] = str(region_fixtures())
     cli(["--local", "--no-browser", "--port", port])
 
 

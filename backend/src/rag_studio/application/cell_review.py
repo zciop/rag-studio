@@ -124,7 +124,8 @@ def _before(s: Session, files: FileStore, pid: str, rev: DocumentRevision) -> di
         )
         .order_by(DocumentRevision.seq.desc())
     ):
-        if (old.parse_options or {}).get("cell_reviews") or vision_parse.requested(old.parse_options or {}):
+        made = old.parse_options or {}
+        if made.get("cell_reviews") or made.get("recover") or vision_parse.requested(made):
             continue
         if old.parse_status not in ("parsed", "needs_ocr"):
             continue

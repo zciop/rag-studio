@@ -2,8 +2,9 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { api, apiUpload, errorMessage, type DatasetInfo, type MetricResultInfo } from "../../api/client";
+import { api, apiUpload, errorMessage, type DatasetInfo, type MetricResultInfo, type RoutePlan } from "../../api/client";
 import { Button, Card, Notice, SelectField, Spinner, Badge } from "../../components/ui";
+import { RouteCard } from "../routing/RouteCard";
 import { Modal } from "../../components/Modal";
 import type { Spec } from "../builder/types";
 import { tx, useLang, sx } from "../../i18n/tx";
@@ -176,6 +177,11 @@ export function RecommendationWizard({ pid, open, onClose, onApply, dirty }: { p
     enabled: open,
     queryFn: () => api.post<AssessmentPlan>(`/projects/${pid}/assessment:plan`, brief.assessment),
   });
+  const route = useQuery({
+    queryKey: ["routing", pid, profile, brief.purpose, brief.task, brief.priority],
+    enabled: open && !!rec.data,
+    queryFn: () => api.post<RoutePlan>(`/projects/${pid}/routing`, { profile, purpose: brief.purpose, task: brief.task, priority: brief.priority, snapshot_id: rec.data?.stats.snapshot_id }),
+  });
   const r = rec.data;
   const ideaSnapshot = r?.stats.snapshot_id;
   const ideas = useQuery({ queryKey: ["source-ideas", pid, ideaSnapshot], enabled: open && !!ideaSnapshot, queryFn: () => api.get<SourceIdeas>(`/projects/${pid}/source-ideas?snapshot_id=${encodeURIComponent(ideaSnapshot ?? "")}`) });
@@ -273,6 +279,7 @@ export function RecommendationWizard({ pid, open, onClose, onApply, dirty }: { p
           <p className="field__hint">{tx("고정 스냅샷·검수 dev 문항·검색 k={0} · 외부 모델 호출 없음. 목표 지표 중 미구현 항목은 이번 비교에서 측정하지 않아요.", r.assessment?.k ?? 5)}</p>
         </Card>}
         {r.warnings.map((w) => <Notice key={w} tone="warn">{sx(w)}</Notice>)}
+        {route.isError ? <Notice tone="warn">{errorMessage(route.error)} <Button size="sm" onClick={() => void route.refetch()}>{tx("다시 시도")}</Button></Notice> : route.data ? <RouteCard pid={pid} plan={route.data} onUse={onApply} disabled={edited || (dirty && !replace) || create.isPending || firstBuild.isPending} /> : <Spinner label={tx("알맞은 방법을 고르는 중")} />}
         <div role="radiogroup" aria-label={tx("추천 구성 선택")} className="learning-stack">
           {r.candidates.map((c) => {
             const active = selected?.id === c.id;

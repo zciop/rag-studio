@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ..domain.protocols import AdapterMeta
 from ..domain.providers import NEBIUS_API_KEY_ENV, NEBIUS_VL_MODEL
-from ..runtime import llm, table_risk, vl_table
+from ..runtime import llm, recovered_text, table_risk, vl_table
 from . import image_vision
 from .parsers import ParsedBlock, ParseError, ParseResult, assemble, parse_pdf
 
@@ -230,6 +230,7 @@ def parse_page_output(text: str, *, page: int, page_text: str = "") -> list[Pars
         content = span.text.strip()
         if not content:
             continue
+        cells = recovered_text.sentence_cells(content, page_text)
         blocks.append(
             ParsedBlock(
                 content,
@@ -241,6 +242,7 @@ def parse_page_output(text: str, *, page: int, page_text: str = "") -> list[Pars
                     "citation": span.citation.strip(),
                     "confidence": None,
                     "verified": False,
+                    **({"cells": cells} if cells else {}),
                 },
             )
         )

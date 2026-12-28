@@ -404,3 +404,38 @@ def test_asked_calculation_is_not_answered_with_a_raw_input_number():
     assert _picked(c, ask, "The average restructuring charge was $12 million.").status == "answered"
     assert _picked(c, "What was the restructuring charge?", "It was $12 million.").status == "answered"
     assert _picked(c, ask, "The restructuring charge was $12 million.", tables=False).status == "answered"
+
+
+# ---------------------------------------------------------------- 표 앞뒤에 글이 있는 청크
+
+
+def joined(chunks: dict[str, ChunkRecord], before: str = "", after: str = "") -> dict[str, ChunkRecord]:
+    """표의 행을 앞뒤 글과 함께 한 청크에 담는다. 짧은 표는 실제로 이렇게 나뉜다."""
+    text = "\n\n".join([*([before] if before else []), *(r.text for r in chunks.values()), *([after] if after else [])])
+    cells = [c for r in chunks.values() for c in r.meta["cells"]]
+    return {"all": ChunkRecord("all", text, {"document_id": "d", "char_start": 0, "cells": cells})}
+
+
+def test_last_cell_is_read_when_prose_follows_the_table():
+    got = lookup(joined(blocks(), after="이 표는 분기마다 다시 확인한다."))
+    assert got is not None and got.text == "30"
+
+
+def test_held_cell_stops_the_answer_even_when_the_chunk_starts_with_a_heading():
+    held = joined(blocks(text=""), before="실적 요약")
+    assert table_answer.table_chunks(ASK, list(held), None, held) == ["all"]
+    answer, withheld = table_answer.resolve(ASK, ["all"], held)
+    assert answer is None and withheld is not None and withheld.cells
+
+
+def test_reused_table_is_rebuilt_after_a_cell_is_approved_or_changed():
+    held = joined(blocks(text=""))
+    assert lookup(held) is None
+    ready = joined(blocks())
+    assert (got := lookup(ready)) is not None and got.text == "30"
+    assert (again := lookup(ready)) is not None and again.text == "30"
+    changed = joined(
+        blocks(rows=[["매출", "200", "300"], ["영업이익", "20", "31"]], text=TEXT.replace("20 30", "20 31"))
+    )
+    assert (new := lookup(changed)) is not None and new.text == "31"
+    assert lookup(held) is None

@@ -65,6 +65,7 @@ class Facts:
     uncomputed: str | None = None
     excluded: int = 0
     human: float | None = None
+    unread: Sequence[str] | None = None  # 정답 근거 쪽에서 아직 읽지 않은 그림 영역. 분석하지 않았으면 None
 
 
 @dataclass(frozen=True)
@@ -164,6 +165,8 @@ def observe(f: Facts) -> list[Observation]:
     if f.gold_cells:
         held = sum(bool(c.get("needs_human_review")) for c in f.gold_cells)
         out.append(Observation("gold_cells_confirmed", "structure", held == 0, [len(f.gold_cells) - held, held]))
+    if f.unread is not None:
+        out.append(Observation("gold_regions_read", "structure", not f.unread, [len(f.unread)]))
     want = _wanted(f)
     if want and f.gold_text is not None:
         inside = set(want) <= set(numbers(f.gold_text))
@@ -233,6 +236,9 @@ def hypothesize(f: Facts, seen: Sequence[Observation]) -> list[dict[str, Any]]:
         add("retrieval_miss", "medium" if f.used_gold_cells else "strong", "gold_retrieved")
     if ok.get("reference_in_source") is True and ok.get("reference_in_cells") is False:
         add("structure_loss", "medium", "reference_in_source", "reference_in_cells")
+    if ok.get("gold_regions_read") is False and ok.get("reference_in_source") is not True:
+        # 정답 근거 쪽에 읽지 않은 그림이 있고 글에서는 정답을 찾지 못했다.
+        add("structure_loss", "medium", "gold_regions_read", "reference_in_source")
     if ok.get("scale_differs") is False:
         add("period_unit", "strong", "scale_differs")
     if ok.get("period_matches") is False:

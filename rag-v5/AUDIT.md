@@ -20,8 +20,9 @@
 | P3-01 | PR #35의 셀 확인·연도 보류 | 구현. 결과는 STATE.md |
 | P3-02 | `failure_diagnose.py`, `failure_fix.py`, 실패 진단 화면 | 관찰·가설·검증, 재현, 실험을 구현. 결과는 STATE.md |
 | P3-03 | 인용 → 원본 링크, 원문 범위 강조 | 칸 강조, 답변 복귀, 같은 실행 ID로 14→17 조회를 구현 |
-| P3-04 | `vision_parse.py`, `VisionReader.tsx`, 위험한 쪽 고르기 | 영역 선택, 영역별 신뢰도·비용 |
-| P3-05·06 | `budget.py`, 외부 전송 기본 차단 | 다섯 실행 모드 분리와 우회 0건 시험 |
+| P3-04 | `vision_parse.py`, `VisionReader.tsx`, 위험한 쪽 고르기 | 영역별 위험 표시, 로컬 복구, 선택 판독, 승인을 구현. 결과는 STATE.md |
+| P3-05 | 추천 마법사, `recommend` 규칙, 외부 전송 기본 차단 | RAG 필요 여부, 구조·모델 선택과 이유를 구현 |
+| P3-06 | `budget.py`, `studio_quality_check.py` | 실행 모드 구분, 여섯 조건 비교 실행기 |
 | P4-01~04 | `overview.py`, `auto_optimize.py`, `ai_questions.py`, `improvement_cycle.py`, `research.py` | 카드 조건별 대조 |
 | P4-05~06 | 목적 계약 화면, `product_contracts.py` | 역할별 도구 |
 | P4-07~08 | 한·영 화면 시험, `recovery.py` | `routes.md` 전 경로 확인, 취소·삭제 경계 |

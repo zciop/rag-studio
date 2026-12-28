@@ -1,0 +1,5635 @@
+{
+ "split": "sealed",
+ "documents": 36,
+ "documents_sha256": "1e6a1890791b8176f8cf0403ce0102c4007bd0122f33a57c3a1b253be0d597d3",
+ "reader": "MOCK",
+ "reader_error_rate": 0.1,
+ "external_calls": 0,
+ "price_usd_per_million": {
+  "input": 0.3,
+  "output": 0.9
+ },
+ "note": "MOCK 조건은 정답에 오류를 섞은 응답을 썼다. 실제 모델 성능이 아니다. 토큰과 비용은 추정이다. correct_without_other_values는 이 자료를 잰 뒤 계산 방식의 결함을 찾아 미측정으로 둔다(봉인 자료는 다시 재지 않는다).",
+ "conditions": {
+  "baseline": {
+   "mode": "LOCAL",
+   "counts": {
+    "total": 104,
+    "answerable": 68,
+    "correct": 16,
+    "wrong": 46,
+    "abstained": 6,
+    "unsupported": 30,
+    "right_hold": 6,
+    "correct_without_other_values": null
+   },
+   "accuracy": 0.2353,
+   "accuracy_ci95_by_document": [
+    0.1111,
+    0.3611
+   ],
+   "wrong_rate": 0.6765,
+   "abstain_rate": 0.0882,
+   "wrong_among_answered": 0.7419,
+   "unsupported_rate": 0.8333,
+   "evidence_accuracy": 0.9032,
+   "retrieval_hit_at_5": 0.8235,
+   "by_kind": {
+    "text": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "ruled": {
+     "correct": 0,
+     "wrong": 8,
+     "abstained": 0
+    },
+    "borderless": {
+     "correct": 0,
+     "wrong": 8,
+     "abstained": 0
+    },
+    "continued": {
+     "correct": 0,
+     "wrong": 8,
+     "abstained": 0
+    },
+    "columns": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "scan": {
+     "correct": 0,
+     "wrong": 2,
+     "abstained": 6
+    },
+    "chart": {
+     "correct": 0,
+     "wrong": 8,
+     "abstained": 0
+    },
+    "formula": {
+     "correct": 0,
+     "wrong": 4,
+     "abstained": 0
+    },
+    "image": {
+     "correct": 0,
+     "wrong": 8,
+     "abstained": 0
+    }
+   },
+   "query_ms": {
+    "p50": 18.2,
+    "p95": 24.8,
+    "samples": 208
+   },
+   "parse_ms_per_doc": {
+    "p50": 1.4,
+    "p95": 5.0
+   },
+   "peak_memory_mb": 764.1,
+   "vl_calls": 0,
+   "vl_calls_by_kind": {},
+   "vl_calls_on_normal_docs": 0,
+   "tokens_in_est": 0,
+   "tokens_out_est": 0,
+   "cost_usd_est": 0.0,
+   "cells_reviewed_by_person": 0,
+   "against_baseline": null
+  },
+  "local": {
+   "mode": "LOCAL",
+   "counts": {
+    "total": 104,
+    "answerable": 68,
+    "correct": 39,
+    "wrong": 22,
+    "abstained": 7,
+    "unsupported": 25,
+    "right_hold": 11,
+    "correct_without_other_values": null
+   },
+   "accuracy": 0.5735,
+   "accuracy_ci95_by_document": [
+    0.3889,
+    0.6944
+   ],
+   "wrong_rate": 0.3235,
+   "abstain_rate": 0.1029,
+   "wrong_among_answered": 0.3607,
+   "unsupported_rate": 0.6944,
+   "evidence_accuracy": 0.9836,
+   "retrieval_hit_at_5": 0.8824,
+   "by_kind": {
+    "text": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "ruled": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "borderless": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "continued": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "columns": {
+     "correct": 7,
+     "wrong": 1,
+     "abstained": 0
+    },
+    "scan": {
+     "correct": 0,
+     "wrong": 1,
+     "abstained": 7
+    },
+    "chart": {
+     "correct": 0,
+     "wrong": 8,
+     "abstained": 0
+    },
+    "formula": {
+     "correct": 0,
+     "wrong": 4,
+     "abstained": 0
+    },
+    "image": {
+     "correct": 0,
+     "wrong": 8,
+     "abstained": 0
+    }
+   },
+   "query_ms": {
+    "p50": 15.7,
+    "p95": 19.7,
+    "samples": 208
+   },
+   "parse_ms_per_doc": {
+    "p50": 8.9,
+    "p95": 60.8
+   },
+   "peak_memory_mb": 765.1,
+   "vl_calls": 0,
+   "vl_calls_by_kind": {},
+   "vl_calls_on_normal_docs": 0,
+   "tokens_in_est": 0,
+   "tokens_out_est": 0,
+   "cost_usd_est": 0.0,
+   "cells_reviewed_by_person": 0,
+   "against_baseline": {
+    "ok": false,
+    "reasons": [
+     {
+      "code": "MORE_ABSTAINED",
+      "values": {
+       "count": 1
+      }
+     }
+    ]
+   }
+  },
+  "full_vl": {
+   "mode": "MOCK",
+   "counts": {
+    "total": 104,
+    "answerable": 68,
+    "correct": 64,
+    "wrong": 4,
+    "abstained": 0,
+    "unsupported": 30,
+    "right_hold": 6,
+    "correct_without_other_values": null
+   },
+   "accuracy": 0.9412,
+   "accuracy_ci95_by_document": [
+    0.8889,
+    0.9861
+   ],
+   "wrong_rate": 0.0588,
+   "abstain_rate": 0.0,
+   "wrong_among_answered": 0.0588,
+   "unsupported_rate": 0.8333,
+   "evidence_accuracy": 1.0,
+   "retrieval_hit_at_5": 1.0,
+   "by_kind": {
+    "text": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "ruled": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "borderless": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "continued": {
+     "correct": 7,
+     "wrong": 1,
+     "abstained": 0
+    },
+    "columns": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "scan": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "chart": {
+     "correct": 6,
+     "wrong": 2,
+     "abstained": 0
+    },
+    "formula": {
+     "correct": 4,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "image": {
+     "correct": 7,
+     "wrong": 1,
+     "abstained": 0
+    }
+   },
+   "query_ms": {
+    "p50": 14.5,
+    "p95": 20.9,
+    "samples": 208
+   },
+   "parse_ms_per_doc": {
+    "p50": 0.5,
+    "p95": 1.0
+   },
+   "peak_memory_mb": 762.4,
+   "vl_calls": 40,
+   "vl_calls_by_kind": {
+    "text": 4,
+    "ruled": 4,
+    "borderless": 4,
+    "continued": 8,
+    "columns": 4,
+    "scan": 4,
+    "chart": 4,
+    "formula": 4,
+    "image": 4
+   },
+   "vl_calls_on_normal_docs": 4,
+   "tokens_in_est": 106680,
+   "tokens_out_est": 12919,
+   "cost_usd_est": 0.04363,
+   "cells_reviewed_by_person": 0,
+   "against_baseline": {
+    "ok": true,
+    "reasons": []
+   }
+  },
+  "selective_vl": {
+   "mode": "MOCK",
+   "counts": {
+    "total": 104,
+    "answerable": 68,
+    "correct": 64,
+    "wrong": 4,
+    "abstained": 0,
+    "unsupported": 33,
+    "right_hold": 3,
+    "correct_without_other_values": null
+   },
+   "accuracy": 0.9412,
+   "accuracy_ci95_by_document": [
+    0.8889,
+    0.9861
+   ],
+   "wrong_rate": 0.0588,
+   "abstain_rate": 0.0,
+   "wrong_among_answered": 0.0588,
+   "unsupported_rate": 0.9167,
+   "evidence_accuracy": 1.0,
+   "retrieval_hit_at_5": 1.0,
+   "by_kind": {
+    "text": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "ruled": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "borderless": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "continued": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "columns": {
+     "correct": 7,
+     "wrong": 1,
+     "abstained": 0
+    },
+    "scan": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "chart": {
+     "correct": 6,
+     "wrong": 2,
+     "abstained": 0
+    },
+    "formula": {
+     "correct": 4,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "image": {
+     "correct": 7,
+     "wrong": 1,
+     "abstained": 0
+    }
+   },
+   "query_ms": {
+    "p50": 15.9,
+    "p95": 20.9,
+    "samples": 208
+   },
+   "parse_ms_per_doc": {
+    "p50": 38.7,
+    "p95": 110.7
+   },
+   "peak_memory_mb": 777.2,
+   "vl_calls": 16,
+   "vl_calls_by_kind": {
+    "scan": 4,
+    "chart": 4,
+    "formula": 4,
+    "image": 4
+   },
+   "vl_calls_on_normal_docs": 0,
+   "tokens_in_est": 19332,
+   "tokens_out_est": 1665,
+   "cost_usd_est": 0.0073,
+   "cells_reviewed_by_person": 0,
+   "against_baseline": {
+    "ok": false,
+    "reasons": [
+     {
+      "code": "MORE_UNSUPPORTED",
+      "values": {
+       "count": 3
+      }
+     }
+    ]
+   }
+  },
+  "selective_verified": {
+   "mode": "MOCK",
+   "counts": {
+    "total": 104,
+    "answerable": 68,
+    "correct": 39,
+    "wrong": 5,
+    "abstained": 24,
+    "unsupported": 34,
+    "right_hold": 2,
+    "correct_without_other_values": null
+   },
+   "accuracy": 0.5735,
+   "accuracy_ci95_by_document": [
+    0.3889,
+    0.6944
+   ],
+   "wrong_rate": 0.0735,
+   "abstain_rate": 0.3529,
+   "wrong_among_answered": 0.1136,
+   "unsupported_rate": 0.9444,
+   "evidence_accuracy": 1.0,
+   "retrieval_hit_at_5": 1.0,
+   "by_kind": {
+    "text": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "ruled": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "borderless": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "continued": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "columns": {
+     "correct": 7,
+     "wrong": 1,
+     "abstained": 0
+    },
+    "scan": {
+     "correct": 0,
+     "wrong": 0,
+     "abstained": 8
+    },
+    "chart": {
+     "correct": 0,
+     "wrong": 0,
+     "abstained": 8
+    },
+    "formula": {
+     "correct": 0,
+     "wrong": 4,
+     "abstained": 0
+    },
+    "image": {
+     "correct": 0,
+     "wrong": 0,
+     "abstained": 8
+    }
+   },
+   "query_ms": {
+    "p50": 15.5,
+    "p95": 22.3,
+    "samples": 208
+   },
+   "parse_ms_per_doc": {
+    "p50": 38.4,
+    "p95": 118.9
+   },
+   "peak_memory_mb": 777.8,
+   "vl_calls": 16,
+   "vl_calls_by_kind": {
+    "scan": 4,
+    "chart": 4,
+    "formula": 4,
+    "image": 4
+   },
+   "vl_calls_on_normal_docs": 0,
+   "tokens_in_est": 19332,
+   "tokens_out_est": 1665,
+   "cost_usd_est": 0.0073,
+   "cells_reviewed_by_person": 0,
+   "against_baseline": {
+    "ok": false,
+    "reasons": [
+     {
+      "code": "MORE_ABSTAINED",
+      "values": {
+       "count": 18
+      }
+     },
+     {
+      "code": "MORE_UNSUPPORTED",
+      "values": {
+       "count": 4
+      }
+     }
+    ]
+   }
+  },
+  "selective_approved": {
+   "mode": "MOCK",
+   "counts": {
+    "total": 104,
+    "answerable": 68,
+    "correct": 51,
+    "wrong": 1,
+    "abstained": 16,
+    "unsupported": 33,
+    "right_hold": 3,
+    "correct_without_other_values": null
+   },
+   "accuracy": 0.75,
+   "accuracy_ci95_by_document": [
+    0.625,
+    0.8889
+   ],
+   "wrong_rate": 0.0147,
+   "abstain_rate": 0.2353,
+   "wrong_among_answered": 0.0192,
+   "unsupported_rate": 0.9167,
+   "evidence_accuracy": 1.0,
+   "retrieval_hit_at_5": 1.0,
+   "by_kind": {
+    "text": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "ruled": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "borderless": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "continued": {
+     "correct": 8,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "columns": {
+     "correct": 7,
+     "wrong": 1,
+     "abstained": 0
+    },
+    "scan": {
+     "correct": 2,
+     "wrong": 0,
+     "abstained": 6
+    },
+    "chart": {
+     "correct": 2,
+     "wrong": 0,
+     "abstained": 6
+    },
+    "formula": {
+     "correct": 4,
+     "wrong": 0,
+     "abstained": 0
+    },
+    "image": {
+     "correct": 4,
+     "wrong": 0,
+     "abstained": 4
+    }
+   },
+   "query_ms": {
+    "p50": 16.1,
+    "p95": 22.4,
+    "samples": 208
+   },
+   "parse_ms_per_doc": {
+    "p50": 38.9,
+    "p95": 118.0
+   },
+   "peak_memory_mb": 773.7,
+   "vl_calls": 16,
+   "vl_calls_by_kind": {
+    "scan": 4,
+    "chart": 4,
+    "formula": 4,
+    "image": 4
+   },
+   "vl_calls_on_normal_docs": 0,
+   "tokens_in_est": 19332,
+   "tokens_out_est": 1665,
+   "cost_usd_est": 0.0073,
+   "cells_reviewed_by_person": 172,
+   "against_baseline": {
+    "ok": false,
+    "reasons": [
+     {
+      "code": "MORE_ABSTAINED",
+      "values": {
+       "count": 10
+      }
+     },
+     {
+      "code": "MORE_UNSUPPORTED",
+      "values": {
+       "count": 3
+      }
+     }
+    ]
+   }
+  }
+ },
+ "rows": {
+  "baseline": [
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed0.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   }
+  ],
+  "local": [
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed0.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   }
+  ],
+  "full_vl": [
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed3.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   }
+  ],
+  "selective_vl": [
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   }
+  ],
+  "selective_verified": [
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed1.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed2.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed3.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   }
+  ],
+  "selective_approved": [
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": true,
+    "state": "wrong",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed0.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed0.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed0.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed1.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed2.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed2.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed2.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "text",
+    "doc": "text-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "ruled",
+    "doc": "ruled-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "borderless",
+    "doc": "borderless-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "continued",
+    "doc": "continued-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "columns",
+    "doc": "columns-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "scan",
+    "doc": "scan-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": true,
+    "state": "abstained",
+    "cited": false,
+    "found": true
+   },
+   {
+    "kind": "chart",
+    "doc": "chart-sealed3.pdf",
+    "answerable": false,
+    "state": "right_hold",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "formula",
+    "doc": "formula-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": true,
+    "state": "correct",
+    "cited": true,
+    "found": true
+   },
+   {
+    "kind": "image",
+    "doc": "image-sealed3.pdf",
+    "answerable": false,
+    "state": "unsupported",
+    "cited": false,
+    "found": false
+   }
+  ]
+ }
+}

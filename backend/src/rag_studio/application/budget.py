@@ -21,6 +21,7 @@ from sqlalchemy import Engine, case, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from ..domain import run_mode
 from ..domain.providers import Price, PricingSettings, Provider, ProvidersSettings
 from ..errors import DomainError, NotFoundError
 from ..runtime import llm
@@ -216,6 +217,13 @@ def gate(
                 stage="generate",
             )
         return {"paid": False, "estimate": 0.0}
+    if not run_mode.allows(p):
+        raise DomainError(
+            "RUN_MODE_BLOCKED",
+            f"지금 실행 모드({run_mode.configured()})에서는 이 제공자를 부를 수 없어요 — 외부로 보낸 것은 없어요",
+            status_code=403,
+            stage="generate",
+        )
     sec = get_section(s, "security")
     if sec.get("external_transfer", "block") == "block":
         raise DomainError(
@@ -713,6 +721,7 @@ def _call_once(
         settle(s, rid, None, None, not_sent=True)
         raise
     receipt |= {
+        "mode": run_mode.of(p),
         "endpoint": urlsplit(p.base_url).hostname,
         "request_sha256": hashlib.sha256(
             json.dumps([model, list(messages), max_tokens, temperature], ensure_ascii=False, default=str).encode()

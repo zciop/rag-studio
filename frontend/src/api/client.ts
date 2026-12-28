@@ -1,5 +1,6 @@
 // API 클라이언트. 응답 계약: 성공 { data } · 오류 { error: { code, message, stage, retryable, request_id, details } }
 
+import type { Spec } from "../features/builder/types";
 import { errorText, tx } from "../i18n/tx";
 
 export interface ApiErrorBody {
@@ -768,6 +769,67 @@ export interface RecoveredCell {
   locator: Locator;
 }
 
+export interface RegionItem {
+  id: string;
+  page: number;
+  kind: string;
+  bbox: number[];
+  strength: string;
+  reasons: string[];
+  need: "layout" | "image";
+  recovered: { reader: string; mode: string; verified: number; approved: number; held: number } | null;
+}
+
+export interface RecoveryReader {
+  id: string;
+  mode: string;
+  model: string | null;
+  external: boolean;
+  blocker: { code: string; message: string } | null;
+}
+
+export interface RegionData {
+  page_count: number;
+  checked_pages: number;
+  pages: { page: number; risk: "none" | "low" | "high" | "unknown"; regions: RegionItem[] }[];
+  revision_id: string;
+  current: boolean;
+  readers: RecoveryReader[];
+  run_mode: string | null;
+  max_regions: number;
+}
+
+export interface RecoveryPreview {
+  regions: string[];
+  pages: number[];
+  saved: number;
+  calls: number;
+  cost_max: number | null;
+  external: boolean;
+  personal: Record<string, number>;
+  unreadable: number;
+  blocker: { code: string; message: string } | null;
+}
+
+export interface RouteReason { code: string; values: Record<string, unknown> }
+
+export interface RouteNeed { needed: boolean; instead: "chat" | "calculator" | "sheet" | "read" | null; result: string | null; reasons: RouteReason[] }
+
+export interface RoutePlan {
+  version: string;
+  rag: RouteNeed;
+  recommended: string;
+  reasons: RouteReason[];
+  architectures: { id: string; status: "ready" | "setup" | "not_needed" | "unsupported"; experimental: boolean; reasons: RouteReason[]; spec: Spec | null }[];
+  model: {
+    tier: "none" | "local";
+    model: string | null;
+    reasons: RouteReason[];
+    upgrade: { suggested: boolean; model: string | null; status: "available" | "blocked"; blockers: string[]; reasons: RouteReason[] };
+  };
+  before: RouteReason[];
+}
+
 export interface CellReviewData {
   revision: Revision;
   current: boolean;
@@ -781,7 +843,7 @@ export type EvidenceChainItem = { chunk_id: string; missing: true } | {
   chunk_id: string;
   missing: false;
   source: { document_id: string; name: string; revision_id: string; revision_seq: number; current: boolean; deleted: boolean; sha256: string; page: number | null };
-  parse: { parser: string | null; status: string; warnings: number; reviewed: boolean };
+  parse: { parser: string | null; status: string; warnings: number; reviewed: boolean; recovery?: { region: string; kind: string | null; reader: string; mode: string }[] };
   structure: { blocks: Record<string, number>; cells: number; verified: number; approved: number; held: number };
   retrieval: Record<string, number | null>;
   context: number | null;

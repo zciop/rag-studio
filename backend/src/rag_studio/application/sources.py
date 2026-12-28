@@ -178,7 +178,7 @@ def parse_options(rev: DocumentRevision, options: dict[str, Any]) -> dict[str, A
     }
     # confirm_cost와 vision_refresh는 한 번의 유료 재파싱 승인이다 — 새 개정본으로 이어받지 않는다.
     # cell_reviews는 그 개정본에서 읽은 칸에만 맞는 승인이라 다시 읽으면 버린다.
-    once = ("confirm_cost", "vision_refresh", "cell_reviews")
+    once = ("confirm_cost", "vision_refresh", "cell_reviews", "recover")
     carried = {k: v for k, v in (rev.parse_options or {}).items() if k not in once}
     # PDF 읽기 방식은 하나만 쓴다. 새로 고른 방식이 앞서 쓰던 방식을 대신한다.
     if options.get("pdf_layout"):
@@ -373,6 +373,11 @@ def _ingest_one(s: Session, files: FileStore, pid: str, rev: DocumentRevision, c
             from . import cell_review
 
             res = cell_review.apply(s, files, pid, rev)
+        elif isinstance((rev.parse_options or {}).get("recover"), dict):
+            from . import region_recovery
+
+            s.commit()  # 판독기 호출 전에 쓰기 트랜잭션을 끝낸다(아래 비전 읽기와 같은 이유)
+            res = region_recovery.parse_document(s, files, pid, data, rev.parse_options)
         elif vision_parse.requested(rev.parse_options):
             # 유료 외부 비전 파싱은 예산·외부 전송 게이트를 통과한 이 경로로만 호출한다(기본값은 parsers.parse 그대로).
             # 예약이 독립 트랜잭션이라 열린 쓰기 트랜잭션(예: final_test.lock)이 있으면 SQLite에서 막힌다.
@@ -422,7 +427,7 @@ def _ingest_one(s: Session, files: FileStore, pid: str, rev: DocumentRevision, c
     )
     if res.warnings and (
         rev.kind == "xlsx"
-        or res.parser in ("pdf.docling", "pdf.layout")
+        or res.parser in ("pdf.docling", "pdf.layout", "pdf.recovered")
         or "nebius_nemotron_vl" in res.parser
         or rev.kind in parsers.IMAGE_KINDS
     ):

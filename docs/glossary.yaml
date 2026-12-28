@@ -1719,5 +1719,54 @@
       "analogy": "A candidate diagnosis based on symptoms",
       "when_to_change": "When testing why a question failed"
     }
+  },
+  "region_recovery": {
+    "term": "영역 복구",
+    "short": "PDF에서 구조가 깨진 곳만 다시 읽는 일이에요. 표와 단은 이 컴퓨터에서 고치고, 그림은 고른 영역만 모델이 읽어요.",
+    "analogy": "책 전체가 아니라 번진 부분만 다시 옮겨 적기",
+    "when_to_change": "읽기 점검에서 문제가 있는 영역이 나왔을 때",
+    "related": [
+      "cell_approval",
+      "evidence_chain"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Area recovery",
+      "short": "Reads again only the parts of a PDF whose structure was lost. Tables and columns are fixed on this computer; a model reads only the pictures you select.",
+      "analogy": "Recopying only the smudged part, not the whole book",
+      "when_to_change": "When the reading check finds an area with a problem"
+    }
+  },
+  "auto_routing": {
+    "term": "자동 선택 (라우팅)",
+    "short": "자료와 질문을 보고 RAG가 필요한지, 어떤 구조와 모델이 맞는지 규칙으로 고르는 일이에요. 평가 결과는 아니에요.",
+    "analogy": "증상에 맞는 진료과를 안내하는 접수 창구",
+    "when_to_change": "고른 이유가 내 목적과 다르거나 평가 결과가 나쁠 때",
+    "related": [
+      "rrf"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Automatic choice (routing)",
+      "short": "Uses rules to decide whether RAG is needed and which setup and model fit your sources and question. It is not an evaluation result.",
+      "analogy": "A front desk that points you to the right department",
+      "when_to_change": "When the reasons do not match your goal or the evaluation is poor"
+    }
+  },
+  "run_mode": {
+    "term": "실행 모드",
+    "short": "결과를 무엇으로 만들었는지 나타내요. LOCAL은 이 컴퓨터, MOCK은 시험용 응답, REHEARSAL은 연습용 외부 모델, LIVE는 지정한 외부 모델이에요.",
+    "analogy": "연습 경기와 본 경기를 나눠 적는 기록지",
+    "when_to_change": "수치를 비교하기 전에 같은 모드인지 확인할 때",
+    "related": [
+      "region_recovery"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Run mode",
+      "short": "Shows how a result was made. LOCAL is this computer, MOCK is a prepared test response, REHEARSAL is a practice external model, and LIVE is the designated external model.",
+      "analogy": "A score sheet that separates practice games from real ones",
+      "when_to_change": "Before comparing numbers, check that the modes match"
+    }
   }
 }

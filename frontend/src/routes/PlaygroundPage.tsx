@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
-import { api, ApiError, errorMessage, type CompareResult, type Locator, type QueryResult, type QuoteVerification, type RunCitation, type RunRecord } from "../api/client";
+import { api, ApiError, errorMessage, type CompareResult, type Locator, type QueryResult, type QuoteVerification, type RouteNeed, type RunCitation, type RunRecord } from "../api/client";
 import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField, Spinner } from "../components/ui";
 import { EvidenceDnaReceipt, HumanReviewBadge, QuoteBadge, StageTimeline } from "../features/evidence/EvidenceReceipt";
 import { ExcludedEvidence, HeldReason, UsedCells, type ExcludedNumber, type TableAnswer } from "../features/evidence/AnswerEvidence";
@@ -11,6 +11,7 @@ import { EvidenceChain } from "../features/evidence/EvidenceChain";
 import { HeldCells } from "../features/evidence/HeldCells";
 import { sourceHref } from "../features/evidence/sourceLink";
 import { numberGuard } from "../features/evidence/numberGuard";
+import { routeReason, RouteWhy } from "../features/routing/RouteCard";
 import { VisualSearchPanel } from "./VisualSearchPanel";
 import { Modal } from "../components/Modal";
 import type { VersionInfo } from "../features/builder/types";
@@ -105,12 +106,24 @@ function ProjectPlayground({ pid }: { pid: string }) {
     },
   });
 
+  // 인사말과 순수 계산은 자료를 찾지 않는다. 판단하지 못하면 늘 자료에서 찾는다.
+  const need = useMutation({
+    mutationFn: (input: QueryInput) => api.post<{ rag: RouteNeed }>(`/projects/${pid}/routing:need`, { question: input.question }),
+    onSuccess: (r, input) => { if (r.rag.needed) run.mutate({ input, confirm: false }); else submitting.current = false; },
+    onError: (_, input) => run.mutate({ input, confirm: false }),
+  });
+  const skipped = need.data && !need.data.rag.needed && !run.isPending && need.variables ? { rag: need.data.rag, input: need.variables } : null;
   const versionOptions = [{ value: "", label: t("playground.versionDefault") }, ...(versions.data ?? []).map((v) => ({ value: v.id, label: `v${v.seq}${v.active ? t("playground.versionActiveSuffix") : ""}` }))];
   const submit = () => {
     if (submitting.current || !question.trim() || run.isPending || cmp.isPending || versions.isError || costAsk) return;
     submitting.current = true;
     if (mode === "compare") cmp.mutate(false);
-    else run.mutate({ input: { question, mode: retrieveOnly ? "retrieve" : "answer", version_id: versionId || undefined, history: useHistory ? [...history] : [], use_reviewed_graph: reviewedGraph }, confirm: false });
+    else {
+      const input: QueryInput = { question, mode: retrieveOnly ? "retrieve" : "answer", version_id: versionId || undefined, history: useHistory ? [...history] : [], use_reviewed_graph: reviewedGraph };
+      need.reset();
+      if (retrieveOnly) run.mutate({ input, confirm: false });
+      else { setResult(null); setFailure(null); setParams({}, { replace: true }); need.mutate(input); }
+    }
   };
 
   return (
@@ -141,7 +154,7 @@ function ProjectPlayground({ pid }: { pid: string }) {
           }}
         >
           <input className="input console__q" aria-label={t("playground.question.aria")} placeholder={t("playground.question.placeholder")} value={question} onChange={(e) => setQuestion(e.target.value)} />
-          <Button type="submit" variant="primary" disabled={!question.trim() || run.isPending || cmp.isPending || versions.isError || !!costAsk}>
+          <Button type="submit" variant="primary" disabled={!question.trim() || need.isPending || run.isPending || cmp.isPending || versions.isError || !!costAsk}>
             {run.isPending || cmp.isPending ? t("playground.running") : t("playground.run")}
           </Button>
         </form>
@@ -162,19 +175,29 @@ function ProjectPlayground({ pid }: { pid: string }) {
         {useHistory && <p className="muted">{t("playground.history.hint", { count: history.length })}</p>}
       </Card>
 
-      {(run.isPending || cmp.isPending) && <p role="status">{t("playground.status.running")}</p>}
+      {(run.isPending || cmp.isPending || need.isPending) && <p role="status">{t("playground.status.running")}</p>}
       {failure && <FailureNotice e={failure} pid={pid} />}
 
       {mode === "single" && reopened && saved.isLoading && <Spinner />}
       {mode === "single" && reopened && saved.isError && <Notice tone="err">{errorMessage(saved.error)}</Notice>}
       {mode === "single" && reopened && saved.data && <Notice>{tx("저장된 실행을 다시 열었어요. 모델을 다시 부르지 않았어요.")}</Notice>}
+      {mode === "single" && skipped && !failure && (
+        <Card title={tx("자료를 찾지 않고 답했어요")}>
+          <div aria-live="polite">
+            {skipped.rag.result !== null && <p><strong>{skipped.input.question.trim()} → {skipped.rag.result}</strong></p>}
+            <p>{skipped.rag.reasons.map(routeReason).join(" ")}</p>
+          </div>
+          <Button onClick={() => { if (submitting.current) return; submitting.current = true; run.mutate({ input: skipped.input, confirm: false }); need.reset(); }}>{tx("그래도 자료에서 찾기")}</Button>
+        </Card>
+      )}
       {mode === "single" && shown && (
         <div className="grid-2">
           <AnswerCard pid={pid} r={shown} selected={selectedCite} onCite={setSelectedCite} onTrace={() => setTrace(shown)} />
           <EvidencePanel r={shown} selected={selectedCite} pid={pid} />
         </div>
       )}
-      {mode === "single" && !shown && !reopened && !failure && !run.isPending && !costAsk && (
+      {mode === "single" && shown && <RouteWhy key={shown.run.run_id} pid={pid} question={shown.run.question} runId={shown.run.run_id} snapshotId={shown.snapshot_id} />}
+      {mode === "single" && !shown && !skipped && !reopened && !failure && !run.isPending && !need.isPending && !costAsk && (
         <Card>
           <EmptyState title={t("playground.empty.title")} body={t("playground.empty.body")} />
         </Card>

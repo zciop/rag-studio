@@ -11,10 +11,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..adapters import parsers
-from ..application import budget, final_test, learning, pipelines, semantic_graphs, snapshots, sources
+from ..application import budget, final_test, learning, pipelines, routing, semantic_graphs, snapshots, sources
 from ..application.projects import get_project
 from ..errors import DomainError
 from ..runtime import llm, topic_advisor
+from ..runtime import route as route_rules
 from ..runtime.assessment_plan import AssessmentInput, build_plan
 from ..storage.files import FileStore
 from ..storage.models_data import Document, DocumentRevision, IndexRow, PipelineVersion
@@ -188,6 +189,27 @@ def recommendations(pid: str, s: DB, body: RecommendationInput) -> dict[str, Any
     if body.assessment is not None:
         rec["assessment"] = build_plan(body.assessment)
     return {"data": rec}
+
+
+class NeedInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(min_length=1, max_length=4000)
+
+
+@router.post("/projects/{pid}/routing:need")
+def route_need(pid: str, s: DB, body: NeedInput) -> dict[str, Any]:
+    """질문 하나에 자료 검색이 필요한지만 빠르게 본다. 확실하지 않으면 필요하다고 답한다."""
+    get_project(s, pid)
+    return {"data": {"rag": route_rules.need(route_rules.Traits(), body.question)}}
+
+
+@router.post("/projects/{pid}/routing")
+def route(pid: str, s: DB, fs: FS, body: routing.RouteRequest) -> dict[str, Any]:
+    """RAG가 필요한지, 어떤 구조와 어떤 급의 모델이 맞는지와 그 이유. 모델을 부르지 않는다."""
+    get_project(s, pid)
+    if fs is None:
+        raise DomainError("STORAGE_NOT_CONFIGURED", "파일 저장소가 연결되지 않았어요", status_code=503)
+    return {"data": routing.plan(s, fs, pid, body)}
 
 
 class FirstBuildInput(RecommendationInput):

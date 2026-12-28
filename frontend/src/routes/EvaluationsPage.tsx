@@ -33,6 +33,7 @@ export const METRIC_LABEL: Record<string, string> = {
   get answer_char_f1() { return tx("정답 문자 F1"); },
   get answer_lang_f1() { return tx("정답 F1 · 언어별"); },
   get answer_overall_f1() { return tx("답변·보류 통합 F1"); },
+  get answer_value_match() { return tx("정답 값만 답한 비율"); },
   get key_fact_recall() { return tx("핵심 사실 포함률"); },
 };
 

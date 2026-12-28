@@ -2225,4 +2225,7 @@ export const EN: Readonly<Record<string, string>> = {
   "정답 근거 쪽에 읽지 않은 그림이 없어요": "There are no unread pictures on the page with the expected evidence",
   "정답 근거 쪽에 읽지 않은 그림 영역이 {0}개 있어요": "Unread picture areas on the page with the expected evidence: {0}",
   "복구한 영역 {0}": "Recovered area {0}",
+  "값 섞임": "Mixed values",
+  "정답 값과 함께 다른 값도 답했어요": "The answer gave other values along with the expected one",
+  "정답 값만 답한 비율": "Answers giving only the expected value",
 };

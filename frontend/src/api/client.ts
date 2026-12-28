@@ -862,7 +862,7 @@ export interface EvidenceChainData {
   case: { evaluation_id: string; case_result_id: string } | null;
 }
 
-export type CaseOutcome = "right" | "wrong" | "held" | "error" | "unknown";
+export type CaseOutcome = "right" | "mixed" | "wrong" | "held" | "error" | "unknown";
 export interface CaseObservation { code: string; stage: string; ok: boolean | null; args: unknown[] }
 type SettingChange = { node: string; path: string; from: unknown; to: unknown };
 

@@ -948,4 +948,8 @@ export const SERVER: Readonly<Record<string, string>> = {
   "한 번에 영역 {}개까지 보낼 수 있어요": "You can send up to {0} areas at a time",
   "지금 실행 모드({})에서는 이 제공자를 부를 수 없어요 — 외부로 보낸 것은 없어요": "This provider cannot be called in the current run mode ({0}) — nothing was sent externally",
   "{} 영역의 시험 응답이 없어요": "There is no test response for area {0}",
+  "질문이 가리킨 문서가 자료에 없어요: {}": "The document named in the question is not in your files: {0}",
+  "질문이 가리킨 문서에서 근거를 찾지 못했어요: {}": "No evidence was found in the document named in the question: {0}",
+  "수식을 글로 확인하지 못해 보류했어요 — 원본에서 수식 영역을 확인하세요": "Held back because the formula could not be confirmed as text — check the formula area in the original",
+  "물은 수량을 말한 문장이 근거에 없어요": "No sentence in the evidence states the quantity you asked for",
 };

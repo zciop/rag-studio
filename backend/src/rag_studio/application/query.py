@@ -30,7 +30,18 @@ from ..domain.schemas import (
     TokenUsage,
 )
 from ..errors import DomainError, NotFoundError
-from ..runtime import answer_evidence, answering, cell_evidence, engine, evidence_receipt, filters, llm, semantic_graph
+from ..runtime import (
+    answer_evidence,
+    answer_policy,
+    answering,
+    cell_evidence,
+    document_scope,
+    engine,
+    evidence_receipt,
+    filters,
+    llm,
+    semantic_graph,
+)
 from ..runtime import generate as gen
 from ..runtime.dense import IndexMismatchError
 from ..runtime.execution_cache import ExecutionCache
@@ -243,12 +254,27 @@ def run_query(
         llm.check_deadline(deadline)
         p: Any = params_of(spec, answer_node.id)
         evidence = _evidence(cands, art, notes, p.evidence_k)
+        table_result: gen.GenResult | None = None
+        asked = document_scope.Scope(rewritten)
+        # 사용자가 근거마다 점수를 준 판정은 받은 근거 그대로 쓴다.
+        if answer_node.type == "answer.extractive" and (gate_options is None or gate_options["scores"] is None):
+            asked, evidence, table_result = answering.scoped(
+                rewritten,
+                evidence,
+                art,
+                p.evidence_k,
+                pull=not engine.filtered(spec),
+                rules=answer_policy.active(p),
+            )
+            if asked.documents:
+                gen_notes["document_scope"] = list(asked.names)
+            if table_result is not None:
+                gate_options = None
         # 앞뒤 청크를 함께 읽었으면 화면·판정도 생성에 쓴 근거 전체를 보게 한다.
         evidence_context = {e.chunk_id: e.text for e in evidence if len(e.member_ids()) > 1}
-        table_result: gen.GenResult | None = None
         t_table = time.perf_counter()
-        if answer_node.type == "answer.extractive" and p.tables:
-            table_found = answering.table(rewritten, evidence, art)
+        if answer_node.type == "answer.extractive" and p.tables and table_result is None:
+            table_found = answering.table(asked.question, evidence, art, asked.documents)
             if table_found is not None:
                 table_result, evidence = table_found
                 gate_options = None  # 칸을 찾아 계산한 답은 문장용 독해 판정을 거치지 않는다
@@ -270,7 +296,9 @@ def run_query(
                 reader = answering.reader_of(chosen, pipelines.reader_factory)
                 assert reader is not None
                 if answer_node.type == "answer.extractive":
-                    gate_result, decision = answering.extractive(rewritten, evidence, chosen, reader, checkpoint)
+                    gate_result, decision = answering.extractive(
+                        asked.question, evidence, chosen, reader, checkpoint, asked.titles
+                    )
                 else:
                     gate_result, decision = reader.judge(rewritten, evidence, checkpoint=checkpoint)
                 notes_ = gate_result.notes if gate_result is not None else {}
@@ -312,19 +340,26 @@ def run_query(
                     "extractive",
                     [
                         art.fingerprint,
-                        rewritten,
+                        asked.question,
+                        sorted(asked.titles),
+                        gen.ANSWER_RULES_VERSION,
+                        sorted(answer_policy.active(p)),
                         [asdict(e) for e in evidence],
                         p.max_sentences,
                         p.min_overlap,
                         p.deduplicate,
                         p.rare_terms,
                     ],
-                    lambda: asdict(answering.extractive(rewritten, evidence, p)[0]),
+                    lambda: asdict(answering.extractive(asked.question, evidence, p, titles=asked.titles)[0]),
                 )
                 res = gen.GenResult(**cached)
             else:
-                res = answering.extractive(rewritten, evidence, p)[0]
-            res = answering.stop_unverified_number(rewritten, res, evidence, art, generated=False, tables=p.tables)
+                res = answering.extractive(asked.question, evidence, p, titles=asked.titles)[0]
+            if table_result is None and gate_result is None:
+                res = answering.tidy(asked.question, res, evidence, art, p)
+            res = answering.stop_unverified_number(
+                asked.question, res, evidence, art, generated=False, tables=p.tables, documents=asked.documents
+            )
         elif gate_result is not None:
             # LLM 답변 노드에서 게이트가 닫히면 유료 호출 없이 보류한다.
             res = gate_result

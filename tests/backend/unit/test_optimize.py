@@ -459,14 +459,14 @@ def test_language_f1_uses_words_for_english_and_characters_for_korean():
     ],
 )
 def test_overall_f1_counts_abstention(answer, answerable, status, error, expected):
-    got = answer_metrics.extra_values(answer, "서울", answerable, status, error)
+    got = answer_metrics.extra_values("", answer, "서울", answerable, status, error)
     lang, overall = got["answer_lang_f1"], got["answer_overall_f1"]
     assert (lang.value if isinstance(expected[0], float) else lang.status) == expected[0]
     assert overall.value == expected[1]
 
 
 def test_key_facts_are_literal_and_separate():
-    got = answer_metrics.extra_values("정원은 30 마리다", "30마리", True, "answered", None, ["30마리", "부산"])
+    got = answer_metrics.extra_values("", "정원은 30 마리다", "30마리", True, "answered", None, ["30마리", "부산"])
     assert got["key_fact_recall"].value == 0.5
 
 

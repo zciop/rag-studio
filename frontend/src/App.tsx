@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { createBrowserRouter, Link, RouterProvider } from "react-router-dom";
 import { AppShell } from "./app/AppShell";
+import { AutoDesignPage } from "./features/auto/AutoDesignPage";
 import { EmptyState, Spinner } from "./components/ui";
 import { ToastProvider } from "./components/Toast";
 import { useI18n } from "./i18n";
@@ -58,6 +59,7 @@ export function routes() {
         { path: "/projects/:pid/sources/:doc/review", element: <ReviewPage /> },
         { path: "/projects/:pid/jobs", element: <JobsPage /> },
         { path: "/projects/:pid/export", element: <ExportPage /> },
+        { path: "/projects/:pid/auto", element: <AutoDesignPage /> },
         { path: "/projects/:pid/builder", element: <BuilderPage /> },
         { path: "/projects/:pid/builder/versions", element: <VersionComparePage /> },
         { path: "/projects/:pid/playground", element: <PlaygroundPage /> },

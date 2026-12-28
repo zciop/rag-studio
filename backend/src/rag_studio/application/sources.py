@@ -12,8 +12,9 @@ from sqlalchemy.orm import Session
 
 from ..adapters import parsers
 from ..errors import DomainError, NotFoundError
+from ..storage.db import utcnow
 from ..storage.files import FileStore
-from ..storage.models_data import Document, DocumentRevision, Job, SourceItem
+from ..storage.models_data import Document, DocumentRevision, Job, SourceIntake, SourceItem
 from . import final_test, jobs, vision_parse
 from .projects import get_project
 
@@ -136,7 +137,23 @@ def keep_shared(s: Session, files: FileStore, pid: str, doc: Document) -> str | 
 def upload_many(s: Session, files: FileStore, pid: str, items: list[tuple[str, bytes]]) -> dict[str, Any]:
     if s.info.get("remote"):
         raise DomainError("REMOTE_LOCAL_REQUIRED", "자료는 로컬에서 파싱한 뒤 가져오세요", status_code=409)
-    results = [upload(s, files, pid, n, d) for n, d in items]
+    results = []
+    for name, data in items:
+        r = upload(s, files, pid, name, data)
+        results.append(r)
+        s.add(
+            SourceIntake(
+                id=jobs.new_id("in"),
+                project_id=pid,
+                name=r["name"][:400],
+                status=r["status"],
+                sha256=hashlib.sha256(data).hexdigest(),
+                document_id=r.get("document_id"),
+                error=r.get("error"),
+                created_at=utcnow(),
+            )
+        )
+        s.flush()
     accepted = [r["revision_id"] for r in results if r["status"] == "accepted"]
     accepted += [kept for r in results if (kept := r.pop("kept_revision_id", None))]
     job = jobs.submit(s, pid, "ingest", {"revision_ids": accepted}) if accepted else None

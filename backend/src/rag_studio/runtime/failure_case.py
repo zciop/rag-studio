@@ -8,13 +8,12 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
-from .cell_evidence import normalize_value
+from .answer_match import grade, numbers
 
 CAUSES = (
     "system_error",
@@ -37,7 +36,6 @@ EXPERIMENTS: dict[str, tuple[str, ...]] = {
     "over_abstain": ("more_evidence",),
     "generation_error": ("table_calc", "more_evidence", "fewer_sentences"),
 }
-_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
 _SCALES = tuple(Decimal(10) ** n for n in (2, 3, 4, 6, 8, 9, 12))
 
@@ -79,26 +77,10 @@ class Observation:
         return {"code": self.code, "stage": self.stage, "ok": self.ok, "args": self.args}
 
 
-def numbers(text: str | None) -> list[Decimal]:
-    """글에 나온 수의 크기. 부호와 쉼표는 뺀다."""
-    found = _NUMBER.findall(unicodedata.normalize("NFKC", text or ""))
-    return [Decimal(x.replace(",", "").rstrip(".")) for x in found]
-
-
 def matches(answer: str | None, reference: str | None, question: str = "") -> bool | None:
-    """정답의 수(질문에 이미 있는 수는 뺀다)가 답에 모두 있는지. 수가 없으면 글이 들어 있는지. 정답이 없으면 None.
-
-    글자 대조라 뜻이 같은 다른 표현은 틀림으로 나온다. 사람 평가가 있으면 그 값을 먼저 쓴다."""
-    if not (reference or "").strip():
-        return None
-    if not (answer or "").strip():
-        return False
-    given = set(numbers(question))
-    wanted = [n for n in numbers(reference) if n not in given]
-    if wanted:
-        return set(wanted) <= set(numbers(answer))
-    plain = normalize_value(reference or "").strip(" .")
-    return plain in normalize_value(answer or "")
+    """답이 정답의 값만 말했는지. 다른 값이 섞인 답은 맞음이 아니다. 정답이 없으면 None."""
+    found = grade(answer, reference, question)
+    return None if found is None else found == "right"
 
 
 def right(f: Facts) -> bool | None:
@@ -119,7 +101,9 @@ def right(f: Facts) -> bool | None:
 
 
 def outcome(f: Facts) -> str:
-    """right | wrong | held | error | unknown. 보류와 틀림을 섞지 않는다."""
+    """right | mixed | wrong | held | error | unknown. 보류와 틀림을 섞지 않는다.
+
+    mixed는 정답과 다른 값을 함께 말한 답이다. 맞음으로 세지 않고 사람이 확인할 문항으로 남긴다."""
     if f.error or f.status == "error":
         return "error"
     ok = right(f)
@@ -127,7 +111,14 @@ def outcome(f: Facts) -> str:
         return "unknown"
     if ok:
         return "right"
-    return "held" if f.status == "abstained" else "wrong"
+    if f.status == "abstained":
+        return "held"
+    return "mixed" if _mixed(f) else "wrong"
+
+
+def _mixed(f: Facts) -> bool:
+    judged_by_text = f.human is None and f.answerable and f.status == "answered"
+    return judged_by_text and grade(f.answer, f.reference, f.question) == "mixed"
 
 
 def _wanted(f: Facts) -> list[Decimal]:
@@ -203,6 +194,8 @@ def observe(f: Facts) -> list[Observation]:
             out.append(Observation("answered_unanswerable", "answer", False))
         elif (same := matches(f.answer, f.reference, f.question)) is not None:
             out.append(Observation("answer_matches", "answer", same))
+            if _mixed(f):
+                out.append(Observation("other_values_said", "answer", False))
             if not same and _off_by_scale(f):
                 out.append(Observation("scale_differs", "answer", False))
     if f.human is not None:
@@ -264,7 +257,7 @@ def hypothesize(f: Facts, seen: Sequence[Observation]) -> list[dict[str, Any]]:
     if f.status == "answered" and f.table is None and ok.get("gold_retrieved") is not False:
         if ok.get("reference_in_source") is False:
             add("calculation", "medium", "reference_in_source", "answer_matches")
-        add("generation_error", "medium", "answer_matches", "cited_gold")
+        add("generation_error", "medium", "answer_matches", "other_values_said", "cited_gold")
     if f.status == "answered" and ok.get("gold_supplied") is False and ok.get("gold_retrieved") is True:
         add("generation_error", "medium", "gold_supplied")
     return found

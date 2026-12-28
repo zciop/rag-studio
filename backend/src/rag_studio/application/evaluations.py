@@ -631,12 +631,14 @@ def run_case(
             values.update({m: v.model_dump(mode="json") for m, v in text_metrics.items()})
         if any(m in ev.metrics for m in answer_metrics.EXTRA_TEXT_METRICS):
             extra = answer_metrics.extra_values(
+                case.question,
                 (out or {}).get("run", {}).get("answer"),
                 case.reference_answer,
                 case.answerable,
                 answer_status,
                 sys_err or ((err_code or "GENERATION_ERROR") if answer_status in (None, "error") else None),
                 _facts(s, case),
+                (((out or {}).get("generation") or {}).get("table") or {}).get("result"),
             )
             values.update({m: extra[m].model_dump(mode="json") for m in extra if m in ev.metrics})
         values["abstention_accuracy"] = abst.model_dump(mode="json")

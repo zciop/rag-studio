@@ -1,0 +1,98 @@
+{
+ "rule": "규칙을 확정하기 전에 해시를 적고, 확정한 뒤 봉인 자료는 한 번만 잰다. dev만 보고 고친다. 외부 등록은 하지 않았다",
+ "synthetic": {
+  "dev": {
+   "sha256": "9b572bc18fdb27e28c65a5e5f36ed706fa7774080244eaf24b6d118d7db8cc06",
+   "documents": 46,
+   "questions": 226
+  },
+  "sealed": {
+   "sha256": "409f5f1f72a9c99460b092d1fc004c2f3dbc84a9752ec2f05c523536f8cdc951",
+   "documents": 46,
+   "questions": 226
+  },
+  "fresh": {
+   "sha256": "664144b8cc3e07159d092fe1b7fea4667aa370abc1c2388900416cced8a7699c",
+   "documents": 46,
+   "questions": 226
+  }
+ },
+ "public": {
+  "dev-ko": {
+   "name": "KorQuAD 1.0",
+   "license": "CC BY-ND 2.0 KR",
+   "url": "https://raw.githubusercontent.com/korquad/korquad.github.io/master/dataset/KorQuAD_v1.0_dev.json",
+   "file_sha256": "25ffeb51e6c51ec02c071b60a10188e10005c144110f0d876b26079d80a35bdf",
+   "documents": 150,
+   "questions": 150,
+   "question_ids_sha256": "5a8cf07545c685a011954fc3090505d08aa3474810cce6c28f3815a5e1d53f42"
+  },
+  "dev-en": {
+   "name": "SQuAD 2.0",
+   "license": "CC BY-SA 4.0",
+   "url": "https://raw.githubusercontent.com/rajpurkar/SQuAD-explorer/master/dataset/dev-v2.0.json",
+   "file_sha256": "80a5225e94905956a6446d296ca1093975c4d3b3260f1d6c8f68bc2ab77182d8",
+   "documents": 150,
+   "questions": 200,
+   "question_ids_sha256": "0e9a83e5b421b945d8bd0892232d3a958a2b307afd9512a7cc87352dc54f2d4e"
+  },
+  "sealed-ko": {
+   "name": "KorQuAD 1.0",
+   "license": "CC BY-ND 2.0 KR",
+   "url": "https://raw.githubusercontent.com/korquad/korquad.github.io/master/dataset/KorQuAD_v1.0_train.json",
+   "file_sha256": "40d5115879a701751781df721d901abfa736d8db5f89000f2619433f39bf2dd2",
+   "documents": 150,
+   "questions": 150,
+   "question_ids_sha256": "a7866f9e2237353f8dc2e5b2fbff41408ac57912c69bec61e6cfe267c0fdf0a6"
+  },
+  "sealed-en": {
+   "name": "SQuAD 2.0",
+   "license": "CC BY-SA 4.0",
+   "url": "https://raw.githubusercontent.com/rajpurkar/SQuAD-explorer/master/dataset/train-v2.0.json",
+   "file_sha256": "68dcfbb971bd3e96d5b46c7177b16c1a4e7d4bdef19fb204502738552dede002",
+   "documents": 150,
+   "questions": 200,
+   "question_ids_sha256": "71d0d31a7c412f6574107cb3dae3ca0381fabe5fddec2a4aa0eab7b05d9b8a7d"
+  },
+  "fresh-ko": {
+   "name": "KorQuAD 1.0",
+   "license": "CC BY-ND 2.0 KR",
+   "url": "https://raw.githubusercontent.com/korquad/korquad.github.io/master/dataset/KorQuAD_v1.0_train.json",
+   "file_sha256": "40d5115879a701751781df721d901abfa736d8db5f89000f2619433f39bf2dd2",
+   "documents": 400,
+   "questions": 600,
+   "projects_sha256": "99878772ca8e7bc16163219a994686565950f9e3880eada7a7cd94f1c01eb765",
+   "excluded": "sealed 묶음에 나온 질문"
+  },
+  "fresh-en": {
+   "name": "SQuAD 2.0",
+   "license": "CC BY-SA 4.0",
+   "url": "https://raw.githubusercontent.com/rajpurkar/SQuAD-explorer/master/dataset/train-v2.0.json",
+   "file_sha256": "68dcfbb971bd3e96d5b46c7177b16c1a4e7d4bdef19fb204502738552dede002",
+   "documents": 400,
+   "questions": 800,
+   "projects_sha256": "01084a98b79c073c1d0827f3ca429ebc9abba5bd1af52c48bd7a9c44d4421d1a",
+   "excluded": "sealed 묶음에 나온 질문"
+  },
+  "fresh-note": "규칙 7로 한 번 쟀다. 그 뒤 개발 자료에서 다중 문서 회귀를 찾아 규칙을 8로 고쳤으므로 진단용으로 재분류한다"
+ },
+ "final": {
+  "rule": "규칙 8을 확정한 커밋에 해시를 적고, 그 뒤 코드마다 한 번만 잰다. 만든 도구: scripts/studio_answer_compare.py digest --set final",
+  "single": {
+   "sources": [
+    "KorQuAD 1.0 train",
+    "SQuAD 2.0 train"
+   ],
+   "questions": 1400,
+   "sha256": "57acb94419683fa4efc590e735a83984daa7d15ded21b462bd0bf8f38968be95",
+   "excluded": "sealed와 fresh에 나온 질문"
+  },
+  "multi": {
+   "source": "HotpotQA distractor validation, sha256 순서 2600~3799번",
+   "license": "CC BY-SA 4.0",
+   "questions": 1200,
+   "sha256": "b75e96f01b9d2a2529b10a5966b5324e8e277bb18173eeb97f45a562e29e424d"
+  },
+  "limits": "질문은 겹치지 않지만 같은 공개 자료에서 뽑아, 앞서 본 글과 같은 글에서 나온 문항이 있을 수 있다"
+ }
+}

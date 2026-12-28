@@ -11,9 +11,9 @@ import tempfile
 import time
 from pathlib import Path
 
-from huggingface_hub import hf_hub_download
 from PIL import Image
 from studio_hotpot_audit import graph
+from studio_hub import hub_file
 
 from rag_studio.adapters import visual_retrieval
 from rag_studio.adapters.parsers import parse
@@ -32,7 +32,7 @@ def main() -> None:
     parser.add_argument("--fusion", action="store_true")
     args = parser.parse_args()
     count = 20 if args.fusion else 8
-    path = Path(hf_hub_download(REPO, FILE, repo_type="dataset", revision=REVISION, token=False))
+    path = Path(hub_file(REPO, FILE, REVISION, repo_type="dataset"))
     rows = importlib.import_module("pyarrow.parquet").read_table(path).to_pylist()
     images, questions, hashes = [], [], []
     for row in sorted(rows, key=lambda r: hashlib.sha256(r["image"]["bytes"] + r["query"].encode()).hexdigest()):

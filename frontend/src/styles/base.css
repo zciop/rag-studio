@@ -2792,6 +2792,13 @@ legend {
     max-width: 100%;
     overflow-x: auto;
   }
+  .issue {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .issue > .issue__msg,
+  .issue > .row {
+    grid-column: 1 / -1;
+  }
   .control-bar {
     gap: var(--space-2) var(--space-3);
   }

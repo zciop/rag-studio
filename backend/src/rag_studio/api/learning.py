@@ -11,7 +11,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..adapters import parsers
-from ..application import budget, final_test, learning, pipelines, routing, semantic_graphs, snapshots, sources
+from ..application import (
+    auto_design,
+    budget,
+    final_test,
+    learning,
+    pipelines,
+    routing,
+    semantic_graphs,
+    snapshots,
+    sources,
+)
 from ..application.projects import get_project
 from ..errors import DomainError
 from ..runtime import llm, topic_advisor
@@ -210,6 +220,25 @@ def route(pid: str, s: DB, fs: FS, body: routing.RouteRequest) -> dict[str, Any]
     if fs is None:
         raise DomainError("STORAGE_NOT_CONFIGURED", "파일 저장소가 연결되지 않았어요", status_code=503)
     return {"data": routing.plan(s, fs, pid, body)}
+
+
+class AutoDesignInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    purpose: str = Field(default="", max_length=2000)
+    task: Literal["auto", "technical", "temporal", "conversation", "complex", "semantic", "general"] = "auto"
+    priority: Literal["balanced", "quality", "latency"] = "balanced"
+
+
+@router.get("/projects/{pid}/auto-design")
+def auto_design_view(pid: str, s: DB) -> dict[str, Any]:
+    """실행 조건과 가장 최근 자동 구성의 진행·결과."""
+    return {"data": {"estimate": auto_design.estimate(s, pid), "run": auto_design.view(s, pid)}}
+
+
+@router.post("/projects/{pid}/auto-design", status_code=202)
+def auto_design_start(pid: str, s: DB, body: AutoDesignInput) -> dict[str, Any]:
+    """자료 준비부터 후보 비교·첫 구성까지. 진행 중이면 같은 작업을 돌려준다. 외부 호출 0회."""
+    return {"data": {"job_id": auto_design.start(s, pid, body.model_dump()).id}}
 
 
 class FirstBuildInput(RecommendationInput):

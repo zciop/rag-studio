@@ -8,11 +8,12 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from . import answer_evidence, engine
+from . import answer_evidence, answer_policy, document_scope, engine
 from . import generate as gen
 from .cross_encoder import installed_files
 from .reader_gate import GateDecision
 from .reader_onnx import PolicyReader, load_policy_reader, reader_files
+from .tokenize import get_tokenizer
 
 ReaderFactory = Callable[[str], PolicyReader]
 Checkpoint = Callable[[], None]
@@ -36,8 +37,40 @@ TABLE_OPS = {
 }
 
 
+def scoped(
+    question: str,
+    evidence: Sequence[gen.EvidenceItem],
+    art: engine.Artifacts,
+    k: int,
+    *,
+    pull: bool,
+    rules: frozenset[str] | None = None,
+) -> tuple[document_scope.Scope, list[gen.EvidenceItem], gen.GenResult | None]:
+    """질문이 가리킨 문서로 근거를 좁힌다. 그 문서가 자료에 없거나 근거가 없으면 보류를 함께 돌려준다."""
+    scope = document_scope.find(question, art, rules)
+    if scope.absent:
+        reason = f"질문이 가리킨 문서가 자료에 없어요: {scope.absent}"
+        notes = {"reason": reason, "absent_document": scope.absent}
+        return scope, list(evidence), gen.GenResult(None, [], "abstained", notes=notes)
+    if not scope.documents:
+        return scope, list(evidence), None
+    kept = document_scope.narrow(scope, evidence, art, k, pull=pull)
+    if kept:
+        return scope, kept, None
+    names = ", ".join(scope.names[:3])
+    notes = {"reason": f"질문이 가리킨 문서에서 근거를 찾지 못했어요: {names}", "document_scope": list(scope.names)}
+    return scope, kept, gen.GenResult(None, [], "abstained", notes=notes)
+
+
+def _within(chunks: Sequence[str], art: engine.Artifacts, documents: frozenset[str]) -> list[str]:
+    return [c for c in chunks if not documents or str(art.corpus[c].meta.get("document_id")) in documents]
+
+
 def table(
-    question: str, evidence: Sequence[gen.EvidenceItem], art: engine.Artifacts
+    question: str,
+    evidence: Sequence[gen.EvidenceItem],
+    art: engine.Artifacts,
+    documents: frozenset[str] = frozenset(),
 ) -> tuple[gen.GenResult, list[gen.EvidenceItem]] | None:
     """표 질문이면 칸을 찾아 계산한 답과, 쓴 칸의 청크를 더한 근거. 맞는 칸을 확신하지 못하면 None.
 
@@ -46,6 +79,11 @@ def table(
 
     index = next(iter(art.bm25.values()), None)
     chunks = table_answer.table_chunks(question, [m for e in evidence for m in e.member_ids()], index, art.corpus)
+    if documents:
+        own = document_scope.labels_of(art).chunks
+        allowed = {c for d in documents for c in own.get(d, ())}
+        more = index.search(question, table_answer.SEARCH_K, allowed=allowed) if index is not None else []
+        chunks = list(dict.fromkeys([*_within(chunks, art, documents), *(c for c, _ in more)]))
     got, withheld = table_answer.resolve(question, chunks, art.corpus)
     if withheld is not None:
         return _withhold(withheld.cells, art), list(evidence)
@@ -171,6 +209,7 @@ def stop_unverified_number(
     *,
     generated: bool,
     tables: bool = False,
+    documents: frozenset[str] = frozenset(),
 ) -> gen.GenResult:
     """추출형·생성형 답이 함께 거치는 숫자 확인. 어긋나면 답 대신 양쪽 값을 남기고 보류한다.
 
@@ -181,7 +220,7 @@ def stop_unverified_number(
 
     members = [m for e in evidence for m in e.member_ids() if m in art.corpus]
     index = next(iter(art.bm25.values()), None)
-    chunks = table_answer.table_chunks(question, members, index, art.corpus)
+    chunks = _within(table_answer.table_chunks(question, members, index, art.corpus), art, documents)
     found = None
     if generated:  # 생성한 답은 근거로 준 문서의 표하고만 견준다
         docs = {art.corpus[m].meta.get("document_id") for m in members}
@@ -219,6 +258,7 @@ def extractive(
     p: Any,
     reader: PolicyReader | None = None,
     checkpoint: Checkpoint | None = None,
+    titles: frozenset[str] = frozenset(),
 ) -> tuple[gen.GenResult, GateDecision | None]:
     """추출형 답. 판독기가 있으면 판정을 함께 돌려준다."""
     if reader is None:
@@ -229,6 +269,8 @@ def extractive(
             p.min_overlap,
             deduplicate=p.deduplicate,
             rare_terms=p.rare_terms,
+            titles=titles,
+            rules=answer_policy.active(p),
         )
         return res, None
     return reader.answer(
@@ -238,8 +280,96 @@ def extractive(
         min_overlap=p.min_overlap,
         deduplicate=p.deduplicate,
         rare_terms=p.rare_terms,
+        rules=answer_policy.active(p),
         checkpoint=checkpoint,
     )
+
+
+CLEARLY_WEAKER = 0.5  # 개발 자료에서는 0.6까지 정답을 잃지 않았다. 새 자료를 위해 한 단계 여유를 둔다
+SAME_STATEMENT = 0.7  # 숫자를 뺀 낱말이 이만큼 겹치면 대상만 다른 같은 문장이다. 개발 자료에서 정답을 버리지 않는다
+
+
+def drop_unrelated(question: str, res: gen.GenResult, art: engine.Artifacts) -> gen.GenResult:
+    """가장 잘 맞은 문서의 답에, 훨씬 약하게 맞고 새로 보태는 질문 낱말도 없는 다른 문서의 문장은 덧붙이지 않는다.
+
+    여러 문서를 이어야 답이 나오는 질문은 답이 든 문장이 조금 약하게 맞는 일이 잦아, 조금 약한 문장은 남긴다.
+    다만 대상만 다른 같은 문장(다른 지점의 판매량)은 조금만 약해도 뺀다. 남기면 다른 대상의 값이 섞인다."""
+    if res.status != "answered" or len(res.citations) < 2 or not res.sentences:
+        return res
+
+    def document(cid: str) -> str:
+        return str(art.corpus[cid].meta.get("document_id") or cid) if cid in art.corpus else cid
+
+    tok = get_tokenizer("multilingual")
+    asked = gen.content_terms(set(tok(question)))
+    found = [gen.matched_terms(asked, s[1], set(tok(s[1]))) for s in res.sentences]
+    best = max(res.sentences, key=lambda s: s[0])
+    main = document(best[3])
+    known = {t for s, f in zip(res.sentences, found, strict=True) if document(s[3]) == main for t in f}
+    words = [{w for w in tok(s[1]) if not w.isdigit()} for s in res.sentences]
+    lead = words[res.sentences.index(best)]
+
+    def limit(other: set[str]) -> float:
+        same = len(lead & other) >= SAME_STATEMENT * len(lead | other)
+        return best[0] if same else best[0] * CLEARLY_WEAKER
+
+    kept = [
+        s
+        for s, f, w in zip(res.sentences, found, words, strict=True)
+        if document(s[3]) == main or s[0] >= limit(w) or not f <= known
+    ]
+    return res if len(kept) == len(res.sentences) else gen.from_sentences(kept, res.notes)
+
+
+MIN_TOPIC = 0.4  # 드문 낱말에 무게를 둔 겹침. 개발 자료에서도 맞은 답을 일부 막아 실험 규칙으로 둔다
+MIN_CHUNKS = 50  # 자료가 이보다 작으면 어느 낱말이 드문지 알 수 없다
+
+
+def stop_other_topic(
+    question: str, res: gen.GenResult, evidence: Sequence[gen.EvidenceItem], art: engine.Artifacts
+) -> gen.GenResult:
+    """흔한 낱말만 겹치고 질문을 구별하는 드문 낱말은 거의 없는 근거로 답했으면 보류한다.
+
+    자료에 없는 것을 물어도 '연구', '나라' 같은 낱말은 어딘가에 있어 문장 겹침만으로는 걸러지지 않는다.
+    독해 모델 판정을 거치지 않은 추출형 답에만 쓴다."""
+    index = next(iter(art.bm25.values()), None)
+    if res.status != "answered" or index is None or index.n < MIN_CHUNKS:
+        return res
+    # 두 글자씩 자른 조각은 낱말이 아니고, kiwi는 영어 어미를 떼지 않아 같은 낱말을 다르게 본다.
+    if index.tokenizer_name != "multilingual" and not (
+        index.tokenizer_name == "kiwi" and re.search("[가-힣]", question)
+    ):
+        return res
+    tok = get_tokenizer(index.tokenizer_name)
+    asked = gen.content_terms(set(tok(question)))
+    weight = {t: index.idf(t) for t in asked}
+    total = sum(weight.values())
+    texts = [e.text for e in evidence if e.chunk_id in res.citations]
+    if not total or not texts:
+        return res
+    found = max(
+        (gen.matched_terms(asked, x, set(tok(x))) for x in texts), key=lambda f: sum(weight[t] for t in sorted(f))
+    )
+    share = sum(weight[t] for t in sorted(found)) / total
+    if share >= MIN_TOPIC:
+        return res
+    missing = sorted(asked - found, key=lambda t: (-weight[t], t))[:5]
+    reason = f"질문의 핵심 낱말이 근거에 없어요: {', '.join(missing)}"
+    kept = {k: v for k, v in res.notes.items() if k != "reason"}
+    notes = {**kept, "reason": reason, "missing_terms": missing, "topic_match": round(share, 3)}
+    return gen.GenResult(None, [], "abstained", notes=notes)
+
+
+def tidy(
+    question: str, res: gen.GenResult, evidence: Sequence[gen.EvidenceItem], art: engine.Artifacts, p: Any
+) -> gen.GenResult:
+    """판독기를 거치지 않은 추출형 답의 마무리. 켜진 규칙만 쓴다."""
+    rules = answer_policy.active(p)
+    if answer_policy.UNRELATED_SENTENCE in rules:
+        res = drop_unrelated(question, res, art)
+    if answer_policy.OTHER_TOPIC in rules:
+        res = stop_other_topic(question, res, evidence, art)
+    return res
 
 
 def packaged_reader(root: Path, expected: dict[str, Any], language: str) -> PolicyReader:
@@ -257,20 +387,39 @@ def portable(
     factory: ReaderFactory,
     llm: Callable[[], gen.GenResult] | None = None,
     art: engine.Artifacts | None = None,
+    pull: bool = True,
 ) -> gen.GenResult:
     """내보낸 패키지의 답. llm이 없으면 추출형, 있으면 판독기가 연 질문에만 LLM을 부른다.
 
-    표 계산이 검색 근거 밖의 칸을 썼으면 evidence(목록)에 그 청크를 더한다."""
-    if llm is None and p.tables and art is not None and (found := table(question, evidence, art)) is not None:
+    질문이 가리킨 문서로 좁히거나 표 계산이 검색 근거 밖의 칸을 썼으면 evidence(목록)를 그 근거로 바꾼다.
+    pull은 자료를 거르는 단계가 없을 때만 켠다."""
+    scope = document_scope.Scope(question)
+    if llm is None and art is not None:
+        scope, kept, held = scoped(question, evidence, art, p.evidence_k, pull=pull, rules=answer_policy.active(p))
+        if isinstance(evidence, list):
+            evidence[:] = kept
+        if held is not None:
+            return held
+        question, evidence = scope.question, evidence if isinstance(evidence, list) else kept
+    if (
+        llm is None
+        and p.tables
+        and art is not None
+        and (found := table(question, evidence, art, scope.documents)) is not None
+    ):
         if isinstance(evidence, list):
             evidence[:] = found[1]
         return found[0]
     reader = reader_of(p, factory)
     if llm is None:
-        res = extractive(question, evidence, p, reader)[0]
+        res = extractive(question, evidence, p, reader, titles=scope.titles)[0]
         if art is None:
             return res
-        return stop_unverified_number(question, res, evidence, art, generated=False, tables=p.tables)
+        if reader is None:
+            res = tidy(question, res, evidence, art, p)
+        return stop_unverified_number(
+            question, res, evidence, art, generated=False, tables=p.tables, documents=scope.documents
+        )
     if reader is not None:
         closed, _ = reader.judge(question, evidence)
         if closed is not None:

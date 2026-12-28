@@ -18,7 +18,7 @@ from typing import Any
 
 import httpx
 from fastapi.testclient import TestClient
-from huggingface_hub import hf_hub_download
+from studio_hub import hub_file
 
 from rag_studio.app import create_app
 from rag_studio.application import jobs, model_library, pipelines
@@ -114,16 +114,7 @@ def load_hf(name: str, split: str, cache: Path) -> tuple[list, dict, dict, dict]
         ("queries", name, corpus_revision, "queries/queries-00000-of-00001.parquet"),
         ("qrels", f"{name}-qrels", qrels_revision, f"{split}.tsv"),
     ):
-        path = Path(
-            hf_hub_download(
-                repo_id=f"BeIR/{repo}",
-                repo_type="dataset",
-                filename=filename,
-                revision=revision,
-                cache_dir=cache,
-                token=False,
-            )
-        )
+        path = Path(hub_file(f"BeIR/{repo}", filename, revision, cache, repo_type="dataset"))
         if path.stat().st_size > MAX_BYTES:
             raise ValueError("dataset input exceeds size limit")
         paths[key] = path

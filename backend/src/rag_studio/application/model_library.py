@@ -10,13 +10,12 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from huggingface_hub import HfApi, hf_hub_download
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..errors import DomainError
 from ..runtime.cross_encoder import CrossEncoder, installed_cross
-from ..runtime.dense import OnnxE5Embedder
+from ..runtime.dense import OnnxE5Embedder, hub_file
 from ..storage.db import Project
 from ..storage.models_data import IndexRow, Job, Pipeline, PipelineVersion
 
@@ -121,25 +120,18 @@ def download(root: Path) -> dict[str, Any]:
     try:
         with tempfile.TemporaryDirectory(dir=root, prefix=".download-") as temp:
             tmp = Path(temp)
-            model_info = HfApi().model_info(OnnxE5Embedder.REPO, token=False)
-            revision = model_info.sha
-            if not revision or not re.fullmatch(r"[0-9a-f]{40}", revision):
-                raise ValueError("revision")
             stage = tmp / "artifact"
             stage.mkdir()
             entries = {}
             for name in FILES:
-                cached = hf_hub_download(
-                    OnnxE5Embedder.REPO, name, revision=revision, cache_dir=tmp / "hub", token=False
-                )
+                cached = hub_file(OnnxE5Embedder.REPO, name, OnnxE5Embedder.REVISION, tmp / "hub")
                 target = stage / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(cached, target)
                 entries[name] = {"size": target.stat().st_size, "sha256": digest(target)}
-            card = model_info.card_data
             data = {
-                "revision": revision,
-                "license": getattr(card, "license", None),
+                "revision": OnnxE5Embedder.REVISION,
+                "license": None,  # 저장소에 라이선스 표기가 없다
                 "files": entries,
                 "size": sum(x["size"] for x in entries.values()),
             }
@@ -213,14 +205,9 @@ def download_cross(root: Path) -> dict[str, Any]:
         with tempfile.TemporaryDirectory(dir=root, prefix=".download-") as temp:
             stage = Path(temp) / "artifact"
             stage.mkdir()
-            info = HfApi().model_info(CrossEncoder.REPO, revision=CrossEncoder.REVISION, token=False)
-            if info.sha != CrossEncoder.REVISION:
-                raise ValueError("model revision mismatch")
             entries = {}
             for name in CrossEncoder.FILES:
-                source = hf_hub_download(
-                    CrossEncoder.REPO, name, revision=CrossEncoder.REVISION, cache_dir=Path(temp) / "hub", token=False
-                )
+                source = hub_file(CrossEncoder.REPO, name, CrossEncoder.REVISION, Path(temp) / "hub")
                 target = stage / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, target)
@@ -230,7 +217,7 @@ def download_cross(root: Path) -> dict[str, Any]:
                 raise ValueError("model size limit")
             data = {
                 "revision": CrossEncoder.REVISION,
-                "license": getattr(info.card_data, "license", None),
+                "license": None,  # 저장소에 라이선스 표기가 없다
                 "files": entries,
                 "size": size,
             }

@@ -1581,6 +1581,63 @@
       "when_to_change": "When the evidence is there but an unrelated sentence is chosen; compare on the same DEV"
     }
   },
+  "other_topic_hold": {
+    "term": "핵심 낱말 보류",
+    "short": "질문을 구별하는 드문 낱말이 근거에 거의 없으면 답하지 않아요. 맞던 답도 일부 보류해서 실험 기능이에요.",
+    "analogy": "제목의 핵심 단어가 없는 책은 덮기",
+    "when_to_change": "자료에 없는 질문이 많을 때, 같은 문항으로 정답이 줄지 않는지 비교한 뒤",
+    "related": [
+      "extractive_answer",
+      "min_overlap"
+    ],
+    "aliases": [
+      "param.answer.extractive.other_topic"
+    ],
+    "en": {
+      "term": "Key word check",
+      "short": "Declines when the rare words that set the question apart are missing from the evidence. Also declines some correct answers, so it is experimental.",
+      "analogy": "Closing a book that never mentions the key word",
+      "when_to_change": "When many questions are outside your documents, after checking that correct answers do not drop"
+    }
+  },
+  "asked_quantity_only": {
+    "term": "수량 답 확인",
+    "short": "얼마인지, 몇 개인지 물었을 때 수량이 있는 문장만 답에 써요. 보류가 늘 수 있어 실험 기능이에요.",
+    "analogy": "몇 명이냐는 질문에 숫자로 답하기",
+    "when_to_change": "수량 질문에 수량이 없는 문장이 나올 때, 보류가 얼마나 느는지 비교한 뒤",
+    "related": [
+      "extractive_answer",
+      "min_overlap"
+    ],
+    "aliases": [
+      "param.answer.extractive.asked_quantity"
+    ],
+    "en": {
+      "term": "Quantity check",
+      "short": "Uses only sentences with a quantity when the question asks how many or how much. May decline more, so it is experimental.",
+      "analogy": "Answering how many with a number",
+      "when_to_change": "When quantity questions get sentences without a quantity, after comparing how many more are declined"
+    }
+  },
+  "asked_formula_only": {
+    "term": "수식 답 확인",
+    "short": "수식을 물었는데 읽힌 수식이 없으면 보류해요. 측정한 자료에서는 효과가 나타나지 않아 실험 기능이에요.",
+    "analogy": "흐릿한 수식을 짐작해 옮겨 적지 않기",
+    "when_to_change": "기호가 깨진 수식이 답으로 나올 때",
+    "related": [
+      "extractive_answer",
+      "min_overlap"
+    ],
+    "aliases": [
+      "param.answer.extractive.asked_formula"
+    ],
+    "en": {
+      "term": "Formula check",
+      "short": "Declines a formula question when no readable formula is found. It made no difference on the data measured so far, so it is experimental.",
+      "analogy": "Not copying a blurred formula by guesswork",
+      "when_to_change": "When broken formulas show up as answers"
+    }
+  },
   "answer_lang_f1": {
     "term": "언어별 정답 F1",
     "short": "답과 검수한 정답이 얼마나 겹치는지 언어에 맞게 재요. 영어는 단어, 한국어·일본어·중국어는 글자로 비교해요. 의미를 판정하지 않아요.",
@@ -1635,6 +1692,24 @@
       "short": "The share of listed key facts that appear in the answer word for word. Different wording counts as missing.",
       "analogy": "A checklist of things not to forget",
       "when_to_change": "When dates, amounts or names must be in the answer"
+    }
+  },
+  "answer_value_match": {
+    "term": "정답 값 일치",
+    "short": "정답의 값을 말하고 다른 값은 섞지 않았는지예요. 정답 숫자가 여러 숫자 사이에 끼어 있기만 하면 0점이에요.",
+    "analogy": "보기를 모두 적어 낸 답안은 맞은 것으로 치지 않기",
+    "when_to_change": "금액·개수처럼 값 하나를 정확히 답해야 할 때",
+    "related": [
+      "key_fact_recall"
+    ],
+    "aliases": [
+      "metric.answer_value_match"
+    ],
+    "en": {
+      "term": "Answer value match",
+      "short": "Whether the answer states the expected value and no competing values. Listing the right number among others scores 0.",
+      "analogy": "Writing down every option doesn't count as a correct answer",
+      "when_to_change": "When the answer must be one exact value, such as an amount or a count"
     }
   },
   "cross_language": {
@@ -1767,6 +1842,38 @@
       "short": "Shows how a result was made. LOCAL is this computer, MOCK is a prepared test response, REHEARSAL is a practice external model, and LIVE is the designated external model.",
       "analogy": "A score sheet that separates practice games from real ones",
       "when_to_change": "Before comparing numbers, check that the modes match"
+    }
+  },
+  "document_group": {
+    "term": "자료 묶음",
+    "short": "거의 같은 문서를 하나로 묶어 세는 단위예요. 한 묶음의 문항은 연습용과 최종 시험에 나눠 넣지 않아요.",
+    "analogy": "같은 책의 개정판을 한 권으로 세기",
+    "when_to_change": "최종 시험 문항이 부족하면 서로 다른 자료를 더 올리세요",
+    "related": [
+      "run_mode"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Document group",
+      "short": "Near-identical files counted as one. Questions from one group are never split between practice and the final test.",
+      "analogy": "Counting revised editions of a book as one title",
+      "when_to_change": "Add different files when there are too few final test questions"
+    }
+  },
+  "score_readiness": {
+    "term": "점수 확정 조건",
+    "short": "검수한 문항 수, 자료 묶음 수, 겹침 여부를 보고 점수를 믿어도 되는지 알려 줘요. 모자라면 참고용으로만 보여요.",
+    "analogy": "표본이 충분한지 먼저 보는 여론 조사",
+    "when_to_change": "초안을 검수하거나 서로 다른 자료를 더하면 조건을 채울 수 있어요",
+    "related": [
+      "document_group"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Score readiness",
+      "short": "Checks reviewed questions, document groups and overlap to say whether a score can be trusted. If not, it is shown for reference only.",
+      "analogy": "Checking the sample size before trusting a poll",
+      "when_to_change": "Review the drafts or add different files to meet the conditions"
     }
   }
 }

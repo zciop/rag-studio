@@ -517,6 +517,10 @@ def activate(s: Session, pid: str, eid: str, cand_id: str, confirm: bool) -> dic
         raise DomainError(
             "CONDITION_MISMATCH", "활성 기준 버전이 달라졌어요 — 개선 실험을 다시 시작하세요", status_code=409
         )
+    if e.limits.get("strict_improvement"):  # 자동 개선 후보. 사람이 직접 고른 버전끼리의 비교는 막지 않는다
+        now, then = (s.get(PipelineVersion, v) if v else None for v in (previous, c.version_id))
+        if then is not None:
+            pipelines.refuse_experimental(now.spec if now else None, then.spec)
     pipelines.activate(s, pid, "default", c.version_id)
     return {"active_version_id": c.version_id, "previous_version_id": previous}
 

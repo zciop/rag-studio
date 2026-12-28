@@ -11,6 +11,7 @@ import { formatMetric, HelpButton } from "../features/learning/Learning";
 import { RegressionPanel } from "./OperationsSettings";
 import { SharePanel } from "./SharePanel";
 import { EvaluationReceiptCard, HumanReviewBadge, TrapBadge } from "../features/evidence/EvidenceReceipt";
+import { ScoreStatus } from "../features/auto/AutoEvaluationCard";
 import { FailureBreakdown } from "../features/evidence/FailureAnalysis";
 import { CAUSE_LABEL } from "./FailureCasePage";
 import { tx, useLang, sx, errorText } from "../i18n/tx";
@@ -120,6 +121,8 @@ export function EvalReportPage() {
           {s.final || s.external || job.data?.error?.retryable === false ? tx(" 이 조건으로는 재실행할 수 없어요.") : tx(" 실행 이력에서 다시 실행하면 남은 문항부터 이어서 해요.")}
         </Notice>
       )}
+
+      <ScoreStatus pid={pid} summary={s} running={running} />
 
       {s.cost && (s.cost.tracked_calls > 0 || s.cost.max_cost !== null) && (
         <Card title={tx("이번 평가 비용")} actions={<Badge tone="warn">{tx("추정")}</Badge>}>

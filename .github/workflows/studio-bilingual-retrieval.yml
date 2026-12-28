@@ -14,6 +14,13 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with: {python-version: "3.12"}
       - run: uv sync --locked
+      # 고정한 리비전의 모델과 자료를 다시 받지 않는다. 받은 뒤에도 해시를 확인한다.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/models
+            ${{ runner.temp }}/hf
+          key: bilingual-retrieval-e5-761b726d-${{ hashFiles('scripts/studio_korean_retrieval_audit.py') }}
       - run: uv run --locked python -c "from pathlib import Path; from rag_studio.application import model_library; model_library.download(Path('$RUNNER_TEMP/models'))"
       - run: uv run --locked --with pyarrow==19.0.1 python scripts/studio_korean_retrieval_audit.py --out dist/bilingual/korean-retrieval.json --cache "$RUNNER_TEMP/hf" --models "$RUNNER_TEMP/models" --require-dense
       - run: uv run --locked --with pyarrow==19.0.1 python scripts/studio_bilingual_retrieval_report.py --manifest benchmarks/bilingual-retrieval-v1.json --korean dist/bilingual/korean-retrieval.json --out dist/bilingual/bilingual-retrieval-v1.json --enforce-gates

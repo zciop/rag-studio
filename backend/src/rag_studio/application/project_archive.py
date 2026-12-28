@@ -38,6 +38,7 @@ ADDED_TABLES = (
     "source_feeds",
     "source_items",
     "source_changes",
+    "source_intakes",
 )
 SAFE_FILE = re.compile(
     r"^(?:project\.json|sources/[\w-]+/[\w-]+\.(?:pdf|docx|txt|md|csv|json|xlsx|png|jpg|jpeg)"

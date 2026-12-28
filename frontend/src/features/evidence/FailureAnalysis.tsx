@@ -10,6 +10,7 @@ import { fmtMs } from "./EvidenceReceipt";
 
 const STAGE: Record<string, () => string> = { run: () => tx("실행"), retrieval: () => tx("검색"), context: () => tx("컨텍스트"), structure: () => tx("구조화"), answer: () => tx("답변") };
 const OUTCOME: Record<CaseOutcome, { tone: Tone; label: () => string }> = {
+  mixed: { tone: "warn", label: () => tx("값 섞임") },
   right: { tone: "ok", label: () => tx("맞음") },
   wrong: { tone: "err", label: () => tx("틀림") },
   held: { tone: "warn", label: () => tx("보류") },
@@ -26,6 +27,7 @@ const list = (x: unknown) => (Array.isArray(x) ? x.join(", ") : String(x ?? "—
 const ANSWERED: Record<string, () => string> = { answered: () => tx("답함"), abstained: () => tx("보류"), error: () => tx("오류") };
 
 const OBSERVED: Record<string, (ok: boolean | null, a: unknown[]) => string> = {
+  other_values_said: () => tx("정답 값과 함께 다른 값도 답했어요"),
   run_ok: (ok, a) => ok ? tx("실행이 오류 없이 끝났어요") : tx("실행이 오류로 끝났어요: {0}", a[0]),
   gold_in_snapshot: (ok) => ok ? tx("정답 근거가 평가에 쓴 자료에 있어요") : tx("정답 근거가 평가에 쓴 자료에 없어요"),
   gold_retrieved: (_, a) => tx("정답 근거 {1}개 중 {0}개를 검색했어요", a[0], a[1]),
@@ -223,7 +225,7 @@ export function FailureBreakdown({ pid, eid, labels }: { pid: string; eid: strin
         {open && q.isLoading && <Spinner />}
         {q.isError && <Notice tone="err">{errorMessage(q.error)}</Notice>}
         {d && <div className="stack">
-          <p>{(["right", "wrong", "held", "error", "unknown"] as const).map((k) => `${OUTCOME[k].label()} ${d.outcomes[k]}`).join(" · ")}</p>
+          <p>{(["right", "mixed", "wrong", "held", "error", "unknown"] as const).map((k) => `${OUTCOME[k].label()} ${d.outcomes[k] ?? 0}`).join(" · ")}</p>
           <p className="field__hint">{tx("기대한 답과 글자·숫자를 비교한 결과예요. 원인은 가설이고, 사람이 확정한 수는 따로 세요.")}</p>
           {Object.entries(d.causes).map(([cause, n]) => (
             <div key={cause}>

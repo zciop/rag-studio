@@ -436,7 +436,7 @@ def adopt(s: Session, pid: str, root_id: str, baseline_id: str, candidate_id: st
     right = evaluations.get_evaluation(s, pid, candidate_id)
     _review_conditions(state, origin, left, right)
     dataset = datasets.get_dataset(s, pid, left.dataset_id)
-    if not dataset.frozen or dataset.split_policy != "internal":
+    if not dataset.frozen or dataset.split_policy == "official":
         raise DomainError("CYCLE_REVIEW_MISMATCH", "잠긴 별도 내부 DEV 평가셋이 필요해요", status_code=409)
     cases = [c for c in datasets.cases_of(s, dataset.id) if c.review_status == "reviewed" and c.split == "dev"]
     if evaluations.case_digest(cases) != left.preflight["case_input_sha256"] or final_test.used_question_hashes(
@@ -454,6 +454,9 @@ def adopt(s: Session, pid: str, root_id: str, baseline_id: str, candidate_id: st
         index = pipelines.find_index(s, pid, ev.snapshot_id, version.offline_hash)
         if index is None or index.id != ev.index_id:
             raise DomainError("CONDITION_MISMATCH", "평가한 색인이 변경됐어요", status_code=409)
+    now, then = (s.get(PipelineVersion, state[k]) for k in ("source_version", "recommended_version_id"))
+    if then is not None:
+        pipelines.refuse_experimental(now.spec if now else None, then.spec)
     _switch(s, pid, state["source_version"], state["recommended_version_id"])
     state["adoption"] = {
         "status": "active",

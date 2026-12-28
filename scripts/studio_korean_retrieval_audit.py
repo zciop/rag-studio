@@ -29,7 +29,7 @@ import httpx
 
 from rag_studio.application import model_library, pipelines
 from rag_studio.domain.schemas import PipelineSpec
-from rag_studio.runtime import chunking, engine, generate, llm
+from rag_studio.runtime import chunking, dense, engine, generate, llm
 
 DATASET = "KorQuAD/squad_kor_v1"
 SPLIT = "validation"
@@ -97,6 +97,12 @@ def download_pinned(folder: Path) -> Path:
             dest.unlink()
     url = f"https://huggingface.co/datasets/{DATASET}/resolve/{REVISION}/{PARQUET_PATH}"
     partial = dest.with_suffix(".part")
+    dense.hub_retry(lambda: _stream(url, partial))
+    partial.replace(dest)
+    return dest
+
+
+def _stream(url: str, partial: Path) -> None:
     with httpx.stream("GET", url, follow_redirects=True, timeout=90.0) as response, partial.open("wb") as stream:
         response.raise_for_status()
         total = 0
@@ -105,8 +111,6 @@ def download_pinned(folder: Path) -> Path:
             if total > MAX_BYTES:
                 raise ValueError("KorQuAD parquet exceeds size limit")
             stream.write(block)
-    partial.replace(dest)
-    return dest
 
 
 def load_pinned_rows(parquet: Path | None, cache: Path | None) -> tuple[list[dict[str, Any]], dict[str, Any]]:

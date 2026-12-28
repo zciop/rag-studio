@@ -13,6 +13,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from .hub import hub_file
 from .tokenize import BigramTokenizer
 
 
@@ -51,24 +52,11 @@ class HashEmbedder:
         return _l2(m)
 
 
-def hub_file(repo: str, name: str, revision: str | None, cache_dir: str | None = None) -> str:
-    """받아 둔 파일이 있으면 그것을 쓰고, 없을 때만 내려받는다.
-
-    huggingface_hub는 받아 둔 파일을 찾을 때도 먼저 인터넷에 접속하므로, 리비전을 알면 디스크부터 본다.
-    """
-    from huggingface_hub import hf_hub_download, try_to_load_from_cache
-
-    if revision is not None:
-        found = try_to_load_from_cache(repo, name, cache_dir=cache_dir, revision=revision)
-        if isinstance(found, str):
-            return found
-    return hf_hub_download(repo, name, revision=revision, cache_dir=cache_dir, token=False)
-
-
 class OnnxE5Embedder:
     """multilingual-e5-small 양자화 ONNX(ADR 0009). PyTorch 없이 Vercel·로컬 공통."""
 
     REPO = "Xenova/multilingual-e5-small"
+    REVISION = "761b726dd34fb83930e26aab4e9ac3899aa1fa78"
     FILE = "onnx/model_quantized.onnx"
     LEGACY_MODEL_ID = "intfloat/multilingual-e5-small@onnx-q8"
     MODEL_ID = "intfloat/multilingual-e5-small@onnx-q8-single-v2"
@@ -88,6 +76,7 @@ class OnnxE5Embedder:
             if revision is None:
                 raise ValueError("로컬 모델 revision이 필요해요")
         else:
+            revision = revision or self.REVISION
             model = hub_file(self.REPO, self.FILE, revision, cache_dir)
             tok = hub_file(self.REPO, "tokenizer.json", revision, cache_dir)
         # 기존 batch_size 입력은 호환용. 동적 양자화의 배치 의존성을 제거하기 위해 단일 문장으로 추론한다.

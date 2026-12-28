@@ -1,0 +1,1774 @@
+{
+ "rule": "규칙 8과 자료 해시를 커밋 af68f8e로 고정한 뒤, final 자료는 코드마다 한 번만 쟀고 결과를 보고 고치지 않았다. dev는 규칙을 고르는 데 쓴 자료다. 모두 LOCAL, 외부 호출 0, 비용 0",
+ "versions": {
+  "main": "99cd278",
+  "pr": "b577783",
+  "now": "af68f8e"
+ },
+ "method": "BM25(multilingual) 상위 5개 근거 → 추출형 답. 맞음은 정답 글이 답에 들어 있는지로 센다. 신뢰구간은 글 제목(HotpotQA는 문항) 단위 쌍 부트스트랩 5,000회, seed 42",
+ "dev": {
+  "single": {
+   "summary": {
+    "main": {
+     "questions": 1400,
+     "answerable": 800,
+     "unanswerable": 600,
+     "counts": {
+      "right": 677,
+      "wrong": 86,
+      "held": 37,
+      "unsupported": 273
+     },
+     "accuracy": 0.8462,
+     "wrong_rate": 0.1075,
+     "over_abstention_rate": 0.0462,
+     "unsupported_rate": 0.455,
+     "evidence": {
+      "not_retrieved_rate": 0.0238,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 416,
+      "mixed": 317,
+      "other": 30
+     },
+     "all_gold_cited": 733,
+     "answer_ms_loaded": {
+      "mean": 19.44,
+      "p95": 47.21
+     }
+    },
+    "pr": {
+     "questions": 1400,
+     "answerable": 800,
+     "unanswerable": 600,
+     "counts": {
+      "right": 677,
+      "wrong": 85,
+      "held": 38,
+      "unsupported": 271
+     },
+     "accuracy": 0.8462,
+     "wrong_rate": 0.1062,
+     "over_abstention_rate": 0.0475,
+     "unsupported_rate": 0.4517,
+     "evidence": {
+      "not_retrieved_rate": 0.0238,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 419,
+      "mixed": 314,
+      "other": 29
+     },
+     "all_gold_cited": 733,
+     "answer_ms_loaded": {
+      "mean": 19.88,
+      "p95": 48.08
+     }
+    },
+    "now": {
+     "questions": 1400,
+     "answerable": 800,
+     "unanswerable": 600,
+     "counts": {
+      "right": 675,
+      "wrong": 78,
+      "held": 47,
+      "unsupported": 211
+     },
+     "accuracy": 0.8438,
+     "wrong_rate": 0.0975,
+     "over_abstention_rate": 0.0587,
+     "unsupported_rate": 0.3517,
+     "evidence": {
+      "not_retrieved_rate": 0.0238,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 500,
+      "mixed": 230,
+      "other": 23
+     },
+     "all_gold_cited": 730,
+     "answer_ms_loaded": {
+      "mean": 23.84,
+      "p95": 59.45
+     }
+    }
+   },
+   "against": {
+    "main": {
+     "accuracy": {
+      "diff": -0.0025,
+      "ci95": [
+       -0.0079,
+       0.0023
+      ],
+      "groups": 119,
+      "questions": 800
+     },
+     "wrong_rate": {
+      "diff": -0.01,
+      "ci95": [
+       -0.0166,
+       -0.004
+      ],
+      "groups": 119,
+      "questions": 800
+     },
+     "over_abstention_rate": {
+      "diff": 0.0125,
+      "ci95": [
+       0.0056,
+       0.0204
+      ],
+      "groups": 119,
+      "questions": 800
+     },
+     "unsupported_rate": {
+      "diff": -0.1033,
+      "ci95": [
+       -0.1343,
+       -0.0736
+      ],
+      "groups": 60,
+      "questions": 600
+     },
+     "changed": {
+      "unsupported->right_hold": 62,
+      "wrong->held": 7,
+      "right->held": 3,
+      "wrong->right": 1
+     },
+     "right_lost_ids": {
+      "wrong": [],
+      "held": [
+       "6488237-1-0",
+       "6506170-3-0",
+       "6489313-9-2"
+      ]
+     }
+    },
+    "pr": {
+     "accuracy": {
+      "diff": -0.0025,
+      "ci95": [
+       -0.0067,
+       0.0
+      ],
+      "groups": 119,
+      "questions": 800
+     },
+     "wrong_rate": {
+      "diff": -0.0088,
+      "ci95": [
+       -0.0151,
+       -0.0028
+      ],
+      "groups": 119,
+      "questions": 800
+     },
+     "over_abstention_rate": {
+      "diff": 0.0112,
+      "ci95": [
+       0.0049,
+       0.0186
+      ],
+      "groups": 119,
+      "questions": 800
+     },
+     "unsupported_rate": {
+      "diff": -0.1,
+      "ci95": [
+       -0.1301,
+       -0.0707
+      ],
+      "groups": 60,
+      "questions": 600
+     },
+     "changed": {
+      "unsupported->right_hold": 60,
+      "wrong->held": 7,
+      "right->held": 2
+     },
+     "right_lost_ids": {
+      "wrong": [],
+      "held": [
+       "6488237-1-0",
+       "6489313-9-2"
+      ]
+     }
+    }
+   }
+  },
+  "multi": {
+   "summary": {
+    "main": {
+     "questions": 999,
+     "answerable": 800,
+     "unanswerable": 199,
+     "counts": {
+      "right": 267,
+      "wrong": 435,
+      "held": 98,
+      "unsupported": 6
+     },
+     "accuracy": 0.3337,
+     "wrong_rate": 0.5437,
+     "over_abstention_rate": 0.1225,
+     "unsupported_rate": 0.0302,
+     "evidence": {
+      "not_retrieved_rate": 0.4163,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 175,
+      "mixed": 443,
+      "other": 84
+     },
+     "all_gold_cited": 172,
+     "answer_ms_loaded": {
+      "mean": 7.73,
+      "p95": 11.06
+     }
+    },
+    "pr": {
+     "questions": 999,
+     "answerable": 800,
+     "unanswerable": 199,
+     "counts": {
+      "right": 185,
+      "wrong": 346,
+      "held": 269,
+      "unsupported": 5
+     },
+     "accuracy": 0.2313,
+     "wrong_rate": 0.4325,
+     "over_abstention_rate": 0.3362,
+     "unsupported_rate": 0.0251,
+     "evidence": {
+      "not_retrieved_rate": 0.4163,
+      "dropped_before_answer_rate": 0.2762,
+      "dropped_before_answer": 221
+     },
+     "citations": {
+      "gold_only": 196,
+      "mixed": 275,
+      "other": 60
+     },
+     "all_gold_cited": 100,
+     "answer_ms_loaded": {
+      "mean": 9.1,
+      "p95": 13.08
+     }
+    },
+    "now": {
+     "questions": 999,
+     "answerable": 800,
+     "unanswerable": 199,
+     "counts": {
+      "right": 259,
+      "wrong": 415,
+      "held": 126,
+      "unsupported": 4
+     },
+     "accuracy": 0.3237,
+     "wrong_rate": 0.5188,
+     "over_abstention_rate": 0.1575,
+     "unsupported_rate": 0.0201,
+     "evidence": {
+      "not_retrieved_rate": 0.4163,
+      "dropped_before_answer_rate": 0.0088,
+      "dropped_before_answer": 7
+     },
+     "citations": {
+      "gold_only": 193,
+      "mixed": 406,
+      "other": 75
+     },
+     "all_gold_cited": 164,
+     "answer_ms_loaded": {
+      "mean": 12.38,
+      "p95": 18.85
+     }
+    }
+   },
+   "against": {
+    "main": {
+     "accuracy": {
+      "diff": -0.01,
+      "ci95": [
+       -0.0187,
+       -0.0025
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "wrong_rate": {
+      "diff": -0.025,
+      "ci95": [
+       -0.0375,
+       -0.0138
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "over_abstention_rate": {
+      "diff": 0.035,
+      "ci95": [
+       0.0225,
+       0.0488
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "unsupported_rate": {
+      "diff": -0.0101,
+      "ci95": [
+       -0.0251,
+       0.0
+      ],
+      "groups": 199,
+      "questions": 199
+     },
+     "changed": {
+      "wrong->held": 21,
+      "right->held": 7,
+      "right->wrong": 3,
+      "unsupported->right_hold": 2,
+      "wrong->right": 2
+     },
+     "right_lost_ids": {
+      "wrong": [
+       "5a8a647b55429930ff3c0dc1",
+       "5ab83d595542990e739ec886",
+       "5adc6e035542994650320cec"
+      ],
+      "held": [
+       "5a8484495542997175ce1ee8",
+       "5ae165aa5542997b2ef7d1d1",
+       "5ab682dc55429954757d3318",
+       "5ac1682855429964131be1d2",
+       "5ae0b0ab55429945ae959423",
+       "5ab73de755429928e1fe383b",
+       "5ae2c696554299495565db32"
+      ]
+     }
+    },
+    "pr": {
+     "accuracy": {
+      "diff": 0.0925,
+      "ci95": [
+       0.0712,
+       0.115
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "wrong_rate": {
+      "diff": 0.0862,
+      "ci95": [
+       0.0612,
+       0.1125
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "over_abstention_rate": {
+      "diff": -0.1787,
+      "ci95": [
+       -0.2087,
+       -0.1487
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "unsupported_rate": {
+      "diff": -0.005,
+      "ci95": [
+       -0.0251,
+       0.0101
+      ],
+      "groups": 199,
+      "questions": 199
+     },
+     "changed": {
+      "held->wrong": 89,
+      "held->right": 68,
+      "wrong->right": 12,
+      "wrong->held": 12,
+      "right->wrong": 4,
+      "unsupported->right_hold": 2,
+      "right->held": 2,
+      "right_hold->unsupported": 1
+     },
+     "right_lost_ids": {
+      "wrong": [
+       "5adc914d5542994ed6169b90",
+       "5ab7d12f55429928e1fe391f",
+       "5a72b9155542992359bc3187",
+       "5ae81032554299540e5a572a"
+      ],
+      "held": [
+       "5ae0b0ab55429945ae959423",
+       "5ae2c696554299495565db32"
+      ]
+     }
+    }
+   }
+  }
+ },
+ "final": {
+  "single": {
+   "summary": {
+    "main": {
+     "questions": 1400,
+     "answerable": 800,
+     "unanswerable": 600,
+     "counts": {
+      "right": 667,
+      "wrong": 70,
+      "held": 63,
+      "unsupported": 249
+     },
+     "accuracy": 0.8337,
+     "wrong_rate": 0.0875,
+     "over_abstention_rate": 0.0788,
+     "unsupported_rate": 0.415,
+     "evidence": {
+      "not_retrieved_rate": 0.0163,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 518,
+      "mixed": 199,
+      "other": 20
+     },
+     "all_gold_cited": 717,
+     "answer_ms_loaded": {
+      "mean": 17.4,
+      "p95": 38.9
+     }
+    },
+    "pr": {
+     "questions": 1400,
+     "answerable": 800,
+     "unanswerable": 600,
+     "counts": {
+      "right": 667,
+      "wrong": 70,
+      "held": 63,
+      "unsupported": 248
+     },
+     "accuracy": 0.8337,
+     "wrong_rate": 0.0875,
+     "over_abstention_rate": 0.0788,
+     "unsupported_rate": 0.4133,
+     "evidence": {
+      "not_retrieved_rate": 0.0163,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 518,
+      "mixed": 199,
+      "other": 20
+     },
+     "all_gold_cited": 717,
+     "answer_ms_loaded": {
+      "mean": 17.9,
+      "p95": 39.38
+     }
+    },
+    "now": {
+     "questions": 1400,
+     "answerable": 800,
+     "unanswerable": 600,
+     "counts": {
+      "right": 663,
+      "wrong": 67,
+      "held": 70,
+      "unsupported": 206
+     },
+     "accuracy": 0.8287,
+     "wrong_rate": 0.0838,
+     "over_abstention_rate": 0.0875,
+     "unsupported_rate": 0.3433,
+     "evidence": {
+      "not_retrieved_rate": 0.0163,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 564,
+      "mixed": 150,
+      "other": 16
+     },
+     "all_gold_cited": 714,
+     "answer_ms_loaded": {
+      "mean": 21.04,
+      "p95": 48.66
+     }
+    }
+   },
+   "against": {
+    "main": {
+     "accuracy": {
+      "diff": -0.005,
+      "ci95": [
+       -0.0104,
+       -0.0012
+      ],
+      "groups": 497,
+      "questions": 800
+     },
+     "wrong_rate": {
+      "diff": -0.0037,
+      "ci95": [
+       -0.0086,
+       0.0
+      ],
+      "groups": 497,
+      "questions": 800
+     },
+     "over_abstention_rate": {
+      "diff": 0.0088,
+      "ci95": [
+       0.0026,
+       0.0158
+      ],
+      "groups": 497,
+      "questions": 800
+     },
+     "unsupported_rate": {
+      "diff": -0.0717,
+      "ci95": [
+       -0.0937,
+       -0.0508
+      ],
+      "groups": 287,
+      "questions": 600
+     },
+     "changed": {
+      "unsupported->right_hold": 43,
+      "right->held": 4,
+      "wrong->held": 3
+     },
+     "right_lost_ids": {
+      "wrong": [],
+      "held": [
+       "5801882-25-1",
+       "6490708-0-1",
+       "56fad9cef34c681400b0c165",
+       "5726b7c9dd62a815002e8df5"
+      ]
+     }
+    },
+    "pr": {
+     "accuracy": {
+      "diff": -0.005,
+      "ci95": [
+       -0.0104,
+       -0.0012
+      ],
+      "groups": 497,
+      "questions": 800
+     },
+     "wrong_rate": {
+      "diff": -0.0037,
+      "ci95": [
+       -0.0086,
+       0.0
+      ],
+      "groups": 497,
+      "questions": 800
+     },
+     "over_abstention_rate": {
+      "diff": 0.0088,
+      "ci95": [
+       0.0026,
+       0.0158
+      ],
+      "groups": 497,
+      "questions": 800
+     },
+     "unsupported_rate": {
+      "diff": -0.07,
+      "ci95": [
+       -0.0918,
+       -0.0491
+      ],
+      "groups": 287,
+      "questions": 600
+     },
+     "changed": {
+      "unsupported->right_hold": 42,
+      "right->held": 4,
+      "wrong->held": 3
+     },
+     "right_lost_ids": {
+      "wrong": [],
+      "held": [
+       "5801882-25-1",
+       "6490708-0-1",
+       "56fad9cef34c681400b0c165",
+       "5726b7c9dd62a815002e8df5"
+      ]
+     }
+    }
+   }
+  },
+  "multi": {
+   "summary": {
+    "main": {
+     "questions": 1200,
+     "answerable": 800,
+     "unanswerable": 400,
+     "counts": {
+      "right": 260,
+      "wrong": 416,
+      "held": 124,
+      "unsupported": 14
+     },
+     "accuracy": 0.325,
+     "wrong_rate": 0.52,
+     "over_abstention_rate": 0.155,
+     "unsupported_rate": 0.035,
+     "evidence": {
+      "not_retrieved_rate": 0.4363,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 184,
+      "mixed": 424,
+      "other": 68
+     },
+     "all_gold_cited": 160,
+     "answer_ms_loaded": {
+      "mean": 7.18,
+      "p95": 10.91
+     }
+    },
+    "pr": {
+     "questions": 1200,
+     "answerable": 800,
+     "unanswerable": 400,
+     "counts": {
+      "right": 184,
+      "wrong": 335,
+      "held": 281,
+      "unsupported": 12
+     },
+     "accuracy": 0.23,
+     "wrong_rate": 0.4188,
+     "over_abstention_rate": 0.3513,
+     "unsupported_rate": 0.03,
+     "evidence": {
+      "not_retrieved_rate": 0.4363,
+      "dropped_before_answer_rate": 0.2475,
+      "dropped_before_answer": 198
+     },
+     "citations": {
+      "gold_only": 179,
+      "mixed": 276,
+      "other": 64
+     },
+     "all_gold_cited": 95,
+     "answer_ms_loaded": {
+      "mean": 8.6,
+      "p95": 12.69
+     }
+    },
+    "now": {
+     "questions": 1200,
+     "answerable": 800,
+     "unanswerable": 400,
+     "counts": {
+      "right": 248,
+      "wrong": 386,
+      "held": 166,
+      "unsupported": 8
+     },
+     "accuracy": 0.31,
+     "wrong_rate": 0.4825,
+     "over_abstention_rate": 0.2075,
+     "unsupported_rate": 0.02,
+     "evidence": {
+      "not_retrieved_rate": 0.4363,
+      "dropped_before_answer_rate": 0.015,
+      "dropped_before_answer": 12
+     },
+     "citations": {
+      "gold_only": 191,
+      "mixed": 384,
+      "other": 59
+     },
+     "all_gold_cited": 151,
+     "answer_ms_loaded": {
+      "mean": 11.15,
+      "p95": 18.14
+     }
+    }
+   },
+   "against": {
+    "main": {
+     "accuracy": {
+      "diff": -0.015,
+      "ci95": [
+       -0.0238,
+       -0.0075
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "wrong_rate": {
+      "diff": -0.0375,
+      "ci95": [
+       -0.0512,
+       -0.025
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "over_abstention_rate": {
+      "diff": 0.0525,
+      "ci95": [
+       0.0375,
+       0.0675
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "unsupported_rate": {
+      "diff": -0.015,
+      "ci95": [
+       -0.0275,
+       -0.005
+      ],
+      "groups": 400,
+      "questions": 400
+     },
+     "changed": {
+      "wrong->held": 31,
+      "right->held": 11,
+      "unsupported->right_hold": 6,
+      "right->wrong": 1
+     },
+     "right_lost_ids": {
+      "wrong": [
+       "5ac07327554299012d1db5f2"
+      ],
+      "held": [
+       "5a7d119d5542995ed0d165d5",
+       "5ab310bb554299233954fef9",
+       "5abbaf6c554299660624171c",
+       "5a7df1095542990b8f503afe",
+       "5abbf43d5542993f40c73c2f",
+       "5ae1ebf95542997283cd22f2",
+       "5ab3dbd8554299233954ffd6",
+       "5ab66b63554299110f219a0a",
+       "5abc7bf5554299114383a129",
+       "5a7d2c8d5542995ed0d16624",
+       "5ab56200554299494045ef88"
+      ]
+     }
+    },
+    "pr": {
+     "accuracy": {
+      "diff": 0.08,
+      "ci95": [
+       0.06,
+       0.1013
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "wrong_rate": {
+      "diff": 0.0638,
+      "ci95": [
+       0.04,
+       0.0887
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "over_abstention_rate": {
+      "diff": -0.1437,
+      "ci95": [
+       -0.1737,
+       -0.1138
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "unsupported_rate": {
+      "diff": -0.01,
+      "ci95": [
+       -0.0225,
+       0.0
+      ],
+      "groups": 400,
+      "questions": 400
+     },
+     "changed": {
+      "held->wrong": 73,
+      "held->right": 66,
+      "wrong->held": 18,
+      "wrong->right": 6,
+      "right->held": 6,
+      "unsupported->right_hold": 5,
+      "right->wrong": 2,
+      "right_hold->unsupported": 1
+     },
+     "right_lost_ids": {
+      "wrong": [
+       "5ac07327554299012d1db5f2",
+       "5adcc7395542990d50227d13"
+      ],
+      "held": [
+       "5a7d119d5542995ed0d165d5",
+       "5ab310bb554299233954fef9",
+       "5a7df1095542990b8f503afe",
+       "5ab66b63554299110f219a0a",
+       "5abc7bf5554299114383a129",
+       "5ab56200554299494045ef88"
+      ]
+     }
+    }
+   }
+  }
+ },
+ "rows_sha256": {
+  "dev-single-main": "9ecb1cf91e2ec356e1d784aae6bb6c373ea321913bf36acf8baf916335a1b1b8",
+  "dev-single-pr": "22c7edbcb48c154628ae3679f0c9afe756d08c908fbebb3da746b0f331ffcbc3",
+  "dev-single-now": "c6d2b9fc7566563261e37c70532fc35b19e4ff55d6598f6c8572579442f33a70",
+  "dev-multi-main": "555722b5c85f4c0806de5d55bc77aee2139a338d4197759b650875b6c9eb02ca",
+  "dev-multi-pr": "8d0f99ac4a99f4877069f41fe2dfd67145b18fc518194329195cb76bfbb56a99",
+  "dev-multi-now": "10f6d379e8162af1b5e750cd3265eb8909f3ea85c9a4b91d2c201a2f8c085dc2",
+  "final-single-main": "651e8a642727b97be81bbd86442e716b40d1abe7a7007ffcad17f15ec9155319",
+  "final-single-pr": "98bb1b7b146c55d3cf34e21c6d99ae12977bf388cfe14517721f25ab6befe34c",
+  "final-single-now": "ab3cfb4313feeaa39619600f0b7d420251a6f0a9371a1de9291915200d64ee2b",
+  "final-multi-main": "487358ce5669b238a2370de3ecabf846f03b51a0be863df0927a8e0a72a4d643",
+  "final-multi-pr": "96d6908eff859bed10d0053bfefff02552bb8be69cdcbe990948dc194e90cd15",
+  "final-multi-now": "90727f2301fd3bb26fcca0a36203b8673f05b7d2a9c44840b76c8f6b18e2fe86"
+ },
+ "answer_ms_quiet": {
+  "set": "dev single 1,400문항, 세 코드를 한 프로세스씩 동시에. 다른 작업 없음",
+  "main": {
+   "mean": 15.9,
+   "p95": 36.3,
+   "p50": 8.7
+  },
+  "pr": {
+   "mean": 16.16,
+   "p95": 37.11,
+   "p50": 9.1
+  },
+  "now": {
+   "mean": 19.65,
+   "p95": 49.24,
+   "p50": 10.4
+  }
+ },
+ "thresholds_on_dev": {
+  "topic": {
+   "note": "[단일 맞음/800, 단일 근거 없는 답/600, 다중 맞음/800]. 0은 규칙 끔",
+   "0": [
+    677,
+    271,
+    265
+   ],
+   "0.2": [
+    677,
+    269,
+    265
+   ],
+   "0.3": [
+    677,
+    252,
+    265
+   ],
+   "0.4": [
+    675,
+    211,
+    259
+   ],
+   "0.5": [
+    659,
+    182,
+    232
+   ],
+   "0.6": [
+    631,
+    159,
+    175
+   ]
+  },
+  "min_chunks": {
+   "note": "자료 크기별로 규칙을 켰을 때 [잃은 정답/800, 막은 근거 없는 답/400]",
+   "10": [
+    19,
+    3
+   ],
+   "25": [
+    12,
+    12
+   ],
+   "50": [
+    8,
+    23
+   ],
+   "100": [
+    8,
+    36
+   ]
+  },
+  "clearly_weaker": {
+   "note": "[단일 맞음, 단일 섞인 인용, 다중 맞음]. 0은 규칙 끔",
+   "0": [
+    675,
+    312,
+    259
+   ],
+   "0.5": [
+    675,
+    279,
+    259
+   ],
+   "0.6": [
+    675,
+    230,
+    259
+   ],
+   "0.75": [
+    672,
+    171,
+    256
+   ],
+   "1.0(규칙 7)": [
+    669,
+    144,
+    245
+   ]
+  }
+ },
+ "supplement": {
+  "note": "저장해 둔 같은 답을 다시 센 것이다. 새로 재지 않았다. mixed_values는 정답에 수가 있는 문항에서 정답과 다른 수를 함께 말한 답 [개수, 분모]. 추출형은 문장을 통째로 옮기므로 문장 속 다른 수도 센다. cites_other_document는 정답이 아닌 문서를 하나라도 인용한 답 [개수, 답 있는 문항]. answer_ms는 여섯 측정을 동시에 돌린 값이라 answer_ms_quiet를 기준으로 본다",
+  "verdict": "BLOCKED: 기존 채택 조건 runtime/route.py adoptable(main, 지금)이 단일과 다중 모두 통과하지 못한다",
+  "sets": {
+   "dev-single": {
+    "main": {
+     "mixed_values": [
+      75,
+      157
+     ],
+     "cites_other_document": [
+      347,
+      800
+     ],
+     "answer_ms": {
+      "p50": 9.4,
+      "p95": 47.21
+     },
+     "judged": {
+      "total": 1400,
+      "correct": 677,
+      "wrong": 86,
+      "abstained": 37,
+      "unsupported": 273
+     }
+    },
+    "pr": {
+     "mixed_values": [
+      75,
+      157
+     ],
+     "cites_other_document": [
+      343,
+      800
+     ],
+     "answer_ms": {
+      "p50": 9.95,
+      "p95": 48.08
+     },
+     "judged": {
+      "total": 1400,
+      "correct": 677,
+      "wrong": 85,
+      "abstained": 38,
+      "unsupported": 271
+     }
+    },
+    "now": {
+     "mixed_values": [
+      73,
+      157
+     ],
+     "cites_other_document": [
+      253,
+      800
+     ],
+     "answer_ms": {
+      "p50": 11.84,
+      "p95": 59.45
+     },
+     "judged": {
+      "total": 1400,
+      "correct": 675,
+      "wrong": 78,
+      "abstained": 47,
+      "unsupported": 211
+     }
+    },
+    "cites_other_ci": {
+     "main": {
+      "diff": -0.1175,
+      "ci95": [
+       -0.1416,
+       -0.094
+      ],
+      "groups": 119,
+      "questions": 800
+     },
+     "pr": {
+      "diff": -0.1125,
+      "ci95": [
+       -0.1371,
+       -0.0882
+      ],
+      "groups": 119,
+      "questions": 800
+     }
+    },
+    "adoptable": {
+     "main": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "LESS_ACCURATE",
+        "values": {
+         "count": 2
+        }
+       },
+       {
+        "code": "MORE_ABSTAINED",
+        "values": {
+         "count": 10
+        }
+       }
+      ]
+     },
+     "pr": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "LESS_ACCURATE",
+        "values": {
+         "count": 2
+        }
+       },
+       {
+        "code": "MORE_ABSTAINED",
+        "values": {
+         "count": 9
+        }
+       }
+      ]
+     }
+    },
+    "mixed_ci": {
+     "main": {
+      "diff": -0.0127,
+      "ci95": [
+       -0.0325,
+       0.0
+      ],
+      "groups": 71,
+      "questions": 157
+     },
+     "pr": {
+      "diff": -0.0127,
+      "ci95": [
+       -0.0325,
+       0.0
+      ],
+      "groups": 71,
+      "questions": 157
+     }
+    }
+   },
+   "dev-multi": {
+    "main": {
+     "mixed_values": [
+      24,
+      132
+     ],
+     "cites_other_document": [
+      527,
+      800
+     ],
+     "answer_ms": {
+      "p50": 8.08,
+      "p95": 11.06
+     },
+     "judged": {
+      "total": 999,
+      "correct": 267,
+      "wrong": 435,
+      "abstained": 98,
+      "unsupported": 6
+     }
+    },
+    "pr": {
+     "mixed_values": [
+      20,
+      132
+     ],
+     "cites_other_document": [
+      335,
+      800
+     ],
+     "answer_ms": {
+      "p50": 9.01,
+      "p95": 13.08
+     },
+     "judged": {
+      "total": 999,
+      "correct": 185,
+      "wrong": 346,
+      "abstained": 269,
+      "unsupported": 5
+     }
+    },
+    "now": {
+     "mixed_values": [
+      24,
+      132
+     ],
+     "cites_other_document": [
+      481,
+      800
+     ],
+     "answer_ms": {
+      "p50": 13.38,
+      "p95": 18.85
+     },
+     "judged": {
+      "total": 999,
+      "correct": 259,
+      "wrong": 415,
+      "abstained": 126,
+      "unsupported": 4
+     }
+    },
+    "cites_other_ci": {
+     "main": {
+      "diff": -0.0575,
+      "ci95": [
+       -0.075,
+       -0.0413
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "pr": {
+      "diff": 0.1825,
+      "ci95": [
+       0.15,
+       0.2162
+      ],
+      "groups": 800,
+      "questions": 800
+     }
+    },
+    "adoptable": {
+     "main": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "LESS_ACCURATE",
+        "values": {
+         "count": 8
+        }
+       },
+       {
+        "code": "MORE_ABSTAINED",
+        "values": {
+         "count": 28
+        }
+       }
+      ]
+     },
+     "pr": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "MORE_WRONG",
+        "values": {
+         "count": 69
+        }
+       }
+      ]
+     }
+    },
+    "mixed_ci": {
+     "main": {
+      "diff": 0.0,
+      "ci95": [
+       -0.0227,
+       0.0227
+      ],
+      "groups": 132,
+      "questions": 132
+     },
+     "pr": {
+      "diff": 0.0303,
+      "ci95": [
+       0.0,
+       0.0682
+      ],
+      "groups": 132,
+      "questions": 132
+     }
+    }
+   },
+   "final-single": {
+    "main": {
+     "mixed_values": [
+      90,
+      184
+     ],
+     "cites_other_document": [
+      219,
+      800
+     ],
+     "answer_ms": {
+      "p50": 8.69,
+      "p95": 38.9
+     },
+     "judged": {
+      "total": 1400,
+      "correct": 667,
+      "wrong": 70,
+      "abstained": 63,
+      "unsupported": 249
+     }
+    },
+    "pr": {
+     "mixed_values": [
+      90,
+      184
+     ],
+     "cites_other_document": [
+      219,
+      800
+     ],
+     "answer_ms": {
+      "p50": 9.12,
+      "p95": 39.38
+     },
+     "judged": {
+      "total": 1400,
+      "correct": 667,
+      "wrong": 70,
+      "abstained": 63,
+      "unsupported": 248
+     }
+    },
+    "now": {
+     "mixed_values": [
+      84,
+      184
+     ],
+     "cites_other_document": [
+      166,
+      800
+     ],
+     "answer_ms": {
+      "p50": 10.86,
+      "p95": 48.66
+     },
+     "judged": {
+      "total": 1400,
+      "correct": 663,
+      "wrong": 67,
+      "abstained": 70,
+      "unsupported": 206
+     }
+    },
+    "cites_other_ci": {
+     "main": {
+      "diff": -0.0663,
+      "ci95": [
+       -0.0835,
+       -0.0496
+      ],
+      "groups": 497,
+      "questions": 800
+     },
+     "pr": {
+      "diff": -0.0663,
+      "ci95": [
+       -0.0835,
+       -0.0496
+      ],
+      "groups": 497,
+      "questions": 800
+     }
+    },
+    "adoptable": {
+     "main": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "LESS_ACCURATE",
+        "values": {
+         "count": 4
+        }
+       },
+       {
+        "code": "MORE_ABSTAINED",
+        "values": {
+         "count": 7
+        }
+       }
+      ]
+     },
+     "pr": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "LESS_ACCURATE",
+        "values": {
+         "count": 4
+        }
+       },
+       {
+        "code": "MORE_ABSTAINED",
+        "values": {
+         "count": 7
+        }
+       }
+      ]
+     }
+    },
+    "mixed_ci": {
+     "main": {
+      "diff": -0.0326,
+      "ci95": [
+       -0.0604,
+       -0.0106
+      ],
+      "groups": 151,
+      "questions": 184
+     },
+     "pr": {
+      "diff": -0.0326,
+      "ci95": [
+       -0.0604,
+       -0.0106
+      ],
+      "groups": 151,
+      "questions": 184
+     }
+    }
+   },
+   "final-multi": {
+    "main": {
+     "mixed_values": [
+      19,
+      125
+     ],
+     "cites_other_document": [
+      492,
+      800
+     ],
+     "answer_ms": {
+      "p50": 7.3,
+      "p95": 10.91
+     },
+     "judged": {
+      "total": 1200,
+      "correct": 260,
+      "wrong": 416,
+      "abstained": 124,
+      "unsupported": 14
+     }
+    },
+    "pr": {
+     "mixed_values": [
+      13,
+      125
+     ],
+     "cites_other_document": [
+      340,
+      800
+     ],
+     "answer_ms": {
+      "p50": 8.29,
+      "p95": 12.69
+     },
+     "judged": {
+      "total": 1200,
+      "correct": 184,
+      "wrong": 335,
+      "abstained": 281,
+      "unsupported": 12
+     }
+    },
+    "now": {
+     "mixed_values": [
+      18,
+      125
+     ],
+     "cites_other_document": [
+      443,
+      800
+     ],
+     "answer_ms": {
+      "p50": 11.32,
+      "p95": 18.14
+     },
+     "judged": {
+      "total": 1200,
+      "correct": 248,
+      "wrong": 386,
+      "abstained": 166,
+      "unsupported": 8
+     }
+    },
+    "cites_other_ci": {
+     "main": {
+      "diff": -0.0612,
+      "ci95": [
+       -0.0788,
+       -0.045
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "pr": {
+      "diff": 0.1288,
+      "ci95": [
+       0.0988,
+       0.1588
+      ],
+      "groups": 800,
+      "questions": 800
+     }
+    },
+    "adoptable": {
+     "main": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "LESS_ACCURATE",
+        "values": {
+         "count": 12
+        }
+       },
+       {
+        "code": "MORE_ABSTAINED",
+        "values": {
+         "count": 42
+        }
+       }
+      ]
+     },
+     "pr": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "MORE_WRONG",
+        "values": {
+         "count": 51
+        }
+       }
+      ]
+     }
+    },
+    "mixed_ci": {
+     "main": {
+      "diff": -0.008,
+      "ci95": [
+       -0.024,
+       0.0
+      ],
+      "groups": 125,
+      "questions": 125
+     },
+     "pr": {
+      "diff": 0.04,
+      "ci95": [
+       0.008,
+       0.08
+      ],
+      "groups": 125,
+      "questions": 125
+     }
+    }
+   }
+  }
+ },
+ "e5_candidates": {
+  "note": "E5를 설치하고 자동 구성을 실제로 돌렸다. LOCAL. 지어낸 개발 자료라 성능 근거로 쓰지 않는다. 미검수 초안 문항이다",
+  "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+  "bundles": [
+   [
+    {
+     "stage": "candidates",
+     "picked": "balanced",
+     "rows": [
+      {
+       "id": "fast",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 3.2,
+       "p95_ms": 29.3,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "balanced",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 29.8,
+       "p95_ms": 52.9,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "quality",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 42.7,
+       "p95_ms": 72.4,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "meaning",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 68.9,
+       "p95_ms": 146.0,
+       "external_calls": 0,
+       "cost": 0
+      }
+     ]
+    },
+    {
+     "stage": "chunking",
+     "picked": "800",
+     "rows": [
+      {
+       "id": "800",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 29.8,
+       "p95_ms": 52.9,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "400",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 35.0,
+       "p95_ms": 53.7,
+       "external_calls": 0,
+       "cost": 0
+      }
+     ]
+    },
+    {
+     "stage": "answer",
+     "picked": "tables",
+     "rows": [
+      {
+       "id": "tables",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 29.8,
+       "p95_ms": 52.9,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "sentences",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 9.5,
+       "p95_ms": 35.4,
+       "external_calls": 0,
+       "cost": 0
+      }
+     ]
+    }
+   ],
+   [
+    {
+     "stage": "candidates",
+     "picked": "balanced",
+     "rows": [
+      {
+       "id": "fast",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 3.4,
+       "p95_ms": 26.0,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "balanced",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 29.8,
+       "p95_ms": 35.8,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "quality",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 39.0,
+       "p95_ms": 68.9,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "meaning",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 68.8,
+       "p95_ms": 137.1,
+       "external_calls": 0,
+       "cost": 0
+      }
+     ]
+    },
+    {
+     "stage": "chunking",
+     "picked": "800",
+     "rows": [
+      {
+       "id": "800",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 29.8,
+       "p95_ms": 35.8,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "400",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 54.9,
+       "p95_ms": 68.8,
+       "external_calls": 0,
+       "cost": 0
+      }
+     ]
+    },
+    {
+     "stage": "answer",
+     "picked": "tables",
+     "rows": [
+      {
+       "id": "tables",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 29.8,
+       "p95_ms": 35.8,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "sentences",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 7.4,
+       "p95_ms": 49.6,
+       "external_calls": 0,
+       "cost": 0
+      }
+     ]
+    }
+   ]
+  ]
+ }
+}

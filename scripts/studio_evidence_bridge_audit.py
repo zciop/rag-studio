@@ -13,9 +13,9 @@ from pathlib import Path
 from statistics import mean
 from typing import Any
 
-from huggingface_hub import hf_hub_download
 from studio_generalization import write
 from studio_hotpot_audit import FILE, REPO, REVISION, SAMPLE, graph, inputs
+from studio_hub import hub_file
 
 from rag_studio.application import model_library, pipelines
 from rag_studio.domain.schemas import PipelineSpec
@@ -109,7 +109,7 @@ def main() -> None:
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
-    file = Path(hf_hub_download(REPO, FILE, repo_type="dataset", revision=REVISION, cache_dir=args.cache, token=False))
+    file = Path(hub_file(REPO, FILE, REVISION, args.cache, repo_type="dataset"))
     with file.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     rows = importlib.import_module("pyarrow.parquet").read_table(file).to_pylist()

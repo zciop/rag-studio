@@ -10,10 +10,11 @@ from importlib import resources
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, UploadFile
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from ..adapters import parsers
-from ..application import ai_questions, semantic_scan
+from ..application import ai_questions, auto_evaluation, semantic_scan
 from ..application import datasets as svc
 from ..application.projects import get_project
 from ..errors import DomainError
@@ -46,6 +47,23 @@ def create_dataset(pid: str, s: DB, body: JsonBody) -> dict[str, Any]:
 @router.get("/projects/{pid}/datasets/{did}")
 def get_dataset(pid: str, did: str, s: DB) -> dict[str, Any]:
     return {"data": svc.dataset_out(s, svc.get_dataset(s, pid, did))}
+
+
+class AutoQuestionsInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    count: int = Field(default=auto_evaluation.DEFAULT_COUNT, ge=1, le=auto_evaluation.MAX_COUNT)
+    snapshot_id: str | None = None
+
+
+@router.post("/projects/{pid}/auto-evaluation", status_code=202)
+def auto_questions(pid: str, s: DB, body: AutoQuestionsInput) -> dict[str, Any]:
+    """자료에 맞는 문항 초안을 만든다. 진행 중이면 같은 작업을 돌려준다. 외부 호출 0회."""
+    return {"data": {"job_id": auto_evaluation.start(s, pid, body.count, body.snapshot_id).id}}
+
+
+@router.get("/projects/{pid}/datasets/{did}/readiness")
+def readiness(pid: str, did: str, s: DB) -> dict[str, Any]:
+    return {"data": auto_evaluation.readiness(s, pid, did)}
 
 
 @router.get("/projects/{pid}/datasets/{did}/coverage-plan")

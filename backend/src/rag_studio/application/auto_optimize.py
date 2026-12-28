@@ -82,6 +82,7 @@ def metrics(mode: str) -> list[str]:
         "answer_lang_f1",
         "answer_overall_f1",
         "key_fact_recall",
+        "answer_value_match",
     ]
     return retrieval + answer if mode == "answer" else retrieval
 

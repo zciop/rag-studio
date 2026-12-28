@@ -18,6 +18,7 @@ import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
 import { VisionReader } from "../features/vision/VisionReader";
 import { DEFAULT_OPTIONS, ExcelOptionsPanel, ExcelSql, optionsProblem, optionsQuery, ResultNotes, type ExcelLayout, type ExcelOptions, type Measure, type ResultLayout, type SheetNotes } from "./ExcelTools";
+import { SourceAnalysisCard } from "../features/auto/SourceAnalysisCard";
 import { formatBytes, PARSE_STATUS } from "../components/status";
 import { tx, useLang } from "../i18n/tx";
 
@@ -159,17 +160,18 @@ export function SourcesPage() {
         onDrop={onDrop}
       >
         <p>{tx("여기에 파일을 끌어 놓거나")}</p>
-        <Button variant="primary" onClick={() => input.current?.click()} disabled={upload.isPending}>
+        <Button variant={all.some((d) => d.status === "parsed") ? "secondary" : "primary"} onClick={() => input.current?.click()} disabled={upload.isPending}>
           {upload.isPending ? tx("올리는 중…") : tx("파일 선택")}
         </Button>
         <input ref={input} type="file" multiple accept={ACCEPT} hidden aria-label={tx("자료 파일 선택")} onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
         <p className="muted">{tx("PDF·DOCX·TXT·MD·CSV·JSON·XLSX · 파일당 200 MB까지 · PNG/JPG는 15 MB·로컬 OCR 설치 필요 · 같은 내용은 자동으로 알려 드려요")}</p>
       </div>
 
-      {all.some(d => d.status === "parsed") && <Card emphasis title={tx("자료가 준비됐어요. 이제 무엇을 만들까요?")}>
+      <SourceAnalysisCard pid={pid} stamp={`${docs.dataUpdatedAt && all.map((d) => `${d.id}${d.status}${d.current_revision?.id}`).join()}${upload.submittedAt}${upload.status}${openIssues.length}`} busy={upload.isPending || reparse.isPending} onUpload={() => input.current?.click()} onRetry={(doc) => reparse.mutate({ doc, options: {} })} />
+      {all.some(d => d.status === "parsed") && <Card title={tx("추천을 보고 직접 고르기")}>
         <p>{tx("자료를 살펴보고 쓸 주제와 검색 구성을 추천해요. 처음이라면 기본 설정으로 시작해도 돼요.")}</p>
         {openIssues.length > 0 && <p className="muted">{tx("아래 ‘확인 필요’ 항목부터 확인해 주세요. 읽지 못한 자료는 검색에서 빠질 수 있어요.")}</p>}
-        <Button variant="primary" disabled={pending > 0 || snapshot.isPending || snapshotProgress.data?.status === "running" || snapshotProgress.data?.status === "queued"} onClick={() => { setGuided(true); setSnapshotJob(null); snapshot.mutate(true); }}>{tx("추천받고 시작하기")}</Button>
+        <Button disabled={pending > 0 || snapshot.isPending || snapshotProgress.data?.status === "running" || snapshotProgress.data?.status === "queued"} onClick={() => { setGuided(true); setSnapshotJob(null); snapshot.mutate(true); }}>{tx("추천받고 시작하기")}</Button>
         {guided && snapshotJob && snapshotProgress.data?.status !== "succeeded" && <p role="status" className="muted">{["failed","cancelled","partial"].includes(snapshotProgress.data?.status ?? "") ? tx("자료 준비가 끝나지 않았어요. 실행 이력에서 원인을 확인하고 다시 시도해 주세요.") : tx("검색에 사용할 자료를 준비하고 있어요.")}</p>}
       </Card>}
       {openIssues.length > 0 && (

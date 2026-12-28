@@ -4,6 +4,7 @@ import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { api, type Project } from "../api/client";
 import { I18nProvider, useI18n } from "../i18n";
 import { LanguageSwitcher } from "../i18n/LanguageSwitcher";
+import { tx } from "../i18n/tx";
 import { OwnerGate } from "./OwnerGate";
 import { CommandPalette } from "./CommandPalette";
 import { ThemeSync } from "./ThemeSync";
@@ -68,7 +69,7 @@ function useCrumbs(pid: string | undefined, projectName: string | undefined, t: 
     const item = first ? PROJECT_NAV.flatMap((g) => g.items).find((it) => it.path === first) : undefined;
     const name = projectName ?? t("nav.projectFallback");
     if (!first) return [{ label: name }];
-    return [{ label: name, to: base }, { label: item ? t(item.labelKey) : first }];
+    return [{ label: name, to: base }, { label: item ? t(item.labelKey) : first === "auto" ? tx("자동 구성") : first }];
   }
   if (pathname.startsWith("/templates")) return [{ label: t("nav.templates") }];
   if (pathname.startsWith("/settings")) return [{ label: t("nav.appSettings") }];

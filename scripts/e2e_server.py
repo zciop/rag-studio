@@ -34,6 +34,20 @@ def fake_english_reader() -> None:
     pipelines.reader_factory = lambda language: fake if language == "en" else factory(language)
 
 
+def ticking_clock() -> None:
+    """문항 제한 시간을 재는 시계만 부를 때마다 반드시 앞으로 가게 한다. 운영 코드와 제한 시간은 그대로다.
+
+    Windows의 time.monotonic()은 15.6ms마다 바뀌어, 그보다 빨리 끝난 문항은 1마이크로초 제한도 넘지 않은 것으로 보인다.
+    한 번에 2마이크로초를 더하므로 초 단위 제한 시간에는 영향이 없다."""
+    from itertools import count
+    from time import monotonic
+
+    from rag_studio.runtime import llm
+
+    calls = count(1)
+    llm.monotonic = lambda: monotonic() + next(calls) * 2e-6
+
+
 def region_fixtures() -> Path:
     """그림 영역 판독기의 시험용 응답(MOCK)과 그 문서. 모델과 네트워크 없이 읽기 점검 화면을 시험한다."""
     import hashlib
@@ -69,6 +83,7 @@ def main() -> None:
     from rag_studio.cli import main as cli
 
     fake_english_reader()
+    ticking_clock()
     os.environ["RAG_STUDIO_REGION_FIXTURES"] = str(region_fixtures())
     cli(["--local", "--no-browser", "--port", port])
 

@@ -27,7 +27,7 @@ from .language import HANGUL, normalize_for_search
 from .tokenize import NUMBER, get_tokenizer, stem_english
 
 # 답변 규칙 버전. 구성 해시가 같아도 규칙이 다르면 결과가 달라지므로 Run에 함께 기록한다.
-ANSWER_RULES_VERSION = "7"
+ANSWER_RULES_VERSION = "8"
 
 # 'a.m.'·'p.m.' 뒤에서는 문장을 자르지 않는다.
 SENT_SPLIT = re.compile(r"(?<=[.!?。])(?<!\b[apAP]\.[mM]\.)\s+|\n+")

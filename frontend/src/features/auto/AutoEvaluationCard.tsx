@@ -1,7 +1,7 @@
 // 자동 평가(P4-03): 자료에 맞는 문항 초안을 만들고, 점수를 확정해도 되는 조건을 먼저 알린다.
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, errorMessage, type DatasetReadiness, type JobInfo } from "../../api/client";
+import { api, errorMessage, type DatasetReadiness, type EvaluationSummary, type JobInfo } from "../../api/client";
 import { Badge, Button, Card, Notice } from "../../components/ui";
 import { errorText, tx, useLang } from "../../i18n/tx";
 
@@ -59,6 +59,26 @@ export function ReadinessCard({ pid, did, stamp, onShowFlagged }: { pid: string;
           <Button variant="primary" onClick={onShowFlagged}>{tx("검수 항목 보기 {0}", r.flagged)}</Button>
         </>
       )}
+    </Card>
+  );
+}
+
+/** 평가 결과의 점수가 확정인지 참고용인지. 최종 시험 문항을 모두 실행했고 평가셋 조건도 갖췄을 때만 확정이다. */
+export function ScoreStatus({ pid, summary: s, running }: { pid: string; summary: EvaluationSummary; running: boolean }) {
+  useLang();
+  const did = s.conditions?.dataset_id ?? "";
+  const q = useQuery({ queryKey: ["readiness", pid, did, "result"], enabled: !!did, queryFn: () => api.get<DatasetReadiness>(`/projects/${pid}/datasets/${did}/readiness`) });
+  if (running || (did && q.isLoading)) return null;
+  const why = [
+    ...(s.partial ? [tx("{0}문항 중 {1}문항만 실행됐어요", s.total, s.executed)] : []),
+    ...(s.conditions?.split === "test" ? [] : [tx("최종 시험(test) 문항으로 잰 점수가 아니에요.")]),
+    ...(q.data ? q.data.blockers.map((b) => BLOCKER[b.code]?.(b.count, b.need) ?? b.code) : [tx("평가셋의 검수 상태를 확인하지 못했어요.")]),
+  ];
+  return (
+    <Card title={tx("이 점수를 믿어도 되나요?")} actions={<Badge tone={why.length ? "warn" : "ok"}>{why.length ? tx("참고용 점수") : tx("확정 점수")}</Badge>}>
+      <p>{tx("사람이 검수한 문항 {0}개로 쟀어요. 검수하지 않은 초안은 점수에 넣지 않아요.", s.total)}</p>
+      {why.length > 0 && <ul>{why.map((x) => <li key={x}>{x}</li>)}</ul>}
+      {why.length > 0 && did && <p><Link to={`/projects/${pid}/datasets?ds=${did}`}>{tx("평가셋에서 검수하기")}</Link></p>}
     </Card>
   );
 }

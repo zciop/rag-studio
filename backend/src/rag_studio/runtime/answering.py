@@ -277,10 +277,15 @@ def extractive(
     )
 
 
-def drop_unrelated(question: str, res: gen.GenResult, art: engine.Artifacts) -> gen.GenResult:
-    """가장 잘 맞은 문서의 답에, 더 약하게 맞고 새로 보태는 질문 낱말도 없는 다른 문서의 문장은 덧붙이지 않는다.
+CLEARLY_WEAKER = 0.6  # 개발 자료에서 정답을 하나도 버리지 않는 가장 큰 값이다
+SAME_STATEMENT = 0.7  # 숫자를 뺀 낱말이 이만큼 겹치면 대상만 다른 같은 문장이다. 개발 자료에서 정답을 버리지 않는다
 
-    여러 문서를 함께 물은 질문은 문서마다 다른 낱말을 채우므로 그대로 둔다."""
+
+def drop_unrelated(question: str, res: gen.GenResult, art: engine.Artifacts) -> gen.GenResult:
+    """가장 잘 맞은 문서의 답에, 훨씬 약하게 맞고 새로 보태는 질문 낱말도 없는 다른 문서의 문장은 덧붙이지 않는다.
+
+    여러 문서를 이어야 답이 나오는 질문은 답이 든 문장이 조금 약하게 맞는 일이 잦아, 조금 약한 문장은 남긴다.
+    다만 대상만 다른 같은 문장(다른 지점의 판매량)은 조금만 약해도 뺀다. 남기면 다른 대상의 값이 섞인다."""
     if res.status != "answered" or len(res.citations) < 2 or not res.sentences:
         return res
 
@@ -293,10 +298,17 @@ def drop_unrelated(question: str, res: gen.GenResult, art: engine.Artifacts) -> 
     best = max(res.sentences, key=lambda s: s[0])
     main = document(best[3])
     known = {t for s, f in zip(res.sentences, found, strict=True) if document(s[3]) == main for t in f}
+    words = [{w for w in tok(s[1]) if not w.isdigit()} for s in res.sentences]
+    lead = words[res.sentences.index(best)]
+
+    def limit(other: set[str]) -> float:
+        same = len(lead & other) >= SAME_STATEMENT * len(lead | other)
+        return best[0] if same else best[0] * CLEARLY_WEAKER
+
     kept = [
         s
-        for s, f in zip(res.sentences, found, strict=True)
-        if document(s[3]) == main or s[0] >= best[0] or not f <= known
+        for s, f, w in zip(res.sentences, found, words, strict=True)
+        if document(s[3]) == main or s[0] >= limit(w) or not f <= known
     ]
     return res if len(kept) == len(res.sentences) else gen.from_sentences(kept, res.notes)
 

@@ -73,6 +73,17 @@ test("평가 문항은 초안으로 만들고, 검수 전에는 점수를 확정
   await expect(page.getByText(/검수한 문항이 없어요/)).toBeVisible();
   await expect(page.getByLabel("검수 진행")).toContainText(/\d+ 질문 · 0 검수 완료 · \d+ 남음/);
   await fits(page, "questions");
+  // 몇 문항만 검수해 잰 점수에는 결과 화면에서도 참고용이라고 붙는다
+  const base = `/api/v1/projects/${pid}`;
+  const get = async (path: string) => ((await (await page.request.get(base + path)).json()) as { data: Data[] }).data;
+  const did = String((await get("/datasets")).find((d) => Number(d.case_count) > 0)!.id);
+  for (const c of (await get(`/datasets/${did}/cases`)).slice(0, 3)) expect((await page.request.patch(`${base}/cases/${String(c.id)}`, { data: { review_status: "reviewed" } })).ok()).toBe(true);
+  const made = await page.request.post(`${base}/evaluations`, { data: { dataset_id: did, mode: "answer", k: 5 } });
+  expect(made.ok(), await made.text()).toBe(true);
+  await page.goto(`/projects/${pid}/evaluations/${((await made.json()) as { data: { evaluation_id: string } }).data.evaluation_id}`);
+  await expect(page.getByText("참고용 점수")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/사람이 검수한 문항 3개로 쟀어요/)).toBeVisible();
+  await fits(page, "score-status");
 });
 
 test("영어 화면에도 한국어 안내가 남지 않는다", async ({ page }) => {

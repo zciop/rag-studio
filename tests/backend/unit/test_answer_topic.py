@@ -65,16 +65,36 @@ def test_small_collections_do_not_decide_which_words_are_rare():
     assert out.status == "answered"
 
 
-def test_weaker_sentence_from_another_document_is_not_added():
+def test_much_weaker_sentence_from_another_document_is_not_added():
     a = art(
         [
-            "The Kestrel bridge opened in 1931 after a long delay.",
+            "The Kestrel bridge near Dunmore harbour opened in 1931 after a long delay.",
             "A bridge in the valley opened to walkers last spring.",
             "Tickets are sold at the gate.",
         ]
     )
-    out = ask("When was the Kestrel bridge opened?", a)
-    assert out.answer == "The Kestrel bridge opened in 1931 after a long delay." and out.citations == ["c0"]
+    out = ask("When was the Kestrel bridge near Dunmore harbour opened?", a)
+    assert out.answer == a.corpus["c0"].text and out.citations == ["c0"]
+
+
+def test_second_document_of_a_two_step_question_is_kept():
+    """답이 둘째 문서에 있고 조금 약하게 맞는 질문. 조금 약하다고 버리면 정답 근거를 잃는다."""
+    a = art(
+        [
+            "Squadron logo: the emblem is a Banshee, an Irish mythology figure foretelling death.",
+            "A banshee is a figure in Irish mythology who heralds the death of a family member.",
+            "Tickets are sold at the gate.",
+        ]
+    )
+    out = ask("The logo figure of Irish mythology foretells the death of what?", a)
+    assert set(out.citations) == {"c0", "c1"} and "family member" in (out.answer or "")
+
+
+def test_same_statement_about_another_subject_is_not_added():
+    line = "The {} Branch sold {} bicycles in the spring season."
+    a = art([line.format("Cedar", 4), line.format("Maple", 3), "Tickets are sold at the gate."])
+    out = ask("How many bicycles did the Cedar Branch sell in the spring season?", a)
+    assert out.answer == a.corpus["c0"].text and out.citations == ["c0"]
 
 
 def test_each_document_is_kept_when_the_question_asks_about_both():

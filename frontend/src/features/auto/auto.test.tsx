@@ -3,9 +3,9 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import type { AutoDesign, AutoMeasure, SourceAnalysis } from "../../api/client";
+import type { AutoDesign, AutoMeasure, EvaluationSummary, SourceAnalysis } from "../../api/client";
 import { AutoDesignPage } from "./AutoDesignPage";
-import { ReadinessCard } from "./AutoEvaluationCard";
+import { ReadinessCard, ScoreStatus } from "./AutoEvaluationCard";
 import { SourceAnalysisCard } from "./SourceAnalysisCard";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -90,4 +90,24 @@ it("검수 자료가 모자라면 점수를 확정할 수 없다고 알린다", 
   expect(await screen.findByText("아직 참고용이에요")).toBeInTheDocument();
   expect(screen.getByText(/최종 시험 문항이 4개예요/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "검수 항목 보기 1" })).toBeInTheDocument();
+});
+
+const ready = { dataset_id: "ds", can_confirm: true, blockers: [], reviewed: 40, drafts: 0, flagged: 0, flags: {}, splits: { train: 0, dev: 5, test: 35 }, document_groups: { total: 12 } };
+const scored = (split: string, extra: object = {}) => ({ conditions: { dataset_id: "ds", split }, total: 35, executed: 35, partial: false, ...extra }) as unknown as EvaluationSummary;
+
+it("최종 시험을 모두 실행했고 평가셋 조건도 갖췄을 때만 확정 점수라고 한다", async () => {
+  show(<ScoreStatus pid="p1" summary={scored("test")} running={false} />, { "/datasets/ds/readiness": ready });
+  expect(await screen.findByText("확정 점수")).toBeInTheDocument();
+  expect(screen.getByText(/사람이 검수한 문항 35개로 쟀어요/)).toBeInTheDocument();
+});
+
+it.each([
+  ["개발 문항", scored("dev"), ready, /최종 시험\(test\) 문항으로 잰 점수가 아니에요/],
+  ["일부만 실행", scored("test", { executed: 3, partial: true }), ready, /35문항 중 3문항만 실행됐어요/],
+  ["작은 시험", scored("test"), { ...ready, can_confirm: false, blockers: [{ code: "TEST_SMALL", count: 4, need: 30 }] }, /최종 시험 문항이 4개예요/],
+])("%s으로 잰 점수는 참고용이라고 하고 이유를 알린다", async (_, summary, readiness, why) => {
+  show(<ScoreStatus pid="p1" summary={summary} running={false} />, { "/datasets/ds/readiness": readiness });
+  expect(await screen.findByText("참고용 점수")).toBeInTheDocument();
+  expect(screen.getByText(why)).toBeInTheDocument();
+  expect(screen.queryByText("확정 점수")).toBeNull();
 });

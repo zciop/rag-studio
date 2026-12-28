@@ -232,3 +232,64 @@ print(json.dumps([
     assert run_in_package(root, code) == [True, True]
     lines = json.loads(cli(root, "search", "그럼 며칠?", "--history", "연차 휴가", "--top-k", "50", "--json").stdout)
     assert lines["count"] > 0
+
+
+def test_new_answer_rules_give_the_same_answer_in_studio_and_package(client: TestClient, app):
+    """문서 범위 좁히기, 자료에 없는 질문 보류, 관련 없는 인용 제거를 앱과 Export가 똑같이 한다."""
+    pid = client.post("/api/v1/projects", json={"name": "일치"}).json()["data"]["id"]
+    base = f"/api/v1/projects/{pid}"
+    files = [
+        (f"note-{i:02}.txt", f"Harvest record {i}: the research group counted wheat field number {i}.".encode())
+        for i in range(60)
+    ]
+    files += [
+        (
+            f"branch-{i}.txt",
+            f"{name} Branch report. The {name} Branch sold {i + 3} bicycles in the spring season.".encode(),
+        )
+        for i, name in enumerate(("Maple", "Cedar", "Willow"))
+    ]
+    files.append(("tower.txt", b"The Orlando lighthouse was painted by the engineer Priscilla Vance."))
+    assert client.post(f"{base}/sources", files=[("files", f) for f in files]).is_success
+    jobs.run_pending(app.state.db, app.state.files)
+    client.post(f"{base}/snapshots", json={})
+    jobs.run_pending(app.state.db, app.state.files)
+    spec = answer_spec()
+    for node in spec["nodes"]:
+        if node["type"] == "index.bm25":
+            node["params"]["tokenizer"] = "multilingual"
+    assert client.put(f"{base}/pipelines/default/draft", json=spec).is_success
+    client.post(f"{base}/indexes", json={})
+    jobs.run_pending(app.state.db, app.state.files)
+    vid = client.post(f"{base}/pipelines/default/versions", json={}).json()["data"]["id"]
+    client.post(f"{base}/pipelines/default/versions/{vid}:activate")
+    asks = [
+        "Who painted the Orlando lighthouse?",
+        "How many bicycles did the Cedar Branch sell in the spring season?",
+        "Which research group number discovered penicillin mould cultures?",
+        "What did the research group count?",
+    ]
+    studio = []
+    for q in asks:
+        run = client.post(f"{base}/query", json={"question": q, "mode": "answer"}).json()["data"]["run"]
+        studio.append([run["answer_status"], run["answer"], [c["chunk_id"] for c in run["citations"]]])
+    # 규칙이 실제로 작동한 질문이어야 비교에 뜻이 있다
+    assert [s for s, _, _ in studio] == ["answered", "answered", "abstained", "answered"], studio
+    assert "Priscilla" in studio[0][1] and len(studio[0][2]) == 1
+    assert "4 bicycles" in studio[1][1] and "3 bicycles" not in studio[1][1] and len(studio[1][2]) == 1
+    body = {"name": "일치", "verify": False, "data_policy": "include_text", "confirm_include_text": True}
+    out = client.post(f"{base}/exports", json=body)
+    assert out.is_success, out.text
+    jobs.run_pending(app.state.db, app.state.files)
+    with app.state.db.session() as s:
+        x = s.get(ExportRow, out.json()["data"]["export_id"])
+        assert x is not None and x.status == "built", x and x.verification
+        root = xsvc.package_dir(app.state.files, x)
+    code = (
+        "import json, sys, server\n"
+        "from fastapi.testclient import TestClient\n"
+        "c = TestClient(server.app, base_url='http://127.0.0.1')\n"
+        "got = [c.post('/answer', json={'question': q}).json() for q in json.loads(sys.argv[2])]\n"
+        "print(json.dumps([[g['answer_status'], g['answer'], g['citations']] for g in got]))\n"
+    )
+    assert run_in_package(root, code, json.dumps(asks)) == studio

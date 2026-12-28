@@ -436,7 +436,7 @@ def adopt(s: Session, pid: str, root_id: str, baseline_id: str, candidate_id: st
     right = evaluations.get_evaluation(s, pid, candidate_id)
     _review_conditions(state, origin, left, right)
     dataset = datasets.get_dataset(s, pid, left.dataset_id)
-    if not dataset.frozen or dataset.split_policy != "internal":
+    if not dataset.frozen or dataset.split_policy == "official":
         raise DomainError("CYCLE_REVIEW_MISMATCH", "잠긴 별도 내부 DEV 평가셋이 필요해요", status_code=409)
     cases = [c for c in datasets.cases_of(s, dataset.id) if c.review_status == "reviewed" and c.split == "dev"]
     if evaluations.case_digest(cases) != left.preflight["case_input_sha256"] or final_test.used_question_hashes(

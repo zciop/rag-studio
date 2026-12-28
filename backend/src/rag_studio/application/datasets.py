@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 
@@ -19,16 +20,21 @@ from sqlalchemy.orm import Session
 
 from ..domain.schemas import Locator
 from ..errors import DomainError, NotFoundError
-from ..runtime import qgen
+from ..runtime import qgen, question_design
 from ..runtime.question_import import answerable_of
 from ..storage.files import FileStore
 from ..storage.models_data import Chunk, Dataset, Document, DocumentRevision, EvalCaseRow, Job, Snapshot
-from . import final_test, jobs, similarity
+from . import final_test, jobs, similarity, source_analysis
 from .projects import get_project
 from .sources import read_text
 
 SPLITS = ("train", "dev", "test")
 SIMILAR_SPLIT = 0.9
+
+
+def _about(c: EvalCaseRow) -> str | None:
+    """근거가 없는 문항이 어느 문서를 두고 물었는지. 자동 설계가 group_id에 'd:문서 ID'로 남긴다."""
+    return c.group_id[2:] if (c.group_id or "").startswith("d:doc_") else None  # type: ignore[index]
 
 
 def now() -> datetime:
@@ -162,6 +168,10 @@ def freeze(s: Session, pid: str, did: str) -> dict[str, Any]:
     assign_splits(s, d)
     if d.split_policy == "official" and leak_report(s, pid, did)["leaks"]:
         raise DomainError("OFFICIAL_SPLIT_LEAK", "공식 split 간 중복·그룹 누수를 확인하세요", status_code=422)
+    if d.split_policy == "documents" and leak_report(s, pid, did)["leaks"]:
+        raise DomainError(
+            "SPLIT_LEAK", "나눈 문항 사이에 같은 자료나 질문이 겹쳐요. 문항을 확인하세요", status_code=422
+        )
     d.frozen, d.frozen_at = True, now()
     nxt = Dataset(
         id=jobs.new_id("ds"),
@@ -209,7 +219,7 @@ def freeze(s: Session, pid: str, did: str) -> dict[str, Any]:
         for key in ("target_ids", "unresolved_ids", "case_ids"):
             if key in copied:
                 copied[key] = [copied_ids[cid] for cid in copied[key] if cid in copied_ids]
-        for key in ("quality_flags", "quality_reviews", "audit_hashes"):
+        for key in ("quality_flags", "quality_reviews", "audit_hashes", "difficulty"):
             if key in copied:
                 copied[key] = {copied_ids[cid]: value for cid, value in copied[key].items() if cid in copied_ids}
         for cid, verdict in copied.get("quality_reviews", {}).items():
@@ -410,19 +420,33 @@ def gold_mapping(s: Session, pid: str, cid: str, snapshot_id: str) -> list[dict[
     return out
 
 
+def _flagged(d: Dataset) -> tuple[set[str], set[str]]:
+    """(자동 설계 문항, 그중 자동 확인에서 어긋난 문항)."""
+    made: set[str] = set()
+    flagged: set[str] = set()
+    for h in d.generation_history:
+        if h.get("method") == question_design.METHOD:
+            made |= set(h.get("case_ids", []))
+            flagged |= {k for k, v in (h.get("quality_flags") or {}).items() if v}
+    return made, flagged
+
+
 def bulk_review_preview(s: Session, pid: str, did: str) -> dict[str, Any]:
-    """가져온 문항의 구조만 검증한다. 의미/정답 정확성은 사용자 승인 책임이다."""
+    """가져온 문항과 자동 확인을 통과한 자동 설계 문항의 구조만 검증한다. 뜻과 정답은 사용자가 승인한다."""
     d = get_dataset(s, pid, did)
     editable(d)
     snap = s.scalars(select(Snapshot).where(Snapshot.project_id == pid).order_by(Snapshot.seq.desc())).first()
     eligible: list[dict[str, str]] = []
     skipped: list[dict[str, str]] = []
     fingerprints: list[list[str]] = []
+    made, flagged = _flagged(d)
     for c in cases_of(s, did):
         if c.review_status != "draft":
             continue
         reason = ""
-        if c.origin != "imported":
+        if c.id in flagged:
+            reason = "자동 확인에서 어긋나 개별 확인"
+        elif c.origin != "imported" and c.id not in made:
             reason = "가져온 문항만 대상"
         elif not c.answerable or c.answer_only:
             reason = "답변 불가 또는 정답만 검수는 개별 확인"
@@ -456,8 +480,31 @@ def bulk_review(s: Session, pid: str, did: str, token: str, confirmed: bool) -> 
 # ---------------------------------------------------------------- split (누수 방지)
 
 
-def _groups(cases: list[EvalCaseRow]) -> dict[str, str]:
-    """case_id → 그룹 키. group_id가 같거나 질문이 거의 같으면 같은 그룹(union-find)."""
+def _document_groups(s: Session, d: Dataset, cases: list[EvalCaseRow]) -> dict[str, set[str]]:
+    """case_id → 정답 근거가 속한 문서 묶음.
+
+    거의 같은 문서는 어느 평가셋이든 한 묶음이다. 자동 설계 평가셋(split_policy=documents)은 같은 문서의 문항도
+    한 묶음으로 본다. 사람이 만든 기존 평가셋은 문서가 하나뿐인 경우가 많아 그대로 둔다."""
+    ids = {g["revision_id"] for c in cases for g in c.gold_locators}
+    ids |= {x for c in cases if (x := _about(c)) is not None}
+    revisions = s.scalars(
+        select(DocumentRevision).where(DocumentRevision.project_id == d.project_id).order_by(DocumentRevision.seq)
+    )
+    current = [r for r in revisions if r.id in ids or r.document_id in ids]
+    # 같은 문서의 옛 리비전까지 견주지 않도록 문서마다 하나만 쓴다.
+    root = source_analysis.clusters(list({r.document_id: r for r in current}.values()))
+    size = Counter(root.values())
+    out: dict[str, set[str]] = {}
+    for c in cases:
+        found = {root[g["document_id"]] for g in c.gold_locators if g["document_id"] in root}
+        if (named := _about(c)) is not None:
+            found.add(root.get(named, named))
+        out[c.id] = found if d.split_policy == "documents" else {x for x in found if size[x] > 1}
+    return out
+
+
+def _groups(cases: list[EvalCaseRow], documents: dict[str, set[str]] | None = None) -> dict[str, str]:
+    """case_id → 그룹 키. group_id나 근거 문서 묶음이 같거나 질문이 거의 같으면 같은 그룹(union-find)."""
     parent = {c.id: c.id for c in cases}
 
     def find(x: str) -> str:
@@ -479,11 +526,14 @@ def _groups(cases: list[EvalCaseRow]) -> dict[str, str]:
             union(c.id, by_question[qhash])
         else:
             by_question[qhash] = c.id
-        if c.group_id:
-            if c.group_id in by_group:
-                union(c.id, by_group[c.group_id])
+        keys = {f"doc:{x}" for x in (documents or {}).get(c.id, ())}
+        if c.group_id and _about(c) is None:
+            keys.add(c.group_id)
+        for key in keys:
+            if key in by_group:
+                union(c.id, by_group[key])
             else:
-                by_group[c.group_id] = c.id
+                by_group[key] = c.id
     sigs = {c.id: similarity.minhash(c.question) for c in cases}
     ids = [c.id for c in cases]
     for i, a in enumerate(ids):
@@ -514,15 +564,36 @@ def assign_splits(s: Session, d: Dataset, ratios: tuple[float, float, float] = (
             c.split = c.source_split
         s.flush()
         return {sp: sum(1 for c in reviewed if c.split == sp) for sp in SPLITS}
-    groups = _groups(reviewed)
+    split_of = plan_splits(s, d, reviewed, ratios)
+    for c in reviewed:
+        c.split = split_of[c.id]
+    s.flush()
+    return {sp: sum(1 for c in reviewed if c.split == sp) for sp in SPLITS}
+
+
+def plan_splits(
+    s: Session, d: Dataset, cases: list[EvalCaseRow], ratios: tuple[float, float, float] = (0.6, 0.2, 0.2)
+) -> dict[str, str]:
+    """case_id → split. 저장하지 않는다."""
+    groups = _groups(cases, _document_groups(s, d, cases))
     keys = sorted(set(groups.values()), key=lambda g: hashlib.sha256(f"{d.split_seed}:{g}".encode()).hexdigest())
     n = len(keys)
     cut1, cut2 = round(n * ratios[0]), round(n * (ratios[0] + ratios[1]))
+    if d.split_policy == "documents" and n >= 3:
+        # 묶음이 적어도 세 split이 모두 문항을 갖게 한다. 묶음을 쪼개지는 않는다.
+        cut1 = max(1, min(cut1, n - 2))
+        cut2 = max(cut1 + 1, min(cut2, n - 1))
     split_of = {g: ("train" if i < cut1 else "dev" if i < cut2 else "test") for i, g in enumerate(keys)}
-    for c in reviewed:
-        c.split = split_of[groups[c.id]]
-    s.flush()
-    return {sp: sum(1 for c in reviewed if c.split == sp) for sp in SPLITS}
+    return {c.id: split_of[groups[c.id]] for c in cases}
+
+
+def document_groups(s: Session, d: Dataset, cases: list[EvalCaseRow]) -> set[str]:
+    """문항이 다루는 서로 다른 유사 문서 묶음."""
+    ids = {g["document_id"] for c in cases for g in c.gold_locators} | {x for c in cases if (x := _about(c))}
+    revisions = s.scalars(
+        select(DocumentRevision).where(DocumentRevision.document_id.in_(ids)).order_by(DocumentRevision.seq)
+    )
+    return set(source_analysis.clusters(list({r.document_id: r for r in revisions}.values())).values())
 
 
 def leak_report(s: Session, pid: str, did: str) -> dict[str, Any]:
@@ -530,9 +601,13 @@ def leak_report(s: Session, pid: str, did: str) -> dict[str, Any]:
     d = get_dataset(s, pid, did)
     rows = [c for c in cases_of(s, d.id) if c.split]
     group_split: dict[str, set[str]] = {}
+    split_by_id = {c.id: c.split for c in rows}
     for c in rows:
-        if c.group_id:
+        if c.group_id and _about(c) is None:
             group_split.setdefault(c.group_id, set()).add(c.split or "")
+    for cid, keys in _document_groups(s, d, rows).items():
+        for key in keys:
+            group_split.setdefault(f"doc:{key}", set()).add(split_by_id[cid] or "")
     groups = {g: sorted(v) for g, v in group_split.items() if len(v) > 1}
     sigs = {c.id: similarity.minhash(c.question) for c in rows}
     similar = []

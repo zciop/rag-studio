@@ -171,6 +171,12 @@ def _title(name: str, text: str) -> tuple[str, str]:
     return stem, "" if len(head) > LABEL_CHARS or re.search(r"[.!?。,|]\s*$|[|,].*[|,]", head) else head
 
 
+def title_of(name: str, text: str) -> str:
+    """사람이 부를 문서 이름. 제목 줄이 있으면 그것, 없으면 확장자를 뺀 파일 이름."""
+    stem, head = _title(name, text)
+    return head or stem
+
+
 def numbered_names(name: str, text: str) -> set[tuple[str, str]]:
     """문서를 구분하는 번호 이름: '412호' → (호, 412)."""
     return {(w, n) for w, n, _ in _keys(_ORDINAL.sub("", "\n".join(_title(name, text[:2000]))))}

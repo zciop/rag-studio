@@ -324,6 +324,8 @@ def run_query(
                 res = gen.GenResult(**cached)
             else:
                 res = answering.extractive(rewritten, evidence, p)[0]
+            if p.tables:
+                res = answering.stop_wrong_period(rewritten, res, evidence, art)
         elif gate_result is not None:
             # LLM 답변 노드에서 게이트가 닫히면 유료 호출 없이 보류한다.
             res = gate_result

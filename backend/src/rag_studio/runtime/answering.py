@@ -70,6 +70,26 @@ def table(
     return gen.GenResult("\n".join(lines), list(support), "answered", notes={"table": detail}, support=support), items
 
 
+def stop_wrong_period(
+    question: str, res: gen.GenResult, evidence: Sequence[gen.EvidenceItem], art: engine.Artifacts
+) -> gen.GenResult:
+    """문장에서 고른 답의 숫자가 표에서 물은 해가 아닌 칸이면 보류한다. 표에서 계산한 답은 이미 연도를 맞췄다."""
+    from . import period_guard, table_answer
+
+    if res.status != "answered" or not res.answer or "table" in res.notes:
+        return res
+    index = next(iter(art.bm25.values()), None)
+    chunks = table_answer.table_chunks(question, [m for e in evidence for m in e.member_ids()], index, art.corpus)
+    found = period_guard.wrong_period(question, res.answer, chunks, art.corpus)
+    if found is None:
+        return res
+    year = found["cells"][0]["column"] or found["cells"][0]["row"]
+    asked = ", ".join(map(str, found["asked_years"]))
+    reason = f"물은 연도({asked})의 값이 아니라 보류했어요 — {found['token']}은 표에서 '{year}' 칸의 값이에요"
+    kept = {k: v for k, v in res.notes.items() if k != "reason"}
+    return gen.GenResult(None, [], "abstained", notes={**kept, "reason": reason, "number_guard": found})
+
+
 def reader_of(p: Any, factory: ReaderFactory) -> PolicyReader | None:
     """노드 설정의 판독기. 꺼져 있으면 None. 문턱을 직접 정했으면 그 값을 쓴다."""
     if p.reader_gate == "off":
@@ -134,7 +154,8 @@ def portable(
         return found[0]
     reader = reader_of(p, factory)
     if llm is None:
-        return extractive(question, evidence, p, reader)[0]
+        res = extractive(question, evidence, p, reader)[0]
+        return stop_wrong_period(question, res, evidence, art) if p.tables and art is not None else res
     if reader is not None:
         closed, _ = reader.judge(question, evidence)
         if closed is not None:

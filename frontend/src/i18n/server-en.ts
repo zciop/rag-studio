@@ -906,4 +906,5 @@ export const SERVER: Readonly<Record<string, string>> = {
   "- 없음": "- None",
   "## 질문 유형별 Recall": "## Recall by question type",
   "Reader Gate 모델은 넣지 않아요 — prepare_models.py로 내려받고 SHA256을 확인하세요": "Reader Gate models are not included. Run prepare_models.py to download them and check SHA256.",
+  "물은 연도({})의 값이 아니라 보류했어요 — {}은 표에서 '{}' 칸의 값이에요": "Stopped: {1} is not a value for the year you asked about ({0}). In the table it belongs to '{2}'.",
 };

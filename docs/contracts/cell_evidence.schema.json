@@ -131,7 +131,8 @@
             "literal",
             "recalculated",
             "stored_formula",
-            "filled_formula"
+            "filled_formula",
+            "vision_unconfirmed"
           ],
           "type": "string"
         },

@@ -37,6 +37,18 @@ def _span(loc: dict[str, Any]) -> tuple[Any, Any, Any]:
     return loc["revision_id"], loc["char_start"], loc["char_end"]
 
 
+def _recovery(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """이 근거가 든 영역을 무엇으로 복구했는지. 복구하지 않은 글이면 빈 목록."""
+    out = []
+    for b in blocks:
+        got = (b.get("meta") or {}).get("recovery")
+        if isinstance(got, dict):
+            view = {k: got.get(k) for k in ("region", "kind", "reader", "mode")}
+            if view not in out:
+                out.append(view)
+    return out
+
+
 def _claims(run: dict[str, Any], gen: dict[str, Any], check: dict[str, Any]) -> list[dict[str, Any]]:
     """답의 주장과 그것을 받치는 칸이나 문장. 받치는 것이 없으면 support가 빈 목록이다."""
     table = gen.get("table")
@@ -124,6 +136,7 @@ def chain(s: Session, files: FileStore | None, pid: str, run_id: str) -> dict[st
                     "status": rev.parse_status,
                     "warnings": len((rev.parse_error or {}).get("warnings") or []),
                     "reviewed": bool((rev.parse_options or {}).get("cell_reviews")),
+                    "recovery": _recovery(inside),
                 },
                 "structure": {
                     "blocks": kinds,

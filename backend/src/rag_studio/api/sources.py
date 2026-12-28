@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..adapters import image_vision
 from ..adapters.parsers import MAX_BYTES, ParseError
-from ..application import cell_review, feeds
+from ..application import cell_review, feeds, region_recovery
 from ..application import jobs as job_svc
 from ..application import sources as svc
 from ..application.projects import get_project
@@ -121,6 +121,27 @@ def review_cells(
     """확인하지 못한 칸을 승인하거나 뺀 새 개정본을 만든다. 원본과 이전 개정본은 바꾸지 않는다."""
     get_project(s, pid)
     return {"data": cell_review.submit(s, _need_files(fs), pid, doc_id, rev_id, body)}
+
+
+@router.get("/projects/{pid}/sources/{doc_id}/revisions/{rev_id}/regions")
+def get_regions(pid: str, doc_id: str, rev_id: str, s: DB, fs: FS) -> dict[str, Any]:
+    """쪽·영역별 구조 손실 위험과 복구 상태, 쓸 수 있는 판독기."""
+    get_project(s, pid)
+    return {"data": region_recovery.overview(s, _need_files(fs), pid, doc_id, rev_id)}
+
+
+@router.post("/projects/{pid}/sources/{doc_id}:recover-preview")
+def recover_preview(pid: str, doc_id: str, s: DB, fs: FS, body: region_recovery.RecoverRequest) -> dict[str, Any]:
+    """보낼 영역, 최대 비용, 막는 이유. 외부 호출은 하지 않는다."""
+    get_project(s, pid)
+    return {"data": region_recovery.preview(s, _need_files(fs), pid, doc_id, body)}
+
+
+@router.post("/projects/{pid}/sources/{doc_id}:recover", status_code=202)
+def recover(pid: str, doc_id: str, s: DB, fs: FS, body: region_recovery.RecoverRequest) -> dict[str, Any]:
+    """고른 영역만 복구한 새 버전을 만든다."""
+    get_project(s, pid)
+    return {"data": region_recovery.submit(s, _need_files(fs), pid, doc_id, body)}
 
 
 def _table(

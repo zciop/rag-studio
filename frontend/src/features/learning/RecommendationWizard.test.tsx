@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
+import { routePlan } from "../routing/routePlan.fixture";
 import { RecommendationWizard } from "./Learning";
 
 const idea = { task: "technical", title: "문제 해결 도우미", purpose: "오류 해결", example_question: "E42?", evidence: [] };
@@ -27,6 +28,7 @@ it("추천을 다시 불러오는 동안 입력하던 모델 이름이 사라지
       return json(recommendation);
     }
     if (path === "/rag-brief") return json(init?.method === "PUT" ? JSON.parse(String(init.body)) : null);
+    if (path === "/routing") return json(routePlan);
     if (path === "/pipelines/default/draft") return json({ etag: 1, active_version_id: null });
     if (path === "/source-ideas") return json({ snapshot_id: "snp_1", sampled_chars: 1, total_chars: 1, sampled_revisions: 1, ready_revisions: 1, sampled_documents: 1, ready_documents: 1, unready_documents: 0, table_documents: 0, ideas: [idea] });
     return json({ official_criteria_status: "none", internal_search: { primary_metric: "ndcg", k: 5, scope: "" }, product_checks: [], steps: [] });
@@ -68,6 +70,7 @@ it("목적을 저장하는 동안에는 준비를 시작하지 않는다", async
       return json(JSON.parse(String(init.body)));
     }
     if (path === "/first-build") { prepared.push(JSON.parse(String(init?.body))); return json({ status: "ready", job_id: null }); }
+    if (path === "/routing") return json(routePlan);
     if (path === "/pipelines/default/draft") return json({ etag: 1, active_version_id: null });
     if (path === "/source-ideas") return json({ snapshot_id: "snp_1", sampled_chars: 1, total_chars: 1, sampled_revisions: 1, ready_revisions: 1, sampled_documents: 1, ready_documents: 1, unready_documents: 0, table_documents: 0, ideas: [idea] });
     return json({ official_criteria_status: "none", internal_search: { primary_metric: "ndcg", k: 5, scope: "" }, product_checks: [], steps: [] });

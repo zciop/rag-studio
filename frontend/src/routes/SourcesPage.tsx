@@ -295,6 +295,7 @@ export function SourcesPage() {
                 <Button variant="primary" disabled={!sel.current_revision?.block_count} onClick={() => nav(`/projects/${pid}/sources/${sel.id}/review`)}>
                   {tx("원문과 나란히 검수")}
                 </Button>
+                {sel.current_revision?.kind === "pdf" && <Button disabled={sel.status === "pending"} onClick={() => nav(`/projects/${pid}/sources/${sel.id}/review?view=regions`)}>{tx("읽기 점검")}</Button>}
                 {sel.current_revision?.kind === "csv" && (
                   <Button disabled={reparse.isPending || sel.status === "pending"} onClick={() => reparse.mutate({ doc: sel.id, options: { csv_header: sel.current_revision?.parse_options.csv_header === false } })}>
                     {sel.current_revision?.parse_options.csv_header === false ? tx("1행을 머리글로") : tx("1행을 데이터로")}

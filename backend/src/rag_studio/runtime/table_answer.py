@@ -147,6 +147,7 @@ def _months(text: str) -> list[int]:
     return [_MONTHS[m[1].lower()] for m in _MONTH.finditer(text)] + [int(m[1]) for m in _KO_MONTH.finditer(text)]
 
 
+@lru_cache(maxsize=20000)
 def _period(text: str) -> Period | None:
     years, quarters, months = _years(text), _quarters(text), _months(text)
     if not years and not quarters:
@@ -161,6 +162,7 @@ _NUMBER_ONLY = re.compile(
 )
 
 
+@lru_cache(maxsize=50000)
 def cell_number(text: str) -> Decimal | None:
     """칸 전체가 수일 때만 읽는다. (32)와 △32는 음수다."""
     t = unicodedata.normalize("NFKC", text).replace("−", "-").strip()
@@ -220,6 +222,8 @@ def rows_of(text: str) -> Iterable[tuple[str, int, list[Placed]]]:
         at, end = m.end(), after.start() if after else len(text)
         cuts = [at, *(x.end() for x in _CELL_SPLIT.finditer(text, at, end))]
         stops = [*(x.start() for x in _CELL_SPLIT.finditer(text, at, end)), end]
+        if (gap := text.find("\n\n", cuts[-1], end)) >= 0:
+            stops[-1] = gap  # 표 뒤에 이어진 본문을 마지막 칸의 값으로 읽지 않는다
         for a, b in zip(cuts, stops, strict=True):
             part = text[a:b].rstrip()
             if c := _CELL.fullmatch(part):
@@ -235,11 +239,11 @@ def _column(letters: str) -> int:
     return n
 
 
-def _document(chunks: Sequence[tuple[str, Any]]) -> list[tuple[str, list[tuple[int, int, str]]]]:
+def _document(parts: Sequence[tuple[str, int | None, str]]) -> list[tuple[str, list[tuple[int, int, str]]]]:
     """겹쳐 자른 청크를 원문 위치로 다시 이은 글과, 글의 각 구간이 어느 청크인지. 위치를 모르면 청크마다 따로 읽는다."""
-    placed = [(r.meta.get("char_start"), cid, r.text) for cid, r in chunks]
-    if any(start is None for start, _, _ in placed):
-        return [(text, [(0, len(text), cid)]) for _, cid, text in placed]
+    placed = [(start, cid, text) for cid, start, text in parts if start is not None]
+    if len(placed) < len(parts):
+        return [(text, [(0, len(text), cid)]) for cid, _, text in parts]
     text, end = "", 0
     spans: list[tuple[int, int, str]] = []
     for start, cid, piece in sorted(placed, key=lambda x: (x[0], x[1])):
@@ -265,6 +269,40 @@ def _held(chunks: Sequence[tuple[str, Any]]) -> set[tuple[str | None, str]]:
     }
 
 
+class _Sheets:
+    """문서 하나의 표. 질문과 무관하게 정해지므로 한 번 만든 표를 다음 질문에도 쓴다."""
+
+    def __init__(self, grids: dict[str, dict[int, list[tuple[str, int, str, str]]]]) -> None:
+        self.grids = grids
+        self.built: dict[tuple[int, int, str, str], Table] = {}
+
+    def table(self, index: int, rank: int, doc: str, sheet: str) -> Table:
+        key = (index, rank, doc, sheet)
+        if (table := self.built.get(key)) is None:
+            table = _build(index, rank, doc, sheet, self.grids[sheet])
+            if len(self.built) < 256:
+                self.built[key] = table
+        return table
+
+
+@lru_cache(maxsize=64)
+def _sheets(parts: tuple[tuple[str, int | None, str], ...], held: frozenset[tuple[str | None, str]]) -> _Sheets:
+    """청크 글과 보류 표시가 같을 때만 다시 쓴다. 칸을 승인하거나 자료를 바꾸면 새로 만든다."""
+    grids: dict[str, dict[int, list[tuple[str, int, str, str]]]] = {}
+    for text, spans in _document(parts):
+        for sheet, row, cells in rows_of(text):
+            known = grids.setdefault(sheet, {})
+            if len(known) >= MAX_ROWS or len(cells) <= len(known.get(row, [])):
+                continue
+            known[row] = []
+            for address, col, value, start, end in cells:
+                owner = next((cid for a, b, cid in spans if a <= start and end <= b), None)
+                # 청크 경계에서 잘린 칸은 인용할 자리가 없다. 보류한 칸과 같이 계산에 쓰지 않는다.
+                hidden = owner is None or (sheet, address) in held or (None, address) in held
+                known[row].append((address, col, REVIEW_PLACEHOLDER if hidden else value, owner or ""))
+    return _Sheets(grids)
+
+
 def read_tables(chunk_ids: Sequence[str], corpus: Mapping[str, Any]) -> list[Table]:
     """검색된 청크가 속한 문서의 표. 앞 순위 문서부터 MAX_TABLES개까지 읽는다."""
     wanted: dict[str, int] = {}
@@ -280,19 +318,8 @@ def read_tables(chunk_ids: Sequence[str], corpus: Mapping[str, Any]) -> list[Tab
     for doc, rank in wanted.items():
         if len(out) >= MAX_TABLES:
             break
-        grids: dict[str, dict[int, list[tuple[str, int, str, str]]]] = {}
-        held = _held(chunks.get(doc, []))
-        for text, spans in _document(chunks.get(doc, [])):
-            for sheet, row, cells in rows_of(text):
-                known = grids.setdefault(sheet, {})
-                if len(known) >= MAX_ROWS or len(cells) <= len(known.get(row, [])):
-                    continue
-                known[row] = []
-                for address, col, value, start, end in cells:
-                    owner = next((cid for a, b, cid in spans if a <= start and end <= b), None)
-                    # 청크 경계에서 잘린 칸은 인용할 자리가 없다. 보류한 칸과 같이 계산에 쓰지 않는다.
-                    hidden = owner is None or (sheet, address) in held or (None, address) in held
-                    known[row].append((address, col, REVIEW_PLACEHOLDER if hidden else value, owner or ""))
+        mine = chunks.get(doc, [])
+        sheets = _sheets(tuple((cid, r.meta.get("char_start"), r.text) for cid, r in mine), frozenset(_held(mine)))
         # 쪽마다 표가 있는 PDF는 한 문서에 표가 많다. 검색된 청크의 표부터 읽는다.
         first = {
             m["sheet"]: i
@@ -300,18 +327,18 @@ def read_tables(chunk_ids: Sequence[str], corpus: Mapping[str, Any]) -> list[Tab
             if cid in corpus and str(corpus[cid].meta.get("document_id")) == doc
             for m in _ROW.finditer(corpus[cid].text)
         }
-        for sheet, grid in sorted(grids.items(), key=lambda x: first.get(x[0], len(chunk_ids))):
-            if len(out) < MAX_TABLES and (table := _build(len(out), rank, doc, sheet, grid)).cells:
+        for sheet in sorted(sheets.grids, key=lambda x: first.get(x, len(chunk_ids))):
+            if len(out) < MAX_TABLES and (table := sheets.table(len(out), rank, doc, sheet)).cells:
                 out.append(table)
     return out
 
 
 def table_chunks(question: str, evidence: Sequence[str], index: Any, corpus: Mapping[str, Any]) -> list[str]:
     """표를 찾을 청크. 근거로 뽑힌 것을 앞에 두고, 글에 밀린 표는 같은 단어 색인에서 표 청크만 다시 찾는다."""
-    near = [c for c in evidence if c in corpus and _ROW.match(corpus[c].text)]
+    near = [c for c in evidence if c in corpus and _ROW.search(corpus[c].text)]
     if index is None:
         return near
-    found = [c for c, _ in index.search(question, SEARCH_K) if c in corpus and _ROW.match(corpus[c].text)]
+    found = [c for c, _ in index.search(question, SEARCH_K) if c in corpus and _ROW.search(corpus[c].text)]
     return list(dict.fromkeys([*near, *found]))
 
 

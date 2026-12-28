@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, errorMessage, type EvidenceChainData, type EvidenceChainItem } from "../../api/client";
 import { Badge, Notice, Spinner } from "../../components/ui";
+import { modeLabel } from "../recovery/mode";
 import { tx, useLang } from "../../i18n/tx";
 import { sourceHref, type Origin } from "./sourceLink";
 
@@ -24,7 +25,7 @@ function Item({ pid, item, origin }: { pid: string; item: EvidenceChainItem; ori
       <span className="mono muted">{s.sha256.slice(0, 12)}</span>{" "}
       <Link to={sourceHref(pid, item.locator, origin)}>{tx("원본 보기")}</Link>
     </>],
-    [tx("파싱"), <>{p.parser ?? "—"}{p.warnings > 0 && <> · {tx("경고 {0}개", p.warnings)}</>}{p.reviewed && <> <Badge>{tx("사람이 칸을 검토함")}</Badge></>}</>],
+    [tx("파싱"), <>{p.parser ?? "—"}{p.warnings > 0 && <> · {tx("경고 {0}개", p.warnings)}</>}{p.reviewed && <> <Badge>{tx("사람이 칸을 검토함")}</Badge></>}{(p.recovery ?? []).map((r) => <span key={r.region}> · {tx("복구한 영역 {0}", r.region)} <Badge>{modeLabel(r.mode)}</Badge></span>)}</>],
     [tx("구조화"), b.cells ? tx("표 칸 {0}개 · 확인 {1} · 사람 승인 {2} · 보류 {3}", b.cells, b.verified - b.approved, b.approved, b.held) : tx("표 칸 없음")],
     [tx("검색"), ranks.length ? ranks.map(([name, rank]) => `${name} ${rank === null ? "—" : tx("{0}위", rank)}`).join(" → ") : "—"],
     [tx("컨텍스트"), context === null ? tx("답변 단계에 전달되지 않음") : tx("답변 단계에 {0}번째로 전달", context)],

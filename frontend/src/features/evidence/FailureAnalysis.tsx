@@ -31,6 +31,7 @@ const OBSERVED: Record<string, (ok: boolean | null, a: unknown[]) => string> = {
   gold_retrieved: (_, a) => tx("정답 근거 {1}개 중 {0}개를 검색했어요", a[0], a[1]),
   gold_supplied: (_, a) => tx("정답 근거 {1}개 중 {0}개가 답변 단계에 전달됐어요", a[0], a[1]),
   gold_cells_confirmed: (_, a) => tx("정답 근거의 표 칸: 확인 {0}개, 보류 {1}개", a[0], a[1]),
+  gold_regions_read: (ok, a) => ok ? tx("정답 근거 쪽에 읽지 않은 그림이 없어요") : tx("정답 근거 쪽에 읽지 않은 그림 영역이 {0}개 있어요", a[0]),
   reference_in_source: (ok) => ok ? tx("정답의 숫자가 정답 근거의 글에 있어요") : tx("정답의 숫자가 정답 근거의 글에 없어요"),
   reference_in_cells: (ok) => ok ? tx("정답의 숫자가 표 칸으로 읽혔어요") : tx("정답의 숫자가 글에는 있지만 표 칸으로는 읽히지 않았어요"),
   table_used: (_, a) => tx("표에서 계산했어요: {0}, 칸 {1}개", op(a[0]), a[1]),

@@ -21,8 +21,8 @@ from ..runtime import failure_case as fc
 from ..runtime import metrics as M
 from ..runtime.nodes import REGISTRY, validate_spec
 from ..storage.files import FileStore
-from ..storage.models_data import CaseResultRow, EvalCaseRow, EvaluationRow, RunRow
-from . import evaluations, failure_fix, query, sources
+from ..storage.models_data import CaseResultRow, DocumentRevision, EvalCaseRow, EvaluationRow, RunRow
+from . import evaluations, failure_fix, query, region_recovery, sources
 from .pipelines import parse_spec
 
 MAX_REPRODUCTIONS = 10
@@ -48,6 +48,7 @@ class Reader:
         self.files, self.pid = files, pid
         self._text: dict[str, str] = {}
         self._blocks: dict[str, list[dict[str, Any]]] = {}
+        self._regions: dict[str, dict[int, list[str]] | None] = {}
 
     def text(self, loc: Locator) -> str:
         if self.files is None:
@@ -68,6 +69,36 @@ class Reader:
             for c in (b.get("meta") or {}).get("cells") or []
             if isinstance(c, dict)
         ]
+
+    def unread(self, s: Session, gold: list[Locator]) -> list[str] | None:
+        """정답 근거 쪽에서 아직 읽지 않은 그림 영역. 분석한 문서가 하나도 없으면 None."""
+        if self.files is None:
+            return None
+        out: list[str] = []
+        known = False
+        for loc in gold:
+            if loc.revision_id not in self._regions:
+                rev = s.get(DocumentRevision, loc.revision_id)
+                mine = rev is not None and rev.project_id == self.pid
+                self._regions[loc.revision_id] = _unread(self.files, self.pid, rev) if rev and mine else None
+            pages = self._regions[loc.revision_id]
+            if pages is None or loc.page is None:
+                continue
+            known = True
+            out += [r for r in pages.get(loc.page, []) if r not in out]
+        return out if known else None
+
+
+def _unread(files: FileStore, pid: str, rev: DocumentRevision) -> dict[int, list[str]] | None:
+    """쪽마다 아직 읽지 않은 그림 영역. 영역 분석을 한 적이 없으면 None."""
+    found = region_recovery.saved_analysis(files, pid, rev.sha256) if rev.kind == "pdf" else None
+    if found is None:
+        return None
+    done = ((rev.parse_options or {}).get(region_recovery.OPTION) or {}).get("regions") or []
+    return {
+        p["page"]: [r["id"] for r in p["regions"] if r["need"] == "image" and r["id"] not in done]
+        for p in found["pages"]
+    }
 
 
 def facts(s: Session, pid: str, ev: EvaluationRow, row: CaseResultRow, reader: Reader) -> fc.Facts:
@@ -107,6 +138,7 @@ def facts(s: Session, pid: str, ev: EvaluationRow, row: CaseResultRow, reader: R
         uncomputed=gen.get("uncomputed"),
         excluded=len(gen.get("excluded_numbers") or []),
         human=human.get("score"),
+        unread=reader.unread(s, gold),
     )
 
 

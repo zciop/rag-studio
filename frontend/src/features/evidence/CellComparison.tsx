@@ -19,6 +19,7 @@ const CHECK: Record<string, () => string> = {
   text_layer_conflict: () => tx("원본 글자와 다름"),
   arithmetic: () => tx("표의 합계 계산으로 확인"),
   no_text_layer: () => tx("비교할 글자가 원본에 없음"),
+  text_number_missing: () => tx("문장의 숫자가 원본 글자에 없음"),
   row_width: () => tx("행의 칸 수가 머리글과 다름"),
   header_conflict: () => tx("열 이름이 원본과 다름"),
   header_unconfirmed: () => tx("열 이름을 원본에서 확인하지 못함"),

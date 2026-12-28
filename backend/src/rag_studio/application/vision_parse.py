@@ -103,6 +103,11 @@ def _provider(s: Session, options: dict[str, Any]) -> Provider:
     return p
 
 
+def direct_provider(s: Session) -> Provider:
+    """직결 주소와 키 이름을 확인한 Nebius 제공자. 영역 복구가 같은 확인을 쓴다."""
+    return _provider(s, {})
+
+
 def preview(s: Session, files: FileStore, pid: str, kind: str, data: bytes, options: dict[str, Any]) -> dict[str, Any]:
     """보내기 전에 보여 줄 것: 보낼 쪽·이미 읽은 쪽·최대 비용·막는 이유. 네트워크 호출은 하지 않는다."""
     if kind not in ("pdf", "png", "jpg", "jpeg"):

@@ -1786,5 +1786,37 @@
       "analogy": "A score sheet that separates practice games from real ones",
       "when_to_change": "Before comparing numbers, check that the modes match"
     }
+  },
+  "document_group": {
+    "term": "자료 묶음",
+    "short": "거의 같은 문서를 하나로 묶어 세는 단위예요. 한 묶음의 문항은 연습용과 최종 시험에 나눠 넣지 않아요.",
+    "analogy": "같은 책의 개정판을 한 권으로 세기",
+    "when_to_change": "최종 시험 문항이 부족하면 서로 다른 자료를 더 올리세요",
+    "related": [
+      "run_mode"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Document group",
+      "short": "Near-identical files counted as one. Questions from one group are never split between practice and the final test.",
+      "analogy": "Counting revised editions of a book as one title",
+      "when_to_change": "Add different files when there are too few final test questions"
+    }
+  },
+  "score_readiness": {
+    "term": "점수 확정 조건",
+    "short": "검수한 문항 수, 자료 묶음 수, 겹침 여부를 보고 점수를 믿어도 되는지 알려 줘요. 모자라면 참고용으로만 보여요.",
+    "analogy": "표본이 충분한지 먼저 보는 여론 조사",
+    "when_to_change": "초안을 검수하거나 서로 다른 자료를 더하면 조건을 채울 수 있어요",
+    "related": [
+      "document_group"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Score readiness",
+      "short": "Checks reviewed questions, document groups and overlap to say whether a score can be trusted. If not, it is shown for reference only.",
+      "analogy": "Checking the sample size before trusting a poll",
+      "when_to_change": "Review the drafts or add different files to meet the conditions"
+    }
   }
 }

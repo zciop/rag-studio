@@ -14,9 +14,10 @@ from pathlib import Path
 from statistics import mean
 
 import httpx
-from huggingface_hub import HfApi, hf_hub_download
+from huggingface_hub import HfApi
 
 from rag_studio.runtime import focused_answer, generate, llm, stats, structured_answer
+from rag_studio.runtime.dense import hub_file, hub_retry
 
 REPO = "KorQuAD/squad_kor_v1"
 BASE = "http://127.0.0.1:11434"
@@ -125,7 +126,7 @@ def main():
     parser.add_argument("--model", default="qwen2.5:3b", choices=["qwen2.5:3b", "qwen2.5:1.5b"])
     args = parser.parse_args()
     api = HfApi()
-    revision = api.dataset_info(REPO, token=False).sha
+    revision = hub_retry(lambda: api.dataset_info(REPO, token=False)).sha
     if not revision:
         raise ValueError("missing dataset revision")
     names = [
@@ -138,7 +139,7 @@ def main():
     rows, hashes = [], {}
     parquet = importlib.import_module("pyarrow.parquet")
     for name in sorted(names):
-        path = Path(hf_hub_download(REPO, name, repo_type="dataset", revision=revision, token=False))
+        path = Path(hub_file(REPO, name, revision, repo_type="dataset"))
         hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
         rows.extend(parquet.read_table(path).to_pylist())
     eligible = [

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from rag_studio.runtime import filters
+from rag_studio.runtime import dense, filters
 from rag_studio.runtime.bm25 import BM25Index
 from rag_studio.runtime.dense import HashEmbedder, IndexMismatchError, VectorIndex
 from rag_studio.runtime.fusion import rrf, weighted
@@ -135,3 +136,40 @@ def test_filters_keep_and_record_dropped():
     assert filters.apply(["a"], meta, None) == (["a"], [])
     with pytest.raises(ValueError):
         filters.validate({"year": {"like": "x"}})
+
+
+def _refused(status: int, **headers: str) -> Exception:
+    """huggingface_hub처럼 응답 오류를 다른 오류로 감싼 실패."""
+    cause = RuntimeError("http")
+    cause.response = SimpleNamespace(status_code=status, headers=headers)  # type: ignore[attr-defined]
+    outer = OSError("cannot find the requested files")
+    outer.__cause__ = cause
+    return outer
+
+
+def test_download_waits_as_long_as_the_server_asks(monkeypatch):
+    slept: list[float] = []
+    monkeypatch.setattr(dense.time, "sleep", slept.append)
+    replies = [_refused(429, RateLimit='"api";r=0;t=137'), _refused(503), ConnectionError("reset"), "file"]
+
+    def call() -> str:
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    assert dense.hub_retry(call, budget=600) == "file"
+    assert slept == [138.0, 4.0, 8.0]
+
+
+@pytest.mark.parametrize(
+    "failure", [_refused(404), _refused(401), ValueError("disk"), _refused(429, RateLimit='"api";r=0;t=300')]
+)
+def test_download_does_not_wait_when_it_cannot_help(monkeypatch, failure):
+    monkeypatch.setattr(dense.time, "sleep", lambda _: pytest.fail("기다리지 않는다"))
+
+    def call() -> str:
+        raise failure
+
+    with pytest.raises(type(failure)):
+        dense.hub_retry(call, budget=20)

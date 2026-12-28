@@ -12,10 +12,10 @@ import time
 from pathlib import Path
 from typing import Any
 
-from huggingface_hub import hf_hub_download
 from PIL import Image
 
 from rag_studio.adapters.parsers import ParseError, parse
+from rag_studio.runtime.dense import hub_file
 from rag_studio.runtime.ocr_metrics import evaluate
 
 REPO = "schift-io/koocr-bench-v2"
@@ -26,7 +26,7 @@ SAMPLE = 3
 def download(path: str, cache: Path) -> Path:
     if Path(path).is_absolute() or ".." in Path(path).parts:
         raise ValueError("unsafe manifest path")
-    return Path(hf_hub_download(REPO, path, repo_type="dataset", revision=REVISION, cache_dir=cache, token=False))
+    return Path(hub_file(REPO, path, REVISION, cache, repo_type="dataset"))
 
 
 def layout_projection(text: str) -> str:

@@ -348,6 +348,9 @@ def run_query(
                 res = gen.GenResult(**cached)
             else:
                 res = answering.extractive(asked.question, evidence, p, titles=asked.titles)[0]
+            if table_result is None and gate_result is None:
+                res = answering.drop_unrelated(asked.question, res, art)
+                res = answering.stop_other_topic(asked.question, res, evidence, art)
             res = answering.stop_unverified_number(
                 asked.question, res, evidence, art, generated=False, tables=p.tables, documents=asked.documents
             )

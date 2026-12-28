@@ -1,6 +1,6 @@
 """비슷한 문서가 여러 개일 때의 시험 자료: 다른 문서의 값, 자료에 없는 항목, 읽지 못한 수식, 여러 값이 있는 문서.
 
-모든 이름과 값은 난수로 지어냈다. dev와 sealed는 분야·문장 틀·문서 형식이 다르다. 한쪽에 맞춘 규칙이 다른 쪽에서
+모든 이름과 값은 난수로 지어냈다. 묶음마다 분야·문장 틀·문서 형식이 다르다. 한쪽에 맞춘 규칙이 다른 쪽에서
 드러나게 하려는 것이다. 정답은 넣은 값 그대로이고, answer가 None인 질문은 보류가 정답이다.
 """
 
@@ -79,7 +79,42 @@ SEALED: list[dict[str, Any]] = [
         "written": "The delay score is defined by the equation {said}.",
     },
 ]
-SETS = {"dev": DEV, "sealed": SEALED}
+# 앞의 두 묶음을 본 뒤에 고친 규칙을 재는 새 묶음. 번호가 아니라 이름으로 문서를 구분한다.
+FRESH: list[dict[str, Any]] = [
+    {
+        "lang": "ko",
+        "title": "{n} 지점 상반기 영업 현황",
+        "name": "{n} 지점",
+        "names": ["한빛", "새솔", "가온", "도담", "마루", "누리", "해솔", "아람", "미르"],
+        "intro": "본사 영업 관리팀이 지점에서 받은 자료를 모아 정리했다. 금액은 부가세를 뺀 값이다.",
+        "facts": [
+            ("상반기 매출은 {v}만 원으로 마감했다.", "{name}의 상반기 매출은 얼마인가요?"),
+            ("새로 가입한 회원은 {v}명이다.", "{name}에 새로 가입한 회원은 몇 명인가요?"),
+            ("반품 접수는 {v}건 있었다.", "{name}의 반품 접수는 몇 건인가요?"),
+            ("주차장에는 차량 {v}대를 세울 수 있다.", "{name} 주차장에는 차량을 몇 대 세울 수 있나요?"),
+        ],
+        "absent": ["{name}의 전기 요금은 얼마인가요?", "{name}에서 연 할인 행사는 몇 번인가요?"],
+        "formula": "{name}에서 재방문율을 구하는 식은 무엇인가요?",
+        "written": "재방문율을 구하는 식은 {said} 이다.",
+    },
+    {
+        "lang": "en",
+        "title": "{n} clinic half-year summary",
+        "name": "{n} clinic",
+        "names": ["Harbor", "Valley", "Summit", "Orchard", "Lakeside", "Prairie", "Canyon", "Meadow", "Granite"],
+        "intro": "Figures were collected by the front desk and checked by the regional office before release.",
+        "facts": [
+            ("Nurses gave {v} vaccinations.", "How many vaccinations were given at the {name}?"),
+            ("The waiting room seats {v} people.", "How many people does the waiting room at the {name} seat?"),
+            ("Patients missed {v} appointments.", "How many appointments were missed at the {name}?"),
+            ("Laboratory supplies cost {v} dollars.", "What did laboratory supplies cost at the {name}?"),
+        ],
+        "absent": ["How many ambulances does the {name} own?", "What was the rent for the {name}?"],
+        "formula": "What is the formula for the triage score at the {name}?",
+        "written": "The triage score uses the formula {said}.",
+    },
+]
+SETS = {"dev": DEV, "sealed": SEALED, "fresh": FRESH}
 
 
 def _value(rng: random.Random) -> str:
@@ -104,7 +139,8 @@ def family(t: dict[str, Any], name: str, seed: int, count: int) -> list[dict[str
     """같은 틀로 쓴 문서 count개와 질문. 문서마다 값과 식별 번호만 다르다."""
     rng = random.Random(f"{name}:{seed}:{t['title']}")
     out = []
-    for i, n in enumerate(rng.sample(range(11, 990), count)):
+    picked: list[Any] = t["names"][:count] if "names" in t else rng.sample(range(11, 990), count)
+    for i, n in enumerate(picked):
         who, title = t["name"].format(n=n), t["title"].format(n=n)
         lines, questions, seen = [], [], set()
         for j, (fact, ask) in enumerate(t["facts"]):
@@ -123,7 +159,7 @@ def family(t: dict[str, Any], name: str, seed: int, count: int) -> list[dict[str
         file = f"{'review' if name == 'sealed' else 'doc'}-{t['lang']}-{i:02d}.md"
         out.append({"name": file, "title": title, "data": text.encode(), "questions": questions})
     # 자료에 없는 문서를 콕 집은 질문. 비슷한 문서의 값으로 답하면 안 된다.
-    ghost = t["name"].format(n=rng.randint(1000, 1999))
+    ghost = t["name"].format(n=t["names"][count] if "names" in t else rng.randint(1000, 1999))
     asks = [ask.format(name=ghost) for _, ask in t["facts"][:3]]
     out[0]["questions"] += [{"question": q, "answer": None, "kind": "absent_document"} for q in asks]
     return out
@@ -158,8 +194,11 @@ def formulas(t: dict[str, Any], name: str, seed: int) -> list[dict[str, Any]]:
 def tables(name: str, seed: int, count: int = 4) -> list[dict[str, Any]]:
     """같은 모양의 표가 든 CSV. 물은 문서의 칸을 골라야 한다."""
     rng = random.Random(f"{name}:{seed}:table")
-    items = ["Copper", "Nickel", "Zinc", "Cobalt"] if name == "dev" else ["Barley", "Oats", "Rye", "Millet"]
-    noun = "Depot" if name == "dev" else "Silo"
+    noun, items = {
+        "dev": ("Depot", ["Copper", "Nickel", "Zinc", "Cobalt"]),
+        "sealed": ("Silo", ["Barley", "Oats", "Rye", "Millet"]),
+        "fresh": ("Kiosk", ["Tea", "Juice", "Soup", "Bread"]),
+    }[name]
     out = []
     for n in rng.sample(range(11, 990), count):
         cells = {(i, y): rng.randint(1_000, 99_000) for i in items for y in (2022, 2023)}

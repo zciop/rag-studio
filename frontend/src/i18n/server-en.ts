@@ -855,6 +855,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "질문과 충분히 겹치는 근거 문장이 없어요": "No evidence sentence overlaps the question enough.",
   "질문에서 핵심어를 찾지 못했어요": "No key terms were found in the question.",
   "모델이 근거 부족으로 보류했어요": "The model abstained for lack of evidence.",
+  "질문의 핵심 낱말이 근거에 없어요: {}": "Key words of the question are missing from the evidence: {0}",
   "질문에 나온 이름이나 숫자가 근거에 없어요: {}": "A name or number in the question is missing from the evidence: {0}",
   "수식 계산값 미검증": "Formula result not verified",
   "제안한 diff를 확인하고 승인해야 실행할 수 있어요": "Review and approve the proposed diff before running.",

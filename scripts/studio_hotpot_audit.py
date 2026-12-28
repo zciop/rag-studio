@@ -12,12 +12,12 @@ from pathlib import Path
 from statistics import mean
 from typing import Any
 
-from huggingface_hub import hf_hub_download
 from studio_generalization import api_smoke, spec_for, write
 
 from rag_studio.application import model_library, pipelines
 from rag_studio.domain.schemas import PipelineSpec
 from rag_studio.runtime import engine, generate
+from rag_studio.runtime.dense import hub_file
 
 REPO = "hotpotqa/hotpot_qa"
 REVISION = "1908d6afbbead072334abe2965f91bd2709910ab"
@@ -45,7 +45,7 @@ def graph(kind: str) -> PipelineSpec:
 
 
 def read_rows(cache: Path, sample: int = SAMPLE) -> tuple[list[dict], str]:
-    path = Path(hf_hub_download(REPO, FILE, repo_type="dataset", revision=REVISION, cache_dir=cache, token=False))
+    path = Path(hub_file(REPO, FILE, REVISION, cache, repo_type="dataset"))
     with path.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     parquet = importlib.import_module("pyarrow.parquet")

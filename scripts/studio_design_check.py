@@ -37,11 +37,11 @@ def _spec(tables: bool) -> dict[str, Any]:
     }
 
 
-def public(file: Path, seed: str, docs: int, cases: int) -> list[dict[str, Any]]:
+def public(file: Path, seed: str, docs: int, cases: int, used: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
     """공개 문항을 문단 하나가 문서 하나인 자료로 바꾼다. 원문은 결과에 적지 않는다."""
     import studio_benchmark as sb
 
-    data = sb.load_qa(file, docs, cases, cases // 2, seed)
+    data = sb.load_qa(file, docs, cases, cases // 2, seed, used)
     out = [
         {"name": f"c{i:04d}.txt", "title": "", "data": x.encode(), "questions": []} for i, x in enumerate(data["texts"])
     ]
@@ -165,11 +165,12 @@ def summary(rows: list[dict[str, Any]], match: Any) -> dict[str, Any]:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("step", choices=("digest", "collect", "grade"))
-    p.add_argument("--set", choices=("dev", "sealed"), default="dev")
+    p.add_argument("--set", choices=("dev", "sealed", "fresh"), default="dev")
     p.add_argument("--code", type=Path, default=ROOT / "backend/src", help="rag_studio가 든 src 폴더")
     p.add_argument("--public", type=Path, help="SQuAD 형식 파일. 주면 지어낸 문서 대신 이 문항을 쓴다")
     p.add_argument("--docs", type=int, default=150)
     p.add_argument("--cases", type=int, default=100)
+    p.add_argument("--used", type=Path, help="이미 결과를 본 묶음의 기록. 그 질문은 새 묶음에서 뺀다")
     p.add_argument("--part", type=int, help="프로젝트 번호 하나만 실행한다")
     p.add_argument("--rows", type=Path, nargs="*", default=[])
     p.add_argument("--out", type=Path)
@@ -185,7 +186,12 @@ def main() -> None:
     else:
         import studio_design_docs as docs
 
-        projects = [public(a.public, f"p4-{a.set}", a.docs, a.cases)] if a.public else docs.book(a.set)
+        used: frozenset[str] = frozenset()
+        if a.used:
+            import studio_benchmark as sb
+
+            used = frozenset(sb.norm(r["question"]) for r in json.loads(a.used.read_text(encoding="utf-8")))
+        projects = [public(a.public, f"p4-{a.set}", a.docs, a.cases, used)] if a.public else docs.book(a.set)
         if a.step == "digest":
             print(docs.digest(projects), sum(len(d["questions"]) for x in projects for d in x))
             return

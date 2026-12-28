@@ -3,6 +3,10 @@
 같은 틀로 쓴 문서가 여러 개면(현장별 보고서, 과제별 요약) 단어 검색은 다른 문서의 똑같은 문장도 함께 찾는다.
 질문이 '412호'처럼 번호로, 또는 비슷한 제목들 가운데 하나에만 있는 말로 문서를 가리키면 그 문서로 좁힌다.
 가리킨 문서가 자료에 없으면 비슷한 문서의 값으로 답하지 않게 알린다. 확실하지 않으면 좁히지 않는다.
+
+제목만 비슷하고 내용이 다른 문서들(백과 항목 등)은 좁히지 않는다. 그런 자료에서는 질문에 나온 이름이 답이 있는
+문서가 아니라 다른 문서로 이어지는 단서일 때가 많아, 좁히면 찾은 근거를 버리게 된다. 그래서 값만 다른 같은 문장을
+함께 가진 문서가 있을 때만 같은 틀로 본다.
 """
 
 from __future__ import annotations
@@ -17,7 +21,11 @@ from . import engine
 from . import generate as gen
 
 LABEL_CHARS = 90
+SAME_FORM = 0.2  # 값이 든 문장 가운데 이만큼이 다른 문서와 값만 다르면 같은 틀이다
+MAX_SIBLINGS = 50
 _EXTENSION = re.compile(r"\.[A-Za-z0-9]{1,5}$")
+_NUMBER = re.compile(r"\d[\d,.]*")
+_SENTENCE = re.compile(r"(?<=[.!?。])\s+|\n")
 _YEAR = re.compile(r"(?:19|20)\d\d")
 # 번호와 붙어 이름이 되는 말. 앞말은 띄어 써도 되고(Site 412, 제412), 뒷말은 붙여 쓴 것만 본다(412호).
 _NAMED = re.compile(
@@ -124,6 +132,7 @@ class Labels:
     chunks: dict[str, list[str]]
     counts: Counter[str]
     names: frozenset[str]  # 번호로 구분한 문서가 있는 이름(site, 물류센터)
+    forms: dict[str, frozenset[str]] = field(default_factory=dict)  # 문서별로 수를 가린 문장. 물을 때만 만든다
 
 
 @dataclass(frozen=True)
@@ -211,6 +220,34 @@ def _same(asked: str, label: str) -> bool:
     return asked == label or (len(label) >= 1 and not label.isascii() and asked.startswith(label))
 
 
+def _form(known: Labels, document: str, art: engine.Artifacts) -> frozenset[str]:
+    """값이 든 문장에서 수만 가린 꼴. 제목과 문서 이름의 말도 가려 문서마다 다른 이름이 차이로 남지 않게 한다."""
+    if document not in known.forms:
+        own = next(x for x in known.items if x.document == document)
+        out = set()
+        for cid in known.chunks[document]:
+            for line in _SENTENCE.split(_norm(art.corpus[cid].text)):
+                masked, n = _NUMBER.subn("#", line)
+                if n and line.strip(" #*\t") not in (own.text, own.file):
+                    words = (w for w in masked.casefold().split() if not any(_same(w, t) for t in own.terms))
+                    out.add(" ".join(words))
+        known.forms[document] = frozenset(x for x in out if _WORD.search(x))
+    return known.forms[document]
+
+
+def _templated(known: Labels, documents: set[str], art: engine.Artifacts) -> bool:
+    """이 문서들과 값만 다른 문장을 함께 가진 다른 문서가 있는지."""
+    for x in known.items:
+        if x.document not in documents or not (mine := _form(known, x.document, art)):
+            continue
+        near = [y for y in known.items if y is not x and y.terms & x.terms][:MAX_SIBLINGS]
+        for y in near:
+            other = _form(known, y.document, art)
+            if other and len(mine & other) >= SAME_FORM * min(len(mine), len(other)):
+                return True
+    return False
+
+
 def find(question: str, art: engine.Artifacts) -> Scope:
     known = labels_of(art)
     plain = Scope(question)
@@ -243,7 +280,7 @@ def find(question: str, art: engine.Artifacts) -> Scope:
         shared = {known.counts[t] > 1 for t in x.terms if any(_same(w, t) for w in words)}
         if len(shared) == 2:
             hits.add(x.document)
-    if len(hits) != 1:
+    if len(hits) != 1 or not _templated(known, hits, art):
         return plain
     return Scope(question, frozenset(hits), _names(known, hits), titles=_titles(known, hits))
 

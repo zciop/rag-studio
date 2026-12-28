@@ -9,10 +9,9 @@ import json
 import time
 from pathlib import Path
 
-from huggingface_hub import hf_hub_download
-
 from rag_studio.adapters import image_vision
 from rag_studio.adapters.parsers import ParseError
+from rag_studio.runtime.dense import hub_file
 
 REPO = "HuggingFaceM4/ChartQA"
 REVISION = "c9de78f4824a8bef114b3c12d52202ffdaf56d32"
@@ -24,7 +23,7 @@ def main() -> None:
     p.add_argument("--cache", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
-    path = Path(hf_hub_download(REPO, FILE, repo_type="dataset", revision=REVISION, cache_dir=args.cache, token=False))
+    path = Path(hub_file(REPO, FILE, REVISION, args.cache, repo_type="dataset"))
     parquet = importlib.import_module("pyarrow.parquet")
     rows = parquet.read_table(path).to_pylist()
     selected = sorted(rows, key=lambda row: hashlib.sha256(row["image"]["bytes"] + row["query"].encode()).hexdigest())

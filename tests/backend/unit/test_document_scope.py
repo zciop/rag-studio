@@ -87,6 +87,22 @@ def test_unnumbered_titles_are_narrowed_only_when_one_matches():
     assert not document_scope.find("베타 버전의 기간은?", a).documents
 
 
+def test_similar_titles_with_different_content_are_not_narrowed():
+    """백과 항목처럼 제목만 비슷한 문서. 질문에 나온 이름은 답이 있는 문서로 이어지는 단서라 찾은 근거를 버리지 않는다."""
+    docs = {
+        "p1.txt": "American Airlines Shuttle\nThe shuttle serves Logan International Airport in Boston since 1961.",
+        "p2.txt": "American Airlines Center\nThe arena in Dallas seats 20,000 people for basketball games.",
+        "p3.txt": "Logan International Airport\nLogan is the largest airport in New England and opened in 1923.",
+    }
+    question = "What airport serviced by American Airlines Shuttle is the largest airport in New England?"
+    a = art(docs)
+    scope, kept, held = answering.scoped(
+        question, [gen.EvidenceItem(c, r.text) for c, r in a.corpus.items()], a, 5, pull=True
+    )
+    assert not scope.documents and held is None
+    assert [e.chunk_id for e in kept] == list(a.corpus), "검색이 찾은 근거가 모두 답변 단계로 간다"
+
+
 @pytest.mark.parametrize(
     "question", ["2025년 매출은?", "상위 12개 항목은?", "Name the top 12 sites", "3월 12일 일정은?"]
 )

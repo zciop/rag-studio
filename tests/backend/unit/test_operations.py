@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from rag_studio.app import create_app
 from rag_studio.application import jobs, model_library, pipelines, project_archive
+from rag_studio.runtime.dense import OnnxE5Embedder
 from rag_studio.settings import Settings
 from rag_studio.storage.models_data import CaseResultRow, DocumentRevision, IndexRow, JobCheckpointRow, Snapshot
 
@@ -150,18 +151,17 @@ def test_models_usage_hash_delete_and_reinstall(client: TestClient, app, monkeyp
     # 실제 외부 모델 대신 명시적인 작은 파일 fixture: 다운로드·해시·사용처 계약을 검사한다.
     fixture = tmp_path / "fixture.bin"
     fixture.write_bytes(b"STEP12 hash fixture")
-    revision = "a" * 40
-    monkeypatch.setattr(
-        model_library,
-        "HfApi",
-        lambda: SimpleNamespace(
-            model_info=lambda *args, **kw: SimpleNamespace(sha=revision, card_data=SimpleNamespace(license="fixture"))
-        ),
-    )
-    monkeypatch.setattr(model_library, "hf_hub_download", lambda *args, **kw: str(fixture))
+    revision = OnnxE5Embedder.REVISION
+    asked: list[str | None] = []
+
+    def fetch(repo: str, name: str, commit: str | None, cache_dir: Path) -> str:
+        asked.append(commit)
+        return str(fixture)
+
+    monkeypatch.setattr(model_library, "hub_file", fetch)
     assert client.post("/api/v1/models/onnx.e5_small_q8:download", json={"confirm": False}).status_code == 422
     d = data(client.post("/api/v1/models/onnx.e5_small_q8:download", json={"confirm": True}))
-    assert d["artifact"]["revision"] == revision
+    assert d["artifact"]["revision"] == revision and set(asked) == {revision}, "고정한 리비전만 받는다"
     assert d["usage"][0]["drafts"] and d["usage"][0]["versions"]
     assert data(client.post("/api/v1/models/onnx.e5_small_q8:verify"))["valid"]
     with app.state.db.session() as s:

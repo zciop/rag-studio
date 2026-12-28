@@ -12,12 +12,12 @@ from pathlib import Path
 from statistics import mean
 from typing import Any
 
-from huggingface_hub import hf_hub_download
 from studio_generalization import RELEASES, load_hf, spec_for, write
 
 from rag_studio.application import model_library, pipelines
 from rag_studio.runtime import engine
 from rag_studio.runtime.cross_encoder import CrossEncoder, rerank_prefix
+from rag_studio.runtime.dense import hub_file
 
 WEIGHTS = (0.0, 0.25, 0.5, 1.0)
 PREFIX = 20
@@ -46,11 +46,7 @@ def benchmark(dataset: str, cache: Path, models: Path, out: Path) -> None:
         pipelines.configure_models(models)
         emb = pipelines.embedder_factory(model_library.MODEL)
         model_files = {
-            filename: Path(
-                hf_hub_download(
-                    CrossEncoder.REPO, filename, revision=CrossEncoder.REVISION, cache_dir=cache, token=False
-                )
-            )
+            filename: Path(hub_file(CrossEncoder.REPO, filename, CrossEncoder.REVISION, cache))
             for filename in (CrossEncoder.FILE, "tokenizer.json")
         }
         report["model"] = {

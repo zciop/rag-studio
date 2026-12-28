@@ -13,6 +13,7 @@ from . import generate as gen
 from .cross_encoder import installed_files
 from .reader_gate import GateDecision
 from .reader_onnx import PolicyReader, load_policy_reader, reader_files
+from .tokenize import get_tokenizer
 
 ReaderFactory = Callable[[str], PolicyReader]
 Checkpoint = Callable[[], None]
@@ -276,6 +277,69 @@ def extractive(
     )
 
 
+def drop_unrelated(question: str, res: gen.GenResult, art: engine.Artifacts) -> gen.GenResult:
+    """가장 잘 맞은 문서의 답에, 더 약하게 맞고 새로 보태는 질문 낱말도 없는 다른 문서의 문장은 덧붙이지 않는다.
+
+    여러 문서를 함께 물은 질문은 문서마다 다른 낱말을 채우므로 그대로 둔다."""
+    if res.status != "answered" or len(res.citations) < 2 or not res.sentences:
+        return res
+
+    def document(cid: str) -> str:
+        return str(art.corpus[cid].meta.get("document_id") or cid) if cid in art.corpus else cid
+
+    tok = get_tokenizer("multilingual")
+    asked = gen.content_terms(set(tok(question)))
+    found = [gen.matched_terms(asked, s[1], set(tok(s[1]))) for s in res.sentences]
+    best = max(res.sentences, key=lambda s: s[0])
+    main = document(best[3])
+    known = {t for s, f in zip(res.sentences, found, strict=True) if document(s[3]) == main for t in f}
+    kept = [
+        s
+        for s, f in zip(res.sentences, found, strict=True)
+        if document(s[3]) == main or s[0] >= best[0] or not f <= known
+    ]
+    return res if len(kept) == len(res.sentences) else gen.from_sentences(kept, res.notes)
+
+
+MIN_TOPIC = 0.4  # 드문 낱말에 무게를 둔 겹침. 개발 자료에서 맞은 답을 거의 막지 않는 값이다
+MIN_CHUNKS = 50  # 자료가 이보다 작으면 어느 낱말이 드문지 알 수 없다
+
+
+def stop_other_topic(
+    question: str, res: gen.GenResult, evidence: Sequence[gen.EvidenceItem], art: engine.Artifacts
+) -> gen.GenResult:
+    """흔한 낱말만 겹치고 질문을 구별하는 드문 낱말은 거의 없는 근거로 답했으면 보류한다.
+
+    자료에 없는 것을 물어도 '연구', '나라' 같은 낱말은 어딘가에 있어 문장 겹침만으로는 걸러지지 않는다.
+    독해 모델 판정을 거치지 않은 추출형 답에만 쓴다."""
+    index = next(iter(art.bm25.values()), None)
+    if res.status != "answered" or index is None or index.n < MIN_CHUNKS:
+        return res
+    # 두 글자씩 자른 조각은 낱말이 아니고, kiwi는 영어 어미를 떼지 않아 같은 낱말을 다르게 본다.
+    if index.tokenizer_name != "multilingual" and not (
+        index.tokenizer_name == "kiwi" and re.search("[가-힣]", question)
+    ):
+        return res
+    tok = get_tokenizer(index.tokenizer_name)
+    asked = gen.content_terms(set(tok(question)))
+    weight = {t: index.idf(t) for t in asked}
+    total = sum(weight.values())
+    texts = [e.text for e in evidence if e.chunk_id in res.citations]
+    if not total or not texts:
+        return res
+    found = max(
+        (gen.matched_terms(asked, x, set(tok(x))) for x in texts), key=lambda f: sum(weight[t] for t in sorted(f))
+    )
+    share = sum(weight[t] for t in sorted(found)) / total
+    if share >= MIN_TOPIC:
+        return res
+    missing = sorted(asked - found, key=lambda t: (-weight[t], t))[:5]
+    reason = f"질문의 핵심 낱말이 근거에 없어요: {', '.join(missing)}"
+    kept = {k: v for k, v in res.notes.items() if k != "reason"}
+    notes = {**kept, "reason": reason, "missing_terms": missing, "topic_match": round(share, 3)}
+    return gen.GenResult(None, [], "abstained", notes=notes)
+
+
 def packaged_reader(root: Path, expected: dict[str, Any], language: str) -> PolicyReader:
     """내보낸 패키지의 models 폴더에서 판독기를 만든다. manifest와 다른 파일은 쓰지 않는다."""
     for m in reader_files(language):
@@ -319,6 +383,8 @@ def portable(
         res = extractive(question, evidence, p, reader, titles=scope.titles)[0]
         if art is None:
             return res
+        if reader is None:
+            res = stop_other_topic(question, drop_unrelated(question, res, art), evidence, art)
         return stop_unverified_number(
             question, res, evidence, art, generated=False, tables=p.tables, documents=scope.documents
         )

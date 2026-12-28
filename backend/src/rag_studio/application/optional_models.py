@@ -13,13 +13,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from huggingface_hub import HfApi, hf_hub_download
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..errors import DomainError
 from ..runtime.cross_encoder import MultilingualCrossEncoder, installed_files
-from ..runtime.dense import OnnxBgeM3Embedder
+from ..runtime.dense import OnnxBgeM3Embedder, hub_file
 from ..runtime.reader_onnx import READER_MODELS
 from ..storage.db import Project
 from ..storage.models_data import IndexRow, Pipeline, PipelineVersion
@@ -111,15 +110,10 @@ def download(root: Path, mid: str) -> dict[str, Any]:
     root.mkdir(parents=True, exist_ok=True)
     try:
         with tempfile.TemporaryDirectory(dir=root, prefix=".download-") as temp:
-            info = HfApi().model_info(model.repo, revision=model.revision, token=False)
-            if info.sha != model.revision:
-                raise ValueError("model revision mismatch")
             stage = Path(temp) / "artifact"
             entries = {}
             for name in model.files:
-                cached = hf_hub_download(
-                    model.repo, name, revision=model.revision, cache_dir=Path(temp) / "hub", token=False
-                )
+                cached = hub_file(model.repo, name, model.revision, Path(temp) / "hub")
                 target = stage / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 # 캐시와 설치 폴더에 같은 대형 파일을 두 벌 두지 않도록 옮긴다.
@@ -127,7 +121,7 @@ def download(root: Path, mid: str) -> dict[str, Any]:
                 entries[name] = {"size": target.stat().st_size, "sha256": model_library.digest(target)}
             data = {
                 "revision": model.revision,
-                "license": getattr(info.card_data, "license", None),
+                "license": None,  # 저장소에 라이선스 표기가 없다
                 "files": entries,
                 "size": sum(e["size"] for e in entries.values()),
             }

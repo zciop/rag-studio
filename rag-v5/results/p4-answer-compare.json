@@ -863,15 +863,18 @@
   "set": "dev single 1,400문항, 세 코드를 한 프로세스씩 동시에. 다른 작업 없음",
   "main": {
    "mean": 15.9,
-   "p95": 36.3
+   "p95": 36.3,
+   "p50": 8.7
   },
   "pr": {
    "mean": 16.16,
-   "p95": 37.11
+   "p95": 37.11,
+   "p50": 9.1
   },
   "now": {
    "mean": 19.65,
-   "p95": 49.24
+   "p95": 49.24,
+   "p50": 10.4
   }
  },
  "thresholds_on_dev": {
@@ -955,5 +958,817 @@
     245
    ]
   }
+ },
+ "supplement": {
+  "note": "저장해 둔 같은 답을 다시 센 것이다. 새로 재지 않았다. mixed_values는 정답에 수가 있는 문항에서 정답과 다른 수를 함께 말한 답 [개수, 분모]. 추출형은 문장을 통째로 옮기므로 문장 속 다른 수도 센다. cites_other_document는 정답이 아닌 문서를 하나라도 인용한 답 [개수, 답 있는 문항]. answer_ms는 여섯 측정을 동시에 돌린 값이라 answer_ms_quiet를 기준으로 본다",
+  "verdict": "BLOCKED: 기존 채택 조건 runtime/route.py adoptable(main, 지금)이 단일과 다중 모두 통과하지 못한다",
+  "sets": {
+   "dev-single": {
+    "main": {
+     "mixed_values": [
+      75,
+      157
+     ],
+     "cites_other_document": [
+      347,
+      800
+     ],
+     "answer_ms": {
+      "p50": 9.4,
+      "p95": 47.21
+     },
+     "judged": {
+      "total": 1400,
+      "correct": 677,
+      "wrong": 86,
+      "abstained": 37,
+      "unsupported": 273
+     }
+    },
+    "pr": {
+     "mixed_values": [
+      75,
+      157
+     ],
+     "cites_other_document": [
+      343,
+      800
+     ],
+     "answer_ms": {
+      "p50": 9.95,
+      "p95": 48.08
+     },
+     "judged": {
+      "total": 1400,
+      "correct": 677,
+      "wrong": 85,
+      "abstained": 38,
+      "unsupported": 271
+     }
+    },
+    "now": {
+     "mixed_values": [
+      73,
+      157
+     ],
+     "cites_other_document": [
+      253,
+      800
+     ],
+     "answer_ms": {
+      "p50": 11.84,
+      "p95": 59.45
+     },
+     "judged": {
+      "total": 1400,
+      "correct": 675,
+      "wrong": 78,
+      "abstained": 47,
+      "unsupported": 211
+     }
+    },
+    "cites_other_ci": {
+     "main": {
+      "diff": -0.1175,
+      "ci95": [
+       -0.1416,
+       -0.094
+      ],
+      "groups": 119,
+      "questions": 800
+     },
+     "pr": {
+      "diff": -0.1125,
+      "ci95": [
+       -0.1371,
+       -0.0882
+      ],
+      "groups": 119,
+      "questions": 800
+     }
+    },
+    "adoptable": {
+     "main": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "LESS_ACCURATE",
+        "values": {
+         "count": 2
+        }
+       },
+       {
+        "code": "MORE_ABSTAINED",
+        "values": {
+         "count": 10
+        }
+       }
+      ]
+     },
+     "pr": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "LESS_ACCURATE",
+        "values": {
+         "count": 2
+        }
+       },
+       {
+        "code": "MORE_ABSTAINED",
+        "values": {
+         "count": 9
+        }
+       }
+      ]
+     }
+    },
+    "mixed_ci": {
+     "main": {
+      "diff": -0.0127,
+      "ci95": [
+       -0.0325,
+       0.0
+      ],
+      "groups": 71,
+      "questions": 157
+     },
+     "pr": {
+      "diff": -0.0127,
+      "ci95": [
+       -0.0325,
+       0.0
+      ],
+      "groups": 71,
+      "questions": 157
+     }
+    }
+   },
+   "dev-multi": {
+    "main": {
+     "mixed_values": [
+      24,
+      132
+     ],
+     "cites_other_document": [
+      527,
+      800
+     ],
+     "answer_ms": {
+      "p50": 8.08,
+      "p95": 11.06
+     },
+     "judged": {
+      "total": 999,
+      "correct": 267,
+      "wrong": 435,
+      "abstained": 98,
+      "unsupported": 6
+     }
+    },
+    "pr": {
+     "mixed_values": [
+      20,
+      132
+     ],
+     "cites_other_document": [
+      335,
+      800
+     ],
+     "answer_ms": {
+      "p50": 9.01,
+      "p95": 13.08
+     },
+     "judged": {
+      "total": 999,
+      "correct": 185,
+      "wrong": 346,
+      "abstained": 269,
+      "unsupported": 5
+     }
+    },
+    "now": {
+     "mixed_values": [
+      24,
+      132
+     ],
+     "cites_other_document": [
+      481,
+      800
+     ],
+     "answer_ms": {
+      "p50": 13.38,
+      "p95": 18.85
+     },
+     "judged": {
+      "total": 999,
+      "correct": 259,
+      "wrong": 415,
+      "abstained": 126,
+      "unsupported": 4
+     }
+    },
+    "cites_other_ci": {
+     "main": {
+      "diff": -0.0575,
+      "ci95": [
+       -0.075,
+       -0.0413
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "pr": {
+      "diff": 0.1825,
+      "ci95": [
+       0.15,
+       0.2162
+      ],
+      "groups": 800,
+      "questions": 800
+     }
+    },
+    "adoptable": {
+     "main": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "LESS_ACCURATE",
+        "values": {
+         "count": 8
+        }
+       },
+       {
+        "code": "MORE_ABSTAINED",
+        "values": {
+         "count": 28
+        }
+       }
+      ]
+     },
+     "pr": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "MORE_WRONG",
+        "values": {
+         "count": 69
+        }
+       }
+      ]
+     }
+    },
+    "mixed_ci": {
+     "main": {
+      "diff": 0.0,
+      "ci95": [
+       -0.0227,
+       0.0227
+      ],
+      "groups": 132,
+      "questions": 132
+     },
+     "pr": {
+      "diff": 0.0303,
+      "ci95": [
+       0.0,
+       0.0682
+      ],
+      "groups": 132,
+      "questions": 132
+     }
+    }
+   },
+   "final-single": {
+    "main": {
+     "mixed_values": [
+      90,
+      184
+     ],
+     "cites_other_document": [
+      219,
+      800
+     ],
+     "answer_ms": {
+      "p50": 8.69,
+      "p95": 38.9
+     },
+     "judged": {
+      "total": 1400,
+      "correct": 667,
+      "wrong": 70,
+      "abstained": 63,
+      "unsupported": 249
+     }
+    },
+    "pr": {
+     "mixed_values": [
+      90,
+      184
+     ],
+     "cites_other_document": [
+      219,
+      800
+     ],
+     "answer_ms": {
+      "p50": 9.12,
+      "p95": 39.38
+     },
+     "judged": {
+      "total": 1400,
+      "correct": 667,
+      "wrong": 70,
+      "abstained": 63,
+      "unsupported": 248
+     }
+    },
+    "now": {
+     "mixed_values": [
+      84,
+      184
+     ],
+     "cites_other_document": [
+      166,
+      800
+     ],
+     "answer_ms": {
+      "p50": 10.86,
+      "p95": 48.66
+     },
+     "judged": {
+      "total": 1400,
+      "correct": 663,
+      "wrong": 67,
+      "abstained": 70,
+      "unsupported": 206
+     }
+    },
+    "cites_other_ci": {
+     "main": {
+      "diff": -0.0663,
+      "ci95": [
+       -0.0835,
+       -0.0496
+      ],
+      "groups": 497,
+      "questions": 800
+     },
+     "pr": {
+      "diff": -0.0663,
+      "ci95": [
+       -0.0835,
+       -0.0496
+      ],
+      "groups": 497,
+      "questions": 800
+     }
+    },
+    "adoptable": {
+     "main": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "LESS_ACCURATE",
+        "values": {
+         "count": 4
+        }
+       },
+       {
+        "code": "MORE_ABSTAINED",
+        "values": {
+         "count": 7
+        }
+       }
+      ]
+     },
+     "pr": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "LESS_ACCURATE",
+        "values": {
+         "count": 4
+        }
+       },
+       {
+        "code": "MORE_ABSTAINED",
+        "values": {
+         "count": 7
+        }
+       }
+      ]
+     }
+    },
+    "mixed_ci": {
+     "main": {
+      "diff": -0.0326,
+      "ci95": [
+       -0.0604,
+       -0.0106
+      ],
+      "groups": 151,
+      "questions": 184
+     },
+     "pr": {
+      "diff": -0.0326,
+      "ci95": [
+       -0.0604,
+       -0.0106
+      ],
+      "groups": 151,
+      "questions": 184
+     }
+    }
+   },
+   "final-multi": {
+    "main": {
+     "mixed_values": [
+      19,
+      125
+     ],
+     "cites_other_document": [
+      492,
+      800
+     ],
+     "answer_ms": {
+      "p50": 7.3,
+      "p95": 10.91
+     },
+     "judged": {
+      "total": 1200,
+      "correct": 260,
+      "wrong": 416,
+      "abstained": 124,
+      "unsupported": 14
+     }
+    },
+    "pr": {
+     "mixed_values": [
+      13,
+      125
+     ],
+     "cites_other_document": [
+      340,
+      800
+     ],
+     "answer_ms": {
+      "p50": 8.29,
+      "p95": 12.69
+     },
+     "judged": {
+      "total": 1200,
+      "correct": 184,
+      "wrong": 335,
+      "abstained": 281,
+      "unsupported": 12
+     }
+    },
+    "now": {
+     "mixed_values": [
+      18,
+      125
+     ],
+     "cites_other_document": [
+      443,
+      800
+     ],
+     "answer_ms": {
+      "p50": 11.32,
+      "p95": 18.14
+     },
+     "judged": {
+      "total": 1200,
+      "correct": 248,
+      "wrong": 386,
+      "abstained": 166,
+      "unsupported": 8
+     }
+    },
+    "cites_other_ci": {
+     "main": {
+      "diff": -0.0612,
+      "ci95": [
+       -0.0788,
+       -0.045
+      ],
+      "groups": 800,
+      "questions": 800
+     },
+     "pr": {
+      "diff": 0.1288,
+      "ci95": [
+       0.0988,
+       0.1588
+      ],
+      "groups": 800,
+      "questions": 800
+     }
+    },
+    "adoptable": {
+     "main": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "LESS_ACCURATE",
+        "values": {
+         "count": 12
+        }
+       },
+       {
+        "code": "MORE_ABSTAINED",
+        "values": {
+         "count": 42
+        }
+       }
+      ]
+     },
+     "pr": {
+      "ok": false,
+      "reasons": [
+       {
+        "code": "MORE_WRONG",
+        "values": {
+         "count": 51
+        }
+       }
+      ]
+     }
+    },
+    "mixed_ci": {
+     "main": {
+      "diff": -0.008,
+      "ci95": [
+       -0.024,
+       0.0
+      ],
+      "groups": 125,
+      "questions": 125
+     },
+     "pr": {
+      "diff": 0.04,
+      "ci95": [
+       0.008,
+       0.08
+      ],
+      "groups": 125,
+      "questions": 125
+     }
+    }
+   }
+  }
+ },
+ "e5_candidates": {
+  "note": "E5를 설치하고 자동 구성을 실제로 돌렸다. LOCAL. 지어낸 개발 자료라 성능 근거로 쓰지 않는다. 미검수 초안 문항이다",
+  "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+  "bundles": [
+   [
+    {
+     "stage": "candidates",
+     "picked": "balanced",
+     "rows": [
+      {
+       "id": "fast",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 3.2,
+       "p95_ms": 29.3,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "balanced",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 29.8,
+       "p95_ms": 52.9,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "quality",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 42.7,
+       "p95_ms": 72.4,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "meaning",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 68.9,
+       "p95_ms": 146.0,
+       "external_calls": 0,
+       "cost": 0
+      }
+     ]
+    },
+    {
+     "stage": "chunking",
+     "picked": "800",
+     "rows": [
+      {
+       "id": "800",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 29.8,
+       "p95_ms": 52.9,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "400",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 35.0,
+       "p95_ms": 53.7,
+       "external_calls": 0,
+       "cost": 0
+      }
+     ]
+    },
+    {
+     "stage": "answer",
+     "picked": "tables",
+     "rows": [
+      {
+       "id": "tables",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 29.8,
+       "p95_ms": 52.9,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "sentences",
+       "right": 9,
+       "wrong": 0,
+       "held": 16,
+       "unsupported": 0,
+       "answerable": 25,
+       "unanswerable": 8,
+       "p50_ms": 9.5,
+       "p95_ms": 35.4,
+       "external_calls": 0,
+       "cost": 0
+      }
+     ]
+    }
+   ],
+   [
+    {
+     "stage": "candidates",
+     "picked": "balanced",
+     "rows": [
+      {
+       "id": "fast",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 3.4,
+       "p95_ms": 26.0,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "balanced",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 29.8,
+       "p95_ms": 35.8,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "quality",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 39.0,
+       "p95_ms": 68.9,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "meaning",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 68.8,
+       "p95_ms": 137.1,
+       "external_calls": 0,
+       "cost": 0
+      }
+     ]
+    },
+    {
+     "stage": "chunking",
+     "picked": "800",
+     "rows": [
+      {
+       "id": "800",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 29.8,
+       "p95_ms": 35.8,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "400",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 54.9,
+       "p95_ms": 68.8,
+       "external_calls": 0,
+       "cost": 0
+      }
+     ]
+    },
+    {
+     "stage": "answer",
+     "picked": "tables",
+     "rows": [
+      {
+       "id": "tables",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 29.8,
+       "p95_ms": 35.8,
+       "external_calls": 0,
+       "cost": 0
+      },
+      {
+       "id": "sentences",
+       "right": 8,
+       "wrong": 0,
+       "held": 14,
+       "unsupported": 0,
+       "answerable": 22,
+       "unanswerable": 7,
+       "p50_ms": 7.4,
+       "p95_ms": 49.6,
+       "external_calls": 0,
+       "cost": 0
+      }
+     ]
+    }
+   ]
+  ]
  }
 }

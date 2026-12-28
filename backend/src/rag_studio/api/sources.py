@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..adapters import image_vision
 from ..adapters.parsers import MAX_BYTES, ParseError
-from ..application import cell_review, feeds, region_recovery
+from ..application import cell_review, feeds, region_recovery, source_analysis
 from ..application import jobs as job_svc
 from ..application import sources as svc
 from ..application.projects import get_project
@@ -56,6 +56,12 @@ async def upload(
 def list_sources(pid: str, s: DB, status: str | None = None) -> dict[str, Any]:
     rows, found = svc.list_documents(s, pid, status), feeds.origins(s, pid)
     return {"data": [{**r, "origin": found.get(r["id"])} for r in rows]}
+
+
+@router.get("/projects/{pid}/source-analysis")
+def analyze_sources(pid: str, s: DB, fs: FS) -> dict[str, Any]:
+    """올린 파일 전체의 상태와 자료 특성. 모델을 부르지 않는다."""
+    return {"data": source_analysis.analyze(s, _need_files(fs), pid)}
 
 
 @router.get("/projects/{pid}/sources/{doc_id}")

@@ -112,6 +112,21 @@ class Chunk(Base):
     text: Mapped[str] = mapped_column(Text)
 
 
+class SourceIntake(Base):
+    """올린 파일 하나의 접수 결과. 문서로 남지 않는 거부·중복 파일도 센다."""
+
+    __tablename__ = "source_intakes"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id"), index=True)
+    name: Mapped[str] = mapped_column(String(400))
+    status: Mapped[str] = mapped_column(String(16))  # accepted | duplicate | rejected
+    sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    document_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class QualityIssue(Base):
     __tablename__ = "quality_issues"
 

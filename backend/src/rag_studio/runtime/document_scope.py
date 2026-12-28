@@ -163,6 +163,19 @@ def _keys(text: str) -> list[tuple[str, str, tuple[int, int]]]:
     return out
 
 
+def _title(name: str, text: str) -> tuple[str, str]:
+    """파일 이름과, 제목으로 볼 수 있는 첫 줄."""
+    stem = re.sub(r"[_\-]+", " ", _EXTENSION.sub("", _norm(name)))
+    head = next((x.strip(" #*\t") for x in _norm(text).splitlines() if x.strip(" #*\t")), "")
+    # 첫 줄이 본문 문장이나 표의 행이면 제목이 아니다.
+    return stem, "" if len(head) > LABEL_CHARS or re.search(r"[.!?。,|]\s*$|[|,].*[|,]", head) else head
+
+
+def numbered_names(name: str, text: str) -> set[tuple[str, str]]:
+    """문서를 구분하는 번호 이름: '412호' → (호, 412)."""
+    return {(w, n) for w, n, _ in _keys(_ORDINAL.sub("", "\n".join(_title(name, text[:2000]))))}
+
+
 def labels_of(art: engine.Artifacts) -> Labels:
     """문서마다 파일 이름과 첫 줄. 색인을 읽을 때 한 번만 만든다."""
     if art.labels is not None:
@@ -179,10 +192,7 @@ def labels_of(art: engine.Artifacts) -> Labels:
             first[doc] = (seq, str(r.meta.get("document") or ""), r.text)
     items = []
     for doc, (_, name, text) in first.items():
-        stem = re.sub(r"[_\-]+", " ", _EXTENSION.sub("", _norm(name)))
-        head = next((x.strip(" #*\t") for x in _norm(text).splitlines() if x.strip(" #*\t")), "")
-        # 첫 줄이 본문 문장이나 표의 행이면 제목이 아니다.
-        head = "" if len(head) > LABEL_CHARS or re.search(r"[.!?。,|]\s*$|[|,].*[|,]", head) else head
+        stem, head = _title(name, text)
         body = _ORDINAL.sub("", f"{stem}\n{head}")
         items.append(Label(doc, head, stem, frozenset((w, n) for w, n, _ in _keys(body)), _words(body)))
     counts = Counter(t for x in items for t in x.terms)

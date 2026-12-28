@@ -132,7 +132,8 @@
             "recalculated",
             "stored_formula",
             "filled_formula",
-            "vision_unconfirmed"
+            "vision_unconfirmed",
+            "human_approved"
           ],
           "type": "string"
         },

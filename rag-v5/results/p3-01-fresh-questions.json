@@ -1,0 +1,9 @@
+{
+ "count": 200,
+ "sha256": "0b625c5c5a0590ca6199d53f42ac98de3a1c13d4c80d3a9cb7119fc992b031d4",
+ "by_set": {
+  "TAT-QA": 120,
+  "FinQA": 80
+ },
+ "rule": "bench·new의 문서와 질문을 뺀 뒤 load_tables 순서로 TAT-QA 120, FinQA 80. 규칙을 고치기 전에 고정"
+}

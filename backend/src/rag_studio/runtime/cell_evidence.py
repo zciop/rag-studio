@@ -129,6 +129,9 @@ def summarize(cells: Iterable[dict[str, Any]]) -> dict[str, Any]:
         "filled_formula_used": sum(
             1 for c in items if c.get("used_in_answer") and c.get("value_basis") == "filled_formula"
         ),
+        "human_approved_used": sum(
+            1 for c in items if c.get("used_in_answer") and c.get("value_basis") == "human_approved"
+        ),
         "review_in_answer": sum(1 for c in items if c.get("review_in_answer")),
         "unverified_used_in_answer": sum(1 for c in items if c.get("used_in_answer") and c.get("needs_human_review")),
         "review_items": [

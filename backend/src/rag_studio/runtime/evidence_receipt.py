@@ -567,6 +567,8 @@ def build_evidence_dna(
         review_reasons.append("answer_truncated")
     if cells.get("stored_formula_used", 0) > 0:
         notices.append("stored_formula_used")
+    if cells.get("human_approved_used", 0) > 0:
+        notices.append("human_approved_used")
     required = bool(review_reasons) and answer_status == "answered"
     if answer_status == "error":
         status = "error"

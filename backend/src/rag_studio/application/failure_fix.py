@@ -348,11 +348,11 @@ def _applicability(
 # ---------------------------------------------------------------- 진단
 
 
-def _version(s: Session, ev: EvaluationRow) -> PipelineVersion | None:
+def version_of(s: Session, ev: EvaluationRow) -> PipelineVersion | None:
     return s.get(PipelineVersion, ev.target) if ev.target else None
 
 
-def _linked_reruns(s: Session, pid: str, eid: str) -> list[EvaluationRow]:
+def linked_reruns(s: Session, pid: str, eid: str) -> list[EvaluationRow]:
     rows = s.scalars(
         select(EvaluationRow).where(EvaluationRow.project_id == pid).order_by(EvaluationRow.created_at.desc())
     ).all()
@@ -364,7 +364,7 @@ def _linked_reruns(s: Session, pid: str, eid: str) -> list[EvaluationRow]:
     return linked
 
 
-def _rerun_status(s: Session, e: EvaluationRow) -> str:
+def rerun_status(s: Session, e: EvaluationRow) -> str:
     """completed: 모든 문항 실행 · running: 진행 중 · stopped: 취소·실패·중단으로 더 실행되지 않음."""
     if e.ended_at is not None:
         return "completed"
@@ -384,7 +384,7 @@ def _rerun_out(s: Session, e: EvaluationRow) -> dict[str, Any]:
         "applied_nodes": fix.get("applied_nodes") or [],
         "version_id": fix.get("version_id"),
         "version_seq": fix.get("version_seq"),
-        "status": _rerun_status(s, e),
+        "status": rerun_status(s, e),
         "executed": len(evaluations.results_of(s, e.id)),
         "total": len(e.case_ids),
         "created_at": e.created_at,
@@ -397,7 +397,7 @@ def diagnosis(s: Session, pid: str, eid: str) -> dict[str, Any]:
     ev = evaluations.get_evaluation(s, pid, eid)
     rows = evaluations.results_of(s, ev.id)
     observations = observations_of(s, ev)
-    version = _version(s, ev)
+    version = version_of(s, ev)
     params = current_params(version.spec if version is not None else None, rows)
     result = fd.diagnose_run(ev.id, observations, current_params=params)
 
@@ -422,7 +422,7 @@ def diagnosis(s: Session, pid: str, eid: str) -> dict[str, Any]:
         )
     result["fix_plan"] = plan
     try:
-        _eligible(s, ev)
+        eligible(s, ev)
         result["rerun_blocker"] = None
     except DomainError as exc:
         result["rerun_blocker"] = {"code": exc.code, "message": exc.message}
@@ -434,7 +434,8 @@ def diagnosis(s: Session, pid: str, eid: str) -> dict[str, Any]:
         "reader_gate": "pipeline_version" if "reader_gate.enabled" in params else "unknown",
         "table_recovery": "unknown",
     }
-    linked = _linked_reruns(s, pid, ev.id)
+    # 문항 하나에서 시작한 원인 확인 실험(tag 없음)은 문항 화면에 따로 보인다.
+    linked = [e for e in linked_reruns(s, pid, ev.id) if e.preflight["failure_fix"].get("tag")]
     result["latest_rerun"] = _rerun_out(s, linked[0]) if linked else None
     return result
 
@@ -519,7 +520,7 @@ def table_recovery(s: Session, files: FileStore, pid: str, eid: str, *, confirme
 # ---------------------------------------------------------------- 승인한 프리셋으로 같은 질문셋 재실행
 
 
-def _eligible(s: Session, ev: EvaluationRow) -> None:
+def eligible(s: Session, ev: EvaluationRow) -> None:
     rows = evaluations.results_of(s, ev.id)
     if ev.ended_at is None:
         raise DomainError("FIX_RERUN_NOT_ELIGIBLE", "완료된 평가만 수정 재실행할 수 있어요", status_code=409)
@@ -566,8 +567,8 @@ def rerun(s: Session, pid: str, eid: str, body: dict[str, Any]) -> dict[str, Any
     if tag not in fd.TAGS:
         raise DomainError("VALIDATION_ERROR", "알 수 없는 실패 태그예요", status_code=422)
     ev = evaluations.get_evaluation(s, pid, eid)
-    _eligible(s, ev)
-    version = _version(s, ev)
+    eligible(s, ev)
+    version = version_of(s, ev)
     if version is None:
         raise DomainError("FIX_RERUN_NOT_ELIGIBLE", "평가 대상 파이프라인 버전을 찾을 수 없어요", status_code=409)
 
@@ -594,6 +595,27 @@ def rerun(s: Session, pid: str, eid: str, body: dict[str, Any]) -> dict[str, Any
         )
 
     raw, touched, _ = _apply_changes(version.spec, item["preset"]["changes"], item["language"])
+    fix = {
+        "tag": item["tag"],
+        "label": item["label"],
+        "preset_id": item["preset"]["id"],
+        "preset_label": item["preset"]["label"],
+        "changes": item["preset"]["changes"],
+        "applied_nodes": touched,
+    }
+    return launch(s, pid, ev, version, raw, fix, f"실패 원인 수정: {item['label']} → {item['preset']['label']}")
+
+
+def launch(
+    s: Session,
+    pid: str,
+    ev: EvaluationRow,
+    version: PipelineVersion,
+    raw: dict[str, Any],
+    fix: dict[str, Any],
+    note: str,
+) -> dict[str, Any]:
+    """바꾼 구성을 새 버전으로 만들어 같은 문항으로 다시 평가한다. 색인을 바꾸거나 돈이 드는 재실행은 막는다."""
     spec = parse_spec(raw)
     issues = validate_spec(spec)
     if issues:
@@ -622,7 +644,7 @@ def rerun(s: Session, pid: str, eid: str, body: dict[str, Any]) -> dict[str, Any
         spec=raw,
         config_hash=spec.config_hash(),
         offline_hash=spec.config_hash("offline"),
-        note=f"실패 원인 수정: {item['label']} → {item['preset']['label']}",
+        note=note,
     )
     s.add(new_version)
     s.flush()
@@ -664,13 +686,8 @@ def rerun(s: Session, pid: str, eid: str, body: dict[str, Any]) -> dict[str, Any
     new_ev.preflight = {
         **new_ev.preflight,
         "failure_fix": {
+            **fix,
             "source_evaluation_id": ev.id,
-            "tag": item["tag"],
-            "label": item["label"],
-            "preset_id": item["preset"]["id"],
-            "preset_label": item["preset"]["label"],
-            "changes": item["preset"]["changes"],
-            "applied_nodes": touched,
             "version_id": new_version.id,
             "version_seq": new_version.seq,
         },
@@ -679,9 +696,9 @@ def rerun(s: Session, pid: str, eid: str, body: dict[str, Any]) -> dict[str, Any
         "evaluation_id": new_ev.id,
         "job_id": job_id,
         "source_evaluation_id": ev.id,
-        "tag": item["tag"],
-        "changes": item["preset"]["changes"],
-        "applied_nodes": touched,
+        "tag": fix.get("tag"),
+        "changes": fix["changes"],
+        "applied_nodes": fix["applied_nodes"],
         "version_id": new_version.id,
         "version_seq": new_version.seq,
     }
@@ -710,8 +727,8 @@ def receipt(s: Session, pid: str, before_eid: str, after_eid: str) -> dict[str, 
         rec = fd.compare_runs(fd.RunSnapshot(before.id, obs_b), fd.RunSnapshot(after.id, obs_a))
     except ValueError as exc:
         raise DomainError("FIX_QUESTION_SET_CHANGED", str(exc), status_code=409) from exc
-    version_b = _version(s, before)
-    version_a = _version(s, after)
+    version_b = version_of(s, before)
+    version_a = version_of(s, after)
     params_b = current_params(version_b.spec if version_b else None, rows_b)
     params_a = current_params(version_a.spec if version_a else None, rows_a)
     diag_b = fd.diagnose_run(before.id, obs_b, current_params=params_b)

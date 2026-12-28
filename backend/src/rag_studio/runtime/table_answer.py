@@ -93,6 +93,7 @@ class Table:
     words: frozenset[str] | None = None
     title: frozenset[str] | None = None  # 시트나 표 제목에만 나온 말
     held: set[tuple[int, int]] = field(default_factory=set)  # 사람 검토 보류 칸(행, 열)
+    corner: str = ""  # 행 이름 위의 머리글: 'Contractual obligations'
 
 
 _MONTH_NAMES = (
@@ -177,7 +178,8 @@ def cell_number(text: str) -> Decimal | None:
     return -value if negative else value
 
 
-_NOTE = re.compile(r"<[^>]+>|\((?:\d{1,2}|[a-z])\)", re.I)
+_NOTE = re.compile(r"<[^>]+>|\((?:\d{1,2}|[a-z])\)|\((?:see\s+)?notes?\s[^()]*(?:\([^()]*\)[^()]*)?\)", re.I)
+_GLUED = re.compile(r"(?<=[a-z])(?=[A-Z][a-z])")  # 줄바꿈이 사라져 붙은 머리글: OperatingLeases
 _PLAIN = re.compile(
     r"[(\[]?\s*(?:in|amounts? in|dollars in)\s+(?:u\.?s\.?\s+)?[^()]*?\b(thousands?|millions?|billions?)[^()]*[)\]]?",
     re.I,
@@ -201,7 +203,7 @@ _DROP = QUESTION_FORM | {stem_english(w) for w in QUESTION_FORM}
 @lru_cache(maxsize=20000)
 def terms(text: str) -> frozenset[str]:
     """기간과 형식 단어를 뺀 내용어."""
-    text = _NOTE.sub(" ", text)
+    text = _GLUED.sub(" ", _NOTE.sub(" ", text))
     for pattern in (_QUARTER, _YEAR, _FY):
         text = pattern.sub(" ", text)
     text = _MONTH.sub(" ", text)
@@ -353,6 +355,8 @@ def _build(index: int, rank: int, doc: str, sheet: str, grid: dict[int, list[tup
             if others:  # 머리글
                 if not open_head:
                     heads, spans, section = {}, [], ""
+                if cells[0][1] == 1:
+                    table.corner = cells[0][2]
                 line: dict[int, str] = {}
                 for _, col, value, _ in cells:
                     line[col] = value
@@ -468,12 +472,15 @@ class Plan:
     ordered: bool = False  # 'from A to B'처럼 순서를 말했는지
     compare: tuple[str, Decimal] | None = None
     scale: str | None = None  # 기준값에 붙은 단위(million, 억 등)
+    exact: bool = False  # 이름이 거의 같은 한 행에서만 답한다
+    span: int = 0  # 기간을 말하지 않고 'N년 동안'이라고만 했을 때의 N
 
 
 _CHANGE = r"(?:change|increase|decrease|growth|decline|reduction|variance|drop|rise)"
 _PCT_CHANGE = re.compile(
     rf"\b(?:percent(?:age)?|percentual|%)\s+(?:\w+\s+|of (?:the )?)?{_CHANGE}"
-    r"|\bgrowth rate|\brate of (?:growth|change|increase|return)"
+    r"|\bgrowth rate|\brate of (?:growth|change|increase|decrease|decline)"
+    rf"|\brate of return\b(?!.*\b{_CHANGE})"
     rf"|\b{_CHANGE}\b[^?]*\b(?:in|as a|by what) percent(?:age)?\b|\bby what percent|\broi\b"
     rf"|\bpercent(?:age)? (?:did|was) .*\b"
     rf"(?:increas|decreas|grow|declin)\w*|증감률|증가율|감소율|변동률|성장률|몇\s?(?:%|퍼센트|프로)\S*\s*(?:늘|줄|증가|감소|변)",
@@ -500,16 +507,18 @@ _WHICH = re.compile(r"\b(?:which|what) (?:fiscal )?(?:year|quarter|period)s?\b|�
 _COMPARE = re.compile(
     r"\b(exceed(?:s|ed)?|(?:more|greater|higher|larger) than|above|over|(?:less|lower|smaller"
     r"|fewer) than|below|under)\s+"
-    r"\$?\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*\S{0,6}?(?:을|를|보다)?\s*(초과|이상|넘|많|크|미만|이하|적|작)",
+    r"\$?\s*([-−]?\$?[\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*\S{0,6}?(?:을|를|보다)?\s*(초과|이상|넘|많|크|미만|이하|적|작)",
     re.I,
 )
 _SCALE = re.compile(r"\s*(thousand|million|billion|천|만|백만|천만|억|조)", re.I)
 _SAME_SCALE = {"thousand": ("thousand", "천"), "million": ("million", "백만"), "billion": ("billion", "십억")}
 _SUPER = re.compile(
-    r"\b(highest|largest|greatest|most|maximum|lowest|smallest|least|minimum)\b|(가장\s*(?:높|많|크|큰)|최대"
+    r"\b(highest|largest|greatest|most|maximum|lowest|smallest|least"
+    r"|minimum(?!\s+(?:\w+\s+){0,2}(?:payments?|rentals?|commitments?|obligations?|pension|funding)\b))\b|(가장\s*(?:높|많|크|큰)|최대"
     r"|최고)|(가장\s*(?:낮|적|작)|최소|최저)",
     re.I,
 )
+_MORE = re.compile(r"\b(larger|higher|greater|bigger|lower|smaller|less|more)\b(?!\s+than)", re.I)
 _SIGN = re.compile(r"\b(negative|positive)\b|(음수|적자|마이너스)|(양수|흑자|플러스)", re.I)
 _NOT_NUMERIC = re.compile(
     r"^\s*(?:why|who|when|where|describe|explain|how (?:does|do|is|are|did|has|have|was|were)\b)"
@@ -562,9 +571,15 @@ def _asked_periods(question: str) -> tuple[tuple[Period, ...], bool]:
     ordered = bool(re.search(r"\bfrom\b[^?]*?\bto\b|에서|부터", question, re.I)) and len(values) >= 2
     if len(values) == 2 and len(years) >= 2:
         between = question[years[0][1] : years[1][0]]
-        wide = _AVERAGE.search(question) or _SUM.search(question)
-        if wide and re.fullmatch(r"\s*(?:-|–|~|to|through|부터|에서|\s)+\s*", between) and values[0] < values[1]:
-            values = list(range(values[0], values[1] + 1))
+        listed = re.search(r"\brespective", question, re.I)
+        wide = _AVERAGE.search(question) or _SUM.search(question) or listed
+        through = re.fullmatch(r"\s*(?:-|–|~|to|through|부터|에서|\s)+\s*", between)
+        both = re.fullmatch(r"\s*and\s*", between, re.I) and re.search(
+            r"\bbetween\s+(?:\w+\s+){0,2}$", question[: years[0][0]], re.I
+        )
+        if wide and (through or (both and not listed)):
+            step = 1 if values[0] < values[1] else -1
+            values = list(range(values[0], values[1] + step, step))
     if len(quarters) > 1 and len(values) <= 1:
         return tuple(Period(values[0] if values else None, q) for q in dict.fromkeys(quarters)), ordered
     quarter = quarters[0] if quarters else None
@@ -594,7 +609,7 @@ def asked_years(question: str) -> frozenset[int]:
     return frozenset(range(min(years), max(years) + 1))
 
 
-_JOIN = r"\s*(?:,\s*|\band\b|&|와|과|하고|및)\s*"
+_JOIN = r"\s*(?:,\s*|\band\b|(?<=\s)&(?=\s)|와|과|하고|및)\s*"
 
 
 _SPAN_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
@@ -610,6 +625,36 @@ def _spanned(question: str, periods: tuple[Period, ...]) -> tuple[Period, ...]:
         return periods
     count = _SPAN_WORDS.get(m[1].lower()) or int(m[1])
     return (Period(periods[0].year - count), Period(periods[0].year))
+
+
+_DUE = re.compile(
+    r"\b(?:due|payable|matur\w+|expir\w+)\s+(?:in|during)\s+(?:fiscal\s+)?(?:year\s+)?((?:19|20)\d\d)\b", re.I
+)
+_YEARS_LONG = re.compile(rf"\b(\d{{1,2}}|{'|'.join(_SPAN_WORDS)})[- ]years?\b", re.I)
+_RETURN = re.compile(r"\b(?:total|cumulative|shareholder)\s+(?:\w+\s+){0,2}returns?\b", re.I)
+_NAME = re.compile(
+    r"^\s*(?:(?:in|for|from|at|on|by)\s+)?(?:which|what)\s+(?!is\b|was\b|are\b|were\b|the\b|did\b|does\b|do\b|has\b|had\b)"
+    r"(?P<noun>[a-z-]+(?:\s+[a-z-]+){0,3}?)\s+(?:is|was|are|were|has|have|had|did|does|contribut\w+|account\w+|generat\w+"
+    r"|show\w+|report\w+|record\w+)\b|(?:어느|어떤)\s?(?P<ko>[가-힣]+?)(?:의|이|가|에서|은|는|에)\s",
+    re.I,
+)
+_NOT_NAME = re.compile(
+    r"\b(?:years?|quarters?|periods?|months?|dates?|percent\w*|amounts?|portion|proportion|rate|ratio|change|value|total|share"
+    r"|number|average|increase|decrease)\b|해|연도|분기|기간|달|날",
+    re.I,
+)
+_LISTED_YEARS = re.compile(
+    r"\b(?:which|what)\s+(?:fiscal\s+)?(?:years?|periods?)\s+(?:is|are|was|were|has|have)\s+(?P<what>.+?)\s+"
+    r"(?:been\s+)?(?:calculated|provided|presented|reported|recorded|disclosed|shown|given|available)\b",
+    re.I,
+)
+
+
+def asked_name(question: str) -> str | None:
+    """'어느 사업 부문이 가장 큰가'처럼 숫자가 아니라 이름을 묻는 질문이면 그 이름의 종류."""
+    m = _NAME.search(unicodedata.normalize("NFKC", question))
+    noun = (m["noun"] or m["ko"]) if m else None
+    return None if noun is None or _NOT_NAME.search(noun) else noun
 
 
 def _split(text: str) -> list[str]:
@@ -628,6 +673,14 @@ def understand(question: str) -> list[Plan]:
     periods, ordered = _asked_periods(q)
     out: list[Plan] = []
     bare = _bare(q)
+    if len(periods) > 1 and _PCT_OF.search(q) and (due := _DUE.search(q)):
+        periods = (Period(int(due[1])),)  # '2008년 9월 기준 … 2009년에 갚을 몫': 찾을 칸은 갚는 해에 있다
+    if (noun := asked_name(q)) and (m := _SUPER.search(q)):
+        low = bool(m[3]) or (m[1] or "").lower() in ("lowest", "smallest", "least", "minimum")
+        text = re.sub(re.escape(noun), " ", _SUPER.sub(" ", q), count=1, flags=re.I)
+        return [Plan("top", (_bare(text), noun), periods, compare=("min" if low else "max", Decimal(0)))]
+    if (m := _LISTED_YEARS.search(q)) and not (_COMPARE.search(q) or _SUPER.search(q) or _SIGN.search(q)):
+        return [Plan("years", (m["what"],), ())]
     if _WHICH.search(q) or _COUNT.search(q):
         op = "count" if _COUNT.search(q) else "which"
         if m := _COMPARE.search(q):
@@ -637,7 +690,7 @@ def understand(question: str) -> list[Plan]:
             )
             sign = (">" if up else "<") + ("=" if word in ("이상", "이하") else "")
             scale = _SCALE.match(q[m.end(2) if m[2] else m.end(3) :])
-            number = Decimal((m[2] or m[3]).replace(",", "").rstrip(".") or "0")
+            number = Decimal(re.sub(r"[$,]", "", m[2] or m[3]).replace("−", "-").rstrip(".") or "0")
             return [
                 Plan(
                     op,
@@ -653,9 +706,13 @@ def understand(question: str) -> list[Plan]:
         if m := _SUPER.search(q):
             low = bool(m[3]) or (m[1] or "").lower() in ("lowest", "smallest", "least", "minimum")
             return [Plan(op, (_bare(_SUPER.sub(" ", q)),), periods, compare=("min" if low else "max", Decimal(0)))]
+        if (m := _MORE.search(q)) and op == "which":  # '어느 해가 더 컸나'
+            low = m[1].lower() in ("lower", "smaller", "less")
+            compare = ("min" if low else "max", Decimal(0))
+            return [Plan(op, (_bare(_MORE.sub(" ", q)),), periods, compare=compare, exact=True)]
         return []
 
-    if m := _SUPER.search(q):
+    if (m := _SUPER.search(q)) and not (_PCT_CHANGE.search(q) and len(periods) == 2):
         text = _bare(_SUPER.sub(" ", q))
         if _DIFF.search(q) and len(_SUPER.findall(q)) > 1:
             return [Plan("range", (text,), periods)]
@@ -680,6 +737,21 @@ def understand(question: str) -> list[Plan]:
         if not (terms(a) and terms(b)) or max(map(len, own)) > 1 or len(own[0]) != len(own[1]):
             return []
         return [Plan("difference", (_bare(a), _bare(b)), own[0] + own[1])]
+    if (
+        (long := _YEARS_LONG.search(q))
+        and not _AVERAGE.search(q)
+        and (_RETURN.search(q) or (_DIFF.search(q) and not periods))
+    ):
+        count = _SPAN_WORDS.get(long[1].lower()) or int(long[1])
+        text = _bare(_YEARS_LONG.sub(" ", q))
+        op = "difference" if not _RETURN.search(q) and not _PCT_CHANGE.search(q) else "percent_change"
+        spanned = _spanned(q, periods)
+        if not periods or len(spanned) == 2:
+            if not re.search(
+                r"\bdifference\b|\bversus\b|\bvs\b", q, re.I
+            ):  # 두 항목의 수익률 차이는 한 줄로 답할 수 없다
+                return [Plan(op, (text,), spanned, len(spanned) == 2, span=0 if spanned else count)]
+            return []
     if _PCT_CHANGE.search(q):
         spanned = _spanned(q, periods)
         out.append(Plan("percent_change", (bare,), spanned, ordered or len(spanned) > len(periods)))
@@ -691,12 +763,18 @@ def understand(question: str) -> list[Plan]:
     ):
         return [Plan("ratio", (bare,), periods, True)]  # 같은 항목의 두 기간 비율
     if (part := _of_total(q)) is not None:
-        out.append(Plan("share", (part,), periods))
+        whole = _TOTAL_OF.search(q)
+        out.append(Plan("share", (part, whole[1]) if whole else (part,), periods))
     pair = _pair(q)
     if pair and pair[0] in ("ratio", "percent_of"):
         out.append(Plan(pair[0], tuple(_bare(x) for x in pair[1:]), periods))
+        if pair[0] == "percent_of":
+            out.append(Plan("share", (_bare(pair[1]),), periods))  # 전체가 표 제목에만 있고 합계 행으로 적힌 표
         return out
-    if _DIFF.search(q):
+    average, change = _AVERAGE.search(q), _DIFF.search(q)
+    if average and change and average.start() < change.start():
+        out.append(Plan("average", (bare,), periods))
+    if change:
         two = re.search(rf"\bbetween\b(.+?){_JOIN}(.+)", q, re.I)
         if two and len(periods) <= 1:
             a, b = _bare(two[1]), _bare(two[2])
@@ -737,6 +815,12 @@ def _bare(text: str) -> str:
     return re.sub(r"\s+", " ", _LEAD.sub("", text)).strip(" ,.?")
 
 
+_TOTAL_OF = re.compile(
+    r"\btotals?\s+(.+?)(?=\s+(?:is|are|was|were|that|which|due|relat\w+|for|in|from|consist\w*|came|comes)\b|[?,]|$)",
+    re.I,
+)
+
+
 def _of_total(q: str) -> str | None:
     """'10월에 산 주식은 전체의 몇 %'처럼 합계 행에 견주는 질문이면, 찾을 말."""
     if not _PCT_OF.search(q) and not re.search(r"\bpercent(?:age)?\b|%", q, re.I):
@@ -750,10 +834,17 @@ def _pair(q: str) -> tuple[str, str, str] | None:
         (r"(?P<a>.+?)\s+as an? (?:percent(?:age)?|proportion|share|%) (?:of|to)\s+(?P<b>.+)", "percent_of", False),
         (r"\bratio of\s+(?P<a>.+?)\s+(?:to|over|and)\s+(?P<b>.+)", "ratio", False),
         (
+            r"\b(?:percent(?:age)?|portion|proportion|fraction|share)\s+of\s+(?:the\s+)?"
+            r"(?P<a>.+?)\s+(?:\w+\s+)?located in\s+(?P<b>.+)",
+            "percent_of",
+            True,
+        ),
+        (
             r"\b(?:percent(?:age)?|portion|proportion|fraction"
             r"|share)\s+of\s+(?:the\s+)?(?P<a>.+?)\s+(?:that (?:is|are|was|were) )?(?:is|are|was|were"
             r"|(?:is |are |was |were )?relate[sd]? to|came from|comes from|consist\w* of|represent\w*"
-            r"|due to|associated with)\s+(?P<b>.+)",
+            r"|due to|associated with)\s+(?:(?:made up|comprised|composed) (?:of|by)\s+|due to\s+|attributable to\s+"
+            r"|located in\s+|from\s+)?(?P<b>.+)",
             "percent_of",
             True,
         ),
@@ -931,6 +1022,8 @@ def _single(table: Table, text: str, period: Period | None, near: Cell | None = 
         if not score:
             continue
         key = c.period.key if c.period else (0, 0, 0)
+        if period is None and _TOTAL.search(c.head):
+            key = (9999, 0, 0)  # 기간을 말하지 않았고 기간별 열과 합계 열이 함께 있으면 합계를 묻는 것이다
         if (
             best is None
             or score > best.score + 1e-9
@@ -1017,9 +1110,16 @@ def _calc(plan: Plan, table: Table) -> Answer | None:
     with localcontext() as ctx:
         ctx.prec = 40
         if plan.op in ("percent_change", "difference") and len(plan.parts) == 1:
-            if len(periods) >= 2:
+            if plan.span:
+                found = _recent(table, plan.parts[0], None, 0)
+                if found is None or len(found.cells) not in (plan.span, plan.span + 1):
+                    return None
+                found = Found(found.score, [found.cells[0], found.cells[-1]])
+            elif len(periods) >= 2:
                 found = _series(table, plan.parts[0], periods[:2])
             else:
+                if plan.op == "difference" and (own := _named_change(plan, table)) is not None:
+                    return own
                 found = _recent(table, plan.parts[0], periods[0] if periods else None)
             if found is None:
                 return None
@@ -1048,6 +1148,8 @@ def _calc(plan: Plan, table: Table) -> Answer | None:
             a, b = found.cells
             formula = f"{a.address}({_show(a.value)}) ÷ {b.address}({_show(b.value)})"
             return Answer(_show(a.value / b.value, 4), plan.op, formula, [a, b], found.score, None)
+        if plan.op in ("share", "percent_of"):
+            table = _without_rates(table)
         if plan.op == "share":
             return _share(plan, table)
         if plan.op in ("average", "sum") and len(plan.parts) == 1:
@@ -1055,9 +1157,13 @@ def _calc(plan: Plan, table: Table) -> Answer | None:
                 found = _series(table, plan.parts[0], periods)
             elif plan.op == "average":
                 found = _recent(table, plan.parts[0], None, 0) if not periods else None
-            if found is None:
-                return None
+            if found is None or (_DIFF.search(plan.parts[0]) and not _DIFF.search(found.cells[0].label)):
+                return None  # 변화의 평균을 물었는데 값의 평균을 답하지 않는다
             return _fold(plan.op, found, table)
+        if plan.op == "top":
+            return _top(plan, table)
+        if plan.op == "years":
+            return _listed_years(plan, table)
         if plan.op in ("average", "sum", "difference", "ratio", "percent_of"):
             period = periods[0] if periods else None
             first = _single(table, plan.parts[0], period)
@@ -1087,6 +1193,8 @@ def _calc(plan: Plan, table: Table) -> Answer | None:
                     found.score,
                     _unit(table, found.cells),
                 )
+            if plan.op == "percent_of" and abs(a.value) > abs(b.value) and re.match(r"total\b", plan.parts[1], re.I):
+                return None  # 전체보다 큰 몫은 없다. 전체가 아닌 행을 고른 것이다
             if b.value == 0 or (plan.op == "percent_of" and _RATE.search(b.label)):
                 return None  # 이미 비율인 행으로 나누지 않는다
             formula = f"{a.address}({_show(a.value)}) ÷ {b.address}({_show(b.value)})"
@@ -1135,18 +1243,107 @@ _TOTAL = re.compile(r"^\s*(?:grand )?total\b|합계|총계", re.I)
 _RATE = re.compile(r"%|\bpercent|\brate\b|비율|비중", re.I)
 
 
+def _without_rates(table: Table) -> Table:
+    """금액 열과 '매출 대비 %' 열이 나란한 표에서는 금액으로 몫을 구한다. 비율 칸끼리 나누지 않는다."""
+    money = [c for c in table.cells if "%" not in c.text and not _RATE.search(c.head)]
+    return replace(table, cells=money, words=None, title=None) if money and len(money) < len(table.cells) else table
+
+
 def _share(plan: Plan, table: Table) -> Answer | None:
     """찾은 칸을 같은 열의 합계 행으로 나눈다. 합계 행이 하나로 정해지지 않으면 답하지 않는다."""
     first = _single(table, plan.parts[0], plan.periods[0] if plan.periods else None)
     if first is None or _TOTAL.search(first.cells[0].label):
         return None
     a = first.cells[0]
+    if len(plan.parts) > 1 and a.row_terms - _OP_WORDS and a.row_terms - _OP_WORDS <= terms(plan.parts[1]):
+        # '2015년 계획 전체에서 시설 폐쇄 비용의 몫'은 같은 행의 합계 열에 견준다.
+        across = [c for c in table.cells if c.row == a.row and c.col != a.col and _TOTAL.search(c.head)]
+        if len(across) == 1 and across[0].value and abs(a.value) <= abs(across[0].value):
+            b = across[0]
+            formula = f"{a.address}({_show(a.value)}) ÷ {b.address}({_show(b.value)}) × 100"
+            return Answer(_show(a.value / b.value * 100) + "%", "percent_of", formula, [a, b], first.score, None)
     below = [c for c in table.cells if c.col == a.col and c.row > a.row and _TOTAL.search(c.label)]
     if not below or below[0].value == 0 or abs(a.value) > abs(below[0].value) or _RATE.search(a.label + a.head):
         return None
     b = below[0]
     formula = f"{a.address}({_show(a.value)}) ÷ {b.address}({_show(b.value)}) × 100"
     return Answer(_show(a.value / b.value * 100) + "%", "percent_of", formula, [a, b], first.score, None)
+
+
+def _named_change(plan: Plan, table: Table) -> Answer | None:
+    """'현금의 순감소'처럼 변화가 행 이름인 값은 표에 적힌 그대로가 답이다. 두 해를 다시 빼지 않는다."""
+    if not plan.periods:
+        return None
+    found = _single(table, plan.parts[0], plan.periods[0])
+    if found is None or found.score < MIN_LOOKUP or not _DIFF.search(found.cells[0].label):
+        return None
+    cell = found.cells[0]
+    return Answer(cell.text, "lookup", cell.address, [cell], found.score, _unit(table, [cell]))
+
+
+def _top(plan: Plan, table: Table) -> Answer | None:
+    """값이 가장 큰(작은) 칸의 이름. 한 행에서 열 이름을 고르거나, 한 열에서 행 이름을 고른다."""
+    text, noun = plan.parts
+    asked, kind = _wanted(text, table), terms(noun) - _OP_WORDS
+    period = plan.periods[0] if plan.periods else None
+    dated = any(c.period is not None and c.period.year is not None for c in table.cells)
+    best: tuple[float, list[Cell], bool] | None = None
+    rivals: list[list[Cell]] = []  # 같은 정도로 맞는 열
+    lines: dict[tuple[bool, int, str], list[Cell]] = {}
+    for c in table.cells:
+        if (period is not None and not _fits(c, period, dated)) or _TOTAL.search(c.label):
+            continue
+        if not _TOTAL.search(c.head):
+            lines.setdefault((True, c.row, ""), []).append(c)
+        lines.setdefault((False, c.col, c.section), []).append(c)
+    for (across, _, _), cells in lines.items():
+        names = [terms(c.head if across else c.label) for c in cells]
+        if len(cells) < 2 or not all(names) or len(set(names)) < len(names):
+            continue
+        shared = frozenset.intersection(*names)
+        if across:
+            score = _score(asked, replace(cells[0], col_terms=shared), table)
+        else:  # 행 이름은 고를 후보다. 물은 말은 열·구역·표 제목이 모두 설명해야 한다
+            told = cells[0].col_terms | cells[0].section_terms | terms(table.sheet) | terms(table.corner)
+            left = asked - _OP_WORDS - told
+            score = 0.9 if not left and (asked & told or kind & told) else 0.0
+            if score and best is not None and not best[2] and score == best[0]:
+                rivals.append(cells)
+        if score and (best is None or score > best[0] + 1e-9):
+            best, rivals = (score, cells, across), [cells]
+    if best is None or not plan.compare:
+        return None
+    score, cells, across = best
+    if not across and len(rivals) > 1:
+        whole = [line for line in rivals if _TOTAL.search(line[0].head)]
+        if len(whole) != 1:
+            return None  # 어느 열로 견줄지 질문이 말하지 않았다
+        cells = whole[0]
+    edge = (max if plan.compare[0] == "max" else min)(c.value for c in cells)
+    hit = [c for c in cells if c.value == edge]
+    if len(hit) != 1:
+        return None
+    name = hit[0].head if across else hit[0].label
+    rule = "가장 큰 값" if plan.compare[0] == "max" else "가장 작은 값"
+    formula = f"{', '.join(c.address for c in cells)} 가운데 {rule} {hit[0].address}({hit[0].text})"
+    return Answer(name, "top", formula, [hit[0], *(c for c in cells if c is not hit[0])], score, None)
+
+
+def _listed_years(plan: Plan, table: Table) -> Answer | None:
+    """그 항목의 값이 적힌 기간 모두."""
+    asked = _wanted(plan.parts[0], table)
+    groups: dict[tuple[Any, ...], list[Cell]] = {}
+    for c in table.cells:
+        if c.period is not None and c.period.year is not None:
+            groups.setdefault(c.series, []).append(c)
+    scored = [(_score(asked, cells[0], table), -i, cells) for i, cells in enumerate(groups.values())]
+    if not scored:
+        return None
+    score, _, cells = max(scored, key=lambda x: x[:2])
+    if score < MIN_LOOKUP:
+        return None
+    names = dict.fromkeys(_name(c.period) for c in cells if c.period)
+    return Answer(", ".join(names), "years", ", ".join(c.address for c in cells), cells, score, None)
 
 
 def _fold(op: str, found: Found, table: Table) -> Answer:
@@ -1174,6 +1371,8 @@ def _over_years(plan: Plan, table: Table) -> Answer | None:
     if not lines or not plan.compare:
         return None
     score, _, cells = max(lines, key=lambda x: x[:2])
+    if plan.exact and (score < MIN_LOOKUP or cells[0].series[0] != "행"):
+        return None
     if len({c.period.year for c in cells if c.period}) < len(cells) and not any(p.quarter for p in plan.periods):
         return None  # 분기나 월 칸이 섞인 줄에서는 해를 셀 수 없다
     sign, limit = plan.compare

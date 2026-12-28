@@ -5,7 +5,7 @@ import { Badge } from "../../components/ui";
 import { tx } from "../../i18n/tx";
 import type { GuardCell, NumberGuard } from "./numberGuard";
 
-export function HeldCells({ guard, href }: { guard: NumberGuard; href: (loc: Locator) => string }) {
+export function HeldCells({ guard, href, compare }: { guard: NumberGuard; href: (loc: Locator, cell?: string | null) => string; compare?: (loc: Locator, cell?: string | null) => string }) {
   const conflict = guard.state === "CONFLICT";
   const row = (cell: GuardCell, label: string, i: number) => {
     const name = [cell.row, cell.column ?? cell.field].filter(Boolean).join(" · ");
@@ -14,8 +14,13 @@ export function HeldCells({ guard, href }: { guard: NumberGuard; href: (loc: Loc
         <div className="quote-card__head">
           <strong>{label}</strong>
           {cell.locator && (
-            <Link to={href(cell.locator)} aria-label={tx("{0} 칸 원본 보기", cell.address ?? "—")}>
+            <Link to={href(cell.locator, cell.address)} aria-label={tx("{0} 칸 원본 보기", cell.address ?? "—")}>
               {tx("원본 보기")}
+            </Link>
+          )}
+          {cell.locator && cell.evidence_state && compare && (
+            <Link to={compare(cell.locator, cell.address)} aria-label={tx("{0} 칸 표에서 비교", cell.address ?? "—")}>
+              {tx("표에서 비교")}
             </Link>
           )}
         </div>

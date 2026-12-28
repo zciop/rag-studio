@@ -16,7 +16,7 @@ from decimal import Decimal
 from typing import Any
 
 from .number_meaning import Unit, parse_unit
-from .table_answer import _RELATIVE, Cell, _years, asked_years, cell_number, read_tables
+from .table_answer import _RELATIVE, Cell, _years, asked_name, asked_years, cell_number, read_tables
 from .table_answer import answer as table_lookup
 
 _NUM = re.compile(r"(?<![\w.,])\d[\d,]*(?:\.\d+)?")
@@ -40,12 +40,43 @@ def _view(c: Cell) -> dict[str, Any]:
 _COMPARED = re.compile(r"\b(?:from|than|versus|vs)\b|대비|보다|지난해|작년", re.I)
 
 
+def _respectively(text: str, at: int, own: set[int | None]) -> bool:
+    """숫자와 해를 차례로 짝지은 문장에서 이 숫자의 짝이 그 숫자의 해인지.
+
+    예: '$533 and $308 in 2018 and 2017, respectively'."""
+    for m in re.finditer(r"\brespectively\b", text, re.I):
+        start = max(text.rfind(". ", 0, m.start()), text.rfind("\n", 0, m.start())) + 1
+        if not start <= at < m.start():
+            continue
+        years = [y for y in _years(text) if start <= y[0] < m.start()]
+        run = years[-1:]  # 'respectively' 바로 앞에 나란히 적힌 해
+        for y in reversed(years[:-1]):
+            if not re.fullmatch(r"\s*(?:,|and|,\s*and)\s*", text[y[1] : run[0][0]], re.I):
+                break
+            run.insert(0, y)
+        listed = [n for n in _NUM.finditer(text, start, run[0][0]) if not re.fullmatch(r"(?:19|20)\d\d", n.group())]
+        paired = listed[-len(run) :]
+        if len(run) > 1 and len(paired) == len(run):
+            return any(n.start() == at and y[2] in own for n, y in zip(paired, run, strict=True))
+    return False
+
+
+def names_asked_item(question: str, answer: str, chunk_ids: Sequence[str], corpus: Mapping[str, Any]) -> bool:
+    """이름을 묻는 질문에서, 물은 기간의 칸을 견주어 찾은 이름을 답이 말했는지."""
+    if asked_name(question) is None:
+        return False
+    got = table_lookup(question, chunk_ids, corpus)
+    return got is not None and got.op == "top" and got.text.casefold() in answer.casefold()
+
+
 def _explained(answer: str, token: str, own: set[int | None], has_asked_value: bool) -> bool:
     """물은 해의 값도 함께 말했고, 이 숫자를 그 숫자의 해나 '전년'과 묶어 말했으면 틀린 답이 아니다."""
     if not has_asked_value:
         return False
     text = unicodedata.normalize("NFKC", answer)
     at = text.find(token)
+    if _respectively(text, at, own):
+        return True
     before = [y for y in _years(text) if y[1] <= at]
     after = [y for y in _years(text) if y[0] >= at + len(token)]
     if before and before[-1][2] in own:

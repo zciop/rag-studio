@@ -266,3 +266,103 @@ def test_one_letter_row_name_is_still_found():
     rows = [["구분", "2024년", "2023년"], ["남", 11, 12], ["여", 21, 22]]
     got = ask("2024년 여의 값은?", rows)
     assert got is not None and got.text == "21"
+
+
+# ---------------------------------------------------------------- 실패 원인별로 고친 규칙. 표와 숫자는 모두 합성이다.
+
+SEGMENTS = [
+    ["", "Trains", "Services", "Defense", "Total"],
+    ["Net balances at June 30, 2021", 40, 90, 70, 200],
+    ["Net balances at June 30, 2022", 80, 50, 60, 190],
+]
+MATURITY = [
+    ["Fiscal (in millions)", "Support incentives"],
+    ["2021", 30],
+    ["2022", 50],
+    ["Thereafter", 20],
+    ["Total", 100],
+]
+OBLIGATIONS = [
+    ["Contractual obligations", "Total", "2021", "2022"],
+    ["Long-term debt", 600, 100, 90],
+    ["Operating leases", 250, 120, 20],
+    ["Total", 850, 220, 110],
+]
+
+
+@pytest.mark.parametrize(
+    ("question", "rows", "text", "op"),
+    [
+        # 숫자가 아니라 이름을 묻는 질문은 물은 기간의 칸을 견주어 이름으로 답한다
+        ("In which segment was the net balances at June 30, 2021 the largest?", SEGMENTS, "Services", "top"),
+        ("In which segment was the net balances at June 30, 2022 the largest?", SEGMENTS, "Trains", "top"),
+        ("Which contractual obligation has the lowest total value?", OBLIGATIONS, "Operating leases", "top"),
+        # 기간
+        ("What is the average net sales between 2017 and 2019?", INCOME, "1,000", "average"),
+        ("What are the net sales for 2019 to 2017 respectively?", INCOME, "1200, 1000, 800", "lookup"),
+        ("In which years were net sales calculated?", INCOME, "2019, 2018, 2017", "years"),
+        ("In which year was the cost of sales larger?", INCOME, "2019", "which"),
+        ("in june 2020 what percent of the total support incentives was due in 2022?", MATURITY, "50%", "percent_of"),
+        # 분모: 전체 행, 전체 열
+        ("what percentage of total contractual obligations is due to long-term debt?", OBLIGATIONS, "70.59%", None),
+        ("what percentage of contractual obligations relate to operating leases?", OBLIGATIONS, "29.41%", None),
+        # 변화가 행 이름인 값은 다시 빼지 않는다
+        (
+            "What was the net decrease in cash in 2019?",
+            [["", "2019", "2018"], ["Net decrease in cash", -47, -7]],
+            "-47",
+            "lookup",
+        ),
+        # 비율이 이름인 행의 변화는 변화율이 아니라 차이다
+        (
+            "How much did the expected rate of return on assets decrease from 2018 to 2019?",
+            [["", "2019", "2018"], ["Expected rate of return on assets", 3.3, 4.3]],
+            "-1",
+            "difference",
+        ),
+        (
+            "what was the total cumulative return for Acme for the two years ended 2019?",
+            [["", "2017", "2018", "2019"], ["Acme", 100, 90, 121]],
+            "21%",
+            "percent_change",
+        ),
+        (
+            "What is the average net change in cash across the 2 years?",
+            [["", "2019", "2018"], ["Net change in cash", -16, -5]],
+            "-10.5",
+            "average",
+        ),
+    ],
+)
+def test_rules_fixed_by_failure_cause(question: str, rows: list[list[Any]], text: str, op: str | None) -> None:
+    got = ask(question, rows)
+    assert got is not None and got.text == text, got
+    assert op is None or got.op == op
+
+
+def test_share_uses_money_columns_not_percent_columns() -> None:
+    rows = [["", "2020", "Percentage of revenue 2020"], ["Selling costs", 20, 8.2], ["Total costs", 200, 93.2]]
+    got = ask("in 2020 what percentage of total costs was selling costs?", rows)
+    assert got is not None and got.text == "10%"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "In which segment was the net balances at June 30, 2025 the largest?",  # 없는 기간
+        "What is the average change in net sales between 2017 and 2019?",  # 값의 평균으로 바꿔 답하지 않는다
+        "what was the difference in total return of Acme versus Beta for the two years ended 2019?",
+    ],
+)
+def test_new_rules_step_back(question: str) -> None:
+    got = ask(question, SEGMENTS if "segment" in question else INCOME)
+    assert got is None or got.op not in ("top", "average", "percent_change"), got
+
+
+def test_tied_names_are_not_guessed() -> None:
+    rows = [["", "Trains", "Services"], ["Orders at June 30, 2021", 40, 40]]
+    assert ask("In which segment was the orders at June 30, 2021 the largest?", rows) is None
+
+
+def test_headers_glued_by_lost_line_breaks_are_split() -> None:
+    assert ta.terms("OperatingLeases") == ta.terms("Operating Leases")

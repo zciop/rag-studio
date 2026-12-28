@@ -24,6 +24,7 @@ from rag_studio.runtime.engine import ChunkRecord
 from rag_studio.settings import Settings
 
 from .test_generation import Recorder, ollama_reply, spec_with
+from .test_table_answer import corpus as sheet_corpus
 
 HEADER = [["구분", "2024", "2025"]]
 ROWS = [["매출", "200", "300"], ["영업이익", "20", "30"]]
@@ -354,3 +355,52 @@ def test_number_already_in_the_question_is_not_a_claim():
     said = "The Section 106 guarantee was signed during the year."
     assert period_guard.wrong_period("What was the Section 106 guarantee in 2025?", said, list(c), c) is None
     assert period_guard.wrong_period("2025년 매출은?", "매출은 106억원이다.", list(c), c) is not None
+
+
+def test_years_and_numbers_listed_respectively_are_explained():
+    c = sheet_corpus([["", "2021", "2020", "2019"], ["Free cash flow", 497, 533, 308]])
+    said = "Free cash flow was $497 million in 2021, compared to $533 million and $308 million in 2020 and 2019, respectively."
+    assert period_guard.wrong_period("What was free cash flow in 2020?", said, list(c), c) is None
+    swapped = "Free cash flow was $308 million in 2019."
+    assert period_guard.wrong_period("What was free cash flow in 2020?", swapped, list(c), c) is not None
+
+
+def test_name_question_is_not_withheld_for_another_years_number():
+    rows = [
+        ["", "Trains", "Services", "Total"],
+        ["Net balances at June 30, 2021", 410, 930, 1340],
+        ["Net balances at June 30, 2022", 820, 510, 1330],
+    ]
+    c = sheet_corpus(rows)
+    question = "In which segment was the net balances at June 30, 2021 the largest?"
+    evidence = [gen.EvidenceItem(k, r.text) for k, r in c.items()]
+
+    def guard(answer: str) -> gen.GenResult:
+        return answering.stop_unverified_number(
+            question, gen.GenResult(answer, list(c), "answered"), evidence, art(c), generated=False
+        )
+
+    kept = guard("Services had 510 and Trains 820 in the table.")
+    assert kept.status == "answered" and kept.notes["excluded_numbers"][0]["kind"] == "period"
+    assert guard("Trains was 820.").status == "abstained"  # 물은 해의 이름이 아니면 그대로 막는다
+
+
+def _picked(chunks: dict[str, ChunkRecord], question: str, said: str, *, tables: bool = True) -> gen.GenResult:
+    """추출형이 고른 문장 하나가 숫자 확인을 지난 결과."""
+    cid = next(iter(chunks))
+    chunks = {**chunks, "p": ChunkRecord("p", said, {**chunks[cid].meta, "cells": []})}
+    res = gen.GenResult(said, ["p"], "answered", sentences=[(1.0, said, "p", "p")])
+    items = [gen.EvidenceItem(k, r.text) for k, r in chunks.items()]
+    return answering.stop_unverified_number(question, res, items, art(chunks), generated=False, tables=tables)
+
+
+def test_asked_calculation_is_not_answered_with_a_raw_input_number():
+    c = sheet_corpus([["", "2021", "2020"], ["Free cash flow", 497, 533]])
+    ask = "What was the average restructuring charge for 2020 and 2021?"
+    held = _picked(c, ask, "The restructuring charge was $12 million.")
+    assert held.status == "abstained" and held.answer is None
+    assert held.notes["uncomputed"] == "average" and "평균" in held.notes["reason"]
+    # 문장이 물은 계산을 스스로 말하거나, 값 하나를 물었거나, 표 계산을 켜지 않았으면 그대로 둔다.
+    assert _picked(c, ask, "The average restructuring charge was $12 million.").status == "answered"
+    assert _picked(c, "What was the restructuring charge?", "It was $12 million.").status == "answered"
+    assert _picked(c, ask, "The restructuring charge was $12 million.", tables=False).status == "answered"

@@ -7,6 +7,9 @@ import { useToast } from "../components/Toast";
 import { Badge, Button, Card, Notice, SelectField, Spinner, TextField, type Tone } from "../components/ui";
 import { LoadProblems } from "../components/LoadProblems";
 import { EvidenceDnaReceipt, HumanReviewBadge, QuoteBadge, StageTimeline, TrapBadge } from "../features/evidence/EvidenceReceipt";
+import { EvidenceChain } from "../features/evidence/EvidenceChain";
+import { FailureAnalysis } from "../features/evidence/FailureAnalysis";
+import { sourceHref } from "../features/evidence/sourceLink";
 import { tx, useLang, sx } from "../i18n/tx";
 
 export const CAUSE_LABEL: Record<string, string> = {
@@ -18,6 +21,11 @@ export const CAUSE_LABEL: Record<string, string> = {
   get generation_error() { return tx("생성/인용 오류"); },
   get system_error() { return tx("시스템 오류"); },
   get no_data() { return tx("데이터 없음"); },
+  get structure_loss() { return tx("문서 구조 손실"); },
+  get row_column() { return tx("행·열 선택"); },
+  get period_unit() { return tx("기간·단위"); },
+  get calculation() { return tx("계산"); },
+  get over_abstain() { return tx("과보류"); },
 };
 const VERDICT: Record<string, { tone: Tone; label: string }> = {
   ok: { tone: "ok", get label() { return tx("검색됨"); } },
@@ -26,7 +34,6 @@ const VERDICT: Record<string, { tone: Tone; label: string }> = {
   filter_drop: { tone: "warn", get label() { return tx("필터 탈락"); } },
   rerank_drop: { tone: "warn", get label() { return tx("재순위 탈락"); } },
 };
-const STRENGTH = { get strong() { return tx("근거 강함"); }, get medium() { return tx("근거 보통"); }, get weak() { return tx("근거 약함"); } } as const;
 const ANSWER_STATUS: Record<string, string> = { get answered() { return tx("답함"); }, get abstained() { return tx("보류(자료에 없음)"); }, get error() { return tx("오류"); } };
 
 export function FailureCasePage() {
@@ -66,6 +73,7 @@ function FailureCase() {
     mutationFn: (body: Record<string, unknown>) => api.post(`/projects/${pid}/evaluations/${eid}/cases/${crid}/diagnosis`, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["eval-case", pid, eid, crid] });
+      qc.invalidateQueries({ queryKey: ["case-analysis", pid, eid, crid] });
       qc.invalidateQueries({ queryKey: ["evaluation", pid, eid] });
       qc.invalidateQueries({ queryKey: ["eval-cases", pid, eid] });
       toast({ tone: "ok", message: tx("원인과 메모를 저장했어요 — 리포트 집계에 ‘확정’으로 반영돼요") });
@@ -89,7 +97,7 @@ function FailureCase() {
       <header className="page__head">
         <div>
           <p className="muted mono">
-            {eid} · Q-{String(d.seq).padStart(3, "0")} · {sx(d.cause_label) ?? tx("실패 없음")}
+            {eid} · Q-{String(d.seq).padStart(3, "0")} · {sx(d.cause_label) ?? tx("검색 단계 문제 없음")}
             {d.confirmed_cause ? tx(" · 확정: {0}", CAUSE_LABEL[d.confirmed_cause]) : ""}
           </p>
           <h1 className="page__title">“{d.question}”</h1>
@@ -118,12 +126,17 @@ function FailureCase() {
               </dd>
             </dl>
             <div className="evidence-badges">
+              {d.run_id && <Link to={`/projects/${pid}/playground?run=${d.run_id}`}>{tx("이 답변 다시 열기")}</Link>}
               {d.answerable === false && <TrapBadge />}
               {((d.diagnosis.evidence_dna?.cells?.needs_human_review ?? 0) > 0 || d.diagnosis.evidence_dna?.human_review?.required) && (
                 <HumanReviewBadge dna={d.diagnosis.evidence_dna} />
               )}
             </div>
           </Card>
+
+          <FailureAnalysis pid={pid} eid={eid} crid={crid} />
+
+          {d.run_id && <Card title={tx("원본부터 답까지")}><EvidenceChain pid={pid} runId={d.run_id} origin={{ eid, crid }} showCase={false} /></Card>}
 
           {d.values.recall?.status === "scored" && d.values.recall.value !== null && d.values.recall.value < 1 && d.diagnosis.verdicts.length > 0 && d.diagnosis.verdicts.every(v=>v.verdict === "ok") && <Notice tone="warn">{tx("모든 정답 근거 범위는 검색됐지만 기존 Recall v1.0이 낮아요. 청크당 한 근거만 집계하는 규칙의 영향을 검토하세요. 자동 원인을 확정하지 않아요.")}</Notice>}
           {d.diagnosis.generation_evidence && <Card title={tx("생성 모델에 전달된 근거")}><p>{tx("검색 상위 K에서 {0}/{1}개 · 실제 생성 입력에 {2}/{3}개", d.diagnosis.generation_evidence.retrieved, d.diagnosis.generation_evidence.gold, d.diagnosis.generation_evidence.supplied, d.diagnosis.generation_evidence.gold)}</p>{d.diagnosis.generation_evidence.status === "generation_input_incomplete" && <Notice tone="warn">{tx("검색에는 정답 근거가 있었지만 생성 입력에서 일부 빠졌어요. 답변 노드의 근거 수를 검토하세요.")}</Notice>}<p className="muted">{tx("원문 범위의 겹침을 확인한 진단이며, 답변의 사실성이나 인용의 의미 정확성을 확정하지 않아요.")}</p></Card>}
@@ -169,7 +182,8 @@ function FailureCase() {
                       <tr key={i}>
                         <td>
                           {docName(g.document_id)}
-                          {g.page ? tx(" ({0}쪽)", g.page) : ""} <span className="muted">{tx("글자 {0}–{1}", g.char_start, g.char_end)}</span>
+                          {g.page ? tx(" ({0}쪽)", g.page) : ""} <span className="muted">{tx("글자 {0}–{1}", g.char_start, g.char_end)}</span>{" "}
+                          <Link to={sourceHref(pid, g, { run: d.run_id, eid, crid })}>{tx("원본 보기")}</Link>
                         </td>
                         <td>{v?.final_rank ?? "—"}</td>
                         <td>
@@ -218,23 +232,8 @@ function FailureCase() {
           </Card>
         </div>
 
-        <Card title={tx("원인 가설")}>
-          <p className="field__hint">{tx("추적 데이터로 자동으로 만든 가설이에요. 확인한 원인만 리포트 집계에 ‘확정’으로 들어가요.")}</p>
-          {d.diagnosis.hypotheses.length === 0 ? (
-            <p className="muted">{tx("실패로 분류되지 않은 문항이에요.")}</p>
-          ) : (
-            <ul className="hyp-list">
-              {d.diagnosis.hypotheses.map((h, i) => (
-                <li key={h.cause} className={`hyp ${i === 0 ? "hyp--top" : ""}`}>
-                  <div className="row hyp__head">
-                    <strong>{sx(h.label)}</strong>
-                    <span className="muted">{STRENGTH[h.strength]}</span>
-                  </div>
-                  <p className="hyp__body">{sx(h.evidence)}</p>
-                </li>
-              ))}
-            </ul>
-          )}
+        <Card title={tx("원인 확정")}>
+          <p className="field__hint">{tx("관찰과 실험 결과를 보고 직접 정하세요. 확정한 원인만 리포트 집계에 ‘확정’으로 들어가요.")}</p>
           {d.cause === "no_data" && (
             <Notice tone="warn">
               {tx("정답 근거가 평가 스냅샷에 없어요.")}{" "}<Link to={`/projects/${pid}/sources`}>{tx("자료 화면")}</Link>{tx("에서 확인하고 근거를 다시 지정하세요.")}

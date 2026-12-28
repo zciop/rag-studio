@@ -39,6 +39,12 @@ CAUSE_LABEL = {
     "generation_error": "생성/인용 오류",
     "system_error": "시스템 오류",
     "no_data": "데이터 없음",
+    # 아래는 추적만으로 정하지 않는다. 문항 분석(failure_case)의 가설을 사람이 확정할 때 쓴다.
+    "structure_loss": "문서 구조 손실",
+    "row_column": "행·열 선택",
+    "period_unit": "기간·단위",
+    "calculation": "계산",
+    "over_abstain": "과보류",
 }
 _UPSTREAM = ("retrieval_miss", "filter_drop", "rerank_drop", "rank_low")
 

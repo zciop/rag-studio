@@ -1655,5 +1655,69 @@
       "analogy": "Finding by meaning instead of letters in a foreign book",
       "when_to_change": "When people often ask in English about Korean sources"
     }
+  },
+  "cell_approval": {
+    "term": "칸 승인",
+    "short": "자동으로 확인하지 못한 표의 칸을 사람이 원본과 비교해 맞다고 표시해요. 자동 확인과 따로 세고, 새 버전으로 저장해요.",
+    "analogy": "영수증을 보고 장부의 숫자에 도장 찍기",
+    "when_to_change": "스캔한 표라서 답이 보류될 때",
+    "related": [
+      "over_abstain"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Cell approval",
+      "short": "A person compares a table cell with the source and marks it correct. It is counted apart from automatic checks and saved as a new version.",
+      "analogy": "Stamping a ledger entry after checking the receipt",
+      "when_to_change": "When answers are held because the table came from a scan"
+    }
+  },
+  "over_abstain": {
+    "term": "과보류",
+    "short": "자료에 답이 있는데도 답하지 않은 경우예요. 틀린 답과 따로 세요.",
+    "analogy": "답을 알면서 손을 들지 않는 것",
+    "when_to_change": "보류율이 높고 보류한 값이 정답과 같을 때",
+    "related": [
+      "cell_approval"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Held unnecessarily",
+      "short": "The sources contain the answer but none was given. Counted apart from wrong answers.",
+      "analogy": "Knowing the answer but not raising a hand",
+      "when_to_change": "When many answers are held and the held values are correct"
+    }
+  },
+  "evidence_chain": {
+    "term": "근거 사슬(Evidence DNA)",
+    "short": "답 하나의 근거를 원본, 파싱, 구조화, 검색, 컨텍스트, 답변 주장까지 이어서 보여 줘요.",
+    "analogy": "택배가 거쳐 온 곳을 차례로 보는 배송 조회",
+    "when_to_change": "답이 왜 그렇게 나왔는지 단계별로 찾을 때",
+    "related": [
+      "cell_approval"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Evidence chain (Evidence DNA)",
+      "short": "Shows the evidence for one answer from source, parsing, structure, search and context to the claims in the answer.",
+      "analogy": "Tracking every stop a parcel made",
+      "when_to_change": "When you need to find which step led to an answer"
+    }
+  },
+  "cause_hypothesis": {
+    "term": "원인 가설",
+    "short": "실행 기록에서 관찰한 사실로 추측한 실패 원인이에요. 실험 결과와 사람의 확정은 따로 표시해요.",
+    "analogy": "증상을 보고 세운 진단 후보",
+    "when_to_change": "문항이 왜 틀렸는지 실험으로 확인할 때",
+    "related": [
+      "evidence_chain"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Cause hypothesis",
+      "short": "A likely cause of failure inferred from recorded facts. Test results and human confirmation are shown separately.",
+      "analogy": "A candidate diagnosis based on symptoms",
+      "when_to_change": "When testing why a question failed"
+    }
   }
 }

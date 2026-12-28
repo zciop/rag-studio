@@ -11,6 +11,8 @@ import { formatMetric, HelpButton } from "../features/learning/Learning";
 import { RegressionPanel } from "./OperationsSettings";
 import { SharePanel } from "./SharePanel";
 import { EvaluationReceiptCard, HumanReviewBadge, TrapBadge } from "../features/evidence/EvidenceReceipt";
+import { FailureBreakdown } from "../features/evidence/FailureAnalysis";
+import { CAUSE_LABEL } from "./FailureCasePage";
 import { tx, useLang, sx, errorText } from "../i18n/tx";
 import { FailureDiagnosePanel } from "../features/failure/FailureDiagnosePanel";
 
@@ -384,6 +386,7 @@ export function EvalReportPage() {
       {!running && s.ended_at && !s.external && c?.split === "dev" && <RepeatAndImprove key={eid} pid={pid} eid={eid} target={c.target} mode={c.mode} />}
       {!running && s.ended_at && s.external && c?.split === "dev" && <Card title={tx("외부 RAG 개선 및 재평가")}><p>{tx("실패한 문항의 실제 응답과 근거를 확인하고 외부 코드에서 고쳐 보세요. 내부 추적이 없는 원인은 가설로만 볼 수 있어요. 기존 문항·K·지표를 그대로 두고 수정본을 연결할 수 있어요.")}</p><Link className="btn btn--secondary" to={`/projects/${pid}/connections?repeat=${eid}`}>{tx("수정한 외부 RAG 동일 DEV 평가")}</Link></Card>}
       {!!s.generation_evidence?.measured && <Card title={tx("검색과 답변 사이의 근거 손실")}><p className="muted">{tx("원문 범위를 기준으로 {0}문항을 측정했어요. 의미가 같다는 뜻은 아니에요.", s.generation_evidence.measured)}</p><dl className="stat-list"><div><dt>{tx("검색 단계에서 근거가 부족함")}</dt><dd>{tx("{0}개", s.generation_evidence.retrieval_incomplete)}</dd></div><div><dt>{tx("검색은 됐지만 답변 입력에서 빠짐")}</dt><dd>{tx("{0}개", s.generation_evidence.generation_input_incomplete)}</dd></div><div><dt>{tx("근거가 모두 전달됨")}</dt><dd>{tx("{0}개", s.generation_evidence.complete)}</dd></div></dl></Card>}
+      {!running && s.ended_at && !s.external && <FailureBreakdown pid={pid} eid={eid} labels={CAUSE_LABEL} />}
       {!running && !!s.diagnostic_priorities?.length && <Card title={tx("실패 원인별 개선 우선순위")}><p className="muted">{tx("데이터·실행·필터 문제부터 확인하고, 실제 실패 건수가 많은 순서로 정렬했어요. 자동 판정은 가설이며, 원인 확정과 비용 승인은 따로 해요.")}</p>{s.diagnostic_priorities.map((p) => <div key={p.cause} className="stack"><strong>{tx("{0} · {1}건 (확정 {2}건)", sx(p.label), p.count, p.confirmed)}</strong><p>{sx(p.action)}{p.stages.length ? tx(" · 관련 단계 {0}", p.stages.join(", ")) : ""}</p><div className="row wrap">{p.case_result_ids.map((id, i) => <Link key={id} to={`${base}/cases/${id}`}>{tx("근거 문항 {0}", i + 1)}</Link>)}</div></div>)}</Card>}
       {!running && s.ended_at && <CompositePanel key={eid} pid={pid} eid={eid} metrics={s.metrics} />}
       {!running && s.ended_at && <RubricPanel pid={pid} eid={eid} />}

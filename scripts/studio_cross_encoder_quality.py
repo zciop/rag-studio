@@ -13,11 +13,11 @@ from statistics import mean
 from typing import Any
 
 from studio_generalization import RELEASES, load_hf, spec_for, write
+from studio_hub import hub_file
 
 from rag_studio.application import model_library, pipelines
 from rag_studio.runtime import engine
 from rag_studio.runtime.cross_encoder import CrossEncoder, rerank_prefix
-from rag_studio.runtime.dense import hub_file
 
 WEIGHTS = (0.0, 0.25, 0.5, 1.0)
 PREFIX = 20

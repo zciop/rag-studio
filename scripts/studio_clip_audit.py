@@ -13,12 +13,12 @@ from pathlib import Path
 
 from PIL import Image
 from studio_hotpot_audit import graph
+from studio_hub import hub_file
 
 from rag_studio.adapters import visual_retrieval
 from rag_studio.adapters.parsers import parse
 from rag_studio.application.visual_search import fuse_pages
 from rag_studio.runtime import engine
-from rag_studio.runtime.dense import hub_file
 from rag_studio.storage.files import LocalFileStore
 
 REPO = "HuggingFaceM4/ChartQA"

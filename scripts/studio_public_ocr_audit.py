@@ -13,9 +13,9 @@ from pathlib import Path
 from typing import Any
 
 from PIL import Image
+from studio_hub import hub_file
 
 from rag_studio.adapters.parsers import ParseError, parse
-from rag_studio.runtime.dense import hub_file
 from rag_studio.runtime.ocr_metrics import evaluate
 
 REPO = "schift-io/koocr-bench-v2"

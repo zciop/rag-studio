@@ -15,9 +15,9 @@ from statistics import mean
 
 import httpx
 from huggingface_hub import HfApi
+from studio_hub import hub_file, hub_retry
 
 from rag_studio.runtime import focused_answer, generate, llm, stats, structured_answer
-from rag_studio.runtime.dense import hub_file, hub_retry
 
 REPO = "KorQuAD/squad_kor_v1"
 BASE = "http://127.0.0.1:11434"

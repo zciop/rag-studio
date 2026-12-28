@@ -18,12 +18,12 @@ from typing import Any
 
 import httpx
 from fastapi.testclient import TestClient
+from studio_hub import hub_file
 
 from rag_studio.app import create_app
 from rag_studio.application import jobs, model_library, pipelines
 from rag_studio.domain.schemas import PipelineSpec
 from rag_studio.runtime import engine
-from rag_studio.runtime.dense import hub_file
 from rag_studio.settings import Settings
 from rag_studio.storage.migrate import upgrade
 

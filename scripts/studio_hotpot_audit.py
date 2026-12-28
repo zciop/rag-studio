@@ -13,11 +13,11 @@ from statistics import mean
 from typing import Any
 
 from studio_generalization import api_smoke, spec_for, write
+from studio_hub import hub_file
 
 from rag_studio.application import model_library, pipelines
 from rag_studio.domain.schemas import PipelineSpec
 from rag_studio.runtime import engine, generate
-from rag_studio.runtime.dense import hub_file
 
 REPO = "hotpotqa/hotpot_qa"
 REVISION = "1908d6afbbead072334abe2965f91bd2709910ab"

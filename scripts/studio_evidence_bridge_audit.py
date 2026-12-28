@@ -15,11 +15,11 @@ from typing import Any
 
 from studio_generalization import write
 from studio_hotpot_audit import FILE, REPO, REVISION, SAMPLE, graph, inputs
+from studio_hub import hub_file
 
 from rag_studio.application import model_library, pipelines
 from rag_studio.domain.schemas import PipelineSpec
 from rag_studio.runtime import engine
-from rag_studio.runtime.dense import hub_file
 
 ENTITY = re.compile(r"\b[A-Z][A-Za-z0-9'-]*(?:\s+[A-Z][A-Za-z0-9'-]*){0,4}\b")
 COMPARISON = re.compile(r"\b(?:both|either|earlier|later|first|older|younger|same|different|versus|than)\b", re.I)

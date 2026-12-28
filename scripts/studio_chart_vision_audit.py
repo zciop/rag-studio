@@ -9,9 +9,10 @@ import json
 import time
 from pathlib import Path
 
+from studio_hub import hub_file
+
 from rag_studio.adapters import image_vision
 from rag_studio.adapters.parsers import ParseError
-from rag_studio.runtime.dense import hub_file
 
 REPO = "HuggingFaceM4/ChartQA"
 REVISION = "c9de78f4824a8bef114b3c12d52202ffdaf56d32"

@@ -877,7 +877,8 @@ def _series(table: Table, text: str, periods: Sequence[Period]) -> Found | None:
     return best
 
 
-_PARTICLE = r"(?=$|[^\w]|(?:의|은|는|이|가|을|를|에서|에|과|와|도|만|보다|부터|까지|로)(?![^\W\d_a-z]))"
+_JOSA = r"(?:의|은|는|이|가|을|를|에서|에|과|와|도|만|보다|부터|까지|로)(?![^\W\d_a-z])"
+_PARTICLE = rf"(?=$|[^\w]|{_JOSA})"
 
 
 def _plain(text: str) -> str:
@@ -885,22 +886,36 @@ def _plain(text: str) -> str:
     return " ".join(re.sub(r"[(\[][^()\[\]]*[)\]]", " ", unicodedata.normalize("NFKC", text)).casefold().split())
 
 
-def _literal(table: Table, text: str) -> Found | None:
+def _literal(table: Table, text: str, period: Period | None) -> Found | None:
     """행 이름과 열 머리글이 모두 질문에 글자 그대로 있는 칸. 그런 칸이 하나뿐일 때만 고른다.
 
-    한 글자 이름(남·여), 숫자가 든 이름(101, 2창고, A동)처럼 낱말로 나누면 사라지는 이름을 맡는다."""
+    한 글자 이름(남·여), 숫자가 든 이름(101, 2창고, A동)처럼 낱말로 나누면 사라지는 이름을 맡는다.
+    그 칸의 이름이 설명하지 못하는 말이 질문에 남거나 물은 기간이 아니면 고르지 않는다."""
     said = _plain(text)
+
+    def place(name: str) -> str:
+        return rf"(?<!\w){re.escape(name)}{_PARTICLE}"
 
     @cache
     def there(name: str) -> bool:
-        return re.search(rf"(?<!\w){re.escape(name)}{_PARTICLE}", said) is not None
+        return re.search(place(name), said) is not None
 
     hits = [c for c in table.cells if len(c.names) > 1 and all(there(n) for n in c.names)]
-    return Found(1.0, hits) if len(hits) == 1 else None
+    if len(hits) != 1:
+        return None
+    cell = hits[0]
+    if period is not None and cell.period is not None and not cell.period.covers(period):
+        return None
+    # 이름과 조사를 지운 뒤 남은 말만 본다. 낱말로 나눈 결과는 앞뒤 글에 따라 달라 이름끼리 견줄 수 없다.
+    rest = said
+    for name in sorted(cell.names, key=len, reverse=True):
+        rest = re.sub(rf"{place(name)}(?:{_JOSA})?", " ", rest)
+    known = cell.row_terms | cell.col_terms | cell.section_terms | terms(table.sheet)
+    return None if _wanted(rest, table) - _OP_WORDS - known else Found(1.0, hits)
 
 
 def _single(table: Table, text: str, period: Period | None, near: Cell | None = None) -> Found | None:
-    if (exact := _literal(table, text)) is not None:
+    if (exact := _literal(table, text, period)) is not None:
         return exact
     asked = _wanted(text, table)
     dated = any(c.period is not None and c.period.year is not None for c in table.cells)
@@ -1195,13 +1210,37 @@ def answer(
     question: str, chunk_ids: Sequence[str], corpus: Mapping[str, Any], min_score: float = MIN_SCORE
 ) -> Answer | None:
     """검색된 문서의 표에서 답을 계산한다. 맞는 칸을 확신할 수 없으면 None."""
+    return resolve(question, chunk_ids, corpus, min_score)[0]
+
+
+@dataclass(frozen=True)
+class Withheld:
+    """질문에 맞는 칸을 찾았지만 확인되지 않은 칸이 걸려 답하지 않은 것."""
+
+    cells: list[tuple[str, str]]  # 보류한 칸의 (청크, 주소). 쓴 칸을 앞에 둔다
+    document: str
+
+
+def _withheld(got: Answer, table: Table) -> Withheld:
+    used = {(c.row, c.col) for c in got.cells}
+    rows, cols = {c.row for c in got.cells}, {c.col for c in got.cells}
+    held = [c for c in table.cells if (c.row, c.col) in table.held and (c.row in rows or c.col in cols)]
+    held.sort(key=lambda c: (c.row, c.col) not in used)
+    return Withheld([(c.chunk_id, c.address) for c in held if c.chunk_id], table.document)
+
+
+def resolve(
+    question: str, chunk_ids: Sequence[str], corpus: Mapping[str, Any], min_score: float = MIN_SCORE
+) -> tuple[Answer | None, Withheld | None]:
+    """(답, 보류). 답할 만큼 잘 맞는 칸이 확인되지 않은 것이면 답 대신 그 칸을 돌려준다."""
     plans = understand(question)
     if not plans:
-        return None
+        return None, None
     tables: list[Table] = []
     found: list[tuple[float, int, Answer, str]] = []
     said = terms(unicodedata.normalize("NFKC", question))
     blocked = float("-inf")  # 보류한 칸 때문에 답하지 못한 표 가운데 가장 잘 맞은 정도
+    withheld: tuple[float, Withheld] | None = None
     for i, plan in enumerate(plans):
         for t in read_tables(chunk_ids, corpus) if not i else tables:
             if not i:
@@ -1209,20 +1248,25 @@ def answer(
             got = _calc(plan, t)
             named = TITLE_GAIN * len(said & title_words(t))  # 질문이 부른 제목의 표를 앞세운다
             if got is not None and _touches_held(got, t) and got.score >= min_score:
-                blocked = max(blocked, got.score + named - RANK_COST * t.rank - 0.05 * i)
+                value = got.score + named - RANK_COST * t.rank - 0.05 * i
+                blocked = max(blocked, value)
+                sure = got.op != "lookup" or got.score >= MIN_LOOKUP
+                if sure and (withheld is None or value > withheld[0]) and (w := _withheld(got, t)).cells:
+                    withheld = (value, w)
                 continue
             if got is None or got.score < (max(min_score, MIN_LOOKUP) if got.op == "lookup" else min_score):
                 continue
             found.append((got.score + named - RANK_COST * t.rank - 0.05 * i, -len(found), got, t.document))
+    stopped = withheld[1] if withheld else None
     if not found:
-        return None
+        return None, stopped
     value, _, best, document = max(found, key=lambda x: x[:2])
     if blocked >= value:
-        return None  # 더 잘 맞는 표의 값이 보류됐는데 다른 문서의 값으로 답하지 않는다
+        return None, stopped  # 더 잘 맞는 표의 값이 보류됐는데 다른 문서의 값으로 답하지 않는다
     # 회사마다 같은 이름의 표가 있으면 어느 문서의 값인지 사용자가 알아야 한다.
     names = {
         str(corpus[g.cells[0].chunk_id].meta.get("document") or d)
         for _, _, g, d in found
         if d != document and g.op == best.op and g.score >= best.score - 0.02 and g.text != best.text
     }
-    return replace(best, others=sorted(names)[:5])
+    return replace(best, others=sorted(names)[:5]), None

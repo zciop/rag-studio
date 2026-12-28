@@ -6,6 +6,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { api, ApiError, errorMessage, type CompareResult, type Locator, type QueryResult, type QuoteVerification, type RunCitation, type RunRecord } from "../api/client";
 import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField } from "../components/ui";
 import { EvidenceDnaReceipt, HumanReviewBadge, QuoteBadge, StageTimeline } from "../features/evidence/EvidenceReceipt";
+import { HeldCells } from "../features/evidence/HeldCells";
+import { numberGuard } from "../features/evidence/numberGuard";
 import { VisualSearchPanel } from "./VisualSearchPanel";
 import { Modal } from "../components/Modal";
 import type { VersionInfo } from "../features/builder/types";
@@ -228,6 +230,7 @@ function AnswerCard({ pid, r, selected, onCite, onTrace }: { pid: string; r: Que
   const locale = lang === "ko" ? "ko-KR" : "en-US";
   const run: RunRecord = r.run;
   const st = run.answer_status ? ANSWER_STATUS[run.answer_status] : null;
+  const guard = numberGuard(r.generation);
   const costText = run.cost === null
     ? t("playground.meta.zeroCost")
     : t("playground.meta.cost", { cost: run.cost.toLocaleString(locale), estimate: run.cost_is_estimate ? t("playground.meta.estimate") : "" });
@@ -270,7 +273,7 @@ function AnswerCard({ pid, r, selected, onCite, onTrace }: { pid: string; r: Que
         return <details key={i}><summary>{detailLabel}{t("playground.details.experimentalSuffix")}</summary><pre className="mono" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(n, null, 2)}</pre></details>;
       })}
       {run.answer && <p className="answer">{run.answer}</p>}
-      {run.answer_status === "abstained" && <p>{t("playground.answer.abstained")}</p>}
+      {run.answer_status === "abstained" && (guard ? <HeldCells guard={guard} href={(loc) => sourceHref(pid, loc)} /> : <p>{t("playground.answer.abstained")}</p>)}
       {run.answer_status === "error" && run.error && (
         <Notice tone="err">
           {errorText(run.error)} <span className="mono">({run.error.code})</span>

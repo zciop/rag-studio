@@ -27,7 +27,7 @@ from .language import HANGUL, normalize_for_search
 from .tokenize import NUMBER, get_tokenizer, stem_english
 
 # 답변 규칙 버전. 구성 해시가 같아도 규칙이 다르면 결과가 달라지므로 Run에 함께 기록한다.
-ANSWER_RULES_VERSION = "3"
+ANSWER_RULES_VERSION = "4"
 
 # 'a.m.'·'p.m.' 뒤에서는 문장을 자르지 않는다.
 SENT_SPLIT = re.compile(r"(?<=[.!?。])(?<!\b[apAP]\.[mM]\.)\s+|\n+")
@@ -80,6 +80,8 @@ class GenResult:
     tokens_out: int | None = None
     # 인용한 근거별로 답을 뒷받침하는 청크. 추출형은 문장이 있던 청크, LLM은 그 번호로 보여 준 청크 전부다.
     support: dict[str, list[str]] = field(default_factory=dict)
+    # 추출형이 고른 문장: (질문과 맞은 정도, 문장, 근거 대표 청크, 문장이 있던 청크)
+    sentences: list[tuple[float, str, str, str]] = field(default_factory=list)
 
 
 def suspicious(evidence: Sequence[EvidenceItem]) -> list[str]:
@@ -322,12 +324,18 @@ def extractive(
     if not chosen:
         return GenResult(None, [], "abstained", notes={**notes, "reason": "질문과 충분히 겹치는 근거 문장이 없어요"})
     chosen.sort(key=lambda x: (x[1], x[2]))  # 원문 순서로
+    return from_sentences([(share, sent, cid, owner[ei, si]) for share, ei, si, sent, cid in chosen], notes)
+
+
+def from_sentences(chosen: Sequence[tuple[float, str, str, str]], notes: dict[str, Any]) -> GenResult:
+    """고른 문장을 이은 답과 그 문장이 있던 청크만 가리키는 인용."""
     support: dict[str, list[str]] = {}
-    for _, ei, si, _, cid in chosen:
+    for _, _, cid, member in chosen:
         members = support.setdefault(cid, [])
-        if owner[ei, si] not in members:
-            members.append(owner[ei, si])
-    return GenResult(" ".join(x[3] for x in chosen), list(support), "answered", notes=notes, support=support)
+        if member not in members:
+            members.append(member)
+    answer = " ".join(x[1] for x in chosen)
+    return GenResult(answer, list(support), "answered", notes=notes, support=support, sentences=list(chosen))
 
 
 # ---------------------------------------------------------------- LLM 프롬프트·파싱

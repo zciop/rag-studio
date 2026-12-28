@@ -7,7 +7,8 @@
 엑셀이 파일에 저장해 둔 수식 결과(value_basis="stored_formula")는 따로 다룬다. 다시 계산해 확인하지 못했으므로
 verified=false로 두되, 파일에 적힌 값 그대로라서 답에는 쓰고 "저장된 수식 결과"라고 밝힌다.
 표 다시 읽기에서 직접 계산한 값(value_basis="filled_formula")도 견줄 값이 없으므로 같은 규칙을 쓴다.
-비전 모델이 스캔 쪽에서 읽었고 견줄 글자 층이 없는 칸(value_basis="vision_unconfirmed")도 답에 쓰되 미확인이라고 밝힌다.
+비전 모델이 읽었고 견줄 글자 층도 계산도 없는 칸(value_basis="vision_unconfirmed")은 답에 쓰지 않고
+사람 검토로 넘긴다.
 """
 
 from __future__ import annotations
@@ -28,7 +29,8 @@ UNCONFIRMED: tuple[str, ...] = (
     "stored_formula",
     "filled_formula",
     "vision_unconfirmed",
-)  # 답에 쓰되 검증됨으로 두지 않는 값
+)  # 검증됨으로 두지 않는 값
+USABLE_UNCONFIRMED: tuple[str, ...] = ("stored_formula", "filled_formula")  # 그 가운데 밝히고 답에 쓰는 값
 
 
 class _Model(BaseModel):
@@ -75,7 +77,7 @@ class CellEvidence(_Model):
 
 def review_reason(confidence: float | None, verified: bool, basis: ValueBasis | None = None) -> ReviewReason | None:
     """결정론 판정: <0.8 → low_confidence, 미검증 → unverified, 신뢰도 없음 → no_confidence."""
-    if basis in UNCONFIRMED and not verified:
+    if basis in USABLE_UNCONFIRMED and not verified:
         return None
     if not verified:
         return "unverified"

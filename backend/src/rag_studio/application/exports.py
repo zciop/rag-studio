@@ -83,7 +83,7 @@ def _dep_versions(spec: PipelineSpec) -> list[tuple[str, str, str]]:
         for n in spec.nodes
         if n.type in ("index.bm25", "index.sparse", "rerank.lexical")
     }
-    if "multilingual" in tokenizers or any(n.type == "answer.extractive" for n in spec.nodes):
+    if "multilingual" in tokenizers or any(n.type.startswith("answer.") for n in spec.nodes):
         names += MULTILINGUAL_DEPS
     elif "kiwi" in tokenizers or any(n.type in ("query.expand", "retrieve.adaptive") for n in spec.nodes):
         names += KIWI_DEPS

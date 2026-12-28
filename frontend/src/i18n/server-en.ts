@@ -907,4 +907,8 @@ export const SERVER: Readonly<Record<string, string>> = {
   "## 질문 유형별 Recall": "## Recall by question type",
   "Reader Gate 모델은 넣지 않아요 — prepare_models.py로 내려받고 SHA256을 확인하세요": "Reader Gate models are not included. Run prepare_models.py to download them and check SHA256.",
   "물은 연도({})의 값이 아니라 보류했어요 — {}은 표에서 '{}' 칸의 값이에요": "Stopped: {1} is not a value for the year you asked about ({0}). In the table it belongs to '{2}'.",
+  "표의 값과 달라 보류했어요 — 답은 {}, 표의 {} 칸은 {}이에요": "Stopped: the answer said {0}, but cell {1} in the table says {2}.",
+  "읽은 값과 원문이 달라 보류했어요 — {} 칸: 읽은 값 {}, 원문 {}": "Stopped: cell {0} was read as {1}, but the source says {2}.",
+  "표에서 찾은 칸을 아직 확인하지 못해 보류했어요 — {} 칸을 원본에서 확인하세요": "Stopped: cell {0} matches the question but has not been confirmed. Check it in the source.",
+  "확인하지 못한 칸의 값이라 보류했어요 — {}({})을 원본에서 확인하세요": "Stopped: {0} comes from cell {1}, which has not been confirmed. Check it in the source.",
 };

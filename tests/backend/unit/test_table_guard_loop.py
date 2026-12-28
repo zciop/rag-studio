@@ -7,6 +7,7 @@ VL 자리에는 정답 표를 돌려주는 MockTransport를 둔다. 유료 호�
 from __future__ import annotations
 
 import json
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,9 @@ QUESTIONS = [
     for x in (BENCH / "census_columns" / "census_column_questions.jsonl").read_text(encoding="utf-8").splitlines()
 ]
 LINES = list(dict.fromkeys(x["text_layer_line"] for x in GOLD))
+#: 저장소에는 머리글 줄의 원문이 없다. 표의 연도 순서를 옮긴 합성 줄이며 실제 쪽의 글자 층이 아니다.
+YEARS = "2022 2023"
+PAGE_TEXT = "\n".join([YEARS, *LINES])
 
 
 def census_table() -> dict[str, Any]:
@@ -70,7 +74,7 @@ def pdf(pages: list[list[str]]) -> bytes:
 CENSUS_PDF = pdf(
     [
         ["Income in the United States.", PROSE],
-        ["Characteristic", "Median income", "Margin of error", "Percent change", *LINES],
+        ["Characteristic", YEARS, "Median income", "Margin of error", "Percent change", *LINES],
     ]
 )
 
@@ -156,7 +160,7 @@ def test_census_questions_through_the_app(client: TestClient, app, monkeypatch: 
 def test_every_single_digit_misread_is_held():
     """글자 층이 멀쩡한 쪽에서 모델이 숫자 하나를 틀리게 읽으면 그 칸은 답에 쓰이지 않는다."""
     table = census_table()
-    header, rows, text = table["header_rows"], table["rows"], "\n".join(LINES)
+    header, rows, text = table["header_rows"], table["rows"], PAGE_TEXT
     clean = vl_table.check(header, rows, text)
     assert {s for s, _ in clean.values()} == {"confirmed"} and len(clean) == 40
     for r, row in enumerate(rows):
@@ -171,7 +175,7 @@ def test_two_swapped_values_do_not_both_pass():
     table = census_table()
     rows = [list(x) for x in table["rows"]]
     rows[2][2], rows[2][5] = rows[2][5], rows[2][2]  # 2022년과 2023년 중위소득을 바꿔 읽음
-    got = vl_table.check(table["header_rows"], rows, "\n".join(LINES))
+    got = vl_table.check(table["header_rows"], rows, PAGE_TEXT)
     r = len(table["header_rows"]) + 2
     assert "held" in {got[(r, 2)][0], got[(r, 5)][0]}
 
@@ -186,19 +190,23 @@ def test_broken_text_layer_digit_goes_to_a_person():
     assert all(got[(1, c)][0] == "confirmed" for c in range(2, 9))
 
 
-def test_page_without_text_layer_is_usable_but_not_verified():
+def test_page_without_text_layer_is_not_used_in_answers():
+    """P3-01: 견줄 글자도 계산도 없는 스캔 숫자는 UNKNOWN이다. 확정 수치로 답하지 않는다."""
     blocks = vl_table.row_blocks(
         page=1, number=1, title="매출", unit="백만원", header=[["구분", "2022", "2023"]], rows=[["서울", "100", "250"]]
     )
     cells = blocks[-1][1]["cells"]
     assert [c["verified"] for c in cells] == [False, False]
-    assert [c["usable_as_evidence"] for c in cells] == [True, True]
+    assert [c["usable_as_evidence"] for c in cells] == [False, False]
+    assert [c["evidence_state"] for c in cells] == ["UNKNOWN", "UNKNOWN"]
 
 
 def test_total_that_does_not_add_up_is_held():
     rows = [["서울", "100", "250"], ["부산", "50", "70"], ["합계", "150", "330"]]
-    got = vl_table.check([["구분", "2022", "2023"]], rows, "")
+    got = vl_table.check([["구분", "온라인", "매장"]], rows, "")
     assert got[(3, 1)] == ("confirmed", "arithmetic") and got[(3, 2)] == ("held", "arithmetic")
+    dated = vl_table.check([["구분", "2022", "2023"]], rows, "")  # 합계는 연도를 증명하지 않는다
+    assert dated[(3, 1)] == ("held", "header_unconfirmed") and dated[(3, 2)] == ("held", "arithmetic")
 
 
 def test_row_with_missing_cell_is_held():
@@ -215,7 +223,7 @@ def corpus() -> dict[str, ChunkRecord]:
         unit="",
         header=t["header_rows"],
         rows=t["rows"],
-        page_text="\n".join(LINES),
+        page_text=PAGE_TEXT,
     )
     out = {
         f"c{i}": ChunkRecord(f"c{i}", x, {"document_id": "d", "document": "census.pdf"})
@@ -252,8 +260,11 @@ def test_ordinary_text_page_is_not_sent():
     assert nemotron_vl.risky_pages(parsers.parse_pdf(CENSUS_PDF)) == [2]
 
 
-def test_scan_table_questions_with_a_perfect_reader():
-    """합성 스캔 표 20쪽 · 40문항: 표를 완벽하게 읽었을 때 답 단계가 틀리지 않는지 본다(실측 아님)."""
+@pytest.mark.parametrize("printed", [True, False])
+def test_scan_table_questions_with_a_perfect_reader(printed: bool):
+    """합성 표 20쪽 · 40문항, 표를 완벽하게 읽었을 때(실측 아님).
+
+    같은 내용의 글자 층이 있으면 모두 확인되어 40문항을 맞힌다. 글자 층도 합계도 없는 스캔이면 모두 보류한다."""
     gold = json.loads((BENCH.parent / "scan-tables-v1.json").read_text(encoding="utf-8"))
     chunks: dict[str, ChunkRecord] = {}
     for p in gold["pages"]:
@@ -263,7 +274,10 @@ def test_scan_table_questions_with_a_perfect_reader():
         rows: dict[tuple[str, ...], list[str]] = {}
         for c in p["cells"]:
             rows.setdefault(tuple(c["row"]), list(c["row"])).append(c["value"])
+        page_text = [f"(단위: {p['unit']})", *(" ".join(k for k, _ in groupby(x for x in r if x)) for r in header)]
+        page_text += [" ".join(r) for r in rows.values()]
         for text, meta in vl_table.row_blocks(
+            page_text="\n".join(page_text) if printed else "",
             page=p["page"],
             number=1,
             title=p["title"],
@@ -277,7 +291,10 @@ def test_scan_table_questions_with_a_perfect_reader():
     for p in gold["pages"]:
         near = sorted(chunks, key=lambda c: not c.startswith(f"p{p['page']}-"))
         for q in p["questions"]:
-            got = table_answer.answer(q["question"], near, chunks)
+            got, withheld = table_answer.resolve(q["question"], near, chunks)
+            if not printed:
+                assert got is None and withheld is not None, q
+                continue
             assert got is not None, q
             assert got.text.replace(",", "").replace("△", "-") == q["answer"].replace(",", "").replace("△", "-"), q
 
@@ -291,10 +308,11 @@ def test_question_that_fits_two_cells_is_not_guessed():
     assert table_answer.answer("서울의 매출은?", list(chunks), chunks) is None
 
 
-def test_known_gap_swapped_year_headers_are_not_caught():
-    """알려진 한계: 값과 순서만 견주므로 머리글의 2022와 2023을 바꿔 읽으면 통과한다. 막게 되면 이 시험을 바꾼다."""
+def test_swapped_year_headers_are_a_conflict():
+    """머리글의 2022와 2023을 바꿔 읽으면 연도가 적힌 열은 모두 보류한다. 연도가 없는 증감률 열은 그대로다."""
     table = census_table()
     swap: dict[str, str] = {"2022": "2023", "2023": "2022"}
     header: list[list[str]] = [[swap.get(str(c), str(c)) for c in row] for row in table["header_rows"]]
-    got = vl_table.check(header, table["rows"], "\n".join(LINES))
-    assert {s for s, _ in got.values()} == {"confirmed"}
+    got = vl_table.check(header, table["rows"], PAGE_TEXT)
+    assert {v for (_, c), v in got.items() if c <= 6} == {("held", "header_conflict")}
+    assert {v for (_, c), v in got.items() if c > 6} == {("confirmed", "text_layer")}

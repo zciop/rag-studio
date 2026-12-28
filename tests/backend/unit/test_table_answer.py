@@ -227,3 +227,42 @@ def test_money_unit_is_not_attached_to_rates():
     rate, money = ask("2024년 영업이익률은?", rows), ask("2024년 매출액은?", rows)
     assert rate is not None and rate.text == "20%" and rate.unit is None
     assert money is not None and money.unit == "백만원"
+
+
+# ---------------------------------------------------------------- 이름이 그대로 있어도 다른 것을 묻는 질문
+
+ASSOCIATES = [
+    ["(In millions)", "2024", "2023"],
+    ["At 1 January", 65.6, 64.8],
+    ["Impairment", -7.4, -1.2],
+    ["Revenue", 10227, 9800],
+    ["At 31 December", 53.7, 65.6],
+]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What was the revenue from Norway in 2024?",  # 표에 없는 나라
+        "What is the value of the brand impairment charge in 2024?",  # 표에 없는 대상
+        "What was the market price per share of Acme at 31 December 2024?",  # 날짜만 같다
+        "What was the impairment in the fourth quarter of 2024?",  # 표에는 한 해 값뿐이다
+    ],
+)
+def test_label_found_in_the_question_does_not_hide_the_rest_of_it(question: str):
+    assert ask(question, ASSOCIATES) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "value"),
+    [("What was the impairment in 2024?", "-7.4"), ("What was the revenue in 2023?", "9,800")],
+)
+def test_label_that_covers_the_question_is_still_answered(question: str, value: str):
+    got = ask(question, ASSOCIATES)
+    assert got is not None and got.text.replace(",", "") == value.replace(",", "")
+
+
+def test_one_letter_row_name_is_still_found():
+    rows = [["구분", "2024년", "2023년"], ["남", 11, 12], ["여", 21, 22]]
+    got = ask("2024년 여의 값은?", rows)
+    assert got is not None and got.text == "21"

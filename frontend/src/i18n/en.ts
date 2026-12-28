@@ -1863,4 +1863,15 @@ export const EN: Readonly<Record<string, string>> = {
   "좋아진 문항": "Fixed questions",
   "나빠진 문항": "Regressed questions",
   "새 평가 보기": "Open new evaluation",
+  // 숫자 확인에서 보류한 칸
+  "{0} 칸 원본 보기": "View source of cell {0}",
+  "원본 보기": "View source",
+  "원문: {0}": "Source: {0}",
+  "원문 위치를 확인하지 못했어요": "Source location not confirmed",
+  "값 충돌": "Values conflict",
+  "표의 숫자를 확정할 수 없어 답을 보류했어요. 아래 칸을 원본과 비교해 보세요.": "Held back: a number in the table is not confirmed. Compare the cells below with the source.",
+  "보류한 칸": "Held cells",
+  "답에 나온 값": "Value in the answer",
+  "읽은 값": "Value read",
+  "물은 칸의 값": "Value in the cell you asked about",
 };

@@ -48,6 +48,7 @@ If V1 is missed, the report opens with `TARGET MISSED`. If E is not better than 
 
 ## Known gaps before the run
 
-- The cell check compares values and their order with the text layer. It does **not** catch a misread header, for example 2022 and 2023 swapped.
-- A scanned page with no totals has nothing to compare with. Its cells can be used in answers and are labelled unconfirmed.
+- The cell check now also compares years, column names, row names, signs and units with the text layer. A column name that the text layer does not contain is left unjudged, unless it is a year, which is held.
+- A scanned page has no text layer. Its cells are used in answers only when the totals add up and the table has no year labels. There is no screen yet to approve a cell by hand. Expect many stopped answers on scans, which puts target V2 at risk.
+- Numbers in running text transcribed by the vision model are not checked.
 - Arms B and C need a switch that turns the cell check off for scoring. It does not exist yet.

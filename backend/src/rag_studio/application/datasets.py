@@ -30,6 +30,8 @@ from .sources import read_text
 
 SPLITS = ("train", "dev", "test")
 SIMILAR_SPLIT = 0.9
+#: 자동 구성이 후보를 고를 때 쓴 문서. 이 문서의 문항은 최종 시험에 넣지 않는다.
+DESIGNED = "design_documents"
 
 
 def _about(c: EvalCaseRow) -> str | None:
@@ -575,7 +577,18 @@ def plan_splits(
     s: Session, d: Dataset, cases: list[EvalCaseRow], ratios: tuple[float, float, float] = (0.6, 0.2, 0.2)
 ) -> dict[str, str]:
     """case_id → split. 저장하지 않는다."""
-    groups = _groups(cases, _document_groups(s, d, cases))
+    about = _document_groups(s, d, cases)
+    groups = _groups(cases, about)
+    seen: set[str] = set()
+    if d.split_policy == "documents":
+        used = set((get_project(s, d.project_id).settings or {}).get(DESIGNED, []))
+        current = s.scalars(
+            select(DocumentRevision).where(DocumentRevision.project_id == d.project_id).order_by(DocumentRevision.seq)
+        )
+        root = source_analysis.clusters(list({r.document_id: r for r in current}.values())) if used else {}
+        # about의 묶음 대표는 문항이 다루는 문서 안에서 정한 것이라 전체에서 다시 찾아 견준다.
+        tuned = {root[x] for x in used if x in root}
+        seen = {groups[c.id] for c in cases if any(root.get(x) in tuned for x in about[c.id])}
     keys = sorted(set(groups.values()), key=lambda g: hashlib.sha256(f"{d.split_seed}:{g}".encode()).hexdigest())
     n = len(keys)
     cut1, cut2 = round(n * ratios[0]), round(n * (ratios[0] + ratios[1]))
@@ -584,7 +597,18 @@ def plan_splits(
         cut1 = max(1, min(cut1, n - 2))
         cut2 = max(cut1 + 1, min(cut2, n - 1))
     split_of = {g: ("train" if i < cut1 else "dev" if i < cut2 else "test") for i, g in enumerate(keys)}
+    if seen:
+        # 구성을 고를 때 본 묶음은 앞쪽(train·dev)에, 보지 않은 묶음은 뒤쪽(test)에 둔다.
+        order = [k for k in keys if k in seen] + [k for k in keys if k not in seen]
+        split_of = {g: ("train" if i < cut1 else "dev" if i < cut2 else "test") for i, g in enumerate(order)}
+        split_of |= {g: "dev" for g in seen if split_of[g] == "test"}
     return {c.id: split_of[groups[c.id]] for c in cases}
+
+
+def used_test_documents(s: Session, pid: str) -> set[str]:
+    """어느 평가셋에서든 최종 시험에 든 문항의 근거 문서."""
+    rows = s.scalars(select(EvalCaseRow).where(EvalCaseRow.project_id == pid, EvalCaseRow.split == "test"))
+    return {x for c in rows for x in ({g["document_id"] for g in c.gold_locators} | ({_about(c)} - {None})) if x}
 
 
 def document_groups(s: Session, d: Dataset, cases: list[EvalCaseRow]) -> set[str]:

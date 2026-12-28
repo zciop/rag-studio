@@ -44,7 +44,16 @@ MAX_SAME_SHAPE = 3  # 문서 이름만 바꾼 같은 문장
 
 _KO = re.compile(r"[가-힣]")
 _KO_IS = re.compile(r"^(?P<subject>[^,;:()\"'“”‘’]{2,50}?)(?P<josa>은|는)\s+(?:약\s*|총\s*|최대\s*|최소\s*)?$")
-_KO_END = re.compile(r"^\s*(?:입니다|이다|이에요|예요|임)[.。]?$")
+_KO_END = re.compile(r"^\s*(?:(?:입니다|이다|이에요|예요|임)[.。]?$|(?:이며|이고)[ ,])")
+_KO_VERB = (
+    ("있습니다", "있나요"),
+    ("있다", "있나요"),
+    ("합니다", "하나요"),
+    ("한다", "하나요"),
+    ("됩니다", "되나요"),
+    ("된다", "되나요"),
+)
+_COUNTED = re.compile(r"^[\d,.]+\s*(?P<unit>명|대|개월|개|건|회|일|주|시간|분|년|톤|%|km|kg)$")
 _EN_IS = re.compile(
     r"^(?P<subject>(?:the\s+)?[A-Za-z][^,;:()\"“”]{2,60}?)\s+(?P<be>is|was|are|were)\s+(?:about\s+)?$", re.I
 )
@@ -150,6 +159,11 @@ def natural(title: str, f: material_profile.Fact) -> str | None:
     before, after = f.sentence[:at], f.sentence[at + len(f.value) :]
     if (m := _KO_IS.match(before)) and _KO_END.match(after):
         return f"'{title}'에서 {m['subject']}{m['josa']} 얼마인가요?"
+    body = after.rstrip(" .。")
+    if (unit := _COUNTED.match(f.value)) and " " in body and "," not in body:
+        for end, ask in _KO_VERB:
+            if body.endswith(end):
+                return f"'{title}'에서 {before}몇 {unit['unit']}{body.removesuffix(end)}{ask}?"
     if (m := _EN_IS.match(before)) and _EN_END.match(after):
         subject = re.sub(r"^The ", "the ", m["subject"])
         return f"According to '{title}', what {m['be'].lower()} {subject}?"
@@ -432,16 +446,18 @@ def check(
     texts: Mapping[str, str],
     about: str,
     conflicted: set[str],
-    answer: Callable[[str], str | None],
+    answer: Callable[[str], str | None] | None,
 ) -> list[str]:
     """만든 방법과 다른 길로 정답을 확인한다. 하나라도 어긋나면 사람이 먼저 볼 문항이다.
 
     빈칸 문항은 문서 전체에서 같은 문장을 다시 찾아 빈칸의 값이 하나뿐인지 본다. 나머지는 검색부터 다시 하는
-    기준 답변기에게 묻는다. texts는 리비전별 원문, about은 답 없는 문항이 물은 문서의 리비전이다."""
+    기준 답변기에게 묻는다. 답변기를 주지 않으면 원문으로 확인할 수 있는 것만 본다.
+    texts는 리비전별 원문, about은 답 없는 문항이 물은 문서의 리비전이다."""
     blank = "___" in draft.question
     if not draft.answerable:
-        found = bool(_filled(draft.question, texts.get(about, ""))) if blank else answer(draft.question) is not None
-        return ["answer_found"] if found else []
+        if blank:
+            return ["answer_found"] if _filled(draft.question, texts.get(about, "")) else []
+        return ["answer_found"] if answer is not None and answer(draft.question) is not None else []
     flags: list[str] = []
     if [texts.get(g.revision_id, "")[g.start : g.end] for g in draft.golds] != list(draft.quotes):
         flags.append("source_mismatch")
@@ -451,6 +467,8 @@ def check(
         found_values = [_filled(draft.question, texts.get(g.revision_id, "")) for g in draft.golds]
         if any(len(v) != 1 or not answer_match.contains(draft.answer or "", next(iter(v))) for v in found_values):
             flags.append("evaluator_disagrees")
+        return flags
+    if answer is None:
         return flags
     got = answer(draft.question)
     if got is None:

@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
@@ -106,12 +108,48 @@ def _sources(s: Session, snap: Snapshot) -> tuple[list[question_design.Source], 
     return out, len({r.document_id for r in revisions.values()}) - len(chosen)
 
 
+@dataclass
+class Material:
+    """스냅샷 하나에서 문항을 만들고 확인하는 데 필요한 것."""
+
+    sources: list[question_design.Source]
+    corpus: dict[str, Any]
+    left_out: int  # 거의 같은 문서가 있어 뺀 문서 수
+    other_tables: bool
+    texts: dict[str, str]
+    conflicted: set[str]
+
+    @classmethod
+    def load(cls, s: Session, files: FileStore, snap: Snapshot) -> Material:
+        pid = snap.project_id
+        sources, left_out = _sources(s, snap)
+        revisions = list(s.scalars(select(DocumentRevision).where(DocumentRevision.id.in_(snap.revision_ids))))
+        names = {x.id: x.name for x in s.scalars(select(Document).where(Document.project_id == pid))}
+        profiles = {
+            r.document_id: source_analysis.profile_of(files, pid, r, names.get(r.document_id, ""))
+            for r in revisions
+            if r.block_count
+        }
+        found = material_profile.conflicts(profiles, 500)
+        return cls(
+            sources=sources,
+            corpus={c.id: c for c in pipelines.corpus_of(s, snap, files)},
+            left_out=left_out,
+            other_tables=any(r.kind == "csv" for r in revisions),
+            texts={rid: datasets.read_text(files, pid, rid) for rid in {x.revision_id for x in sources}},
+            conflicted={e[side]["quote"] for c in found for e in c["examples"] for side in "ab"},
+        )
+
+    def check(self, draft: question_design.Draft, answer: Callable[[str], str | None] | None = None) -> list[str]:
+        about = next(x.revision_id for x in self.sources if x.group == draft.group)
+        return question_design.check(draft, self.texts, about, self.conflicted, answer)
+
+
 def make(s: Session, files: FileStore, pid: str, snapshot_id: str, count: int) -> dict[str, Any]:
     snap = s.get(Snapshot, snapshot_id)
     if snap is None or snap.project_id != pid:
         raise DomainError("SNAPSHOT_REQUIRED", "검색할 자료를 먼저 준비하세요", status_code=422)
-    corpus = {c.id: c for c in pipelines.corpus_of(s, snap, files)}
-    sources, left_out = _sources(s, snap)
+    material = Material.load(s, files, snap)
     d = _dataset(s, pid)
     # 다른 평가셋의 문항과도 겹치지 않게 한다. 이미 쓴 최종 시험 문항이 초안으로 되돌아오면 안 된다.
     known = [
@@ -119,21 +157,9 @@ def make(s: Session, files: FileStore, pid: str, snapshot_id: str, count: int) -
         for x in s.scalars(select(Dataset).where(Dataset.project_id == pid))
         for q in (c.question for c in datasets.cases_of(s, x.id))
     ]
-    revisions = list(s.scalars(select(DocumentRevision).where(DocumentRevision.id.in_(snap.revision_ids))))
-    others = any(r.kind == "csv" for r in revisions)
-    made = question_design.design(sources, corpus, count, d.split_seed, known, others)
-    texts = {rid: datasets.read_text(files, pid, rid) for rid in {x.revision_id for x in sources}}
-    names = {x.id: x.name for x in s.scalars(select(Document).where(Document.project_id == pid))}
-    profiles = {
-        r.document_id: source_analysis.profile_of(files, pid, r, names.get(r.document_id, ""))
-        for r in revisions
-        if r.block_count
-    }
-    conflicted = {
-        e[side]["quote"] for c in material_profile.conflicts(profiles, 500) for e in c["examples"] for side in "ab"
-    }
+    made = question_design.design(material.sources, material.corpus, count, d.split_seed, known, material.other_tables)
     spec = PipelineSpec.model_validate(local_runner.bm25_spec("multilingual"))
-    runner = local_runner.Runner(spec, local_runner.build(spec, list(corpus.values())))
+    runner = local_runner.Runner(spec, local_runner.build(spec, list(material.corpus.values())))
 
     def reference(question: str) -> str | None:
         res = runner.ask(question).result
@@ -143,8 +169,7 @@ def make(s: Session, files: FileStore, pid: str, snapshot_id: str, count: int) -
     difficulty: dict[str, str] = {}
     by_type: Counter[str] = Counter()
     ids = []
-    about = {x.group: x.revision_id for x in sources}
-    document_of = {x.group: x.document_id for x in sources}
+    document_of = {x.group: x.document_id for x in material.sources}
     for x in made.drafts:
         data = {
             "question": x.question,
@@ -167,7 +192,7 @@ def make(s: Session, files: FileStore, pid: str, snapshot_id: str, count: int) -
         ids.append(case.id)
         by_type[x.kind] += 1
         difficulty[case.id] = x.difficulty
-        if found := question_design.check(x, texts, about[x.group], conflicted, reference):
+        if found := material.check(x, reference):
             flags[case.id] = found
     record = {
         "mode": "generate",
@@ -180,7 +205,7 @@ def make(s: Session, files: FileStore, pid: str, snapshot_id: str, count: int) -
         "quality_flags": flags,
         "difficulty": difficulty,
         "design": made.plan,
-        "similar_left_out": left_out,
+        "similar_left_out": material.left_out,
         "cost": 0,
         "created_at": jobs.now().isoformat(),
     }
@@ -192,7 +217,7 @@ def make(s: Session, files: FileStore, pid: str, snapshot_id: str, count: int) -
         "requested": count,
         "flagged": len(flags),
         "plan": made.plan,
-        "similar_left_out": left_out,
+        "similar_left_out": material.left_out,
         "external_calls": 0,
     }
 

@@ -163,7 +163,6 @@ def test_only_reviewed_cases_split_by_document_group(client: TestClient, app):
     assert where and all(len(v) == 1 for v in where.values())
 
 
-
 def test_near_duplicate_documents_share_a_split_in_older_datasets(client: TestClient, app):
     """사람이 만든 평가셋도 거의 같은 두 문서의 문항이 dev와 test로 갈리지 않는다."""
     body = "".join(f"제{i}조 이용자는 시설 {i}번 구역을 신청한 뒤 사용할 수 있습니다.\n" for i in range(1, 60))
@@ -225,6 +224,18 @@ def test_checker_catches_a_wrong_answer_and_an_ambiguous_blank():
     assert "evaluator_disagrees" in qd.check(draft, {"r-a": twice}, "r-a", set(), lambda _: None)
     moved = {"r-a": "x" + text}
     assert "source_mismatch" in qd.check(draft, moved, "r-a", set(), lambda _: None)
+
+
+def test_natural_questions_from_plain_sentences():
+    text = (
+        "지게차는 32대를 보유하고 있다.\n야간 근무 인원은 81명이며 교대로 일한다.\n점검은 약 40분 걸리는 편이다.\n"
+        "The parking lot size is 90 units.\n"
+    )
+    asked = {d.question for d in qd.design([source("a", "보고", text)], {}, 20).drafts if d.answerable}
+    assert "'보고'에서 지게차는 몇 대를 보유하고 있나요?" in asked
+    assert "'보고'에서 야간 근무 인원은 얼마인가요?" in asked
+    assert "According to '보고', what is the parking lot size?" in asked
+    assert any("___" in q and "점검은" in q for q in asked)  # 바꿀 수 없는 문장은 빈칸으로 묻는다
 
 
 def test_repeated_sentence_with_two_values_is_not_asked():

@@ -205,7 +205,7 @@ def duplicate_project(s: Session, files: FileStore | None, pid: str) -> Project:
     copy.settings = {
         k: v
         for k, v in (src.settings or {}).items()
-        if not k.endswith("_secret") and k not in ("template_id", "rag_brief")
+        if not k.endswith("_secret") and k not in ("template_id", "rag_brief", "design_documents")
     }
     p = pipelines.get_pipeline(s, copy.id)
     p.draft_spec = clean

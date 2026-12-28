@@ -265,7 +265,12 @@ def put_draft(s: Session, pid: str, pl: str, raw: dict[str, Any], if_match: int 
 
 def freeze(s: Session, pid: str, pl: str, note: str | None) -> PipelineVersion:
     p = get_pipeline(s, pid, pl)
-    spec = parse_spec(p.draft_spec)
+    return add_version(s, p, p.draft_spec, note)
+
+
+def add_version(s: Session, p: Pipeline, raw: dict[str, Any], note: str | None) -> PipelineVersion:
+    """초안을 건드리지 않고 버전 하나를 남긴다. 적용은 하지 않는다."""
+    spec = parse_spec(raw)
     issues = validate_spec(spec)
     if issues:
         raise DomainError(
@@ -277,10 +282,10 @@ def freeze(s: Session, pid: str, pl: str, note: str | None) -> PipelineVersion:
     seq = (s.scalar(select(func.max(PipelineVersion.seq)).where(PipelineVersion.pipeline_id == p.id)) or 0) + 1
     v = PipelineVersion(
         id=jobs.new_id("plv"),
-        project_id=pid,
+        project_id=p.project_id,
         pipeline_id=p.id,
         seq=seq,
-        spec=p.draft_spec,
+        spec=raw,
         config_hash=spec.config_hash(),
         offline_hash=spec.config_hash("offline"),
         note=note,

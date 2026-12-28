@@ -401,6 +401,10 @@ def design(
     used = set(existing)
     pools = {k: _distinct(_spread([d for d in v if d.question not in used], seed), existing) for k, v in pools.items()}
     most = {k: min(len(v), round(count * SHARE.get(k, 1))) for k, v in pools.items()}
+    # 요청한 수가 아니라 실제로 만들 수 있는 수를 기준으로 답 없는 문항의 몫을 정한다.
+    share = SHARE["unanswerable"]
+    answerable = sum(n for k, n in most.items() if k != "unanswerable")
+    most["unanswerable"] = min(most["unanswerable"], max(1, round(answerable * share / (1 - share))))
     missing = "TABLE_FORMAT" if other_tables else "NO_TABLE"
     reasons = {
         "fact": "NO_VALUE_SENTENCE",

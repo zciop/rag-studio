@@ -198,6 +198,8 @@ def make(s: Session, files: FileStore, pid: str, snapshot_id: str, count: int) -
         "mode": "generate",
         "status": "succeeded",
         "method": question_design.METHOD,
+        "model": question_design.METHOD,
+        "sample_ids": sorted({x.chunk_id for x in material.sources}),
         "snapshot_id": snap.id,
         "quota": {},
         "by_type": dict(by_type),

@@ -101,10 +101,10 @@ def dataset_out(s: Session, d: Dataset) -> dict[str, Any]:
     for h in history:
         if h.get("mode") != "generate" or h.get("status") not in (None, "succeeded"):
             continue
-        for key, count in h.get("quota", {}).items():
-            requested[key] = requested.get(key, 0) + count
-        for key, count in h.get("by_type", {}).items():
-            generated[key] = generated.get(key, 0) + count
+        for key, n in h.get("quota", {}).items():
+            requested[key] = requested.get(key, 0) + n
+        for key, n in h.get("by_type", {}).items():
+            generated[key] = generated.get(key, 0) + n
     active_jobs = [
         j.id
         for j in s.scalars(

@@ -220,6 +220,8 @@ def measure(
     """정답·값 섞임·오답·보류·근거 없는 답·다른 문서 인용을 따로 센다. 합쳐서 한 점수로 만들지 않는다."""
     n = dict.fromkeys(("right", "mixed", "wrong", "held", "unsupported", "refused", "gold_found", "other_document"), 0)
     times = []
+    if drafts:
+        runner.ask(drafts[0].question)  # 형태소 사전을 처음 읽는 시간이 첫 후보의 지연으로 잡히지 않게 한다
     for i, d in enumerate(drafts):
         if i % 10 == 0:
             stop()

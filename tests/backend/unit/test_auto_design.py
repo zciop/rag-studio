@@ -130,7 +130,10 @@ def test_design_documents_never_enter_the_final_test(client: TestClient, app):
     assert 0 < len(used) < 6
     client.post(f"/api/v1/projects/{pid}/auto-evaluation", json={"count": 30})
     jobs.run_pending(app.state.db, app.state.files)
-    did = next(d for d in client.get(f"/api/v1/projects/{pid}/datasets").json()["data"])["id"]
+    made = next(d for d in client.get(f"/api/v1/projects/{pid}/datasets").json()["data"])
+    # 생성 이력이 있어도 검수 수는 사라지지 않는다
+    assert made["review"] == {"draft": made["case_count"], "reviewed": 0, "excluded": 0}
+    did = made["id"]
     review_all(client, app, pid, did)
     assert client.post(f"/api/v1/projects/{pid}/datasets/{did}:freeze").is_success
     with app.state.db.session() as s:

@@ -137,6 +137,7 @@ function JobDetail({ job, events, onAct, pid }: { job: JobInfo; events: JobEvent
         {job.progress_done} / {job.progress_total || "—"}{" "}{tx("항목 · 실패 {0} · 시작 {1} · 끝 {2}", job.failed_items, formatTime(job.started_at), formatTime(job.ended_at))}
       </p>
       {stale && <Notice tone="warn">{tx("작업이 30초 넘게 응답하지 않아요 — rag-studio를 다시 시작하면 ‘중단됨’으로 바뀌고 새로 실행할 수 있어요.")}</Notice>}
+      {job.kind === "auto.design" && <p><Link to={`/projects/${pid}/auto`}>{tx("자동 구성 결과 보기")}</Link></p>}
       {job.retry_of && <p className="muted">{tx("재시도: 원래 작업 {0}", job.retry_of)}</p>}
 
       {failed && job.error && (

@@ -327,6 +327,7 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
           </p>
         </div>
         <div className="row wrap page__actions">
+          <Link className="btn btn--secondary btn--md" to={`/projects/${pid}/auto`}>{tx("자동 구성")}</Link>
           <Button onClick={() => setWizard(true)}>{t("builder.action.recommend")}</Button>
           <Link className="btn btn--secondary btn--md" to={`/projects/${pid}/builder/versions`}>
             {t("builder.action.compareVersions")}

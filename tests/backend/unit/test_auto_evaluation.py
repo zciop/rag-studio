@@ -247,7 +247,8 @@ def test_repeated_sentence_with_two_values_is_not_asked():
 def test_unanswerable_share_is_capped():
     text = "The pump ran for 40 hours.\n"
     drafts = qd.design([source("a", "Pump log", text)], {}, 20).drafts
-    assert sum(not d.answerable for d in drafts) <= 5
+    # 요청한 수(20)가 아니라 실제로 만든 문항을 기준으로 센다
+    assert drafts and sum(not d.answerable for d in drafts) == 1
 
 
 def test_default_count_is_within_bounds():

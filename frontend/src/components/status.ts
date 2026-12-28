@@ -25,6 +25,8 @@ export const JOB_KIND: Record<string, string> = {
   get "snapshot.create"() { return tx("스냅샷 만들기"); },
   get "index.build"() { return tx("색인 만들기"); },
   get "evaluation.run"() { return tx("평가 실행"); },
+  get "auto.design"() { return tx("자동 구성"); },
+  get "auto.questions"() { return tx("평가 문항 만들기"); },
   get "export.build"() { return tx("내보내기 생성"); },
   get "export.verify"() { return tx("독립 실행 검증"); },
 };

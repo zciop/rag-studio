@@ -13,6 +13,14 @@ const CHOICES: { value: ProjectMode; title: string; body: string }[] = [
   { value: "template", get title() { return tx("템플릿부터"); }, get body() { return tx("저장한 구성으로 시작해요"); } },
 ];
 
+/** 이름을 고민하지 않고 시작하게, 이미 쓰지 않는 이름을 제안한다. */
+function suggestName(used: string[]): string {
+  for (let n = 1; ; n += 1) {
+    const name = tx("새 RAG {0}", n);
+    if (!used.includes(name)) return name;
+  }
+}
+
 function newKey() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
 }
@@ -28,7 +36,7 @@ function NewProjectDialog({ initialMode, onClose, templateId }: { initialMode: P
   const nav = useNavigate();
   const qc = useQueryClient();
   const [step, setStep] = useState<1 | 2>(1);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => suggestName(qc.getQueriesData<Project[]>({ queryKey: ["projects"] }).flatMap(([, list]) => list ?? []).map((p) => p.name)));
   const [start, setStart] = useState<ProjectMode>(initialMode);
   const [template, setTemplate] = useState(templateId ?? "");
   const templates = useQuery({ queryKey: ["templates"], queryFn: () => api.get<{ id: string; name: string; source: string }[]>("/templates"), enabled: start === "template" });
@@ -117,6 +125,8 @@ function NewProjectDialog({ initialMode, onClose, templateId }: { initialMode: P
             autoFocus
             maxLength={200}
             value={name}
+            onFocus={(e) => e.target.select()}
+            hint={tx("자동으로 지은 이름이에요. 바꿔도 돼요.")}
             onChange={(e) => setName(e.target.value)}
             error={nameError}
             warning={!nameError && check.data?.duplicate ? sx(check.data.message) : null}

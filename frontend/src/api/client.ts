@@ -332,7 +332,7 @@ export interface JobInfo {
 
 export interface JobEventItem {
   id: number;
-  type: "progress" | "log" | "status";
+  type: "progress" | "log" | "status" | "stage" | "result";
   message: string;
   data: Record<string, unknown> | null;
   created_at: string;
@@ -541,10 +541,10 @@ export interface DatasetInfo {
   frozen: boolean;
   parent_id: string | null;
   split_seed: number;
-  split_policy?: "internal" | "official";
+  split_policy?: "internal" | "official" | "documents";
   active_ai_jobs?: string[];
   generation_totals?: {requested:Record<string,number>;generated:Record<string,number>;missing:Record<string,number>};
-  generation_history?: { audit_stale?: boolean; quality_flags?: Record<string,string[]>; quality_reviews?: Record<string,{support:string;context:string;reason:string}>; status?: string; error?: string; mode: string; model: string; sampled_chunks?: number; sample_ids: string[]; cost: number | null; created_at: string; by_type: Record<string, number> }[];
+  generation_history?: { audit_stale?: boolean; difficulty?: Record<string, "easy" | "medium" | "hard">; quality_flags?: Record<string,string[]>; quality_reviews?: Record<string,{support:string;context:string;reason:string}>; status?: string; error?: string; mode: string; model: string; sampled_chunks?: number; sample_ids: string[]; cost: number | null; created_at: string; by_type: Record<string, number> }[];
   created_at: string;
   frozen_at: string | null;
   case_count: number;
@@ -1335,4 +1335,44 @@ export interface TracePreview {
   hidden: Record<string, number>;
   sample: Record<string, unknown>[];
   sha256: string;
+}
+
+// ---------------------------------------------------------------- P4-01~03 자동 분석·구성·평가
+
+export interface SourceAnalysis {
+  inputs: { total: number; included: number; pending: number; excluded: number; by_state: Record<string, number> };
+  excluded: { name: string; document_id: string | null; state: string; retry: boolean; error: { code: string; message: string } | null; same_as?: string }[];
+  documents: { document_id: string; name: string; quality: "good" | "check" | "poor"; newer: string | null }[];
+  summary: { documents: number; kinds: Record<string, number>; languages: Record<string, number>; with_tables: number; scanned_pages: number; image_regions: number; unchecked_pdfs: number; independent_groups: number };
+  conflicts: { documents: string[]; names: string[]; count: number; examples: { a: { quote: string }; b: { quote: string } }[] }[];
+  next: "upload" | "wait" | "recover" | "goal";
+}
+
+export interface AutoMeasure {
+  answerable: number; unanswerable: number; right: number; mixed: number; wrong: number; held: number;
+  unsupported: number; gold_found: number; other_document: number; p50_ms: number | null; p95_ms: number | null;
+}
+
+export interface AutoResult {
+  active: boolean; version_id: string; picked: string; decision: string; reasons: string[]; chunk_chars: number; measured: AutoMeasure;
+  alternatives: { id: string; measured: AutoMeasure }[];
+  dimensions: { name: string; compared: boolean; reason: string; count?: number }[];
+}
+
+export interface AutoRun {
+  job_id: string; status: JobStatus; cancel_requested: boolean; error: { code: string; message: string } | null;
+  progress: { done: number; total: number };
+  stages: { stage: string; done: boolean; reason?: string; documents?: number; chunks?: number; answerable?: number; unanswerable?: number }[];
+  result: AutoResult | null;
+}
+
+export interface AutoDesign {
+  estimate: { documents: number; seconds: number | null; cost: number; external_calls: number; keeps_existing: boolean; dense_ready: boolean };
+  run: AutoRun | null;
+}
+
+export interface DatasetReadiness {
+  dataset_id: string; can_confirm: boolean; blockers: { code: string; count: number; need?: number }[];
+  reviewed: number; drafts: number; flagged: number; flags: Record<string, number>;
+  splits: Record<SplitName, number>; document_groups: Record<string, number>;
 }

@@ -152,7 +152,7 @@ def analyze(s: Session, files: FileStore, pid: str) -> dict[str, Any]:
             done = ((r.parse_options or {}).get(region_recovery.OPTION) or {}).get("regions") or []
             areas = sum(x["need"] == "image" and x["id"] not in done for p in saved["pages"] for x in p["regions"])
             images += areas
-        elif r.kind == "pdf":
+        elif r.kind == "pdf" and _state(r) in READ:
             unchecked += 1
         root = group.get(r.document_id)
         details.append(
@@ -191,7 +191,7 @@ def analyze(s: Session, files: FileStore, pid: str) -> dict[str, Any]:
         "documents": details[:500],
         "summary": {
             "documents": len(usable),
-            "kinds": dict(Counter(d["kind"] for d in details).most_common()),
+            "kinds": dict(Counter(d["kind"] for d in usable).most_common()),
             "languages": dict(Counter(d["language"] for d in usable).most_common()),
             "with_tables": sum(d["tables"] for d in usable),
             "scanned_pages": scanned,

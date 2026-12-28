@@ -92,7 +92,10 @@ describe("G02 새 프로젝트", () => {
     renderAt("/");
     await userEvent.click(await screen.findByRole("button", { name: "자료로 시작하기" }));
     const dialog = await screen.findByRole("dialog");
-    await userEvent.type(within(dialog).getByLabelText("이름"), "a/b");
+    const name = within(dialog).getByLabelText("이름");
+    expect(name).toHaveValue("새 RAG 1"); // 이름을 고민하지 않아도 바로 시작할 수 있다
+    await userEvent.clear(name);
+    await userEvent.type(name, "a/b");
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("쓸 수 없는 문자");
     expect(within(dialog).getByRole("button", { name: "다음: 자료 추가" })).toBeDisabled();
   });

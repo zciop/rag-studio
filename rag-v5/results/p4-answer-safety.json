@@ -1498,6 +1498,7 @@
      "external_calls": 0
     }
    }
-  }
+  },
+  "status": "규칙 7의 결과. 그 뒤 규칙을 8로 고쳤으므로 진단용이다. 지금 결과는 p4-answer-compare.json"
  }
 }

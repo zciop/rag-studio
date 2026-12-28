@@ -1,0 +1,1370 @@
+{
+ "rule": "LOCAL. 외부 호출 0회, 비용 0. 원문과 답은 적지 않는다",
+ "frozen_commit": "ad80a61",
+ "plan": "rag-v5/plans/P4-independent-2.md",
+ "dev_single_rule": {
+  "note": "규칙 하나씩만 켠 결과. named·titled·asked·other·all은 문서 범위 규칙을 좁히기 전에 쟀다. main·none·std(기본 세 규칙)는 고정한 코드다",
+  "arms": {
+   "main": {
+    "dev-single": {
+     "right": 677,
+     "wrong": 86,
+     "held": 37,
+     "unsupported": 273,
+     "answerable": 800,
+     "unanswerable": 600,
+     "citations": {
+      "gold_only": 416,
+      "mixed": 317,
+      "other": 30
+     },
+     "all_gold_cited": 733
+    },
+    "dev-multi": {
+     "right": 267,
+     "wrong": 435,
+     "held": 98,
+     "unsupported": 6,
+     "answerable": 800,
+     "unanswerable": 199,
+     "citations": {
+      "gold_only": 175,
+      "mixed": 443,
+      "other": 84
+     },
+     "all_gold_cited": 172
+    },
+    "invented-dev": {
+     "right": 4,
+     "mixed": 112,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "invented-fresh": {
+     "right": 20,
+     "mixed": 96,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "adoptable": {
+     "dev-single": {
+      "ok": true,
+      "reasons": []
+     },
+     "dev-multi": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-dev": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-fresh": {
+      "ok": true,
+      "reasons": []
+     }
+    }
+   },
+   "none": {
+    "dev-single": {
+     "right": 677,
+     "wrong": 86,
+     "held": 37,
+     "unsupported": 273,
+     "answerable": 800,
+     "unanswerable": 600,
+     "citations": {
+      "gold_only": 416,
+      "mixed": 317,
+      "other": 30
+     },
+     "all_gold_cited": 733
+    },
+    "dev-multi": {
+     "right": 267,
+     "wrong": 435,
+     "held": 98,
+     "unsupported": 6,
+     "answerable": 800,
+     "unanswerable": 199,
+     "citations": {
+      "gold_only": 175,
+      "mixed": 443,
+      "other": 84
+     },
+     "all_gold_cited": 172
+    },
+    "invented-dev": {
+     "right": 4,
+     "mixed": 112,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "invented-fresh": {
+     "right": 20,
+     "mixed": 96,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "adoptable": {
+     "dev-single": {
+      "ok": true,
+      "reasons": []
+     },
+     "dev-multi": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-dev": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-fresh": {
+      "ok": true,
+      "reasons": []
+     }
+    }
+   },
+   "named_document": {
+    "dev-single": {
+     "right": 677,
+     "wrong": 86,
+     "held": 37,
+     "unsupported": 273,
+     "answerable": 800,
+     "unanswerable": 600,
+     "citations": {
+      "gold_only": 416,
+      "mixed": 317,
+      "other": 30
+     },
+     "all_gold_cited": 733
+    },
+    "dev-multi": {
+     "right": 264,
+     "wrong": 435,
+     "held": 101,
+     "unsupported": 6,
+     "answerable": 800,
+     "unanswerable": 199,
+     "citations": {
+      "gold_only": 178,
+      "mixed": 438,
+      "other": 83
+     },
+     "all_gold_cited": 169
+    },
+    "invented-dev": {
+     "right": 116,
+     "mixed": 8,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "right_hold": 102
+    },
+    "invented-fresh": {
+     "right": 20,
+     "mixed": 104,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "adoptable": {
+     "dev-single": {
+      "ok": true,
+      "reasons": []
+     },
+     "dev-multi": {
+      "ok": false,
+      "reasons": [
+       [
+        "LESS_ACCURATE",
+        3
+       ],
+       [
+        "MORE_ABSTAINED",
+        3
+       ]
+      ]
+     },
+     "invented-dev": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-fresh": {
+      "ok": false,
+      "reasons": [
+       [
+        "MORE_WRONG",
+        8
+       ]
+      ]
+     }
+    }
+   },
+   "titled_document": {
+    "dev-single": {
+     "right": 677,
+     "wrong": 86,
+     "held": 37,
+     "unsupported": 273,
+     "answerable": 800,
+     "unanswerable": 600,
+     "citations": {
+      "gold_only": 416,
+      "mixed": 317,
+      "other": 30
+     },
+     "all_gold_cited": 733
+    },
+    "dev-multi": {
+     "right": 266,
+     "wrong": 435,
+     "held": 99,
+     "unsupported": 6,
+     "answerable": 800,
+     "unanswerable": 199,
+     "citations": {
+      "gold_only": 175,
+      "mixed": 442,
+      "other": 84
+     },
+     "all_gold_cited": 171
+    },
+    "invented-dev": {
+     "right": 4,
+     "mixed": 112,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "invented-fresh": {
+     "right": 116,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 8,
+     "right_hold": 94
+    },
+    "adoptable": {
+     "dev-single": {
+      "ok": true,
+      "reasons": []
+     },
+     "dev-multi": {
+      "ok": false,
+      "reasons": [
+       [
+        "LESS_ACCURATE",
+        1
+       ],
+       [
+        "MORE_ABSTAINED",
+        1
+       ]
+      ]
+     },
+     "invented-dev": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-fresh": {
+      "ok": true,
+      "reasons": []
+     }
+    }
+   },
+   "asked_quantity": {
+    "dev-single": {
+     "right": 677,
+     "wrong": 85,
+     "held": 38,
+     "unsupported": 271,
+     "answerable": 800,
+     "unanswerable": 600,
+     "citations": {
+      "gold_only": 419,
+      "mixed": 314,
+      "other": 29
+     },
+     "all_gold_cited": 733
+    },
+    "dev-multi": {
+     "right": 269,
+     "wrong": 430,
+     "held": 101,
+     "unsupported": 6,
+     "answerable": 800,
+     "unanswerable": 199,
+     "citations": {
+      "gold_only": 173,
+      "mixed": 440,
+      "other": 86
+     },
+     "all_gold_cited": 174
+    },
+    "invented-dev": {
+     "right": 4,
+     "mixed": 112,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "invented-fresh": {
+     "right": 4,
+     "mixed": 112,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 56,
+     "right_hold": 46
+    },
+    "adoptable": {
+     "dev-single": {
+      "ok": false,
+      "reasons": [
+       [
+        "MORE_ABSTAINED",
+        1
+       ]
+      ]
+     },
+     "dev-multi": {
+      "ok": false,
+      "reasons": [
+       [
+        "MORE_ABSTAINED",
+        3
+       ]
+      ]
+     },
+     "invented-dev": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-fresh": {
+      "ok": false,
+      "reasons": [
+       [
+        "LESS_ACCURATE",
+        16
+       ],
+       [
+        "MORE_WRONG",
+        16
+       ]
+      ]
+     }
+    }
+   },
+   "asked_formula": {
+    "dev-single": {
+     "right": 677,
+     "wrong": 86,
+     "held": 37,
+     "unsupported": 273,
+     "answerable": 800,
+     "unanswerable": 600,
+     "citations": {
+      "gold_only": 416,
+      "mixed": 317,
+      "other": 30
+     },
+     "all_gold_cited": 733
+    },
+    "dev-multi": {
+     "right": 267,
+     "wrong": 435,
+     "held": 98,
+     "unsupported": 6,
+     "answerable": 800,
+     "unanswerable": 199,
+     "citations": {
+      "gold_only": 175,
+      "mixed": 443,
+      "other": 84
+     },
+     "all_gold_cited": 172
+    },
+    "invented-dev": {
+     "right": 4,
+     "mixed": 112,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "invented-fresh": {
+     "right": 20,
+     "mixed": 96,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "adoptable": {
+     "dev-single": {
+      "ok": true,
+      "reasons": []
+     },
+     "dev-multi": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-dev": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-fresh": {
+      "ok": true,
+      "reasons": []
+     }
+    }
+   },
+   "unrelated_sentence": {
+    "dev-single": {
+     "right": 677,
+     "wrong": 86,
+     "held": 37,
+     "unsupported": 273,
+     "answerable": 800,
+     "unanswerable": 600,
+     "citations": {
+      "gold_only": 498,
+      "mixed": 235,
+      "other": 30
+     },
+     "all_gold_cited": 733
+    },
+    "dev-multi": {
+     "right": 267,
+     "wrong": 435,
+     "held": 98,
+     "unsupported": 6,
+     "answerable": 800,
+     "unanswerable": 199,
+     "citations": {
+      "gold_only": 196,
+      "mixed": 421,
+      "other": 85
+     },
+     "all_gold_cited": 168
+    },
+    "invented-dev": {
+     "right": 36,
+     "mixed": 80,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "invented-fresh": {
+     "right": 20,
+     "mixed": 96,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "adoptable": {
+     "dev-single": {
+      "ok": true,
+      "reasons": []
+     },
+     "dev-multi": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-dev": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-fresh": {
+      "ok": true,
+      "reasons": []
+     }
+    }
+   },
+   "other_topic": {
+    "dev-single": {
+     "right": 675,
+     "wrong": 79,
+     "held": 46,
+     "unsupported": 212,
+     "answerable": 800,
+     "unanswerable": 600,
+     "citations": {
+      "gold_only": 415,
+      "mixed": 315,
+      "other": 24
+     },
+     "all_gold_cited": 730
+    },
+    "dev-multi": {
+     "right": 261,
+     "wrong": 420,
+     "held": 119,
+     "unsupported": 4,
+     "answerable": 800,
+     "unanswerable": 199,
+     "citations": {
+      "gold_only": 169,
+      "mixed": 439,
+      "other": 73
+     },
+     "all_gold_cited": 171
+    },
+    "invented-dev": {
+     "right": 4,
+     "mixed": 112,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "invented-fresh": {
+     "right": 20,
+     "mixed": 96,
+     "wrong": 0,
+     "held": 8,
+     "unsupported": 88,
+     "right_hold": 14
+    },
+    "adoptable": {
+     "dev-single": {
+      "ok": false,
+      "reasons": [
+       [
+        "LESS_ACCURATE",
+        2
+       ],
+       [
+        "MORE_ABSTAINED",
+        9
+       ]
+      ]
+     },
+     "dev-multi": {
+      "ok": false,
+      "reasons": [
+       [
+        "LESS_ACCURATE",
+        6
+       ],
+       [
+        "MORE_ABSTAINED",
+        21
+       ]
+      ]
+     },
+     "invented-dev": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-fresh": {
+      "ok": true,
+      "reasons": []
+     }
+    }
+   },
+   "all": {
+    "dev-single": {
+     "right": 675,
+     "wrong": 78,
+     "held": 47,
+     "unsupported": 211,
+     "answerable": 800,
+     "unanswerable": 600,
+     "citations": {
+      "gold_only": 500,
+      "mixed": 230,
+      "other": 23
+     },
+     "all_gold_cited": 730
+    },
+    "dev-multi": {
+     "right": 259,
+     "wrong": 415,
+     "held": 126,
+     "unsupported": 4,
+     "answerable": 800,
+     "unanswerable": 199,
+     "citations": {
+      "gold_only": 193,
+      "mixed": 406,
+      "other": 75
+     },
+     "all_gold_cited": 164
+    },
+    "invented-dev": {
+     "right": 116,
+     "mixed": 8,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "right_hold": 102
+    },
+    "invented-fresh": {
+     "right": 116,
+     "mixed": 8,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 8,
+     "right_hold": 94
+    },
+    "adoptable": {
+     "dev-single": {
+      "ok": false,
+      "reasons": [
+       [
+        "LESS_ACCURATE",
+        2
+       ],
+       [
+        "MORE_ABSTAINED",
+        10
+       ]
+      ]
+     },
+     "dev-multi": {
+      "ok": false,
+      "reasons": [
+       [
+        "LESS_ACCURATE",
+        8
+       ],
+       [
+        "MORE_ABSTAINED",
+        28
+       ]
+      ]
+     },
+     "invented-dev": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-fresh": {
+      "ok": true,
+      "reasons": []
+     }
+    }
+   },
+   "std": {
+    "dev-single": {
+     "right": 677,
+     "wrong": 86,
+     "held": 37,
+     "unsupported": 273,
+     "answerable": 800,
+     "unanswerable": 600,
+     "citations": {
+      "gold_only": 449,
+      "mixed": 284,
+      "other": 30
+     },
+     "all_gold_cited": 733
+    },
+    "dev-multi": {
+     "right": 268,
+     "wrong": 434,
+     "held": 98,
+     "unsupported": 6,
+     "answerable": 800,
+     "unanswerable": 199,
+     "citations": {
+      "gold_only": 185,
+      "mixed": 432,
+      "other": 85
+     },
+     "all_gold_cited": 172
+    },
+    "invented-dev": {
+     "right": 116,
+     "mixed": 8,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "right_hold": 102
+    },
+    "invented-fresh": {
+     "right": 116,
+     "mixed": 8,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 8,
+     "right_hold": 94
+    },
+    "adoptable": {
+     "dev-single": {
+      "ok": true,
+      "reasons": []
+     },
+     "dev-multi": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-dev": {
+      "ok": true,
+      "reasons": []
+     },
+     "invented-fresh": {
+      "ok": true,
+      "reasons": []
+     }
+    }
+   }
+  }
+ },
+ "e5": {
+  "note": "개발 자료. 후보 넷을 제품 엔진으로 실행. 순위와 답을 따로 본다",
+  "sets": {
+   "en": {
+    "passages": 400,
+    "fast": {
+     "right": 336,
+     "wrong": 43,
+     "held": 21,
+     "unsupported": 207,
+     "answerable": 400,
+     "unanswerable": 400,
+     "all_gold_in_top5": 0.97,
+     "mrr": 0.913,
+     "p50_ms": 7.4
+    },
+    "balanced": {
+     "right": 337,
+     "wrong": 46,
+     "held": 17,
+     "unsupported": 220,
+     "answerable": 400,
+     "unanswerable": 400,
+     "all_gold_in_top5": 0.9725,
+     "mrr": 0.9139,
+     "p50_ms": 22.3
+    },
+    "quality": {
+     "right": 331,
+     "wrong": 46,
+     "held": 23,
+     "unsupported": 209,
+     "answerable": 400,
+     "unanswerable": 400,
+     "all_gold_in_top5": 0.95,
+     "mrr": 0.8615,
+     "p50_ms": 42.0
+    },
+    "meaning": {
+     "right": 338,
+     "wrong": 45,
+     "held": 17,
+     "unsupported": 210,
+     "answerable": 400,
+     "unanswerable": 400,
+     "all_gold_in_top5": 0.9825,
+     "mrr": 0.9301,
+     "p50_ms": 76.6
+    }
+   },
+   "ko": {
+    "passages": 400,
+    "fast": {
+     "right": 344,
+     "wrong": 37,
+     "held": 19,
+     "unsupported": 45,
+     "answerable": 400,
+     "unanswerable": 200,
+     "all_gold_in_top5": 0.995,
+     "mrr": 0.9467,
+     "p50_ms": 49.8
+    },
+    "balanced": {
+     "right": 340,
+     "wrong": 40,
+     "held": 20,
+     "unsupported": 53,
+     "answerable": 400,
+     "unanswerable": 200,
+     "all_gold_in_top5": 0.9775,
+     "mrr": 0.933,
+     "p50_ms": 87.5
+    },
+    "quality": {
+     "right": 339,
+     "wrong": 41,
+     "held": 20,
+     "unsupported": 56,
+     "answerable": 400,
+     "unanswerable": 200,
+     "all_gold_in_top5": 0.965,
+     "mrr": 0.9293,
+     "p50_ms": 371.0
+    },
+    "meaning": {
+     "right": 342,
+     "wrong": 38,
+     "held": 20,
+     "unsupported": 50,
+     "answerable": 400,
+     "unanswerable": 200,
+     "all_gold_in_top5": 0.9875,
+     "mrr": 0.9349,
+     "p50_ms": 35.1
+    }
+   },
+   "multi": {
+    "passages": 392,
+    "fast": {
+     "right": 120,
+     "wrong": 224,
+     "held": 56,
+     "unsupported": 4,
+     "answerable": 400,
+     "unanswerable": 100,
+     "all_gold_in_top5": 0.53,
+     "mrr": 0.8752,
+     "p50_ms": 10.4
+    },
+    "balanced": {
+     "right": 123,
+     "wrong": 233,
+     "held": 44,
+     "unsupported": 6,
+     "answerable": 400,
+     "unanswerable": 100,
+     "all_gold_in_top5": 0.595,
+     "mrr": 0.8852,
+     "p50_ms": 19.8
+    },
+    "quality": {
+     "right": 104,
+     "wrong": 217,
+     "held": 79,
+     "unsupported": 6,
+     "answerable": 400,
+     "unanswerable": 100,
+     "all_gold_in_top5": 0.3875,
+     "mrr": 0.7485,
+     "p50_ms": 30.8
+    },
+    "meaning": {
+     "right": 137,
+     "wrong": 227,
+     "held": 36,
+     "unsupported": 3,
+     "answerable": 400,
+     "unanswerable": 100,
+     "all_gold_in_top5": 0.705,
+     "mrr": 0.9206,
+     "p50_ms": 54.6
+    }
+   }
+  },
+  "small_project": {
+   "chunks": 23,
+   "questions": 31,
+   "same_as_balanced": {
+    "fast": {
+     "order": 0,
+     "evidence_set": 26,
+     "answer": 31
+    },
+    "quality": {
+     "order": 24,
+     "evidence_set": 31,
+     "answer": 31
+    },
+    "meaning": {
+     "order": 0,
+     "evidence_set": 28,
+     "answer": 31
+    }
+   },
+   "gold_found": {
+    "all_options": [
+     23,
+     23
+    ]
+   },
+   "vectors": [
+    23,
+    384
+   ]
+  }
+ },
+ "independent": {
+  "single": {
+   "summary": {
+    "main": {
+     "questions": 1400,
+     "answerable": 800,
+     "unanswerable": 600,
+     "counts": {
+      "right": 436,
+      "wrong": 245,
+      "held": 119,
+      "unsupported": 279
+     },
+     "accuracy": 0.545,
+     "wrong_rate": 0.3063,
+     "over_abstention_rate": 0.1487,
+     "unsupported_rate": 0.465,
+     "evidence": {
+      "not_retrieved_rate": 0.0475,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 439,
+      "mixed": 203,
+      "other": 39
+     },
+     "all_gold_cited": 642,
+     "answer_ms": {
+      "mean": 25.89,
+      "p95": 58.93
+     }
+    },
+    "rules_8": {
+     "questions": 1400,
+     "answerable": 800,
+     "unanswerable": 600,
+     "counts": {
+      "right": 437,
+      "wrong": 231,
+      "held": 132,
+      "unsupported": 239
+     },
+     "accuracy": 0.5463,
+     "wrong_rate": 0.2888,
+     "over_abstention_rate": 0.165,
+     "unsupported_rate": 0.3983,
+     "evidence": {
+      "not_retrieved_rate": 0.0475,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 454,
+      "mixed": 182,
+      "other": 32
+     },
+     "all_gold_cited": 636,
+     "answer_ms": {
+      "mean": 31.46,
+      "p95": 77.69
+     }
+    },
+    "rules_9": {
+     "questions": 1400,
+     "answerable": 800,
+     "unanswerable": 600,
+     "counts": {
+      "right": 436,
+      "wrong": 245,
+      "held": 119,
+      "unsupported": 279
+     },
+     "accuracy": 0.545,
+     "wrong_rate": 0.3063,
+     "over_abstention_rate": 0.1487,
+     "unsupported_rate": 0.465,
+     "evidence": {
+      "not_retrieved_rate": 0.0475,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 440,
+      "mixed": 202,
+      "other": 39
+     },
+     "all_gold_cited": 642,
+     "answer_ms": {
+      "mean": 27.04,
+      "p95": 61.24
+     }
+    }
+   },
+   "main_to_rules_9": {
+    "accuracy": {
+     "diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "groups": 800,
+     "questions": 800
+    },
+    "wrong_rate": {
+     "diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "groups": 800,
+     "questions": 800
+    },
+    "over_abstention_rate": {
+     "diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "groups": 800,
+     "questions": 800
+    },
+    "unsupported_rate": {
+     "diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "groups": 600,
+     "questions": 600
+    },
+    "changed": {},
+    "right_lost_ids": {
+     "wrong": [],
+     "held": []
+    }
+   },
+   "rules_8_to_9": {
+    "accuracy": {
+     "diff": -0.0013,
+     "ci95": [
+      -0.0037,
+      0.0
+     ],
+     "groups": 800,
+     "questions": 800
+    },
+    "wrong_rate": {
+     "diff": 0.0175,
+     "ci95": [
+      0.0088,
+      0.0275
+     ],
+     "groups": 800,
+     "questions": 800
+    },
+    "over_abstention_rate": {
+     "diff": -0.0163,
+     "ci95": [
+      -0.025,
+      -0.0075
+     ],
+     "groups": 800,
+     "questions": 800
+    },
+    "unsupported_rate": {
+     "diff": 0.0667,
+     "ci95": [
+      0.0467,
+      0.0883
+     ],
+     "groups": 600,
+     "questions": 600
+    },
+    "changed": {
+     "right_hold->unsupported": 40,
+     "held->wrong": 13,
+     "right->wrong": 1
+    }
+   },
+   "adoptable_main_to_rules_9": {
+    "ok": true,
+    "reasons": []
+   },
+   "adoptable_main_to_rules_8": {
+    "ok": false,
+    "reasons": [
+     [
+      "MORE_ABSTAINED",
+      13
+     ]
+    ]
+   }
+  },
+  "multi": {
+   "summary": {
+    "main": {
+     "questions": 1086,
+     "answerable": 800,
+     "unanswerable": 286,
+     "counts": {
+      "right": 48,
+      "wrong": 484,
+      "held": 268,
+      "unsupported": 21
+     },
+     "accuracy": 0.06,
+     "wrong_rate": 0.605,
+     "over_abstention_rate": 0.335,
+     "unsupported_rate": 0.0734,
+     "evidence": {
+      "not_retrieved_rate": 0.8738,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 118,
+      "mixed": 258,
+      "other": 156
+     },
+     "all_gold_cited": 20,
+     "answer_ms": {
+      "mean": 4.05,
+      "p95": 6.41
+     }
+    },
+    "rules_8": {
+     "questions": 1086,
+     "answerable": 800,
+     "unanswerable": 286,
+     "counts": {
+      "right": 43,
+      "wrong": 424,
+      "held": 333,
+      "unsupported": 12
+     },
+     "accuracy": 0.0537,
+     "wrong_rate": 0.53,
+     "over_abstention_rate": 0.4163,
+     "unsupported_rate": 0.042,
+     "evidence": {
+      "not_retrieved_rate": 0.8738,
+      "dropped_before_answer_rate": 0.0112,
+      "dropped_before_answer": 9
+     },
+     "citations": {
+      "gold_only": 110,
+      "mixed": 235,
+      "other": 122
+     },
+     "all_gold_cited": 19,
+     "answer_ms": {
+      "mean": 7.25,
+      "p95": 11.46
+     }
+    },
+    "rules_9": {
+     "questions": 1086,
+     "answerable": 800,
+     "unanswerable": 286,
+     "counts": {
+      "right": 48,
+      "wrong": 484,
+      "held": 268,
+      "unsupported": 21
+     },
+     "accuracy": 0.06,
+     "wrong_rate": 0.605,
+     "over_abstention_rate": 0.335,
+     "unsupported_rate": 0.0734,
+     "evidence": {
+      "not_retrieved_rate": 0.8738,
+      "dropped_before_answer_rate": 0.0,
+      "dropped_before_answer": 0
+     },
+     "citations": {
+      "gold_only": 118,
+      "mixed": 258,
+      "other": 156
+     },
+     "all_gold_cited": 20,
+     "answer_ms": {
+      "mean": 6.72,
+      "p95": 10.19
+     }
+    }
+   },
+   "main_to_rules_9": {
+    "accuracy": {
+     "diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "groups": 308,
+     "questions": 800
+    },
+    "wrong_rate": {
+     "diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "groups": 308,
+     "questions": 800
+    },
+    "over_abstention_rate": {
+     "diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "groups": 308,
+     "questions": 800
+    },
+    "unsupported_rate": {
+     "diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "groups": 190,
+     "questions": 286
+    },
+    "changed": {},
+    "right_lost_ids": {
+     "wrong": [],
+     "held": []
+    }
+   },
+   "rules_8_to_9": {
+    "accuracy": {
+     "diff": 0.0063,
+     "ci95": [
+      0.0013,
+      0.0124
+     ],
+     "groups": 308,
+     "questions": 800
+    },
+    "wrong_rate": {
+     "diff": 0.075,
+     "ci95": [
+      0.0507,
+      0.1014
+     ],
+     "groups": 308,
+     "questions": 800
+    },
+    "over_abstention_rate": {
+     "diff": -0.0813,
+     "ci95": [
+      -0.1076,
+      -0.0575
+     ],
+     "groups": 308,
+     "questions": 800
+    },
+    "unsupported_rate": {
+     "diff": 0.0315,
+     "ci95": [
+      0.0138,
+      0.0532
+     ],
+     "groups": 190,
+     "questions": 286
+    },
+    "changed": {
+     "held->wrong": 61,
+     "right_hold->unsupported": 9,
+     "held->right": 4,
+     "wrong->right": 1
+    }
+   },
+   "adoptable_main_to_rules_9": {
+    "ok": true,
+    "reasons": []
+   },
+   "adoptable_main_to_rules_8": {
+    "ok": false,
+    "reasons": [
+     [
+      "LESS_ACCURATE",
+      5
+     ],
+     [
+      "MORE_ABSTAINED",
+      65
+     ]
+    ]
+   }
+  },
+  "similar_documents": {
+   "summary": {
+    "main": {
+     "right": 4,
+     "mixed": 104,
+     "wrong": 8,
+     "held": 124,
+     "unsupported": 36,
+     "right_hold": 160
+    },
+    "rules_8": {
+     "right": 76,
+     "mixed": 48,
+     "wrong": 0,
+     "held": 116,
+     "unsupported": 16,
+     "right_hold": 180
+    },
+    "rules_9": {
+     "right": 76,
+     "mixed": 48,
+     "wrong": 0,
+     "held": 116,
+     "unsupported": 16,
+     "right_hold": 180
+    }
+   },
+   "adoptable_main_to_rules_9": {
+    "ok": true,
+    "reasons": []
+   }
+  }
+ },
+ "rows_sha256": {
+  "multi.main.json": "260cb544e34ac7805f9338c381a121bc35c7d9bac323bfccabbabc8e61b9803d",
+  "multi.now.json": "08200d63a19523382e8f7b7019944b7dd007eade1d78d372daa45430428906b6",
+  "multi.r8.json": "9b551931a616b7e54bc1dc7cb1dfca4bd702c07e475510e6f2ed15503ccc6125",
+  "next.main.0.json": "c3049d1ac783ab06e3beb1c17a4c5beae5c5cfe690467cbbc0f108c815956bfc",
+  "next.main.1.json": "105f9d23cc1c78a3735b7f0fbbee333f5ebc3499bd183625ff6074fc2161f4e7",
+  "next.now.0.json": "254875613b4d2f78575937cefa94152a93c31b857ef799ac1045ad05e658dfd8",
+  "next.now.1.json": "3003e46594bb46608a104b8ffe420e63162bfd4b843daa099a2bdab182028a97",
+  "next.r8.0.json": "5ecfa127296e0f40431e77e202c3cd8a7c1df8319bc26682ba41c69aa36f506b",
+  "next.r8.1.json": "d147be31a52ab3e456b336358aea422f71ab757251405ab9670c9b181e255770",
+  "single.main.json": "560bc6860933ea4855f566e4b6d4ddfe6308e1026844335c716ab9606d4ca6d7",
+  "single.now.json": "0d517883c53c91e6f8720beb1d79d67a79685cdfa62cace58cd260a77c89f356",
+  "single.r8.json": "4941c637f2a616a58db78e35f7c0cabdf281fd16db7d7376e4761aae03452d23"
+ },
+ "answer_ms_quiet": {
+  "main": [
+   {
+    "p50": 6.3,
+    "p95": 29.8,
+    "mean": 12.6
+   },
+   {
+    "p50": 6.2,
+    "p95": 29.5,
+    "mean": 12.4
+   }
+  ],
+  "rules_9": [
+   {
+    "p50": 7.1,
+    "p95": 32.2,
+    "mean": 13.6
+   },
+   {
+    "p50": 7.0,
+    "p95": 31.5,
+    "mean": 13.3
+   }
+  ]
+ }
+}

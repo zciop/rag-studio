@@ -278,7 +278,10 @@ def pick(rows: Sequence[dict[str, Any]], recommended: str) -> tuple[str, str]:
         return recommended, "TOO_FEW_QUESTIONS"
     better = [r for r in by_id.values() if _better(base["measured"], r["measured"])]
     if not better:
-        return recommended, "RECOMMENDED_HELD"
+        keys = ("right", "mixed", "wrong", "held", "unsupported", "gold_found")
+        same = len({tuple(r["measured"].get(k) for k in keys) for r in by_id.values()}) == 1
+        # 모두 같으면 '추천안이 낫다'는 뜻이 아니다. 이 문항으로는 후보를 가를 수 없었다.
+        return recommended, "NOT_SEPARATED" if same and len(by_id) > 1 else "RECOMMENDED_HELD"
     top = max(better, key=lambda r: _gain(r["measured"]))
     return top["id"], "MEASURED_BETTER"
 
@@ -351,6 +354,7 @@ def _with_snapshot(raw: dict[str, Any], snapshot_id: str) -> dict[str, Any]:
 
 def _apply(ctx: _Step, raw: dict[str, Any], snapshot_id: str) -> dict[str, Any]:
     """색인을 만들고 버전으로 남긴다. 손댄 적 없는 프로젝트에서만 바로 쓴다."""
+    pipelines.refuse_experimental(None, raw)
     spec = pipelines.parse_spec(raw)
     with ctx.db.session() as s:
         ready = pipelines.find_index(s, ctx.project_id, snapshot_id, spec.config_hash("offline"))

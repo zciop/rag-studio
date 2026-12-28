@@ -8,7 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from . import answer_evidence, document_scope, engine
+from . import answer_evidence, answer_policy, document_scope, engine
 from . import generate as gen
 from .cross_encoder import installed_files
 from .reader_gate import GateDecision
@@ -38,10 +38,16 @@ TABLE_OPS = {
 
 
 def scoped(
-    question: str, evidence: Sequence[gen.EvidenceItem], art: engine.Artifacts, k: int, *, pull: bool
+    question: str,
+    evidence: Sequence[gen.EvidenceItem],
+    art: engine.Artifacts,
+    k: int,
+    *,
+    pull: bool,
+    rules: frozenset[str] | None = None,
 ) -> tuple[document_scope.Scope, list[gen.EvidenceItem], gen.GenResult | None]:
     """질문이 가리킨 문서로 근거를 좁힌다. 그 문서가 자료에 없거나 근거가 없으면 보류를 함께 돌려준다."""
-    scope = document_scope.find(question, art)
+    scope = document_scope.find(question, art, rules)
     if scope.absent:
         reason = f"질문이 가리킨 문서가 자료에 없어요: {scope.absent}"
         notes = {"reason": reason, "absent_document": scope.absent}
@@ -264,6 +270,7 @@ def extractive(
             deduplicate=p.deduplicate,
             rare_terms=p.rare_terms,
             titles=titles,
+            rules=answer_policy.active(p),
         )
         return res, None
     return reader.answer(
@@ -273,11 +280,12 @@ def extractive(
         min_overlap=p.min_overlap,
         deduplicate=p.deduplicate,
         rare_terms=p.rare_terms,
+        rules=answer_policy.active(p),
         checkpoint=checkpoint,
     )
 
 
-CLEARLY_WEAKER = 0.6  # 개발 자료에서 정답을 하나도 버리지 않는 가장 큰 값이다
+CLEARLY_WEAKER = 0.5  # 개발 자료에서는 0.6까지 정답을 잃지 않았다. 새 자료를 위해 한 단계 여유를 둔다
 SAME_STATEMENT = 0.7  # 숫자를 뺀 낱말이 이만큼 겹치면 대상만 다른 같은 문장이다. 개발 자료에서 정답을 버리지 않는다
 
 
@@ -313,7 +321,7 @@ def drop_unrelated(question: str, res: gen.GenResult, art: engine.Artifacts) -> 
     return res if len(kept) == len(res.sentences) else gen.from_sentences(kept, res.notes)
 
 
-MIN_TOPIC = 0.4  # 드문 낱말에 무게를 둔 겹침. 개발 자료에서 맞은 답을 거의 막지 않는 값이다
+MIN_TOPIC = 0.4  # 드문 낱말에 무게를 둔 겹침. 개발 자료에서도 맞은 답을 일부 막아 실험 규칙으로 둔다
 MIN_CHUNKS = 50  # 자료가 이보다 작으면 어느 낱말이 드문지 알 수 없다
 
 
@@ -352,6 +360,18 @@ def stop_other_topic(
     return gen.GenResult(None, [], "abstained", notes=notes)
 
 
+def tidy(
+    question: str, res: gen.GenResult, evidence: Sequence[gen.EvidenceItem], art: engine.Artifacts, p: Any
+) -> gen.GenResult:
+    """판독기를 거치지 않은 추출형 답의 마무리. 켜진 규칙만 쓴다."""
+    rules = answer_policy.active(p)
+    if answer_policy.UNRELATED_SENTENCE in rules:
+        res = drop_unrelated(question, res, art)
+    if answer_policy.OTHER_TOPIC in rules:
+        res = stop_other_topic(question, res, evidence, art)
+    return res
+
+
 def packaged_reader(root: Path, expected: dict[str, Any], language: str) -> PolicyReader:
     """내보낸 패키지의 models 폴더에서 판독기를 만든다. manifest와 다른 파일은 쓰지 않는다."""
     for m in reader_files(language):
@@ -375,7 +395,7 @@ def portable(
     pull은 자료를 거르는 단계가 없을 때만 켠다."""
     scope = document_scope.Scope(question)
     if llm is None and art is not None:
-        scope, kept, held = scoped(question, evidence, art, p.evidence_k, pull=pull)
+        scope, kept, held = scoped(question, evidence, art, p.evidence_k, pull=pull, rules=answer_policy.active(p))
         if isinstance(evidence, list):
             evidence[:] = kept
         if held is not None:
@@ -396,7 +416,7 @@ def portable(
         if art is None:
             return res
         if reader is None:
-            res = stop_other_topic(question, drop_unrelated(question, res, art), evidence, art)
+            res = tidy(question, res, evidence, art, p)
         return stop_unverified_number(
             question, res, evidence, art, generated=False, tables=p.tables, documents=scope.documents
         )

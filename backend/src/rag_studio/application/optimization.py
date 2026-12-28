@@ -544,6 +544,8 @@ def apply(s: Session, pid: str, oid: str, candidate_id: str, confirm: bool) -> P
     pipeline = pipelines.get_pipeline(s, pid)
     if pipeline.active_version_id != row.config["input"]["version_id"]:
         raise _blocked("활성 기준 구성이 변경됐어요 — 다시 탐색하세요", "CONDITION_MISMATCH")
+    now = s.get(PipelineVersion, pipeline.active_version_id) if pipeline.active_version_id else None
+    pipelines.refuse_experimental(now.spec if now else None, candidate["spec"])
     seq = (s.scalar(select(func.max(PipelineVersion.seq)).where(PipelineVersion.pipeline_id == pipeline.id)) or 0) + 1
     version = PipelineVersion(
         id=jobs.new_id("plv"),

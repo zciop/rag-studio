@@ -453,6 +453,7 @@ class PolicyReader:
         min_overlap: float = 0.5,
         deduplicate: bool = False,
         rare_terms: bool = False,
+        rules: frozenset[str] | None = None,
         checkpoint: Callable[[], None] | None = None,
     ) -> tuple[gen.GenResult, gate.GateDecision]:
         return read(
@@ -466,6 +467,7 @@ class PolicyReader:
             min_overlap=min_overlap,
             deduplicate=deduplicate,
             rare_terms=rare_terms,
+            rules=rules,
             checkpoint=checkpoint,
         )
 
@@ -629,6 +631,7 @@ def read(
     min_overlap: float = 0.5,
     deduplicate: bool = False,
     rare_terms: bool = False,
+    rules: frozenset[str] | None = None,
     checkpoint: Callable[[], None] | None = None,
 ) -> tuple[gen.GenResult, gate.GateDecision]:
     """reader_gate 정책대로 근거를 점수화하고 `reader_gate.gated_extractive`로 답·보류를 정한다.
@@ -693,6 +696,7 @@ def read(
         min_overlap=min_overlap,
         deduplicate=deduplicate,
         rare_terms=rare_terms,
+        rules=rules,
     )
     if notes_extra:
         result.notes.update(notes_extra)

@@ -214,12 +214,15 @@ def main() -> None:
     p.add_argument("--public", type=Path, nargs="*", default=[], help="SQuAD 형식 파일")
     p.add_argument("--used", type=Path, nargs="*", default=[], help="이미 결과를 본 문항 기록. 그 질문은 뺀다")
     p.add_argument("--hotpot", type=Path, help="HotpotQA 캐시 폴더")
+    p.add_argument("--books", type=Path, nargs="*", default=[], help="studio_independent가 만든 파일")
+    p.add_argument("--rules", help="쉼표로 나눈 답변 규칙만 켠다. none이면 모두 끈다")
     p.add_argument("--rows", nargs="*", default=[], help="report: 이름=파일. 마지막이 비교 대상이다")
     p.add_argument("--out", type=Path)
     a = p.parse_args()
     if a.step != "report":
         books = [b for f in a.public for b in single(f, a.used, a.set)]
         books += multi(a.hotpot, a.set) if a.hotpot else []
+        books += [b for f in a.books for b in json.loads(f.read_text(encoding="utf-8"))]
         if a.step == "digest":
             shape = [[[q["id"], sorted(q["gold"])] for q in b["asks"]] + sorted(b["docs"]) for b in books]
             print(hashlib.sha256(json.dumps(shape).encode()).hexdigest(), sum(len(b["asks"]) for b in books))
@@ -228,10 +231,13 @@ def main() -> None:
         for name in [m for m in sys.modules if m.split(".")[0] == "rag_studio"]:
             del sys.modules[name]
         sys.path.insert(0, str(a.code.resolve()))
-        body: Any = run(books)
+        import studio_design_check as check
+
         import rag_studio
 
         assert Path(rag_studio.__file__).resolve().is_relative_to(a.code.resolve()), rag_studio.__file__
+        check.only(a.rules)
+        body: Any = run(books)
     else:
         import studio_design_check as check
 

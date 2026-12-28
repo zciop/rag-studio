@@ -17,7 +17,7 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from . import engine
+from . import answer_policy, engine
 from . import generate as gen
 
 LABEL_CHARS = 90
@@ -144,6 +144,7 @@ class Scope:
     names: tuple[str, ...] = ()
     absent: str | None = None
     titles: frozenset[str] = field(default_factory=frozenset)
+    series: frozenset[str] = frozenset()  # 질문이 번호와 함께 부른 이름(site). 파일의 일련번호는 넣지 않는다
 
 
 def _words(text: str) -> frozenset[str]:
@@ -235,26 +236,44 @@ def _form(known: Labels, document: str, art: engine.Artifacts) -> frozenset[str]
     return known.forms[document]
 
 
+def _alike(known: Labels, one: str, other: str, art: engine.Artifacts) -> bool:
+    """두 문서가 값만 다른 문장을 함께 가졌는지."""
+    a, b = _form(known, one, art), _form(known, other, art)
+    return bool(a and b) and len(a & b) >= SAME_FORM * min(len(a), len(b))
+
+
+def _pattern(label: Label) -> str | None:
+    """제목에서 번호만 가린 꼴. 번호가 없으면 None. 연도처럼 보이는 번호(Site 2031)도 가린다."""
+    return _NUMBER.sub("#", label.text).casefold() if _NUMBER.search(label.text) else None
+
+
+def _numbered_series(known: Labels, documents: set[str]) -> bool:
+    """제목이 번호만 다른 다른 문서가 있는지(Site 12 brief, Site 48 brief)."""
+    mine = {_pattern(x) for x in known.items if x.document in documents} - {None}
+    return any(x.document not in documents and _pattern(x) in mine for x in known.items)
+
+
 def _templated(known: Labels, documents: set[str], art: engine.Artifacts) -> bool:
     """이 문서들과 값만 다른 문장을 함께 가진 다른 문서가 있는지."""
     for x in known.items:
-        if x.document not in documents or not (mine := _form(known, x.document, art)):
+        if x.document not in documents:
             continue
         near = [y for y in known.items if y is not x and y.terms & x.terms][:MAX_SIBLINGS]
-        for y in near:
-            other = _form(known, y.document, art)
-            if other and len(mine & other) >= SAME_FORM * min(len(mine), len(other)):
-                return True
+        if any(_alike(known, x.document, y.document, art) for y in near):
+            return True
     return False
 
 
-def find(question: str, art: engine.Artifacts) -> Scope:
-    known = labels_of(art)
+def find(question: str, art: engine.Artifacts, rules: frozenset[str] | None = None) -> Scope:
+    rules = answer_policy.STANDARD if rules is None else rules
     plain = Scope(question)
+    if not rules & {answer_policy.NAMED_DOCUMENT, answer_policy.TITLED_DOCUMENT}:
+        return plain
+    known = labels_of(art)
     if len(known.items) < 2:
         return plain
     text = _ORDINAL.sub("", _norm(question))
-    asked = _keys(text)
+    asked = _keys(text) if answer_policy.NAMED_DOCUMENT in rules else []
     named = [(w, n, at) for w, n, at in asked if any(_same(w, x) for x in known.names)]
     if named:
         hit: set[str] = set()
@@ -268,10 +287,26 @@ def find(question: str, art: engine.Artifacts) -> Scope:
             else:
                 missing.append(text[at[0] : at[1]])
         if hit:
-            return Scope(_without(text, cut), frozenset(hit), _names(known, hit), titles=_titles(known, hit))
+            if not _numbered_series(known, hit) and not _templated(known, hit, art):
+                return plain  # 'Episode 8'처럼 번호가 든 이름일 뿐이다. 헷갈릴 비슷한 문서가 없으면 좁히지 않는다
+            series = frozenset(
+                name for x in known.items for name, _ in x.keys if any(_same(w, name) for w, _, _ in named)
+            )
+            return Scope(
+                _without(text, cut),
+                frozenset(hit),
+                _names(known, hit),
+                titles=_titles(known, hit),
+                series=series,
+            )
+        family = {x.document for x in known.items if any(_same(w, name) for w, _, _ in named for name, _ in x.keys)}
+        if not _templated(known, family, art):
+            return plain
         pattern = [re.compile(rf"(?<!\d){re.escape(n)}(?!\d)") for _, n, _ in named]
         if not any(p.search(r.text) for p in pattern for r in art.corpus.values()):
             return Scope(question, absent=missing[0])
+        return plain
+    if answer_policy.TITLED_DOCUMENT not in rules:
         return plain
     # 번호가 없는 이름: 비슷한 제목들 가운데 한 문서에만 있는 말과, 그 제목들이 함께 쓰는 말을 모두 물었을 때만.
     words = _words(text)
@@ -303,19 +338,36 @@ def _without(text: str, spans: Sequence[tuple[int, int]]) -> str:
 def narrow(
     scope: Scope, evidence: Sequence[gen.EvidenceItem], art: engine.Artifacts, k: int, *, pull: bool
 ) -> list[gen.EvidenceItem]:
-    """가리킨 문서의 근거만 남기고, 모자라면 같은 단어 색인으로 그 문서의 청크를 더 찾는다."""
+    """가리킨 문서와 헷갈릴 비슷한 문서의 근거를 빼고, 모자라면 같은 단어 색인으로 가리킨 문서의 청크를 더 찾는다.
+
+    내용이 다른 문서의 근거는 남긴다. 두 문서를 이어야 답이 나오는 질문에서 이름은 답이 있는 문서로 가는 단서다."""
     from . import answer_evidence
 
-    def inside(e: gen.EvidenceItem) -> bool:
-        return all(
-            str(art.corpus[m].meta.get("document_id")) in scope.documents for m in e.member_ids() if m in art.corpus
+    known = labels_of(art)
+    keys = {x.document: x.keys for x in known.items}
+    terms = {x.document: x.terms for x in known.items}
+    form = {x.document: _pattern(x) for x in known.items}
+    mine = {form.get(d) for d in scope.documents} - {None}
+
+    def confusing(document: str) -> bool:
+        if document in scope.documents or document not in keys:
+            return False
+        return (
+            form[document] in mine
+            or bool(scope.series & {w for w, _ in keys[document]})
+            or any(terms[d] & terms[document] and _alike(known, d, document, art) for d in scope.documents)
         )
 
-    kept = [e for e in evidence if inside(e)]
+    owners = {str(art.corpus[m].meta.get("document_id")) for e in evidence for m in e.member_ids() if m in art.corpus}
+    out = {d for d in owners if confusing(d)}
+    kept = [
+        e
+        for e in evidence
+        if not any(str(art.corpus[m].meta.get("document_id")) in out for m in e.member_ids() if m in art.corpus)
+    ]
     index = next(iter(art.bm25.values()), None)
     if not pull or index is None or len(kept) >= k:
         return kept
-    known = labels_of(art)
     have = {m for e in kept for m in e.member_ids()}
     mine = {c for d in scope.documents for c in known.chunks.get(d, ())} - have
     more = [cid for cid, _ in index.search(scope.question, k - len(kept), allowed=mine)]

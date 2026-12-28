@@ -117,6 +117,18 @@ def run(book: list[dict[str, Any]], folder: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def only(names: str | None) -> None:
+    """이 실행에서만 켤 답변 규칙. 규칙 하나의 영향을 떼어 잴 때 쓴다. 제품 설정은 바꾸지 않는다."""
+    if names is None:
+        return
+    from rag_studio.runtime import answer_policy
+
+    wanted = frozenset(x for x in names.split(",") if x and x != "none")
+    if unknown := wanted - set(answer_policy.RULES):
+        raise ValueError(f"없는 규칙: {sorted(unknown)}")
+    answer_policy.STANDARD, answer_policy.EXPERIMENTAL = wanted, frozenset()
+
+
 def _match() -> Any:
     path = ROOT / "backend/src/rag_studio/runtime/answer_match.py"
     spec = importlib.util.spec_from_file_location("answer_match", path)
@@ -165,13 +177,14 @@ def summary(rows: list[dict[str, Any]], match: Any) -> dict[str, Any]:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("step", choices=("digest", "collect", "grade"))
-    p.add_argument("--set", choices=("dev", "sealed", "fresh"), default="dev")
+    p.add_argument("--set", choices=("dev", "sealed", "fresh", "next"), default="dev")
     p.add_argument("--code", type=Path, default=ROOT / "backend/src", help="rag_studio가 든 src 폴더")
     p.add_argument("--public", type=Path, help="SQuAD 형식 파일. 주면 지어낸 문서 대신 이 문항을 쓴다")
     p.add_argument("--docs", type=int, default=150)
     p.add_argument("--cases", type=int, default=100)
     p.add_argument("--used", type=Path, help="이미 결과를 본 묶음의 기록. 그 질문은 새 묶음에서 뺀다")
     p.add_argument("--part", type=int, help="프로젝트 번호 하나만 실행한다")
+    p.add_argument("--rules", help="쉼표로 나눈 답변 규칙만 켠다. none이면 모두 끈다")
     p.add_argument("--rows", type=Path, nargs="*", default=[])
     p.add_argument("--out", type=Path)
     a = p.parse_args()
@@ -198,6 +211,7 @@ def main() -> None:
         import rag_studio
 
         assert Path(rag_studio.__file__).resolve().is_relative_to(a.code.resolve()), rag_studio.__file__
+        only(a.rules)
         body = []
         for i, project in enumerate(projects):
             if a.part in (None, i):

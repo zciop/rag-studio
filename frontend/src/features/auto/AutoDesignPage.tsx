@@ -17,6 +17,7 @@ const PLAN: Record<string, () => string> = {
 const DECISION: Record<string, () => string> = {
   MEASURED_BETTER: () => tx("추천안보다 더 맞혔고 오답·보류·근거 없는 답은 늘지 않았어요."),
   RECOMMENDED_HELD: () => tx("추천안보다 뚜렷이 나은 후보가 없어 추천안을 골랐어요."),
+  NOT_SEPARATED: () => tx("모든 후보의 점수가 같아 이 문항으로는 우열을 가리지 못했어요. 추천 규칙을 따랐어요."),
   TOO_FEW_QUESTIONS: () => tx("비교할 문항이 적어 측정값 대신 추천 규칙을 따랐어요."),
 };
 const DIMENSION: Record<string, () => string> = {

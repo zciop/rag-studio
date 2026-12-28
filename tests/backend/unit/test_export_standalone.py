@@ -17,7 +17,7 @@ from rag_studio.app import create_app
 from rag_studio.application import export_verify, jobs
 from rag_studio.application import exports as xsvc
 from rag_studio.application import pipelines as plsvc
-from rag_studio.runtime import artifacts
+from rag_studio.runtime import answer_policy, artifacts
 from rag_studio.runtime.dense import OnnxE5Embedder, VectorIndex, hub_file
 from rag_studio.runtime.engine import Artifacts
 from rag_studio.settings import Settings
@@ -234,7 +234,8 @@ print(json.dumps([
     assert lines["count"] > 0
 
 
-def test_new_answer_rules_give_the_same_answer_in_studio_and_package(client: TestClient, app):
+@pytest.mark.parametrize("experimental", [False, True])
+def test_new_answer_rules_give_the_same_answer_in_studio_and_package(client: TestClient, app, experimental):
     """문서 범위 좁히기, 자료에 없는 질문 보류, 관련 없는 인용 제거를 앱과 Export가 똑같이 한다."""
     pid = client.post("/api/v1/projects", json={"name": "일치"}).json()["data"]["id"]
     base = f"/api/v1/projects/{pid}"
@@ -258,6 +259,8 @@ def test_new_answer_rules_give_the_same_answer_in_studio_and_package(client: Tes
     for node in spec["nodes"]:
         if node["type"] == "index.bm25":
             node["params"]["tokenizer"] = "multilingual"
+        if node["type"] == "answer.extractive" and experimental:
+            node["params"] |= dict.fromkeys(sorted(answer_policy.EXPERIMENTAL), True)
     assert client.put(f"{base}/pipelines/default/draft", json=spec).is_success
     client.post(f"{base}/indexes", json={})
     jobs.run_pending(app.state.db, app.state.files)
@@ -274,7 +277,8 @@ def test_new_answer_rules_give_the_same_answer_in_studio_and_package(client: Tes
         run = client.post(f"{base}/query", json={"question": q, "mode": "answer"}).json()["data"]["run"]
         studio.append([run["answer_status"], run["answer"], [c["chunk_id"] for c in run["citations"]]])
     # 규칙이 실제로 작동한 질문이어야 비교에 뜻이 있다
-    assert [s for s, _, _ in studio] == ["answered", "answered", "abstained", "answered"], studio
+    third = "abstained" if experimental else "answered"  # 실험 규칙은 켠 구성에서만 작동한다
+    assert [s for s, _, _ in studio] == ["answered", "answered", third, "answered"], studio
     assert "Priscilla" in studio[0][1] and len(studio[0][2]) == 1
     assert "4 bicycles" in studio[1][1] and "3 bicycles" not in studio[1][1] and len(studio[1][2]) == 1
     body = {"name": "일치", "verify": False, "data_policy": "include_text", "confirm_include_text": True}

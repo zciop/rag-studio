@@ -1581,6 +1581,63 @@
       "when_to_change": "When the evidence is there but an unrelated sentence is chosen; compare on the same DEV"
     }
   },
+  "other_topic_hold": {
+    "term": "핵심 낱말 보류",
+    "short": "질문을 구별하는 드문 낱말이 근거에 거의 없으면 답하지 않아요. 맞던 답도 일부 보류해서 실험 기능이에요.",
+    "analogy": "제목의 핵심 단어가 없는 책은 덮기",
+    "when_to_change": "자료에 없는 질문이 많을 때, 같은 문항으로 정답이 줄지 않는지 비교한 뒤",
+    "related": [
+      "extractive_answer",
+      "min_overlap"
+    ],
+    "aliases": [
+      "param.answer.extractive.other_topic"
+    ],
+    "en": {
+      "term": "Key word check",
+      "short": "Declines when the rare words that set the question apart are missing from the evidence. Also declines some correct answers, so it is experimental.",
+      "analogy": "Closing a book that never mentions the key word",
+      "when_to_change": "When many questions are outside your documents, after checking that correct answers do not drop"
+    }
+  },
+  "asked_quantity_only": {
+    "term": "수량 답 확인",
+    "short": "얼마인지, 몇 개인지 물었을 때 수량이 있는 문장만 답에 써요. 보류가 늘 수 있어 실험 기능이에요.",
+    "analogy": "몇 명이냐는 질문에 숫자로 답하기",
+    "when_to_change": "수량 질문에 수량이 없는 문장이 나올 때, 보류가 얼마나 느는지 비교한 뒤",
+    "related": [
+      "extractive_answer",
+      "min_overlap"
+    ],
+    "aliases": [
+      "param.answer.extractive.asked_quantity"
+    ],
+    "en": {
+      "term": "Quantity check",
+      "short": "Uses only sentences with a quantity when the question asks how many or how much. May decline more, so it is experimental.",
+      "analogy": "Answering how many with a number",
+      "when_to_change": "When quantity questions get sentences without a quantity, after comparing how many more are declined"
+    }
+  },
+  "asked_formula_only": {
+    "term": "수식 답 확인",
+    "short": "수식을 물었는데 읽힌 수식이 없으면 보류해요. 측정한 자료에서는 효과가 나타나지 않아 실험 기능이에요.",
+    "analogy": "흐릿한 수식을 짐작해 옮겨 적지 않기",
+    "when_to_change": "기호가 깨진 수식이 답으로 나올 때",
+    "related": [
+      "extractive_answer",
+      "min_overlap"
+    ],
+    "aliases": [
+      "param.answer.extractive.asked_formula"
+    ],
+    "en": {
+      "term": "Formula check",
+      "short": "Declines a formula question when no readable formula is found. It made no difference on the data measured so far, so it is experimental.",
+      "analogy": "Not copying a blurred formula by guesswork",
+      "when_to_change": "When broken formulas show up as answers"
+    }
+  },
   "answer_lang_f1": {
     "term": "언어별 정답 F1",
     "short": "답과 검수한 정답이 얼마나 겹치는지 언어에 맞게 재요. 영어는 단어, 한국어·일본어·중국어는 글자로 비교해요. 의미를 판정하지 않아요.",

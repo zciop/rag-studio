@@ -114,7 +114,82 @@ FRESH: list[dict[str, Any]] = [
         "written": "The triage score uses the formula {said}.",
     },
 ]
-SETS = {"dev": DEV, "sealed": SEALED, "fresh": FRESH}
+# 규칙 9를 고정한 뒤 한 번만 재는 묶음. 앞의 묶음에 없던 분야·번호 형식·제목 순서다.
+NEXT: list[dict[str, Any]] = [
+    {
+        "lang": "ko",
+        "title": "{n}차 답사 기록",
+        "name": "{n}차 답사",
+        "intro": "답사팀이 현장에서 적은 메모를 옮겨 적었다. 날씨가 나빠 일정이 하루 밀렸다.",
+        "facts": [
+            ("채집한 표본은 {v}점이다.", "{name}에서 채집한 표본은 몇 점인가요?"),
+            ("이동 거리는 {v}킬로미터로 기록했다.", "{name}의 이동 거리는 얼마인가요?"),
+            ("숙박비로 {v}만 원을 썼다.", "{name}에서 숙박비로 쓴 돈은 얼마인가요?"),
+            ("함께 간 학생은 {v}명이다.", "{name}에 함께 간 학생은 몇 명인가요?"),
+        ],
+        "absent": ["{name}에서 찍은 사진은 몇 장인가요?", "{name}의 식비는 얼마인가요?"],
+        "formula": "{name}에서 경사도를 구하는 식은 무엇인가요?",
+        "written": "경사도를 구하는 식은 {said} 이다.",
+    },
+    {
+        "lang": "ko",
+        "title": "저수지 점검 일지 - {n}",
+        "name": "{n} 저수지",
+        "names": ["솔내", "버들", "갈마", "두물", "은하", "참샘", "너른", "바람골", "별무리"],
+        "intro": "관리소 직원이 매주 둘러본 내용을 모았다. 수치는 계측기에서 그대로 옮겼다.",
+        "facts": [
+            ("저수량은 {v}톤으로 측정됐다.", "{name}의 저수량은 얼마인가요?"),
+            ("수문은 {v}회 열었다.", "{name}의 수문은 몇 회 열었나요?"),
+            ("둑의 길이는 {v}미터이다.", "{name}의 둑 길이는 얼마인가요?"),
+            ("방류한 물고기는 {v}마리이다.", "{name}에 방류한 물고기는 몇 마리인가요?"),
+        ],
+        "absent": ["{name}를 찾은 낚시꾼은 몇 명인가요?", "{name}의 보수 공사비는 얼마인가요?"],
+        "formula": "{name}의 증발량을 구하는 식은 무엇인가요?",
+        "written": "증발량을 구하는 식은 {said} 이다.",
+    },
+    {
+        "lang": "en",
+        "title": "Crop notes: Greenhouse {n}",
+        "name": "Greenhouse {n}",
+        "intro": "Growers wrote these notes at the end of the season. Weights were taken on the same scale.",
+        "facts": [
+            ("Pickers harvested {v} crates of tomatoes.", "How many crates of tomatoes were harvested in {name}?"),
+            ("Heating used {v} units of gas.", "How much gas did heating use in {name}?"),
+            ("The team planted {v} seedlings.", "How many seedlings were planted in {name}?"),
+            ("Repairs to the glass cost {v} dollars.", "What did repairs to the glass cost in {name}?"),
+        ],
+        "absent": ["How many beehives does {name} have?", "What was the water bill for {name}?"],
+        "formula": "What is the formula for the light index in {name}?",
+        "written": "The light index follows the formula {said}.",
+    },
+    {
+        "lang": "en",
+        "title": "Voyage log of the {n}",
+        "name": "the {n}",
+        "names": [
+            "Marigold",
+            "Sandpiper",
+            "Halcyon",
+            "Juniper",
+            "Tamarack",
+            "Osprey",
+            "Larkspur",
+            "Petrel",
+            "Bluebell",
+        ],
+        "intro": "The first mate kept this log and the harbour office copied it. Distances are in nautical miles.",
+        "facts": [
+            ("The ship carried {v} containers.", "How many containers did {name} carry?"),
+            ("The voyage covered {v} miles.", "How many miles did the voyage of {name} cover?"),
+            ("The crew numbered {v} sailors.", "How many sailors were in the crew of {name}?"),
+            ("Port fees came to {v} dollars.", "What were the port fees for {name}?"),
+        ],
+        "absent": ["How many lifeboats does {name} have?", "What was the insurance cost for {name}?"],
+        "formula": "What is the formula for the drift score of {name}?",
+        "written": "The drift score uses the formula {said}.",
+    },
+]
+SETS = {"dev": DEV, "sealed": SEALED, "fresh": FRESH, "next": NEXT}
 
 
 def _value(rng: random.Random) -> str:
@@ -198,6 +273,7 @@ def tables(name: str, seed: int, count: int = 4) -> list[dict[str, Any]]:
         "dev": ("Depot", ["Copper", "Nickel", "Zinc", "Cobalt"]),
         "sealed": ("Silo", ["Barley", "Oats", "Rye", "Millet"]),
         "fresh": ("Kiosk", ["Tea", "Juice", "Soup", "Bread"]),
+        "next": ("Pier", ["Rope", "Paint", "Canvas", "Tar"]),
     }[name]
     out = []
     for n in rng.sample(range(11, 990), count):

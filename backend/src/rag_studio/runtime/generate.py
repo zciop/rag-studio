@@ -22,12 +22,12 @@ from functools import lru_cache
 from html import escape
 from typing import Any
 
-from . import cell_evidence
+from . import answer_policy, cell_evidence
 from .language import HANGUL, normalize_for_search
 from .tokenize import NUMBER, get_tokenizer, stem_english
 
 # 답변 규칙 버전. 구성 해시가 같아도 규칙이 다르면 결과가 달라지므로 Run에 함께 기록한다.
-ANSWER_RULES_VERSION = "8"
+ANSWER_RULES_VERSION = "9"
 
 # 'a.m.'·'p.m.' 뒤에서는 문장을 자르지 않는다.
 SENT_SPLIT = re.compile(r"(?<=[.!?。])(?<!\b[apAP]\.[mM]\.)\s+|\n+")
@@ -286,10 +286,10 @@ _FORMULA = re.compile(
 _UNREAD_FORMULA = re.compile("[\ue000-\uf8ff\ufffd]|(?:^|[\\s\\w)])[å´£³¹»¶òÖ¥](?=[\\s(\\w])")
 
 
-def _needs(question: str) -> Need | None:
-    if _ASKS_FORMULA.search(question):
+def _needs(question: str, rules: frozenset[str]) -> Need | None:
+    if answer_policy.ASKED_FORMULA in rules and _ASKS_FORMULA.search(question):
         return Need("formula", "수식을 글로 확인하지 못해 보류했어요 — 원본에서 수식 영역을 확인하세요")
-    if _ASKS_QUANTITY.search(question):
+    if answer_policy.ASKED_QUANTITY in rules and _ASKS_QUANTITY.search(question):
         return Need("quantity", "물은 수량을 말한 문장이 근거에 없어요")
     return None
 
@@ -304,6 +304,7 @@ def extractive(
     deduplicate: bool = False,
     rare_terms: bool = False,
     titles: frozenset[str] = frozenset(),
+    rules: frozenset[str] | None = None,
 ) -> GenResult:
     """질문 핵심어와 가장 많이 겹치는 근거 문장을 고른다. 기준을 넘는 문장이 없으면 보류.
     지시문으로 감지된 문장은 답에 넣지 않는다(데이터로만 취급)."""
@@ -316,7 +317,7 @@ def extractive(
     if evidence and (absent := missing_anchors(question, evidence, titles)):
         reason = f"질문에 나온 이름이나 숫자가 근거에 없어요: {', '.join(absent[:5])}"
         return GenResult(None, [], "abstained", notes={**notes, "reason": reason, "missing_anchors": absent})
-    needs = _needs(question)
+    needs = _needs(question, answer_policy.STANDARD if rules is None else rules)
     unfit: list[str] = []
     scored: list[tuple[float, int, int, str, str]] = []
     term_sets: dict[tuple[int, int], set[str]] = {}

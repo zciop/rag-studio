@@ -153,6 +153,7 @@ def gated_extractive(
     min_overlap: float = 0.5,
     deduplicate: bool = False,
     rare_terms: bool = False,
+    rules: frozenset[str] | None = None,
 ) -> tuple[gen.GenResult, GateDecision]:
     """게이트가 닫히면 보류, 열리면 '독해 문장 + 추출형 문장'을 합쳐 답한다.
 
@@ -173,7 +174,7 @@ def gated_extractive(
         notes = {**decision.note(), "reason": closed_reason(evidence)}
         return gen.GenResult(None, [], "abstained", notes=notes), decision
     base = gen.extractive(
-        question, evidence, max_sentences, min_overlap, deduplicate=deduplicate, rare_terms=rare_terms
+        question, evidence, max_sentences, min_overlap, deduplicate=deduplicate, rare_terms=rare_terms, rules=rules
     )
     sentences: list[str] = []
     support: dict[str, list[str]] = {}

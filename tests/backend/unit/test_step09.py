@@ -17,6 +17,7 @@ from rag_studio.application import pipelines as plsvc
 from rag_studio.errors import DomainError
 from rag_studio.runtime import engine, external
 from rag_studio.settings import Settings
+from rag_studio.storage.models_data import OptimizationRow
 
 
 @pytest.fixture
@@ -79,6 +80,20 @@ def test_grid_prune_and_approval(app):
     before = client.get(f"{base}/pipelines/default/versions").json()["data"]
     assert [v["id"] for v in before if v["active"]] == [vid]
     approval = {"candidate_id": result["recommended"], "confirm": True}
+    with app.state.db.session() as s:  # 실험 규칙을 켠 후보는 점수와 관계없이 자동으로 적용하지 않는다
+        row = s.get(OptimizationRow, oid)
+        kept = row.results
+        node = {"id": "ans", "type": "answer.extractive", "params": {"other_topic": True}}
+        changed = []
+        for r in kept:
+            lanes = r["spec"]["lanes"]
+            lanes = lanes | {"online": [*lanes["online"], "ans"]}
+            changed.append(r | {"spec": r["spec"] | {"nodes": [*r["spec"]["nodes"], node], "lanes": lanes}})
+        row.results = changed
+    refused = client.post(f"{base}/optimizations/{oid}:apply", json=approval)
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "EXPERIMENTAL_NOT_ADOPTABLE", refused.text
+    with app.state.db.session() as s:
+        s.get(OptimizationRow, oid).results = kept
     applied = client.post(f"{base}/optimizations/{oid}:apply", json=approval)
     assert applied.is_success, applied.text
     assert client.post(f"{base}/optimizations/{oid}:apply", json=approval).status_code == 409

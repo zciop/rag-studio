@@ -30,6 +30,7 @@ from rag_studio.storage.models_data import (
     ExperimentRow,
     Job,
     Pipeline,
+    PipelineVersion,
     ResearchRunRow,
     ResearchStepRow,
 )
@@ -162,6 +163,15 @@ def test_full_flow_measures_then_waits_for_approval(client: TestClient, app, kin
 
     url = f"{x['base']}/research/{run['id']}"
     assert code(client.post(f"{url}:approve", json={})) == "CONFIRM_REQUIRED"
+    with app.state.db.session() as s:  # 실험 답변 규칙을 켠 후보는 검토를 통과했어도 채택하지 않는다
+        version = s.get(PipelineVersion, run["recommended_version_id"])
+        kept = version.spec
+        node = {"id": "x", "type": "answer.extractive", "params": {"other_topic": True}}
+        version.spec = kept | {"nodes": [*kept["nodes"], node]}
+    assert code(client.post(f"{url}:approve", json={"confirmed": True})) == "EXPERIMENTAL_NOT_ADOPTABLE"
+    assert active(client, x) == x["vid"]
+    with app.state.db.session() as s:
+        s.get(PipelineVersion, run["recommended_version_id"]).spec = kept
     assert data(client.post(f"{url}:approve", json={"confirmed": True}))["status"] == "approved"
     assert active(client, x) == run["recommended_version_id"]
     assert code(client.post(f"{url}:approve", json={"confirmed": True})) == "RESEARCH_APPROVE_BLOCKED"

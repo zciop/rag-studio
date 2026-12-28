@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from ..domain.schemas import PipelineSpec
 from ..errors import DomainError, NotFoundError
-from ..runtime import artifacts, engine, evidence_graph, evidence_receipt, reader_onnx
+from ..runtime import answer_policy, artifacts, engine, evidence_graph, evidence_receipt, reader_onnx
 from ..runtime.cross_encoder import CrossEncoder, cross_models_of, installed_cross, installed_files, load_cross
 from ..runtime.dense import Embedder, IndexMismatchError, get_embedder, index_from_bytes, index_to_bytes
 from ..runtime.incremental import PassageReuse
@@ -293,6 +293,18 @@ def add_version(s: Session, p: Pipeline, raw: dict[str, Any], note: str | None) 
     s.add(v)
     s.flush()
     return v
+
+
+def refuse_experimental(before: dict[str, Any] | None, after: dict[str, Any]) -> None:
+    """자동으로 찾은 후보가 새로 켠 실험 규칙이 있으면 적용하지 않는다. 사람이 이미 켜 둔 규칙은 그대로 둔다."""
+    added = answer_policy.switched_on(after) - (answer_policy.switched_on(before) if before else frozenset())
+    if added:
+        raise DomainError(
+            "EXPERIMENTAL_NOT_ADOPTABLE",
+            "실험 중인 답변 규칙을 켠 후보는 자동으로 적용하지 않아요. 구성 화면에서 직접 켜세요",
+            status_code=409,
+            details={"rules": sorted(added)},
+        )
 
 
 def require_manual_activation_allowed(s: Session, pid: str, version_id: str) -> None:

@@ -71,6 +71,7 @@ export const ERRORS: Readonly<Record<string, string>> = {
   CYCLE_INCOMPLETE: "A complete, successful evaluation is needed.",
   CYCLE_LIMIT_INVALID: "Check the limits of the improvement cycle.",
   CYCLE_RESUME_BLOCKED: "Only an interrupted step can be resumed.",
+  EXPERIMENTAL_NOT_ADOPTABLE: "Options that turn on an experimental answer rule are not applied automatically. Turn it on yourself in the builder.",
   CYCLE_REVIEW_FAILED: "The separate DEV check found worse questions or too much latency.",
   CYCLE_REVIEW_MISMATCH: "Baseline and candidate must be evaluated on new DEV questions under the same conditions.",
   CYCLE_REVIEW_REQUIRED: "These candidates can only be applied after separate verification and approval.",

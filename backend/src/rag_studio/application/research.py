@@ -584,6 +584,8 @@ def approve(s: Session, pid: str, rid: str, body: R.ApproveInput) -> dict[str, A
     if index is None or index.id != best.index_id:
         raise DomainError("CONDITION_MISMATCH", "평가한 색인이 바뀌었어요. 다시 연구하세요", status_code=409)
     previous = run.config["source_version_id"]
+    now = s.get(PipelineVersion, previous) if previous else None
+    pipelines.refuse_experimental(now.spec if now else None, version.spec)
     _switch(s, pid, previous, target)
     state["adoption"] = {"status": "active", "previous_version_id": previous, "active_version_id": target}
     run.status, run.state = "approved", state

@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from rag_studio.runtime import answering, document_scope, engine
+from rag_studio.runtime import answer_policy, answering, document_scope, engine
 from rag_studio.runtime import generate as gen
 from rag_studio.runtime.bm25 import BM25Index
 from rag_studio.runtime.tokenize import get_tokenizer
@@ -113,18 +113,20 @@ def test_years_counts_and_dates_are_not_document_names(question):
 
 def test_quantity_questions_need_a_quantity():
     e = [gen.EvidenceItem("c", "The night crew is led by the depot manager.")]
-    out = gen.extractive("How many people are in the night crew?", e)
+    on = frozenset({answer_policy.ASKED_QUANTITY})
+    out = gen.extractive("How many people are in the night crew?", e, rules=on)
     assert out.status == "abstained" and out.notes["needs"] == "quantity"
     spelled = [gen.EvidenceItem("c", "The night crew has seven people.")]
-    assert gen.extractive("How many people are in the night crew?", spelled).status == "answered"
+    assert gen.extractive("How many people are in the night crew?", spelled, rules=on).status == "answered"
 
 
 def test_formula_that_could_not_be_read_is_not_answered():
     ask_ = "What is the formula for the load index?"
+    on = frozenset({answer_policy.ASKED_FORMULA})
     unread = [gen.EvidenceItem("c", "The load index formula S = å a ´ b")]
     title = [gen.EvidenceItem("c", "Load index formula report")]
     for e in (unread, title):
-        out = gen.extractive(ask_, e)
+        out = gen.extractive(ask_, e, rules=on)
         assert out.status == "abstained" and out.notes["needs"] == "formula"
     ok = [gen.EvidenceItem("c", "The load index formula is R = 2 * P / T.")]
-    assert "R = 2 * P / T" in (gen.extractive(ask_, ok).answer or "")
+    assert "R = 2 * P / T" in (gen.extractive(ask_, ok, rules=on).answer or "")

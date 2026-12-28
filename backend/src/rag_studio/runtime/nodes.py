@@ -124,6 +124,20 @@ class AnswerExtractiveP(ReaderP):
         title="표 계산",
         description="엑셀 표를 묻는 질문이면 맞는 칸을 찾아 계산. 확실하지 않으면 문장으로 답함",
     )
+    # 아래 셋은 answer_policy.EXPERIMENTAL과 이름이 같다. 사람이 켤 때만 작동한다.
+    other_topic: bool = Field(
+        False,
+        title="핵심 낱말이 없으면 보류 (실험)",
+        description="근거 없는 답이 줄지만 맞던 답도 일부 보류해요. 같은 문항으로 비교한 뒤 켜세요",
+    )
+    asked_quantity: bool = Field(
+        False,
+        title="수량을 물으면 수량만 답하기 (실험)",
+        description="수량이 없는 문장은 답에 쓰지 않아요. 보류가 늘어요",
+    )
+    asked_formula: bool = Field(
+        False, title="읽지 못한 수식이면 보류 (실험)", description="수식을 물었는데 읽힌 수식이 없으면 보류해요"
+    )
 
 
 class AnswerLLMP(ReaderP):

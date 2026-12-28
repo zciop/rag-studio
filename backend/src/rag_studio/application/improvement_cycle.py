@@ -454,6 +454,9 @@ def adopt(s: Session, pid: str, root_id: str, baseline_id: str, candidate_id: st
         index = pipelines.find_index(s, pid, ev.snapshot_id, version.offline_hash)
         if index is None or index.id != ev.index_id:
             raise DomainError("CONDITION_MISMATCH", "평가한 색인이 변경됐어요", status_code=409)
+    now, then = (s.get(PipelineVersion, state[k]) for k in ("source_version", "recommended_version_id"))
+    if then is not None:
+        pipelines.refuse_experimental(now.spec if now else None, then.spec)
     _switch(s, pid, state["source_version"], state["recommended_version_id"])
     state["adoption"] = {
         "status": "active",

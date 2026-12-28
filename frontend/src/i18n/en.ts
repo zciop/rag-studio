@@ -2272,6 +2272,7 @@ export const EN: Readonly<Record<string, string>> = {
   "의미 검색": "Semantic search",
   "추천안보다 더 맞혔고 오답·보류·근거 없는 답은 늘지 않았어요.": "It did better than the recommended option, with no increase in wrong, held or unsupported answers.",
   "추천안보다 뚜렷이 나은 후보가 없어 추천안을 골랐어요.": "No option was clearly better, so the recommended one was chosen.",
+  "모든 후보의 점수가 같아 이 문항으로는 우열을 가리지 못했어요. 추천 규칙을 따랐어요.": "Every option scored the same, so these questions could not tell them apart. The recommended option was used.",
   "비교할 문항이 적어 측정값 대신 추천 규칙을 따랐어요.": "There were too few questions to compare, so the recommendation rules were used instead.",
   "문서 읽기": "Reading files",
   "조각 크기": "Chunk size",

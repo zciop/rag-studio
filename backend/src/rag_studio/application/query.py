@@ -32,6 +32,7 @@ from ..domain.schemas import (
 from ..errors import DomainError, NotFoundError
 from ..runtime import (
     answer_evidence,
+    answer_policy,
     answering,
     cell_evidence,
     document_scope,
@@ -258,7 +259,12 @@ def run_query(
         # 사용자가 근거마다 점수를 준 판정은 받은 근거 그대로 쓴다.
         if answer_node.type == "answer.extractive" and (gate_options is None or gate_options["scores"] is None):
             asked, evidence, table_result = answering.scoped(
-                rewritten, evidence, art, p.evidence_k, pull=not engine.filtered(spec)
+                rewritten,
+                evidence,
+                art,
+                p.evidence_k,
+                pull=not engine.filtered(spec),
+                rules=answer_policy.active(p),
             )
             if asked.documents:
                 gen_notes["document_scope"] = list(asked.names)
@@ -337,6 +343,7 @@ def run_query(
                         asked.question,
                         sorted(asked.titles),
                         gen.ANSWER_RULES_VERSION,
+                        sorted(answer_policy.active(p)),
                         [asdict(e) for e in evidence],
                         p.max_sentences,
                         p.min_overlap,
@@ -349,8 +356,7 @@ def run_query(
             else:
                 res = answering.extractive(asked.question, evidence, p, titles=asked.titles)[0]
             if table_result is None and gate_result is None:
-                res = answering.drop_unrelated(asked.question, res, art)
-                res = answering.stop_other_topic(asked.question, res, evidence, art)
+                res = answering.tidy(asked.question, res, evidence, art, p)
             res = answering.stop_unverified_number(
                 asked.question, res, evidence, art, generated=False, tables=p.tables, documents=asked.documents
             )

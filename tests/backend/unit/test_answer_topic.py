@@ -25,7 +25,7 @@ def art(texts: list[str], tokenizer: str = "multilingual") -> engine.Artifacts:
     return engine.Artifacts("h", bm25={"i": index}, corpus=corpus)
 
 
-def ask(question: str, a: engine.Artifacts) -> gen.GenResult:
+def ask(question: str, a: engine.Artifacts, **rules: bool) -> gen.GenResult:
     index = a.bm25["i"]
     evidence = [gen.EvidenceItem(c, a.corpus[c].text) for c, _ in index.search(question, 5)]
     p: Any = SimpleNamespace(
@@ -36,6 +36,7 @@ def ask(question: str, a: engine.Artifacts) -> gen.GenResult:
         rare_terms=False,
         tables=False,
         reader_gate="off",
+        **rules,
     )
     return answering.portable(question, evidence, p, lambda _: pytest.fail("판독기를 쓰지 않는다"), art=a)
 
@@ -48,7 +49,8 @@ def ask(question: str, a: engine.Artifacts) -> gen.GenResult:
     ],
 )
 def test_shared_common_words_are_not_evidence(line, question, missing):
-    out = ask(question, art([line.format(i=i) for i in range(100, 180)]))
+    a = art([line.format(i=i) for i in range(100, 180)])
+    out = ask(question, a, other_topic=True)
     assert out.status == "abstained" and out.answer is None
     assert missing in out.notes["missing_terms"] and missing in out.notes["reason"]
 
@@ -56,12 +58,13 @@ def test_shared_common_words_are_not_evidence(line, question, missing):
 def test_answer_is_kept_when_the_distinctive_word_is_there():
     lines = [EN.format(i=i) for i in range(100, 180)]
     lines.append("The research group in the country discovered penicillin mould in 1928.")
-    out = ask("Which research group in the country discovered penicillin mould?", art(lines))
+    out = ask("Which research group in the country discovered penicillin mould?", art(lines), other_topic=True)
     assert out.status == "answered" and "1928" in (out.answer or "")
 
 
 def test_small_collections_do_not_decide_which_words_are_rare():
-    out = ask("Which research group in the country discovered penicillin mould?", art([EN.format(i=1), EN.format(i=2)]))
+    few = art([EN.format(i=1), EN.format(i=2)])
+    out = ask("Which research group in the country discovered penicillin mould?", few, other_topic=True)
     assert out.status == "answered"
 
 

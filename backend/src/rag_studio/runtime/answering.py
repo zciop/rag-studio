@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -29,18 +30,25 @@ TABLE_OPS = {
     "which": "기간 찾기",
     "extreme": "최댓값·최솟값",
     "range": "범위",
+    "top": "항목 찾기",
+    "years": "기간 목록",
+    "share": "비중",
 }
 
 
 def table(
     question: str, evidence: Sequence[gen.EvidenceItem], art: engine.Artifacts
 ) -> tuple[gen.GenResult, list[gen.EvidenceItem]] | None:
-    """표 질문이면 칸을 찾아 계산한 답과, 쓴 칸의 청크를 더한 근거. 맞는 칸을 확신하지 못하면 None."""
+    """표 질문이면 칸을 찾아 계산한 답과, 쓴 칸의 청크를 더한 근거. 맞는 칸을 확신하지 못하면 None.
+
+    맞는 칸을 찾았는데 확인되지 않은 칸이면 보류를 돌려준다. 문장 고르기로 넘기면 다른 숫자를 답할 수 있다."""
     from . import table_answer  # 표 계산을 켠 구성만 형태소 분석 패키지가 필요하다
 
     index = next(iter(art.bm25.values()), None)
     chunks = table_answer.table_chunks(question, [m for e in evidence for m in e.member_ids()], index, art.corpus)
-    got = table_answer.answer(question, chunks, art.corpus)
+    got, withheld = table_answer.resolve(question, chunks, art.corpus)
+    if withheld is not None:
+        return _withhold(withheld.cells, art), list(evidence)
     if got is None:
         return None
     items = list(evidence)
@@ -68,6 +76,131 @@ def table(
     text = got.text + (f" (단위: {got.unit})" if got.unit else "")
     lines = [text, f"계산: {got.formula}" if got.op != "lookup" else f"표의 칸: {got.formula}"]
     return gen.GenResult("\n".join(lines), list(support), "answered", notes={"table": detail}, support=support), items
+
+
+def _withhold(cells: Sequence[tuple[str, str]], art: engine.Artifacts) -> gen.GenResult:
+    """확인되지 않은 칸 때문에 보류한 결과. 읽은 값과 원문 값을 함께 남긴다."""
+    views = []
+    for cid, address in cells[:5]:
+        for c in art.corpus[cid].meta.get("cells") or []:
+            if isinstance(c, dict) and (c.get("address") or (c.get("cell_ref") or {}).get("address")) == address:
+                picked = {k: c.get(k) for k in ("value", "field", "evidence_state", "conflict")}
+                views.append({"address": address, "chunk_id": cid, **picked})
+                break
+    first = views[0] if views else {"address": cells[0][1], "value": None}
+    both = first.get("conflict") or {}
+    if both.get("source"):
+        reason = (
+            f"읽은 값과 원문이 달라 보류했어요 — {first['address']} 칸: 읽은 값 {both['read']}, 원문 {both['source']}"
+        )
+    else:
+        reason = f"표에서 찾은 칸을 아직 확인하지 못해 보류했어요 — {first['address']} 칸을 원본에서 확인하세요"
+    guard = {"state": first.get("evidence_state") or "REVIEW", "kind": "unverified", "cells": views, "expected": []}
+    held = [{"chunk_id": cid, "address": address} for cid, address in cells]
+    return gen.GenResult(None, [], "abstained", notes={"reason": reason, "number_guard": guard, "withheld_cells": held})
+
+
+def _guard_reason(found: dict[str, Any]) -> str:
+    token, cell = found["token"], found["cells"][0]
+    if "asked_years" in found:
+        asked = ", ".join(map(str, found["asked_years"]))
+        where = cell["column"] or cell["row"]
+        return f"물은 연도({asked})의 값이 아니라 보류했어요 — {token}은 표에서 '{where}' 칸의 값이에요"
+    if found["kind"] == "unverified":
+        return f"확인하지 못한 칸의 값이라 보류했어요 — {token}({cell['address']})을 원본에서 확인하세요"
+    right = found["expected"][0]
+    value = right["value"] + (f" {right['unit']}" if right.get("unit") else "")
+    return f"표의 값과 달라 보류했어요 — 답은 {token}, 표의 {right['address']} 칸은 {value}이에요"
+
+
+def _without_wrong_period(
+    question: str, res: gen.GenResult, chunks: Sequence[str], art: engine.Artifacts
+) -> gen.GenResult | None:
+    """고른 문장 가운데 다른 해의 값을 말한 문장만 뺀 답. 물은 해의 값이 남지 않으면 None.
+
+    남긴 문장이 뺀 문장만큼 질문과 맞아야 한다. 덜 맞는 줄의 값으로 바꿔 답하지 않는다."""
+    from . import period_guard
+
+    kept, dropped = [], []
+    for s in res.sentences:
+        found = period_guard.wrong_period(question, s[1], chunks, art.corpus)
+        if found is None:
+            kept.append(s)
+        else:
+            dropped.append((s[0], found))
+    if not kept or not dropped:
+        return None
+    least = max(share for share, _ in dropped)
+    if not any(s[0] >= least and period_guard.says_asked_period(question, s[1], chunks, art.corpus) for s in kept):
+        return None
+    out = gen.from_sentences(kept, {**res.notes, "excluded_numbers": [f for _, f in dropped]})
+    return out if period_guard.wrong_period(question, out.answer or "", chunks, art.corpus) is None else None
+
+
+#: 고른 문장이 물은 계산을 스스로 말하는지. 여기 없는 연산(개수·기간 찾기 등)은 문장으로도 답할 수 있어 보지 않는다.
+_CHANGED = r"increas|decreas|chang|grew|grow|declin|reduc|drop|fell|rose|higher|lower|differ|증가|감소|늘|줄|차이|변동"
+_STATES = {
+    "percent_change": r"%|percent|퍼센트",
+    "percent_of": r"%|percent|퍼센트|비중|비율",
+    "share": r"%|percent|퍼센트|비중|비율",
+    "average": r"averag|\bmean\b|평균",
+    "ratio": r"\bratio\b|\btimes\b|%|비율|배",
+    "sum": r"\btotal|\bsum\b|aggregat|combined|합계|합산|총",
+    "difference": _CHANGED,
+}
+
+
+def _uncomputed(question: str, res: gen.GenResult, chunks: Sequence[str], art: engine.Artifacts) -> str | None:
+    """계산을 물었는데 표에서 계산하지 못했고, 고른 문장도 그 계산을 말하지 않으면 그 연산. 아니면 None.
+
+    이런 문장의 숫자는 계산의 재료일 뿐 물은 값이 아니다. 표가 없는 문서에는 적용하지 않는다."""
+    from . import table_answer
+
+    plans = table_answer.understand(question)
+    op = plans[0].op if plans else ""
+    if op not in _STATES or re.search(_STATES[op], res.answer or "", re.I):
+        return None
+    return op if any(t.cells for t in table_answer.read_tables(chunks, art.corpus)) else None
+
+
+def stop_unverified_number(
+    question: str,
+    res: gen.GenResult,
+    evidence: Sequence[gen.EvidenceItem],
+    art: engine.Artifacts,
+    *,
+    generated: bool,
+    tables: bool = False,
+) -> gen.GenResult:
+    """추출형·생성형 답이 함께 거치는 숫자 확인. 어긋나면 답 대신 양쪽 값을 남기고 보류한다.
+
+    표에서 계산한 답은 이미 확인한 칸만 썼으므로 다시 보지 않는다. 표가 없는 문서면 아무것도 하지 않는다."""
+    if res.status != "answered" or not res.answer or "table" in res.notes:
+        return res
+    from . import period_guard, table_answer
+
+    members = [m for e in evidence for m in e.member_ids() if m in art.corpus]
+    index = next(iter(art.bm25.values()), None)
+    chunks = table_answer.table_chunks(question, members, index, art.corpus)
+    found = None
+    if generated:  # 생성한 답은 근거로 준 문서의 표하고만 견준다
+        docs = {art.corpus[m].meta.get("document_id") for m in members}
+        near = [c for c in chunks if art.corpus[c].meta.get("document_id") in docs]
+        texts = [t for e in evidence for t in (e.text, *(text for _, text in e.members))]
+        found = period_guard.wrong_number(question, res.answer, near, art.corpus, texts)
+    found = found or period_guard.wrong_period(question, res.answer, chunks, art.corpus)
+    if found is None and not generated and tables and (op := _uncomputed(question, res, chunks, art)):
+        reason = f"'{TABLE_OPS[op]}' 계산에 필요한 값을 표에서 찾지 못해 보류했어요 — 찾은 근거를 확인하세요"
+        return gen.GenResult(None, [], "abstained", notes={**res.notes, "reason": reason, "uncomputed": op})
+    if found is None:
+        return res
+    if not generated and (rest := _without_wrong_period(question, res, chunks, art)) is not None:
+        return rest
+    if found["kind"] == "period" and period_guard.names_asked_item(question, res.answer, chunks, art.corpus):
+        # 숫자가 아니라 이름을 물었고, 물은 해의 칸으로 확인한 이름을 답이 말했다. 다른 해의 숫자는 알리기만 한다.
+        return replace(res, notes={**res.notes, "excluded_numbers": [found]})
+    kept = {k: v for k, v in res.notes.items() if k != "reason"}
+    return gen.GenResult(None, [], "abstained", notes={**kept, "reason": _guard_reason(found), "number_guard": found})
 
 
 def reader_of(p: Any, factory: ReaderFactory) -> PolicyReader | None:
@@ -134,9 +267,13 @@ def portable(
         return found[0]
     reader = reader_of(p, factory)
     if llm is None:
-        return extractive(question, evidence, p, reader)[0]
+        res = extractive(question, evidence, p, reader)[0]
+        if art is None:
+            return res
+        return stop_unverified_number(question, res, evidence, art, generated=False, tables=p.tables)
     if reader is not None:
         closed, _ = reader.judge(question, evidence)
         if closed is not None:
             return closed
-    return llm()
+    res = llm()
+    return stop_unverified_number(question, res, evidence, art, generated=True) if art is not None else res

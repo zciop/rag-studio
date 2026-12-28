@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..adapters import image_vision
 from ..adapters.parsers import MAX_BYTES, ParseError
-from ..application import feeds
+from ..application import cell_review, feeds
 from ..application import jobs as job_svc
 from ..application import sources as svc
 from ..application.projects import get_project
@@ -105,6 +105,22 @@ def get_text(
             "length": len(text),
         }
     }
+
+
+@router.get("/projects/{pid}/sources/{doc_id}/revisions/{rev_id}/cells")
+def get_cells(pid: str, doc_id: str, rev_id: str, s: DB, fs: FS) -> dict[str, Any]:
+    """복구 비교: 복구 전 글과 복구한 표 칸, 칸마다의 근거 상태."""
+    get_project(s, pid)
+    return {"data": cell_review.overview(s, _need_files(fs), pid, doc_id, rev_id)}
+
+
+@router.post("/projects/{pid}/sources/{doc_id}/revisions/{rev_id}/cells:review", status_code=202)
+def review_cells(
+    pid: str, doc_id: str, rev_id: str, s: DB, fs: FS, body: cell_review.CellReviewRequest
+) -> dict[str, Any]:
+    """확인하지 못한 칸을 승인하거나 뺀 새 개정본을 만든다. 원본과 이전 개정본은 바꾸지 않는다."""
+    get_project(s, pid)
+    return {"data": cell_review.submit(s, _need_files(fs), pid, doc_id, rev_id, body)}
 
 
 def _table(

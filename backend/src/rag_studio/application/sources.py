@@ -177,7 +177,9 @@ def parse_options(rev: DocumentRevision, options: dict[str, Any]) -> dict[str, A
         "vision_thinking",
     }
     # confirm_cost와 vision_refresh는 한 번의 유료 재파싱 승인이다 — 새 개정본으로 이어받지 않는다.
-    carried = {k: v for k, v in (rev.parse_options or {}).items() if k not in ("confirm_cost", "vision_refresh")}
+    # cell_reviews는 그 개정본에서 읽은 칸에만 맞는 승인이라 다시 읽으면 버린다.
+    once = ("confirm_cost", "vision_refresh", "cell_reviews")
+    carried = {k: v for k, v in (rev.parse_options or {}).items() if k not in once}
     # PDF 읽기 방식은 하나만 쓴다. 새로 고른 방식이 앞서 쓰던 방식을 대신한다.
     if options.get("pdf_layout"):
         carried = {k: v for k, v in carried.items() if k not in ("ocr", "ocr_profile")}
@@ -195,6 +197,16 @@ def parse_options(rev: DocumentRevision, options: dict[str, Any]) -> dict[str, A
 
 
 def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
+    doc, rev = idle(s, pid, doc_id)
+    if s.info.get("remote") and (
+        options.get("image_engine") in ("paddle", "paddle-contrast") or options.get("ocr_profile") == "ko-paddle"
+    ):
+        raise DomainError("LOCAL_ONLY", "PaddleOCR은 로컬 모드에서만 지원해요", status_code=409)
+    return new_revision(s, pid, doc, rev, parse_options(rev, options))[1]
+
+
+def idle(s: Session, pid: str, doc_id: str) -> tuple[Document, DocumentRevision]:
+    """새 개정본을 만들 수 있는 문서와 지금 개정본. 읽는 중이면 막는다."""
     final_test.lock(s)
     doc = get_document(s, pid, doc_id)
     rev = s.get(DocumentRevision, doc.current_revision_id or "")
@@ -205,11 +217,13 @@ def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
     ):
         if rev.id in j.params.get("revision_ids", []):
             raise DomainError("SOURCE_BUSY", "자료 처리 중이에요. 완료 또는 취소 후 다시 읽으세요", status_code=409)
-    if s.info.get("remote") and (
-        options.get("image_engine") in ("paddle", "paddle-contrast") or options.get("ocr_profile") == "ko-paddle"
-    ):
-        raise DomainError("LOCAL_ONLY", "PaddleOCR은 로컬 모드에서만 지원해요", status_code=409)
-    merged = parse_options(rev, options)
+    return doc, rev
+
+
+def new_revision(
+    s: Session, pid: str, doc: Document, rev: DocumentRevision, options: dict[str, Any]
+) -> tuple[str, str]:
+    """같은 원본으로 다음 개정본을 만들고 읽기 작업을 넣는다. (개정본 ID, 작업 ID)"""
     seq = (s.scalar(select(func.max(DocumentRevision.seq)).where(DocumentRevision.document_id == doc.id)) or 0) + 1
     new = DocumentRevision(
         id=jobs.new_id("rev"),
@@ -221,12 +235,12 @@ def reparse(s: Session, pid: str, doc_id: str, options: dict[str, Any]) -> str:
         kind=rev.kind,
         storage_key=rev.storage_key,
         parse_status="pending",
-        parse_options=merged,
+        parse_options=options,
     )
     s.add(new)
     doc.current_revision_id = new.id
     s.flush()
-    return jobs.submit(s, pid, "ingest", {"revision_ids": [new.id], "reparse_of": rev.id}).id
+    return new.id, jobs.submit(s, pid, "ingest", {"revision_ids": [new.id], "reparse_of": rev.id}).id
 
 
 def get_document(s: Session, pid: str, doc_id: str) -> Document:
@@ -354,7 +368,12 @@ def _ingest_one(s: Session, files: FileStore, pid: str, rev: DocumentRevision, c
         check_revision(s, rev, "")
         return "SOURCE_HASH"
     try:
-        if vision_parse.requested(rev.parse_options):
+        if (rev.parse_options or {}).get("cell_reviews"):
+            # 사람이 승인한 칸만 바뀐 개정본이다. 원본을 다시 읽지 않으므로 외부 호출이 없다.
+            from . import cell_review
+
+            res = cell_review.apply(s, files, pid, rev)
+        elif vision_parse.requested(rev.parse_options):
             # 유료 외부 비전 파싱은 예산·외부 전송 게이트를 통과한 이 경로로만 호출한다(기본값은 parsers.parse 그대로).
             # 예약이 독립 트랜잭션이라 열린 쓰기 트랜잭션(예: final_test.lock)이 있으면 SQLite에서 막힌다.
             # 네트워크 호출 전에 지금 트랜잭션을 끝낸다(네트워크는 짧은 트랜잭션 밖에서만).

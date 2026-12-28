@@ -159,12 +159,13 @@ def answer(q: Query, owner: Annotated[str | None, Header(alias="X-Export-Owner")
             p,
             _reader,
             lambda: portable_external.answer(rewritten, evidence, p, config, owner, q.confirm_paid),
+            art=art,
         )
         if result.status == "error":
             raise HTTPException(status_code=503, detail=(result.error or {}).get("code", "EXTERNAL_MODEL_FAILED"))
     elif capability == "local_llm":
         result = answering.portable(
-            rewritten, evidence, p, _reader, lambda: portable_llm.answer(rewritten, evidence, p)
+            rewritten, evidence, p, _reader, lambda: portable_llm.answer(rewritten, evidence, p), art=art
         )
         if result.status == "error":
             raise HTTPException(status_code=503, detail=(result.error or {}).get("code", "LOCAL_MODEL_FAILED"))

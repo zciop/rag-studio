@@ -7,6 +7,9 @@
 엑셀이 파일에 저장해 둔 수식 결과(value_basis="stored_formula")는 따로 다룬다. 다시 계산해 확인하지 못했으므로
 verified=false로 두되, 파일에 적힌 값 그대로라서 답에는 쓰고 "저장된 수식 결과"라고 밝힌다.
 표 다시 읽기에서 직접 계산한 값(value_basis="filled_formula")도 견줄 값이 없으므로 같은 규칙을 쓴다.
+비전 모델이 읽었고 견줄 글자 층도 계산도 없는 칸(value_basis="vision_unconfirmed")은 답에 쓰지 않고
+사람 검토로 넘긴다. 사람이 원본과 견줘 승인한 칸(value_basis="human_approved")은 답에 쓰되, 자동 검증과
+구분하려고 verified=false로 둔다.
 """
 
 from __future__ import annotations
@@ -21,8 +24,19 @@ CONFIDENCE_THRESHOLD = 0.8
 ReviewReason = Literal["unverified", "low_confidence", "no_confidence"]
 #: literal=셀에 적힌 값, recalculated=다시 계산해 같음을 확인한 수식, stored_formula=저장된 결과를 그대로 읽은 수식
 #: filled_formula=저장된 결과가 없어 다시 읽을 때 직접 계산한 수식
-ValueBasis = Literal["literal", "recalculated", "stored_formula", "filled_formula"]
-UNCONFIRMED: tuple[str, ...] = ("stored_formula", "filled_formula")  # 답에 쓰되 검증됨으로 두지 않는 수식 결과
+#: vision_unconfirmed=비전 모델이 읽었고 견줄 원문 글자나 계산이 없는 칸
+#: human_approved=사람이 원본과 견줘 승인한 칸
+ValueBasis = Literal[
+    "literal", "recalculated", "stored_formula", "filled_formula", "vision_unconfirmed", "human_approved"
+]
+UNCONFIRMED: tuple[str, ...] = (
+    "stored_formula",
+    "filled_formula",
+    "vision_unconfirmed",
+    "human_approved",
+)  # 검증됨으로 두지 않는 값
+#: 그 가운데 밝히고 답에 쓰는 값
+USABLE_UNCONFIRMED: tuple[str, ...] = ("stored_formula", "filled_formula", "human_approved")
 
 
 class _Model(BaseModel):
@@ -69,7 +83,7 @@ class CellEvidence(_Model):
 
 def review_reason(confidence: float | None, verified: bool, basis: ValueBasis | None = None) -> ReviewReason | None:
     """결정론 판정: <0.8 → low_confidence, 미검증 → unverified, 신뢰도 없음 → no_confidence."""
-    if basis in UNCONFIRMED and not verified:
+    if basis in USABLE_UNCONFIRMED and not verified:
         return None
     if not verified:
         return "unverified"

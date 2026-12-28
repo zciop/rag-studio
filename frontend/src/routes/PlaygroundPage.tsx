@@ -1,11 +1,16 @@
 // P07 Playground · P08 실행 추적 드로어 · P09 비교 모드
 import { useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api, ApiError, errorMessage, type CompareResult, type Locator, type QueryResult, type QuoteVerification, type RunCitation, type RunRecord } from "../api/client";
-import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField } from "../components/ui";
+import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectField, Spinner } from "../components/ui";
 import { EvidenceDnaReceipt, HumanReviewBadge, QuoteBadge, StageTimeline } from "../features/evidence/EvidenceReceipt";
+import { ExcludedEvidence, HeldReason, UsedCells, type ExcludedNumber, type TableAnswer } from "../features/evidence/AnswerEvidence";
+import { EvidenceChain } from "../features/evidence/EvidenceChain";
+import { HeldCells } from "../features/evidence/HeldCells";
+import { sourceHref } from "../features/evidence/sourceLink";
+import { numberGuard } from "../features/evidence/numberGuard";
 import { VisualSearchPanel } from "./VisualSearchPanel";
 import { Modal } from "../components/Modal";
 import type { VersionInfo } from "../features/builder/types";
@@ -41,6 +46,9 @@ function ProjectPlayground({ pid }: { pid: string }) {
   const [compareIds, setCompareIds] = useState<[string, string]>(["", ""]);
   const [result, setResult] = useState<QueryResult | null>(null);
   const [compare, setCompare] = useState<CompareResult | null>(null);
+  // 원문이나 실패 분석에서 돌아오면 저장된 실행을 다시 연다. 모델을 다시 부르지 않는다.
+  const [params, setParams] = useSearchParams();
+  const runParam = params.get("run");
   const [selectedCite, setSelectedCite] = useState<string | null>(null);
   const [trace, setTrace] = useState<QueryResult | null>(null);
   const [costAsk, setCostAsk] = useState<CostAsk | null>(null);
@@ -55,12 +63,14 @@ function ProjectPlayground({ pid }: { pid: string }) {
     onMutate: () => {
       setFailure(null);
       setResult(null);
+      setParams({}, { replace: true });
       setSelectedCite(null);
       setTrace(null);
       setCostAsk(null);
     },
     onSuccess: (r) => {
       setResult(r);
+      setParams({ run: r.run.run_id }, { replace: true });
       setHistory((old) => [...old, r.run.question].slice(-5));
       setCostAsk(null);
     },
@@ -73,6 +83,13 @@ function ProjectPlayground({ pid }: { pid: string }) {
       else setFailure(new ApiError(0, { code: "NETWORK", message: errorMessage(e), retryable: true, request_id: "-" }));
     },
   });
+  const saved = useQuery({
+    queryKey: ["run", pid, runParam],
+    enabled: !!runParam && result?.run.run_id !== runParam && !run.isPending,
+    queryFn: () => api.get<QueryResult>(`/projects/${pid}/traces/${runParam}`),
+  });
+  const reopened = !!runParam && result?.run.run_id !== runParam;
+  const shown = reopened ? saved.data ?? null : result;
   const cmp = useMutation({
     mutationFn: (confirm: boolean) => api.post<CompareResult>(`/projects/${pid}/query:compare`, { confirm_cost: confirm, question, version_ids: compareIds, mode: retrieveOnly ? "retrieve" : "answer", history: useHistory ? history : [] }),
     onMutate: () => { setFailure(null); setCompare(null); setTrace(null); },
@@ -148,13 +165,16 @@ function ProjectPlayground({ pid }: { pid: string }) {
       {(run.isPending || cmp.isPending) && <p role="status">{t("playground.status.running")}</p>}
       {failure && <FailureNotice e={failure} pid={pid} />}
 
-      {mode === "single" && result && (
+      {mode === "single" && reopened && saved.isLoading && <Spinner />}
+      {mode === "single" && reopened && saved.isError && <Notice tone="err">{errorMessage(saved.error)}</Notice>}
+      {mode === "single" && reopened && saved.data && <Notice>{tx("저장된 실행을 다시 열었어요. 모델을 다시 부르지 않았어요.")}</Notice>}
+      {mode === "single" && shown && (
         <div className="grid-2">
-          <AnswerCard pid={pid} r={result} selected={selectedCite} onCite={setSelectedCite} onTrace={() => setTrace(result)} />
-          <EvidencePanel r={result} selected={selectedCite} pid={pid} />
+          <AnswerCard pid={pid} r={shown} selected={selectedCite} onCite={setSelectedCite} onTrace={() => setTrace(shown)} />
+          <EvidencePanel r={shown} selected={selectedCite} pid={pid} />
         </div>
       )}
-      {mode === "single" && !result && !failure && !run.isPending && !costAsk && (
+      {mode === "single" && !shown && !reopened && !failure && !run.isPending && !costAsk && (
         <Card>
           <EmptyState title={t("playground.empty.title")} body={t("playground.empty.body")} />
         </Card>
@@ -228,6 +248,11 @@ function AnswerCard({ pid, r, selected, onCite, onTrace }: { pid: string; r: Que
   const locale = lang === "ko" ? "ko-KR" : "en-US";
   const run: RunRecord = r.run;
   const st = run.answer_status ? ANSWER_STATUS[run.answer_status] : null;
+  const guard = numberGuard(r.generation);
+  const [chain, setChain] = useState(false);
+  const toCell = (loc: Locator, cell?: string | null) => sourceHref(pid, loc, { run: run.run_id, cell });
+  const table = r.generation?.table as TableAnswer | undefined;
+  const excluded = Array.isArray(r.generation?.excluded_numbers) ? r.generation.excluded_numbers as ExcludedNumber[] : [];
   const costText = run.cost === null
     ? t("playground.meta.zeroCost")
     : t("playground.meta.cost", { cost: run.cost.toLocaleString(locale), estimate: run.cost_is_estimate ? t("playground.meta.estimate") : "" });
@@ -270,7 +295,10 @@ function AnswerCard({ pid, r, selected, onCite, onTrace }: { pid: string; r: Que
         return <details key={i}><summary>{detailLabel}{t("playground.details.experimentalSuffix")}</summary><pre className="mono" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(n, null, 2)}</pre></details>;
       })}
       {run.answer && <p className="answer">{run.answer}</p>}
-      {run.answer_status === "abstained" && <p>{t("playground.answer.abstained")}</p>}
+      {run.answer_status === "abstained" && (guard ? <HeldCells guard={guard} href={toCell} compare={(loc, cell) => sourceHref(pid, loc, { run: run.run_id, cell, view: "cells" })} /> : <p>{t("playground.answer.abstained")}</p>)}
+      {run.answer_status === "abstained" && <HeldReason why={r.evidence_dna?.abstain_reason} need={guard ? "cells" : r.generation?.uncomputed ? "values" : "source"} />}
+      {table && <UsedCells table={table} href={toCell} />}
+      <ExcludedEvidence items={excluded} answer={run.answer} href={toCell} />
       {run.answer_status === "error" && run.error && (
         <Notice tone="err">
           {errorText(run.error)} <span className="mono">({run.error.code})</span>
@@ -304,6 +332,10 @@ function AnswerCard({ pid, r, selected, onCite, onTrace }: { pid: string; r: Que
           <EvidenceDnaReceipt dna={r.evidence_dna} />
         </div>
       )}
+      <details onToggle={(e) => setChain(e.currentTarget.open)}>
+        <summary>{tx("원본부터 답까지 근거 보기")}</summary>
+        {chain && <EvidenceChain pid={pid} runId={run.run_id} />}
+      </details>
       <p className="muted mono">
         {run.run_id} · {run.target} · {run.latency_ms?.toFixed(0) ?? "—"} ms · {t("playground.meta.costLabel", { cost: costText })}
       </p>
@@ -384,10 +416,6 @@ function sourceSpans(c: RunCitation): Locator[] {
   return c.support?.length ? c.support : [c.locator];
 }
 
-function sourceHref(pid: string, loc: Locator) {
-  return `/projects/${pid}/sources/${loc.document_id}/review?rev=${encodeURIComponent(loc.revision_id)}${loc.page ? `&page=${loc.page}` : ""}&start=${loc.char_start}&end=${loc.char_end}`;
-}
-
 function EvidencePanel({ r, selected, pid }: { r: QueryResult; selected: string | null; pid: string }) {
   const { t } = useI18n();
   const last = r.run.stages.at(-1);
@@ -403,7 +431,7 @@ function EvidencePanel({ r, selected, pid }: { r: QueryResult; selected: string 
                 <Badge>#{c.rank}</Badge>
                 {cited.has(c.chunk_id) && <Badge tone="ok">{t("playground.evidence.cited")}</Badge>}
                 {cite && sourceSpans(cite).map((loc, i, all) => (
-                  <Link key={`${loc.revision_id}:${loc.char_start}`} to={sourceHref(pid, loc)}>
+                  <Link key={`${loc.revision_id}:${loc.char_start}`} to={sourceHref(pid, loc, { run: r.run.run_id })}>
                     {all.length > 1 ? t("playground.evidence.viewSourceN", { index: i + 1 }) : t("playground.evidence.viewSource")}
                   </Link>
                 ))}

@@ -457,6 +457,8 @@ export interface CellEvidenceSummary {
   /** 다시 계산해 확인하지 않고 답에 쓴, Excel이 저장한 수식 결과 */
   stored_formula_used?: number;
   filled_formula_used?: number;
+  /** 사람이 원본과 비교해 승인한 셀. 자동 확인(verified)과 따로 센다 */
+  human_approved_used?: number;
   /** 답에 필요했지만 가렸거나, 그 때문에 답을 보류하게 한 셀 */
   review_in_answer?: number;
   review_items: CellReviewItem[];
@@ -743,6 +745,117 @@ export interface CaseResultDetail extends CaseResultInfo {
   trace: { name: string; latency_ms: number; candidates: { chunk_id: string; rank: number }[] }[];
   prev_failure: string | null;
   next_failure: string | null;
+}
+
+// ---------------------------------------------------------------- v5 근거 비교·실패 분석
+
+export interface RecoveredCell {
+  char_start: number;
+  address: string;
+  part: string | null;
+  page: number | null;
+  sheet: string | null;
+  row: string | null;
+  field: string | null;
+  value: string | null;
+  unit: string | null;
+  evidence_state: string;
+  check: string | null;
+  conflict: { kind?: string; read?: string | null; source?: string | null } | null;
+  review: { decision: "approve" | "reject"; at: string; base_revision_id: string; base_seq: number } | null;
+  group: "verified" | "approved" | "open" | "conflict" | "rejected";
+  can_decide: boolean;
+  locator: Locator;
+}
+
+export interface CellReviewData {
+  revision: Revision;
+  current: boolean;
+  base_revision_id: string | null;
+  before: { revision_id: string; seq: number; parser: string | null; pages: Record<string, string> } | null;
+  counts: { total: number; verified: number; open: number; conflict: number; rejected: number; approved: number };
+  items: RecoveredCell[];
+}
+
+export type EvidenceChainItem = { chunk_id: string; missing: true } | {
+  chunk_id: string;
+  missing: false;
+  source: { document_id: string; name: string; revision_id: string; revision_seq: number; current: boolean; deleted: boolean; sha256: string; page: number | null };
+  parse: { parser: string | null; status: string; warnings: number; reviewed: boolean };
+  structure: { blocks: Record<string, number>; cells: number; verified: number; approved: number; held: number };
+  retrieval: Record<string, number | null>;
+  context: number | null;
+  locator: Locator;
+};
+
+export interface EvidenceChainData {
+  run_id: string;
+  question: string;
+  config_hash: string | null;
+  snapshot_id: string | null;
+  focus: "cited" | "held" | "top" | "none";
+  items: EvidenceChainItem[];
+  claims: { text: string | null; kind: "calculated" | "quoted"; formula: string | null; support: { address?: string | null; locator?: Locator | null }[] }[];
+  held: Record<string, unknown> | null;
+  case: { evaluation_id: string; case_result_id: string } | null;
+}
+
+export type CaseOutcome = "right" | "wrong" | "held" | "error" | "unknown";
+export interface CaseObservation { code: string; stage: string; ok: boolean | null; args: unknown[] }
+type SettingChange = { node: string; path: string; from: unknown; to: unknown };
+
+export interface CaseHypothesis {
+  cause: string;
+  label: string;
+  strength: "strong" | "medium" | "weak";
+  supports: string[];
+  state: "confirmed" | "supported" | "running" | "refuted" | "inconclusive" | "untested";
+  experiments: { id: string; changes: SettingChange[]; blocked: string | null }[];
+}
+
+export interface CaseMeasures {
+  total: number;
+  judged: number;
+  right: number;
+  wrong: number;
+  held: number;
+  error: number;
+  unknown: number;
+  accuracy: number | null;
+  wrong_rate: number | null;
+  held_rate: number | null;
+  latency_ms: { p50: number | null; p95: number | null };
+  peak_rss_mib: number | null;
+  cost: number | null;
+}
+
+export interface CaseVerification {
+  evaluation_id: string;
+  cause: string | null;
+  experiment: string | null;
+  changes: SettingChange[];
+  status: string;
+  verdict: "supported" | "refuted" | "inconclusive" | "running";
+  before?: CaseMeasures;
+  after?: CaseMeasures;
+  improved?: number;
+  regressed?: number;
+}
+
+export interface FailureBreakdownData {
+  outcomes: Record<CaseOutcome, number>;
+  causes: Record<string, { count: number; confirmed: number }>;
+  items: { id: string; seq: number; question: string; outcome: CaseOutcome; cause: string | null; confirmed_cause: string | null }[];
+}
+
+export interface CaseAnalysis {
+  run_id: string | null;
+  split: string;
+  outcome: CaseOutcome;
+  observations: CaseObservation[];
+  hypotheses: CaseHypothesis[];
+  verifications: CaseVerification[];
+  reproductions: { run_id: string; at: string; same_answer: boolean | null; same_evidence: boolean | null; latency_ms: number | null; rules_changed: boolean | null }[];
 }
 
 export interface PipelineVersionInfo {

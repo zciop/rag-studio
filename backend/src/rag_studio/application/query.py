@@ -324,6 +324,7 @@ def run_query(
                 res = gen.GenResult(**cached)
             else:
                 res = answering.extractive(rewritten, evidence, p)[0]
+            res = answering.stop_unverified_number(rewritten, res, evidence, art, generated=False, tables=p.tables)
         elif gate_result is not None:
             # LLM 답변 노드에서 게이트가 닫히면 유료 호출 없이 보류한다.
             res = gate_result
@@ -434,6 +435,8 @@ def run_query(
                     "retryable": True,
                 },
             )
+        if answer_node.type == "answer.llm":
+            res = answering.stop_unverified_number(rewritten, res, evidence, art, generated=True)
         citations, unresolved = _locate(s, pid, snap.revision_ids, art, gen.citation_refs(res, evidence))
         if unresolved:
             # 원문에서 찾을 수 없는 인용을 조용히 빼면 근거 없는 답이 정상 답으로 보인다.
@@ -517,6 +520,7 @@ def run_query(
     timings = evidence_receipt.stage_timings(stages, gate_ms=gate_ms, verify_ms=verify_ms, format_ms=format_ms)
     cells_summary = _evidence_cells(evidence, citations, art, answer, gen_notes.get("withheld_cells"))
     abstain_reason = gen_notes.get("reason") if ans_status == AnswerStatus.ABSTAINED else None
+    _guard_sources(s, pid, snap.revision_ids, art, gen_notes)
     evidence_dna = evidence_receipt.build_evidence_dna(
         mode=mode,
         answer_status=ans_status.value if ans_status else None,
@@ -603,6 +607,33 @@ def _locate(
         )
         for i, r in enumerate(refs, 1)
     ], []
+
+
+def _guard_sources(s: Session, pid: str, revision_ids: list[str], art: engine.Artifacts, notes: dict[str, Any]) -> None:
+    """답에 쓴 칸, 보류한 칸, 답에서 뺀 칸에 원문 위치를 붙인다.
+
+    색인과 원문이 다르거나 없는 칸에는 위치를 만들지 않는다."""
+    places: dict[str, dict[str, Any] | None] = {}
+
+    def place(cid: str | None) -> dict[str, Any] | None:
+        if cid and cid not in places:
+            at = _locate(s, pid, revision_ids, art, [{"evidence_no": None, "chunk_id": cid, "support": []}])[0]
+            places[cid] = at[0].locator.model_dump(mode="json") if at else None
+        return places.get(cid or "")
+
+    def located(found: dict[str, Any]) -> dict[str, Any]:
+        groups = {key: [dict(c) for c in found.get(key) or []] for key in ("cells", "expected")}
+        for cell in (c for cells in groups.values() for c in cells):
+            cell["locator"] = place(cell.get("chunk_id"))
+        return {**found, **groups}
+
+    if isinstance(guard := notes.get("number_guard"), dict):
+        notes["number_guard"] = located(guard)
+    if excluded := [x for x in notes.get("excluded_numbers") or [] if isinstance(x, dict)]:
+        notes["excluded_numbers"] = [located(x) for x in excluded]
+    table = notes.get("table")
+    if isinstance(table, dict) and table.get("cells"):
+        notes["table"] = {**table, "cells": located({"cells": table["cells"]})["cells"]}
 
 
 def _graph_source_locations(s: Session, pid: str, revision_ids: list[str], notes: list[dict[str, Any]]) -> None:

@@ -38,3 +38,6 @@ htmlcov/
 .e2e-data/
 frontend/e2e-results/
 frontend/test-results/
+
+# 비공개 기획명세(공개 저장소에 올리지 않음)
+docs/specs/

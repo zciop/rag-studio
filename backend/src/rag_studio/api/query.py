@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
-from ..application import budget, jobs, visual_search
+from ..application import budget, evidence_chain, jobs, visual_search
 from ..application import query as svc
 from ..application.projects import get_project
 from ..application.settings_service import get_section
@@ -140,6 +140,13 @@ def runs(pid: str, s: DB, limit: int = Query(50, ge=1, le=500)) -> dict[str, Any
 def trace(pid: str, run_id: str, s: DB) -> dict[str, Any]:
     get_project(s, pid)
     return {"data": svc.get_run(s, pid, run_id)}
+
+
+@router.get("/projects/{pid}/runs/{run_id}/evidence")
+def run_evidence(pid: str, run_id: str, s: DB, fs: FS) -> dict[str, Any]:
+    """Evidence DNA: 이 실행의 근거를 원본부터 답변 주장까지 잇는다. 다시 실행하지 않는다."""
+    get_project(s, pid)
+    return {"data": evidence_chain.chain(s, fs, pid, run_id)}
 
 
 @router.post("/providers/{provider_id}:test")

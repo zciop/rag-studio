@@ -212,7 +212,7 @@ def answer_question(query: str, history: list[str] | None = None) -> dict[str, A
         evidence = answer_evidence.collect(cands, art, notes, p.evidence_k)
         if capability == "local_llm":
             result = answering.portable(
-                rewritten, evidence, p, _reader, lambda: portable_llm.answer(rewritten, evidence, p)
+                rewritten, evidence, p, _reader, lambda: portable_llm.answer(rewritten, evidence, p), art=art
             )
         else:
             result = answering.portable(rewritten, evidence, p, _reader, art=art)

@@ -65,7 +65,7 @@ export function VisionReader({ pid, docId, kind, disabled, onRun }: {
         open={open}
         onOpenChange={setOpen}
         title={tx("Nemotron VL로 스캔 쪽 읽기")}
-        description={tx("글자를 뽑을 수 없는 쪽의 이미지를 NVIDIA Nemotron 3.5 Super VL에 보내 글과 표로 바꿔요. 이미지는 Nebius Token Factory로 바로 가요.")}
+        description={tx("글자를 뽑을 수 없거나 표가 깨진 쪽의 이미지를 NVIDIA Nemotron 3.5 Super VL에 보내 글과 표로 바꿔요. 이미지는 Nebius Token Factory로 바로 가요.")}
         footer={
           <>
             <Button onClick={() => setOpen(false)}>{tx("취소")}</Button>
@@ -80,7 +80,7 @@ export function VisionReader({ pid, docId, kind, disabled, onRun }: {
         ) : !p || preview.isFetching ? (
           <Spinner label={tx("보낼 쪽과 비용을 계산하는 중")} />
         ) : nothing ? (
-          <Notice>{tx("글자를 뽑을 수 없는 쪽이 없어요. 보낼 것이 없어서 비용도 들지 않아요.")}</Notice>
+          <Notice>{tx("다시 읽을 쪽을 찾지 못했어요. 보낼 것이 없어서 비용도 들지 않아요.")}</Notice>
         ) : (
           <>
             <dl className="kv">

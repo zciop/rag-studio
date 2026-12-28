@@ -9,7 +9,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
 from ..application import evaluations as svc
-from ..application import failure_fix, improvement_cycle, learning, rubric_scoring
+from ..application import failure_case, failure_fix, improvement_cycle, learning, rubric_scoring
 from ..application.projects import get_project
 from ..errors import DomainError
 from ..storage.files import FileStore
@@ -18,6 +18,12 @@ from .deps import JsonBody, db_session, file_store
 router = APIRouter(prefix="/api/v1", tags=["evaluations"])
 DB = Annotated[Session, Depends(db_session, scope="function")]
 FS = Annotated[FileStore | None, Depends(file_store)]
+
+
+def need_files(fs: FileStore | None) -> FileStore:
+    if fs is None:
+        raise DomainError("STORAGE_NOT_CONFIGURED", "파일 저장소가 연결되지 않았어요", status_code=503)
+    return fs
 
 
 @router.get("/evaluation-metrics")
@@ -83,6 +89,34 @@ def cases(pid: str, eid: str, s: DB, cause: str | None = None, failed_only: bool
 @router.get("/projects/{pid}/evaluations/{eid}/cases/{crid}")
 def case_detail(pid: str, eid: str, crid: str, s: DB) -> dict[str, Any]:
     return {"data": svc.case_detail(s, pid, eid, crid)}
+
+
+@router.get("/projects/{pid}/evaluations/{eid}/cases/{crid}/analysis")
+def case_analysis(pid: str, eid: str, crid: str, s: DB, fs: FS) -> dict[str, Any]:
+    """17 실패 분석: 관찰 사실, 원인 가설, 실험으로 확인한 결과를 나눠 돌려준다."""
+    get_project(s, pid)
+    return {"data": failure_case.analysis(s, fs, pid, eid, crid)}
+
+
+@router.post("/projects/{pid}/evaluations/{eid}/cases/{crid}:reproduce")
+def case_reproduce(pid: str, eid: str, crid: str, s: DB, fs: FS) -> dict[str, Any]:
+    """같은 버전과 스냅샷으로 한 번 더 실행한다. 유료 모델이 필요하면 실행하지 않는다."""
+    get_project(s, pid)
+    return {"data": failure_case.reproduce(s, need_files(fs), pid, eid, crid)}
+
+
+@router.post("/projects/{pid}/evaluations/{eid}/cases/{crid}:experiment", status_code=202)
+def case_experiment(pid: str, eid: str, crid: str, s: DB, body: JsonBody) -> dict[str, Any]:
+    """가설 하나를 확인하는 실험. TEST 분할에서는 막는다."""
+    get_project(s, pid)
+    return {"data": failure_case.experiment(s, pid, eid, crid, body)}
+
+
+@router.get("/projects/{pid}/evaluations/{eid}/failure-breakdown")
+def failure_breakdown(pid: str, eid: str, s: DB, fs: FS) -> dict[str, Any]:
+    """문항별 맞음·틀림·보류와 첫 번째 원인 가설."""
+    get_project(s, pid)
+    return {"data": failure_case.breakdown(s, fs, pid, eid)}
 
 
 @router.post("/projects/{pid}/evaluations/{eid}/cases/{crid}/diagnosis")

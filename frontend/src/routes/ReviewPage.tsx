@@ -1,10 +1,12 @@
 // P03 문서 검수 · 원문 대조 Split View
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { api, errorMessage, type Block, type ChunkItem, type Revision, type SnapshotInfo } from "../api/client";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, errorMessage, type Block, type CellReviewData, type ChunkItem, type Revision, type SnapshotInfo } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, Spinner } from "../components/ui";
 import { LoadProblems } from "../components/LoadProblems";
+import { CellComparison } from "../features/evidence/CellComparison";
+import { cellRange } from "../features/evidence/sourceLink";
 import { useI18n } from "../i18n";
 import { tx, useLang } from "../i18n/tx";
 
@@ -18,26 +20,35 @@ interface DocDetail {
   revisions: Revision[];
 }
 
-type View = "text" | "original";
+type View = "text" | "original" | "cells";
 
 export function ReviewPage() {
   useLang();
   const { pid = "", doc = "" } = useParams();
   const [params, setParams] = useSearchParams();
-  const [view, setView] = useState<View>("text");
+  const [view, setView] = useState<View>(params.get("view") === "cells" ? "cells" : "text");
   const [selected, setSelected] = useState<string | null>(null);
+  const qc = useQueryClient();
   const listRef = useRef<HTMLOListElement>(null);
 
-  const detail = useQuery({ queryKey: ["source", pid, doc], queryFn: () => api.get<DocDetail>(`/projects/${pid}/sources/${doc}`) });
+  const detail = useQuery({ queryKey: ["source", pid, doc], queryFn: () => api.get<DocDetail>(`/projects/${pid}/sources/${doc}`),
+    // 승인한 칸으로 새 버전을 만드는 동안만 상태를 다시 본다.
+    refetchInterval: (q) => (q.state.data?.revisions.some((r) => r.id === params.get("rev") && r.parse_status === "pending") ? 1000 : false) });
   const revId = params.get("rev") ?? detail.data?.current_revision_id ?? "";
   const rev = detail.data?.revisions.find((r) => r.id === revId);
+  const ready = !!rev && rev.parse_status !== "pending";
+  const cells = useQuery({
+    queryKey: ["cells", pid, doc, revId],
+    enabled: ready,
+    queryFn: () => api.get<CellReviewData>(`/projects/${pid}/sources/${doc}/revisions/${revId}/cells`),
+  });
   const isImage = !!rev && ["png","jpg","jpeg"].includes(rev.kind);
   const pages = rev?.page_count ?? null;
   const page = pages ? Math.min(Math.max(Number(params.get("page") ?? 1), 1), pages) : null;
 
   const blocks = useQuery({
     queryKey: ["blocks", pid, doc, revId, page],
-    enabled: !!revId,
+    enabled: ready,
     queryFn: () => api.get<{ blocks: Block[] }>(`/projects/${pid}/sources/${doc}/revisions/${revId}/blocks${page ? `?page=${page}` : ""}`),
   });
   const snapshots = useQuery({ queryKey: ["snapshots", pid], queryFn: () => api.get<SnapshotInfo[]>(`/projects/${pid}/snapshots`) });
@@ -55,6 +66,18 @@ export function ReviewPage() {
   const start = Number(params.get("start") ?? -1), end = Number(params.get("end") ?? -1);
   const linkedRange = dismissedRange !== rangeKey && Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && end > start ? {char_start:start,char_end:end} : null;
   const linkedVisible = !!linkedRange && (blocks.data?.blocks ?? []).some(b => b.locator.char_start < end && b.locator.char_end > start);
+
+  // 칸 주소가 있으면 범위 안에서 그 칸만 강조한다. 하나로 정해지지 않으면 범위까지만 보인다.
+  const cell = params.get("cell");
+  const cellHits = linkedRange && cell ? (blocks.data?.blocks ?? []).filter((b) => b.locator.char_start < end && b.locator.char_end > start).flatMap((b) => {
+    const at = cellRange(b.text, cell);
+    return at ? [{ char_start: b.locator.char_start + at.start, char_end: b.locator.char_start + at.end }] : [];
+  }) : [];
+  const cellHit = cellHits.length === 1 ? cellHits[0]! : null;
+  const markKey = linkedVisible ? `${rangeKey}:${cellHit?.char_start ?? ""}` : "";
+  useEffect(() => {
+    if (markKey) document.querySelector("mark.evidence")?.scrollIntoView({ block: "center" });
+  }, [markKey, view]);
 
   // 키보드로 청크 이동(↑/↓)
   useEffect(() => {
@@ -79,6 +102,17 @@ export function ReviewPage() {
   if (detail.isError) return <Notice tone="err">{errorMessage(detail.error)}</Notice>;
   if (!rev) return <Notice tone="err">{tx("리비전을 찾을 수 없어요.")}</Notice>;
 
+  const current = detail.data!.revisions.find((r) => r.id === detail.data!.current_revision_id);
+  const hasCells = (cells.data?.counts.total ?? 0) > 0;
+  const raw = `/api/v1/projects/${pid}/sources/${doc}/revisions/${rev.id}/raw`;
+  const original = rev.kind === "pdf" ? (
+    <Suspense fallback={<Spinner label={tx("원본 뷰어를 여는 중")} />}><PdfPage url={raw} page={page ?? 1} /></Suspense>
+  ) : isImage ? (
+    <img alt={tx("원본 이미지")} src={raw} style={{ maxWidth: "100%", height: "auto" }} />
+  ) : (
+    <iframe className="raw-frame" title={tx("원본 파일")} src={raw} sandbox="" />
+  );
+
   const goPage = (n: number) => {
     const next = new URLSearchParams(params);
     next.set("page", String(n));
@@ -96,10 +130,16 @@ export function ReviewPage() {
             {tx("v{0} · {1} · 블록 {2}개 ·", rev.seq, rev.kind.toUpperCase(), rev.block_count ?? "—")}{" "}{snap ? tx("스냅샷 {0} 기준 청크 {1}개", snap.seq, chunks.data?.total ?? "…") : tx("스냅샷 없음")}
           </p>
         </div>
-        <Link to={`/projects/${pid}/sources`}>{tx("자료 목록으로")}</Link>
+        <div className="row wrap">
+          {params.get("run") && <Link className="btn btn--secondary btn--md" to={`/projects/${pid}/playground?run=${encodeURIComponent(params.get("run")!)}`}>{tx("답변으로 돌아가기")}</Link>}
+          {params.get("eid") && params.get("crid") && <Link className="btn btn--secondary btn--md" to={`/projects/${pid}/evaluations/${params.get("eid")}/cases/${params.get("crid")}`}>{tx("실패 분석으로 돌아가기")}</Link>}
+          <Link to={`/projects/${pid}/sources`}>{tx("자료 목록으로")}</Link>
+        </div>
       </header>
       <LoadProblems queries={[blocks, snapshots, chunks]} />
 
+      {current && current.id !== rev.id && <Notice tone="warn">{tx("과거 버전 v{0}을 보고 있어요. 지금 쓰는 버전은 v{1}이에요.", rev.seq, current.seq)} <Link to={`/projects/${pid}/sources/${doc}/review?rev=${current.id}`}>{tx("지금 버전 보기")}</Link></Notice>}
+      {!ready && <p role="status">{tx("새 버전을 만드는 중이에요.")}</p>}
       <div className="row wrap review-toolbar">
         <Segmented<View>
           label={tx("보기")}
@@ -108,6 +148,7 @@ export function ReviewPage() {
           options={[
             { value: "text", label: tx("추출 텍스트") },
             { value: "original", label: rev.kind === "pdf" ? tx("원본 PDF") : isImage ? tx("원본 이미지") : tx("원본 파일") },
+            ...(hasCells ? [{ value: "cells" as const, label: tx("표 비교") }] : []),
           ]}
         />
         {pages && !isImage && (
@@ -129,18 +170,22 @@ export function ReviewPage() {
       {rev.parse_status === "needs_ocr" && <Notice tone="warn">{tx("텍스트 층이 없는 쪽이 있어요 — 자료 화면에서 ‘OCR로 다시 읽기’를 실행하세요.")}</Notice>}
 
       {linkedRange && <Notice tone={linkedVisible ? undefined : "warn"}>{linkedVisible ? tx("연결된 근거 위치 {0}–{1}자", start, end) : tx("이 쪽에서 연결된 원문 범위를 확인할 수 없어요.")}</Notice>}
-      <div className="split">
+      {linkedVisible && cell && !cellHit && <Notice tone="warn">{tx("{0} 칸의 자리를 정하지 못해 연결된 범위까지만 표시해요.", cell)}</Notice>}
+      {view === "cells" && cells.data && hasCells ? (
+        <CellComparison
+          key={revId} pid={pid} doc={doc} data={cells.data} page={page} original={original}
+          onSaved={(id) => {
+            const next = new URLSearchParams(params);
+            next.set("rev", id);
+            for (const k of ["start", "end", "cell"]) next.delete(k); // 앞 버전의 위치다
+            setParams(next);
+            void qc.invalidateQueries({ queryKey: ["source", pid, doc] });
+          }}
+        />
+      ) : <div className="split">
         <section className="split__source card" aria-label={tx("원문")}>
           {view === "original" ? (
-            rev.kind === "pdf" ? (
-              <Suspense fallback={<Spinner label={tx("원본 뷰어를 여는 중")} />}>
-                <PdfPage url={`/api/v1/projects/${pid}/sources/${doc}/revisions/${rev.id}/raw`} page={page ?? 1} />
-              </Suspense>
-            ) : isImage ? (
-              <img alt={tx("원본 이미지")} src={`/api/v1/projects/${pid}/sources/${doc}/revisions/${rev.id}/raw`} style={{maxWidth:"100%",height:"auto"}} />
-            ) : (
-              <iframe className="raw-frame" title={tx("원본 파일")} src={`/api/v1/projects/${pid}/sources/${doc}/revisions/${rev.id}/raw`} sandbox="" />
-            )
+            original
           ) : blocks.isLoading ? (
             <Spinner />
           ) : (blocks.data?.blocks.length ?? 0) === 0 ? (
@@ -148,7 +193,7 @@ export function ReviewPage() {
           ) : (
             <div className="source-text">
               {blocks.data!.blocks.map((b) => (
-                <SourceBlock key={b.locator.char_start} block={b} hl={linkedVisible ? linkedRange : sel?.locator ?? null} onPick={(pos) => {
+                <SourceBlock key={b.locator.char_start} block={b} hl={linkedVisible ? cellHit ?? linkedRange : sel?.locator ?? null} onPick={(pos) => {
                   const hit = items.find((c) => c.locator.char_start <= pos && pos < c.locator.char_end);
                   if (hit) { setDismissedRange(rangeKey); setSelected(hit.id); }
                 }} />
@@ -202,7 +247,7 @@ export function ReviewPage() {
             </>
           )}
         </section>
-      </div>
+      </div>}
     </div>
   );
 }

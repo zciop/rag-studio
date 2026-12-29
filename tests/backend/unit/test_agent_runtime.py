@@ -192,9 +192,12 @@ def test_paid_provider_is_blocked_before_anything_is_sent(app, client, monkeypat
     assert sent == []  # 비용 확인·동의 없이는 한 글자도 보내지 않는다
     status = client.get("/api/v1/integrations/status").json()["data"]
     paid = next(p for p in status["providers"] if p["id"] == "paid")
-    assert paid == {**paid, "paid": True, "key_present": True, "state": "KEY_READY"} and "fake-test-value" not in json.dumps(
-        status
-    )
+    assert paid == {
+        **paid,
+        "paid": True,
+        "key_present": True,
+        "state": "KEY_READY",
+    } and "fake-test-value" not in json.dumps(status)
 
 
 def test_provider_check_reports_states_without_tokens(app, client, monkeypatch):

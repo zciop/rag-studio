@@ -204,6 +204,13 @@ def test_trace_rescores_saved_inputs(tmp_path: Path):
     fake = {r["id"]: r for r in trace.build({}, tmp_path)["features"]}
     assert fake["C05"]["acceptance"] == "EXTERNAL_VERIFICATION_PENDING"  # 합성 자료·결과 칸 고치기는 통과가 아니다
     assert fake["C05"]["evidence_basis"] == "synthetic_or_sample"  # 독립 실측과 따로 센다
+    few = many(10, case_id="c", baseline_quality=0.7, candidate_quality=0.7, baseline_cost=100, candidate_cost=70)
+    (tmp_path / "C04.json").write_text(json.dumps(payload("C04", few)))
+    short = {r["id"]: r for r in trace.build({}, tmp_path)["features"]}["C04"]
+    assert (
+        short["acceptance"] == "EXTERNAL_VERIFICATION_PENDING" and short["evidence_basis"] == "independent_insufficient"
+    )
+    (tmp_path / "C04.json").unlink()
     basis = trace.build({}, tmp_path)["summary"]["acceptance_by_basis"]
     assert basis["synthetic_or_sample"] == {"EXTERNAL_VERIFICATION_PENDING": 1} and basis["contract_tests"] == {}
     m = trace.build({}, tmp_path)["summary"]["metrics"]

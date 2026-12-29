@@ -1,0 +1,1120 @@
+{
+ "schema_version": 1,
+ "id": "vl-recovery-v2",
+ "status": "DRAFT",
+ "owner_confirmation": null,
+ "document": "docs/en/P2_03_PREREGISTRATION_V2_DRAFT.md",
+ "previous_round": {
+  "document": "docs/en/P2_02_PREREGISTRATION.md",
+  "sha256": "100bfba124ba85ec9fba7e9fc53017305ff011f143a39b83d81a2aec8c202909",
+  "note": "Registered 2026-12-26. Unchanged."
+ },
+ "proposals": {
+  "pages_80": {
+   "pages": 80,
+   "normal": 50,
+   "damaged": 10,
+   "scanned": 20
+  },
+  "draft_100": {
+   "pages": 100,
+   "min_documents": 5,
+   "min_questions": 200,
+   "min_unanswerable": 50
+  }
+ },
+ "documents": [
+  {
+   "id": "EN-1",
+   "title": "U.S. Census Bureau, Income in the United States: 2023 (Current Population Reports P60-282, September 2024)",
+   "origin": "public",
+   "source": "https://www2.census.gov/library/publications/2024/demo/p60-282.pdf",
+   "license": "U.S. federal public domain",
+   "sha256": "e6cf145cb10b5d037f5e77fa199d2e558bfe24f76273f385e9767c2eabba1cbf",
+   "pages": 59,
+   "class": null,
+   "note": "Text PDF. Five pages extract figure labels as glyph names.",
+   "held": false,
+   "pages_used_in_development": [
+    16,
+    21
+   ],
+   "gold_cells": 40,
+   "questions": 5,
+   "counts_in_main_result": false,
+   "excluded_because": [
+    "NOT_HELD",
+    "PAGE_CLASS_UNVERIFIED",
+    "NO_FROZEN_QUESTIONS",
+    "USED_IN_DEVELOPMENT"
+   ]
+  },
+  {
+   "id": "EN-2",
+   "title": "Board of Governors of the Federal Reserve System, Federal Reserve Bulletin, Vol. 81, No. 10 (October 1995), FRASER scan",
+   "origin": "public",
+   "source": "https://fraser.stlouisfed.org/files/docs/publications/FRB/1990s/frb_101995.pdf",
+   "license": "U.S. federal public domain",
+   "sha256": "a2490a269a7437d4a8aaf5313cf34997b4373f77195e5df0d7c611aa37efa3ed",
+   "pages": 159,
+   "class": null,
+   "note": "Every page is a scan with an OCR text layer.",
+   "held": false,
+   "pages_used_in_development": [
+    89,
+    93,
+    143
+   ],
+   "gold_cells": 32,
+   "questions": 4,
+   "counts_in_main_result": false,
+   "excluded_because": [
+    "NOT_HELD",
+    "PAGE_CLASS_UNVERIFIED",
+    "NO_FROZEN_QUESTIONS",
+    "USED_IN_DEVELOPMENT"
+   ]
+  },
+  {
+   "id": "scan-tables-v1",
+   "title": "20 Korean table pages drawn as images",
+   "origin": "synthetic",
+   "source": "benchmarks/scan-tables-v1.pdf",
+   "license": "MIT (this repository)",
+   "sha256": "515323c2740db1f2ec9a29bea9c669c2c1e5afb536cca1f829e0c61ca7606b48",
+   "gold_sha256": "f818770a803c1776900a042dfb07745fffd45daf44c463a6e35a677e5adb5cf3",
+   "pages": 20,
+   "class": "scanned",
+   "held": true,
+   "gold_cells": 240,
+   "questions": 40,
+   "counts_in_main_result": false,
+   "excluded_because": [
+    "SYNTHETIC",
+    "USED_IN_DEVELOPMENT"
+   ]
+  }
+ ],
+ "rehearsal": {
+  "origin": "synthetic",
+  "purpose": "Offline rehearsal of the runner. Not public documents and not model performance.",
+  "source": "scripts/studio_recovery_docs.py",
+  "license": "MIT (this repository)",
+  "seed": "v2-rehearsal-",
+  "excluded_because": [
+   "SYNTHETIC"
+  ],
+  "documents": [
+   {
+    "id": "text-v2-rehearsal-0",
+    "kind": "text",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "b726978f2895833c54d369ff7f09482692e08b5d5a45d49ac129ef33400b6236",
+    "content_sha256": "a2b7c67cd1248fffbec35d5a595ad4a1726a63e30b646afaee8955febd8e0f79",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "a9f3cc545f0d02f322e4264bf90a0131294a147eae23e0a771ef08329535684c"
+   },
+   {
+    "id": "text-v2-rehearsal-1",
+    "kind": "text",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "bf3b7cd8c7356b14f9952abbb95a81d2b947553545efb7cbbedc221d60ef7a60",
+    "content_sha256": "f1f0feb60c011fb1cea5c48cd56e1e58410b5580eab5e5ec3498666999997d3d",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "bf84e7150ab046b1b20982d9bd1da3cb12a3c799d53548d0514a8cb933ab3200"
+   },
+   {
+    "id": "text-v2-rehearsal-2",
+    "kind": "text",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "2ff9b4e24f7caf1c4d43ed10c17fe7be3392651ea0550bbf1cfde6b93e9a4e73",
+    "content_sha256": "68dd780b2b8733b82ffe34712a7331ed36517ec6359d09a1372abeb252772b8e",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "12ec6f239d963c94b0fd2796f2321d6464b89d30ddc378e1b3a68c25c0e3a659"
+   },
+   {
+    "id": "text-v2-rehearsal-3",
+    "kind": "text",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "29af620bea5c6e9f230e5379e3ae3ba199ec6c9c40cd75a22194ddc8551753c6",
+    "content_sha256": "ca34ba920bd9fae4b295d8a41e15fb1a44728949638984dd2e3b358776e3c96c",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "5509f4175b48ab2044df6a6cc02c2b9c2cb33466a3b84444dc769c63f4c98f19"
+   },
+   {
+    "id": "text-v2-rehearsal-4",
+    "kind": "text",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "91668e6d28e390acdd09180967168b13adab800612ac876feb51c691c32a0ef3",
+    "content_sha256": "f065b6edcfca9f5c1e738a9017f5d89852db4869548ce2e55a25eed8f02b816c",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "470dc80c73885c8ab1312af01579af66147cbbe9e310d16615f1de30af1c2e89"
+   },
+   {
+    "id": "text-v2-rehearsal-5",
+    "kind": "text",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "f44d6097382325b0d27c022c8bb4caa69a2353e7a4f0cc04a93f99cef9ca1fbb",
+    "content_sha256": "52874c73c67e789ab92cf4887a563b47e95a840b8c1d9922dc337f6e53df0710",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "15b0b49a8f522bf67335d76dbe06c82030d8da12e599007d4dc2dc1e55bfd033"
+   },
+   {
+    "id": "text-v2-rehearsal-6",
+    "kind": "text",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "b6834f8b2a3f8ad0deb2da0bc19ce23dc2220f1d41ce6f6e729503d2ecfc7cc9",
+    "content_sha256": "76dbec84c813c274ca1adf0b2b975fac190d582f3ad0680f2c5e5e8d0eef1a54",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "3141a84a74a8620be70dec90453fb00e024b1e7bcc410015c3cfcddd84c86148"
+   },
+   {
+    "id": "text-v2-rehearsal-7",
+    "kind": "text",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "541ea66adfe63b38ce373863d031b563ce32ec4d517b138dea29ec95a46e9b34",
+    "content_sha256": "1276338b44aa3c41d5f2334e8d785f388f0353101356bc17d676fcf6c5e69ea3",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "27eb2accd36302fb4ac05e134b5621855ecee242e2ba9230ea687f7f8c35d956"
+   },
+   {
+    "id": "text-v2-rehearsal-8",
+    "kind": "text",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "91599afd84657a9f944d86412a2d232d60313ed11244d419c0a170336a140eeb",
+    "content_sha256": "01a773b1637bf973066f62bd3bd8b7d88a6097f7040694faf3779d626844fb00",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "7369116632df715371b242e1f093e69c6320392c7091f2d85886f4211b697ace"
+   },
+   {
+    "id": "text-v2-rehearsal-9",
+    "kind": "text",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "2658749ec8de02484f53e1efa2d943b5f62bbc108d68962200721f0f1324fee8",
+    "content_sha256": "c5a981f07c2aa978668ff840cf3f7e9fb57fe9a1ebe1e073841f8446f731d9af",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "30b84db21880cd8ad5a64411d087823af80bb598f13a67b4e604a58e5ec72350"
+   },
+   {
+    "id": "ruled-v2-rehearsal-0",
+    "kind": "ruled",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "0e9ca91335d80877c3429f500401824fd444a18ce03f19faca99bb6918e8fb66",
+    "content_sha256": "97457613f24e6eed65fe61a447969939234e6ffe1a5060ab722acba4918bbfb3",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "a64d6f0ff71cb40f41f267d0278a6abffdba9739081171ce80e0464aa876c546"
+   },
+   {
+    "id": "ruled-v2-rehearsal-1",
+    "kind": "ruled",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "81b5551e904de6752096dd019b9b25dc24db735053a20ec8949de1700b47ea05",
+    "content_sha256": "eac176989336c56d98f71e96007ae21a710c65fcfee68dc1f920278af733c0d8",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "c4fe2189234756bb2f4225d5f320ef8057c4c796062d9b8fef52fd6d73493cb1"
+   },
+   {
+    "id": "ruled-v2-rehearsal-2",
+    "kind": "ruled",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "80734e24456fe77e7411ffb343e6ddf3cabd8f38c36b9a46f924da87da8f3939",
+    "content_sha256": "6c3ab8747a35ed543d1a67595feb38ebc0e2ce276b5d516f4790dad0fc853341",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "7500a2de20a00d14940b78c7e31831e1b93c6368ebfc755f7c62f335b4982b36"
+   },
+   {
+    "id": "ruled-v2-rehearsal-3",
+    "kind": "ruled",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "b1eaac18cb3884f3c7cb9cf0cbced63eb5b583342e2869ec656c32827a7b7197",
+    "content_sha256": "de62ecb2a09a8b6ec562b0eb542627076f234a796caa453a33228ef7ac8cba0c",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "43bdc67d58aa771e1901e3cb6a748a23f2ac22eb1da4ffb362f4a0d6425c49e4"
+   },
+   {
+    "id": "ruled-v2-rehearsal-4",
+    "kind": "ruled",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "cbee0c75171aa1caa2131335b57ddeb4845dae3e89dc93e629c3ae79f761dea7",
+    "content_sha256": "3533474e61b37b1f0c3150b61720057b4f6cf15e96fe713431d2ec75f6a793f2",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "cc0441702ad8c87614bb7a6c45a858ea07702bbffb9a108a8ae4b8b2bf7428cb"
+   },
+   {
+    "id": "ruled-v2-rehearsal-5",
+    "kind": "ruled",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "25e8630516a8e6a1ed370b25c9e8e1fb40620baa7ae28feeaa102ee9f3c109b2",
+    "content_sha256": "84aa6f722fdfc353ca5fe88f126a9df32740eb378bbd391549b3434f522c6127",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "babf33b08df1f05dab2b37576fcf2d20b9b016efff7c4bec620209a904d2ab1c"
+   },
+   {
+    "id": "ruled-v2-rehearsal-6",
+    "kind": "ruled",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "318e56a188eba35afbaa7b5a34a2716b1e911357d9149bdb2584485338592102",
+    "content_sha256": "b5bd5ae3309f7274f7cd7d67a783caeb8fff5a09a69546e39be8395c9b91a159",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "4a701128c68a47c0ffc045a5a8cbaa1e7c33531f94c37b11911c5d111d8a6c53"
+   },
+   {
+    "id": "ruled-v2-rehearsal-7",
+    "kind": "ruled",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "62f57f5cafd3ca52b43133c79b368f913b79d2998536fa3ccc6a5bf1dfc9716f",
+    "content_sha256": "7cdc6205a34b227948e52f23e9357996b1d3cbad14995c1cc135ba634b013e26",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "7f37b613df2dec25dcd6f3b63d43eb37600827a811e5fcc46e91aca8c94e402f"
+   },
+   {
+    "id": "ruled-v2-rehearsal-8",
+    "kind": "ruled",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "9d2e8d1fb0f6738b7e5dd3256b6784cb940bb521a7f3db383b01df1eb439e568",
+    "content_sha256": "8bb5706df32d61039b62a030bb0899854bb20e50a39681ba060b59f6b8bbc0fb",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "6dce5c9f2dae8d1ced8bcaedfa5be40feb9aef84665ff165f646f307dcf0eab1"
+   },
+   {
+    "id": "ruled-v2-rehearsal-9",
+    "kind": "ruled",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "937ba5435e7af48b0a24efa5bc0ea421e95648b796f5cfb6bd6ba81e8427e628",
+    "content_sha256": "40f572004865cad9ffe3466429dd1822fcc85b2a0508600c29ffa2af6b0a0e91",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "70f28784a86ee64e74ad6fa54f883f54135acd7c07848f816a5f1f187ee8a8af"
+   },
+   {
+    "id": "borderless-v2-rehearsal-0",
+    "kind": "borderless",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "25bc54cba171cf36f65e277797be46a184887be09b436913252c95b7962ff56f",
+    "content_sha256": "0d0f5613217e73a761ead4c16ec5e549f3c7e432f2c8453849879cd2e4d1b274",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "82fb8915e9226d4c32d503377aa9b3cd671455c203993e8b3c0fb80f63e0038e"
+   },
+   {
+    "id": "borderless-v2-rehearsal-1",
+    "kind": "borderless",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "f8121947e6fddfe1da64193d41f42089897454891784f0f2794156dc80921125",
+    "content_sha256": "276da8c6c6cc9ff7f241f98ece27e41a1a3bcece64bf078449842767155f1782",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "394b227c99b68f2a07f6f9c922c05b3a37ca828182f5fd58e88348b967372c61"
+   },
+   {
+    "id": "borderless-v2-rehearsal-2",
+    "kind": "borderless",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "1a2deeb90c74e1174e6e0194cf95470ec51ad8226c70c3b8a4ba8e55e7eab7b8",
+    "content_sha256": "d717feb963f2667685ff328a4abc5fb9bb51b55bf3ebb10cbe1699283f621c17",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "c571eddffd5d4d96aed0e5f649d7a6d2ed6ce3ec59741fa2f5518e74c99e6324"
+   },
+   {
+    "id": "borderless-v2-rehearsal-3",
+    "kind": "borderless",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "5fc19df905f3cace059d5d25aa43c425347eedf50cba553aec78e9960aa00014",
+    "content_sha256": "21f988122d9ec1305b59692e2508801fd44e86c135af42eda569414daeee48e4",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "86184261d8f2774ed73e39bab474ebaa2677522d9573889bdd50eb327050700e"
+   },
+   {
+    "id": "borderless-v2-rehearsal-4",
+    "kind": "borderless",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "5335d3dfbe5fb1a468b95bc31c4804b7c3ded0c3b83eb1ada96e13ed46936a24",
+    "content_sha256": "d054c73ef8e5accd21c6d4aa22b5776a3af2bacee6ffddd4cfb5012a5f1f471e",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "e5f74930f9bf81b84969dff60b0308ccfda2b0e5e4122f99e7d4e5d3dbe57792"
+   },
+   {
+    "id": "borderless-v2-rehearsal-5",
+    "kind": "borderless",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "63390ec1d1221966fe294c053a47d3e6dda6d12b0e64022d13bbc0ffa90a71b8",
+    "content_sha256": "1f06c84f78ec0ae6cf0e330b835ce38ce3da1984380781738713012a627f636d",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "0992964310f332f8cc7b8aa9996e95aeca85c67fb5dce9b1e1c2646233c02c92"
+   },
+   {
+    "id": "borderless-v2-rehearsal-6",
+    "kind": "borderless",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "9b30971ca1f2a03e477323edd425803cdb124fce4688b19e3da062c18da368bf",
+    "content_sha256": "9bba58ed18c37aed71f0f728d1d0d9394903e7571566a5d661ae9b28c58bb74a",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "038091d00248da9726ae7de89d58ed1b3290a4457a0df8a8c94cdac04c988c3a"
+   },
+   {
+    "id": "borderless-v2-rehearsal-7",
+    "kind": "borderless",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "5c666f52cce9db867ee1c8fbec183b26ca5bd7cc99e68d0804d29ccc4c2e661d",
+    "content_sha256": "2e42dc8cd43a83447d6248ea9d09a3908dc86de781ebb5c202c3d862555377da",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "f97f542f2eff291a372c126ebba92b599e07178a3f5ca973db2032caf0f43f04"
+   },
+   {
+    "id": "borderless-v2-rehearsal-8",
+    "kind": "borderless",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "c7b0516210ee0d75a778d75cc416370255592ccf16879938289cfe0978d5f335",
+    "content_sha256": "026404136fc7708b5bb9b4c5ddb54c8cbca385bd43d22f59698244b97d3cbff1",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "ac573afae09bbc9ecf80e8b675c91330c01024b68cd43fdbf14f7147cb6c0c1e"
+   },
+   {
+    "id": "borderless-v2-rehearsal-9",
+    "kind": "borderless",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "507d3379797804b9ec93b9fa7db10ea8349300d82acbc829cd941312fe017c25",
+    "content_sha256": "38f056a15dbd77c06ae5f1b05d11c880b0e8e43b862a3400cf296f7db325aaea",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "54da9c99482453151fa4c8ce86635784b42ae5562dfd0feaa737c77893685805"
+   },
+   {
+    "id": "continued-v2-rehearsal-0",
+    "kind": "continued",
+    "class": "normal",
+    "pages": 2,
+    "sha256": "a72901a846fee4b2647e3802ec02c22d36eb48c45a4fe2d4e43a16e1543505ad",
+    "content_sha256": "7f3bf5eb195f4dd271a100ca955241cdfef9b6da9cc5bb888ad9b446fbc07a56",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "d297b2f8af2a1f24756cb9e6bebc69441327cc9ab3ff2a4b082028177f09da1b"
+   },
+   {
+    "id": "continued-v2-rehearsal-1",
+    "kind": "continued",
+    "class": "normal",
+    "pages": 2,
+    "sha256": "581d6c9faeba4b77403645a6b12919485307657d3c19fb0578effa9f999f583f",
+    "content_sha256": "3dff3394496ad819aa8ad712b9f725a5779f8c74e94a8c70d407e534ce6dc270",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "db95cee398547efc156601b6c78e25dcdd45edb5751f1ef6ba2b0cf3a6532632"
+   },
+   {
+    "id": "continued-v2-rehearsal-2",
+    "kind": "continued",
+    "class": "normal",
+    "pages": 2,
+    "sha256": "8e0bf3637291581b53f7ec63cbcac3fb9452ca94fa1f32210b415ed040a01a57",
+    "content_sha256": "804ee1da7a4245992c1f82cd3ce64dee209438d6c35cfd3a1d5407843ea16590",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "4f8a6edf45f81225b27067993a6868834773214900a1b94b2c69c3967a37f559"
+   },
+   {
+    "id": "continued-v2-rehearsal-3",
+    "kind": "continued",
+    "class": "normal",
+    "pages": 2,
+    "sha256": "80cb3c2ba3b58c9316ecb4ed0bd9b5e76800a833c36c4a1390696198484a0eaf",
+    "content_sha256": "e14a24639c46594747a95e0002f97a637f02bdaad0f86c2ad2911895954f79d7",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "8db7fdf1a4728193046facaab816317d1a26eb71767af1715b4618cb6a9ddd15"
+   },
+   {
+    "id": "continued-v2-rehearsal-4",
+    "kind": "continued",
+    "class": "normal",
+    "pages": 2,
+    "sha256": "7e56f07434756dcfa1a0d85c1f013fa2cbdb7ac9b73a095fde1de76180c7b36d",
+    "content_sha256": "5ea12c3ae1e3e65d360ca643b4ce659cfd91364372af5b8c43c5ff160fe41615",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "cca75b46c2310b8cce40077a79bb3e7d1cec77d26ed8e56a9d801cb8e1c3200e"
+   },
+   {
+    "id": "columns-v2-rehearsal-0",
+    "kind": "columns",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "a689ff87ff4fc85fd7bd781d8329c4eb2b2829f84614193a366cad7d5b9b5a5d",
+    "content_sha256": "8af4e6ed7d17aa3ac578afd1a76d097a49820f69c20a55a4cb54aa8e2f29afdd",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "683f86faca2dea84fd9248329256cef5b7cc150991d582e24bc8106cc8a51f9b"
+   },
+   {
+    "id": "columns-v2-rehearsal-1",
+    "kind": "columns",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "1df725aea0e077698d5a040d36680dce568d6f40e51c6a07148b2469baf859fa",
+    "content_sha256": "bbb2ad214e5a19fc970dd1633b9fbb9f8e30191b4cb4175a3574c9ffe0527215",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "4684be926472fc2cfe17d46d7bb9672024af604e410e93d1a14a6450f3dc6dde"
+   },
+   {
+    "id": "columns-v2-rehearsal-2",
+    "kind": "columns",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "7b3d46c1d9ab82c0493de623dfc6dd8fce66cc1da4ec6f4a36ec3ea321a7d582",
+    "content_sha256": "130df6a85ce44e9c97406aaeb7b14e37b054745c2d5a438f1c26481c2f7ed805",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "20fbc4c1980d75d7bc30842bb16f4607f5421ff6d3877b8fdb0f5e6b3e60064f"
+   },
+   {
+    "id": "columns-v2-rehearsal-3",
+    "kind": "columns",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "1c0520d59353e905aedfb011569e50c06e2f6fa3a72feecfb05232871fd1cf1f",
+    "content_sha256": "23253e9772259c7f08f4e8b904770beaea0e1d67c1a36c4e488f7b1b0217ac67",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "b747118b492356ae293592c33abacf4c63f695e77bd91ddfbc6a9ae8cf96760e"
+   },
+   {
+    "id": "columns-v2-rehearsal-4",
+    "kind": "columns",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "caaf92f0b75cdc132750dc086a7586d26279d1c220ff211774890ae45dbc80d0",
+    "content_sha256": "aaa4ad0e9631847738b9d4bfab0efadadba07d7491f2db9e515e6a1c96190625",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "03ae1575413aa26a3ca451b8cc188f54fcfa132184ca0fa0aeeaa6180801c344"
+   },
+   {
+    "id": "columns-v2-rehearsal-5",
+    "kind": "columns",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "94d66d40e4bf336afb4279ded4293ec483384d2748a9ddb47b7a751ef23029e2",
+    "content_sha256": "0c0a909fd65cf032b48a0fe0a8e857727e885d4bc06ab26aca6ec232d715bbfb",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "ee244aa1171f8d2e4693b56cab2a4ae6031fcc5b53814e892dd8c8b05470ab82"
+   },
+   {
+    "id": "columns-v2-rehearsal-6",
+    "kind": "columns",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "9b5b268e90e2b03cd7d3715abe69461acc4e916313c4458370416cbd7c50997b",
+    "content_sha256": "e3c5c7b7fef59ee74273d585b67838dfac93b05daab408a54c8ac7dd2a7f793e",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "13b7736b017f508aa037d5af124714875ef84a68c733d755bd8b577a54e88a2c"
+   },
+   {
+    "id": "columns-v2-rehearsal-7",
+    "kind": "columns",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "4d35b5275c76ada9b5dfb1cde4f1461144017966c2f3afe232f6dadca33b73ce",
+    "content_sha256": "168737e52d9fc19f6b9ec956cb27b2a002521deeb09ec829592ff0c442ba30be",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "56e66725a49812c4e3285c98d26b109eb67c4c89cb1136598fa8caf0dcf1d6ee"
+   },
+   {
+    "id": "columns-v2-rehearsal-8",
+    "kind": "columns",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "9f1f245b8c4eef3182980126034714e45f485b85fc0f35455e87aea7c148b9b1",
+    "content_sha256": "7adca2a94c68b3a9d5dd1666d9b8ae6e1baccaa9c49e137434cf0392213a17d7",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "9c6be71fb1080cbf4db5018845d16f0a2b8e5ddc241d03c7298dd26e017d038f"
+   },
+   {
+    "id": "columns-v2-rehearsal-9",
+    "kind": "columns",
+    "class": "normal",
+    "pages": 1,
+    "sha256": "c10a68e11f839f3eaf3212413ff46baf8b8aaeff52913d1eee9d5d456be6d283",
+    "content_sha256": "8b43624d9dda82fdd84867a56ce8bc18ab59f6cba933acd34fa6a7eb82ce0816",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "0951859b096396535ac67d60c82139128ef63da349df07abbbd30b785715acb5"
+   },
+   {
+    "id": "formula-v2-rehearsal-0",
+    "kind": "formula",
+    "class": "damaged",
+    "defect": "GLYPHS_LOST",
+    "pages": 1,
+    "sha256": "26fa5b0b7aea90be1c7e5621bb583eaeade5dce56f367b6cfb8f101878342a92",
+    "content_sha256": "7d253387348fa56ae7f73d2a43a0fdf5e00efdf1d379e7bf542234d9ea07a6df",
+    "questions": 2,
+    "unanswerable": 1,
+    "questions_sha256": "f78ebf6a5e9361de3d5a0db1f31bb4250cf5691a7e9596c2c928e5ede8f495c4"
+   },
+   {
+    "id": "formula-v2-rehearsal-1",
+    "kind": "formula",
+    "class": "damaged",
+    "defect": "GLYPHS_LOST",
+    "pages": 1,
+    "sha256": "8264f3aed3ea341b33033b9bef569f767d46c9c7d6ea7a3383c31bfc886093dd",
+    "content_sha256": "845b986bbed8b58b67590a3de8565f285c47497b9aefbecace457ab805a07d42",
+    "questions": 2,
+    "unanswerable": 1,
+    "questions_sha256": "f1d8739ff58b3085713bad1f26210dde153a7e2834618eb20cd28455ccf21867"
+   },
+   {
+    "id": "formula-v2-rehearsal-2",
+    "kind": "formula",
+    "class": "damaged",
+    "defect": "GLYPHS_LOST",
+    "pages": 1,
+    "sha256": "3aec2874ff884a8117e64756651112546d3a2e1e528f4f596ab812b7a73583ae",
+    "content_sha256": "3bebffb4f7f7ca7cd8f09ec11b1669f3c1146ee56be178ded9513c94e8db8e0d",
+    "questions": 2,
+    "unanswerable": 1,
+    "questions_sha256": "7a5e363f64bc0055e0b9402b02dfd37caf4bf4a13f5e0bc9a17b9312ddbe74c0"
+   },
+   {
+    "id": "formula-v2-rehearsal-3",
+    "kind": "formula",
+    "class": "damaged",
+    "defect": "GLYPHS_LOST",
+    "pages": 1,
+    "sha256": "4fedd61f6b66d809c1a3e50be7d6d7852db70b7efebee8d2f9ebdfca4400c856",
+    "content_sha256": "975916a962a60cf7491def65fb07b342b6761598f32d5ea86b26015eb0027fac",
+    "questions": 2,
+    "unanswerable": 1,
+    "questions_sha256": "68ab0a61fdce45f0bba4881fa56234cc06458322070f73da806f025dfa84287a"
+   },
+   {
+    "id": "chart-v2-rehearsal-0",
+    "kind": "chart",
+    "class": "damaged",
+    "defect": "VALUES_ONLY_IN_CHART",
+    "pages": 1,
+    "sha256": "e6bfc36315409287009be0a1fc9d66726c1f0d004f950977c225bf3122cf1193",
+    "content_sha256": "d51ef4133a842445f26fc8abd57b5f4d3987d0b2772c222dd04c02ac19b858a1",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "ddb93c0834f0c53b20e6a2be664ae6edac7579e68a5a159d7ee03f55a91f1667"
+   },
+   {
+    "id": "chart-v2-rehearsal-1",
+    "kind": "chart",
+    "class": "damaged",
+    "defect": "VALUES_ONLY_IN_CHART",
+    "pages": 1,
+    "sha256": "d22c3044ae2827cd0d2549829e4ba73e452ec1509a6a51f229198b506bbf34be",
+    "content_sha256": "10c8a598f48814556a43e7eb809148fc1be347b480d03e587c7237995011c1f8",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "44031a8b5a094b6ae7e3bf37c3910029c9669d7007576f9853dd7b48e74626e0"
+   },
+   {
+    "id": "chart-v2-rehearsal-2",
+    "kind": "chart",
+    "class": "damaged",
+    "defect": "VALUES_ONLY_IN_CHART",
+    "pages": 1,
+    "sha256": "716990d7eae07996d3897397623187b4ccc797950236489982bb9f55d9e9babf",
+    "content_sha256": "39f1666c22d47c1a6b447e8827413686d9cd14066fde26b2788a54d1d6209629",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "5db9bf2dbe477e87ae3ae80db46593b88c56d792358d587cd66f1b648ae282a1"
+   },
+   {
+    "id": "image-v2-rehearsal-0",
+    "kind": "image",
+    "class": "damaged",
+    "defect": "TABLE_ONLY_IN_PICTURE",
+    "pages": 1,
+    "sha256": "8c620907c7b622dddabc57ec74fc7c314254306ab73c46b72fb3e10fa9c51e79",
+    "content_sha256": "01bae5ea877e250c5d57707732da82f9358f160f241c200c24b8fc8adf253d8c",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "da5c3b2f6527118d0cc24c11c9c6752c98a5d49ac91489a933d1cabafa578ec6"
+   },
+   {
+    "id": "image-v2-rehearsal-1",
+    "kind": "image",
+    "class": "damaged",
+    "defect": "TABLE_ONLY_IN_PICTURE",
+    "pages": 1,
+    "sha256": "294efda5e2f97c0af4b43b4f2b467b257c9e20f6d2012ff039c46d603b20975e",
+    "content_sha256": "c3793c5c3b8705204c5bd9053ef29a135e4ac7cd0bf4d0726a8bb0b81179edc7",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "df9a4b08e58c2c2733aa7dd5f3dfba54421758877acc23db9dd5face1652fe44"
+   },
+   {
+    "id": "image-v2-rehearsal-2",
+    "kind": "image",
+    "class": "damaged",
+    "defect": "TABLE_ONLY_IN_PICTURE",
+    "pages": 1,
+    "sha256": "778056d502a0f7979cd2095efc266a30bb6653b301bbf89d991a0a31a61855d2",
+    "content_sha256": "41daea2e016165b038536c994caa97293372b2a5a0b502d6bba613a26e32d75e",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "51dd3b2edd9cc26cab4d9cfe5b64bcb9702c4968c3ce6254ee8f97e01e3dbf23"
+   },
+   {
+    "id": "scan-v2-rehearsal-0",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "cd4c3b3b6121947facf2cf33427648e3d1c2f842eb2928df2a27b91b5078f1f7",
+    "content_sha256": "32377148be5dd2ae03fd797848bb5dea5935a289f60e04171e7122b101bd864d",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "23fc8657bf36635acd4478260f0edeecab2909a88b942f844029c33340c7b584"
+   },
+   {
+    "id": "scan-v2-rehearsal-1",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "d593c176ea4b1397cae6d27f805f657e7f5cbc7a278202beb19faa1fca6a5cb2",
+    "content_sha256": "3a769b9e747b3b44f6f5f1176d0a1f013d5129f13152350f603b5578b4ef013d",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "3d6e71837d5ead7ee767e445efe553c0af68e0c08ea1c2adf7387145415d3341"
+   },
+   {
+    "id": "scan-v2-rehearsal-2",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "5083212918195676e132287ea92b6993e6322d90540369246a7a5148376ee01d",
+    "content_sha256": "45ca5dd047bf6d0faa62601989e63ac6715d9a90add04acd64644621b4733edc",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "6994de7aebe292d424a7b948f3c9f395986a8e1eb738a30820224f76812f1df7"
+   },
+   {
+    "id": "scan-v2-rehearsal-3",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "1a7057980bc4afd5895a7a6725b47f0895043cdf353944ad523cd74bb4636044",
+    "content_sha256": "f3b78cb686e638d909534ba178166b1c4b07a1f35ffc55a8b53186169962057b",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "ea2c9c9d5fef5141d8b3efbc0dc27e4f39bbc3f1b15c20ccbb94f6bee49e7ead"
+   },
+   {
+    "id": "scan-v2-rehearsal-4",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "c72f1cd5d298dab508dafdfb7f5c5e3b23dd4dfa959c418c72460e432221bf12",
+    "content_sha256": "f2a0de041a46b9faf6a3ae6465829deb7b8eb4655c8b28aa892e7fd6e0aa5fc1",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "0e42a8243fc465d95776545df04b69537da64fefe9e47974242c6537102efe5d"
+   },
+   {
+    "id": "scan-v2-rehearsal-5",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "7567dab2a0bc182c31eb6978bfcfe6e2a51562446597ac61329a95c1b7ac41fb",
+    "content_sha256": "dfaf3f42beaac6a9a711503c0f600bd365f4380c7f1b3e6656219a18e5da4e87",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "0a73ac8308c1a5148d8195fcb080d9f258ae18a4a0e26756f00a8199616311da"
+   },
+   {
+    "id": "scan-v2-rehearsal-6",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "8093466b023e89f273a0b7c9dc52ddbb10cebe5814ccb67db1ec85bcc48e70b4",
+    "content_sha256": "bb59ab0cc5594f2654b8a09b156be5a25200ee643422f5fd1abf7cc79d7c74fe",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "b81ff0ee594b9128f98cdaa750acf9b87adafe27821d03fdc49571a2cafd54f4"
+   },
+   {
+    "id": "scan-v2-rehearsal-7",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "9be6416e95fb5fcad453c58f3aa620abce525d95768f0c6d95fadc5d07fc57fd",
+    "content_sha256": "f1230a5ed1da82db30a9c2ab134f3c410e6ee728bda89c8c1c91aacbc6519e97",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "9e5291a17351fd9be953c0d904948d07ff671a465a3b308748752bf8a9ab6108"
+   },
+   {
+    "id": "scan-v2-rehearsal-8",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "684efcb83a5fcd3a0133ac5f0bf5788ef3403031a291a6ff553e258e0dda5d27",
+    "content_sha256": "229d1585b5c16d5d710b94b560abd8e80b530f5a84d1ae9f76168cface7b3b0c",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "51342513c3f80dc711258ebf10262b20fd47cf2dc9ff59e6686f4c558f373e73"
+   },
+   {
+    "id": "scan-v2-rehearsal-9",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "423d3bb8b6bf101330c1f74181955d1ecd498a9f8376ff6e7f6d701185612718",
+    "content_sha256": "ef074abd692f6457dfad48a5d99fd4c687ee78e54edf0af98eae89839b4f8da5",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "891dcf28e172ffbe8d97f2d7167a060650064fead68cff75166529e957c6b4d8"
+   },
+   {
+    "id": "scan-v2-rehearsal-10",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "d54800f9fd90c2644224f007b768d12bb4b08ad1bd7f3d9edf071480723e24df",
+    "content_sha256": "093ddab410850391bcf41f684346883c9f7d32e03f063a6e09cfab4af3c8720b",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "c7b9e1fea204aaea4c6cbd49775c9931d33d57273af9fb7825aa620e245d78e3"
+   },
+   {
+    "id": "scan-v2-rehearsal-11",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "5769712a7e88f5560170005f570802688e6be86bf41d93f4df1768e7a578c8c1",
+    "content_sha256": "93ee0bf85964bb482bc9ce7bd632d938a5afe85af09488e91a0798a1e020c60e",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "eade5a5f8670a4213bb8807c4811f707e22467b2fb77f94e36afb807e0f091a4"
+   },
+   {
+    "id": "scan-v2-rehearsal-12",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "ca6488c885a07185fe53d4ab361c6313c602689ea7bdd958f2164149f011453a",
+    "content_sha256": "a0e898c5d9bcb4b2cc7f281980c654b037fbde5293f3117d5833d73a2610c2c2",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "b213aa178f5148e03ebc2931162ca803167735fc9e82f286ed71f16ce286cd54"
+   },
+   {
+    "id": "scan-v2-rehearsal-13",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "7e0cbcac4625498f290026001db3c6ff1fc78f2a5bc1068e262924cefd899f17",
+    "content_sha256": "1a42e07c04b80901d103cf38e0a7378086fb81c10522904176aeb4914ddaa6c2",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "b07d1fdab1ff49b2d10ac1107851613cbd6c5a3238551ad474353db9abb12f19"
+   },
+   {
+    "id": "scan-v2-rehearsal-14",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "0fd2656f3dc62469da92dd46dcbf496532e7f160c1c08c69a129e94f66cc4bcf",
+    "content_sha256": "63ccca844925739d1ef2cd6566cc1d8db72306e448148ca5bc1508086d0a17bc",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "342c4a2847041dcd7a8c0a3f62fde75a059df91765f1bbb5d6be480c235884bf"
+   },
+   {
+    "id": "scan-v2-rehearsal-15",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "2d01689b51648efbf1e7dc59f092aecf1c5e25b28e3f9d2ec1e426cae810fed3",
+    "content_sha256": "ea1d3059d99d9851a74a8001c6a3ef770a0be897586a68a6fe44e19d8b2f5624",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "e5b04806c29cf745c2b98a5a030bc4467cd83371a4ace1756492a1d4c6aeb329"
+   },
+   {
+    "id": "scan-v2-rehearsal-16",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "6907410de7224a26c1b0bf91ec5d139f08a00de308fb19f09a7b6a445e0aa85b",
+    "content_sha256": "abfde0d13a074023a266e870aad19b4a9af90ba03ce80cc3550741ef534c6e84",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "78efeb83b04d69e994d2a39a99beb566ba83393b5089cd63f4ea771e6b3d5ffb"
+   },
+   {
+    "id": "scan-v2-rehearsal-17",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "d03bc4bc63f4d0d8876dc3fc4eb68805f3f99b689cec009191fc479eb5923bf2",
+    "content_sha256": "e2fc0f57bedbdb68252ef3777d1255a166900f41a3bef977c78175938a1cc9e0",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "a3c647aadf6d2a003027305f586b2f70bf3caf2d739379d4c1e06008660a37e2"
+   },
+   {
+    "id": "scan-v2-rehearsal-18",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "ed13c79cd104034f4d2754cfc29f872446886bad53b8071075b866b94534f9a0",
+    "content_sha256": "087eb89fd9fdba52d8c5f2786f57a962aa3ecfd61c5e778941186cf5f902388b",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "712fdc3033e46f080b3008fbfe15ad68fc275afab897315abb7e3e6238db9d3d"
+   },
+   {
+    "id": "scan-v2-rehearsal-19",
+    "kind": "scan",
+    "class": "scanned",
+    "pages": 1,
+    "sha256": "7ed099a37aace14dc6451b5a2f4e284fbe543015a96f94c86c142e126ad98a3d",
+    "content_sha256": "eb054619fb1bbf179ee7899d2304740225db8f0994d1c7fc9472216b48e2fd5a",
+    "questions": 3,
+    "unanswerable": 1,
+    "questions_sha256": "769ebf7b52f294720d17f2f6d398cbf09406756b58f0a4ef2c8d61f2f05d9e06"
+   }
+  ]
+ },
+ "exclusion_reasons": {
+  "SYNTHETIC": "Made by our generator. Used for the offline rehearsal, never counted as a public document.",
+  "USED_IN_DEVELOPMENT": "Seen while building the page selector, the cell check or the answer step.",
+  "NOT_HELD": "The file is not in the repository. Only its URL and SHA-256 are recorded; it was not downloaded for this draft.",
+  "NO_FROZEN_QUESTIONS": "No frozen question set with gold answers covers the unused pages.",
+  "PAGE_CLASS_UNVERIFIED": "Nobody has labelled each page as normal, damaged or scanned yet."
+ },
+ "denominators": [
+  "Every question of every included document counts. A page that could not be read stays in the denominator.",
+  "Failed, retried and timed-out calls stay in the call count and in the cost.",
+  "Arms are compared only when documents, questions, scoring, answer rules and reader settings have the same fingerprint."
+ ],
+ "arms": {
+  "A": {
+   "reads": "local parser and layout recovery, no model",
+   "cell_check": null,
+   "model": false
+  },
+  "B": {
+   "reads": "every page",
+   "cell_check": false,
+   "model": true
+  },
+  "C": {
+   "reads": "only regions the local step cannot read",
+   "cell_check": false,
+   "model": true
+  },
+  "D": {
+   "reads": "only regions the local step cannot read",
+   "cell_check": true,
+   "model": true
+  },
+  "E": {
+   "reads": "every page",
+   "cell_check": true,
+   "model": true
+  },
+  "F": {
+   "reads": "same as D",
+   "cell_check": true,
+   "model": true,
+   "human_review": "a real person decides every held cell. Not measured without one; a simulated reviewer never counts"
+  }
+ },
+ "contrasts": [
+  {
+   "id": "selection",
+   "from": "B",
+   "to": "C",
+   "isolates": "reading selected regions instead of every page"
+  },
+  {
+   "id": "check_selected",
+   "from": "C",
+   "to": "D",
+   "isolates": "the cell check on selected regions"
+  },
+  {
+   "id": "check_all",
+   "from": "B",
+   "to": "E",
+   "isolates": "the cell check on every page"
+  },
+  {
+   "id": "human",
+   "from": "D",
+   "to": "F",
+   "isolates": "review by a real person"
+  }
+ ],
+ "measures": {
+  "primary": {
+   "id": "wrong_per_question",
+   "numerator": "answers to answerable questions that do not contain the gold value",
+   "denominator": "all questions",
+   "better": "lower"
+  },
+  "secondary": {
+   "accuracy": "correct / answerable questions",
+   "over_abstention": "stopped / answerable questions",
+   "wrong_among_answered": "wrong / answered answerable questions",
+   "unsupported_answers": "answered / unanswerable questions",
+   "new_wrong": "questions that were not wrong in the first arm of a contrast and are wrong in the second",
+   "model_calls": "calls, tokens, cost and cost per correct answer, simulated and actually sent kept apart",
+   "latency": "question p50 and p95; model p50 and p95 only from real calls"
+  },
+  "interval": "95% percentile bootstrap that resamples whole documents, 2000 resamples, seed 7. [0, 0] means that none was observed, not that the risk is zero",
+  "zero_denominator": "N/A"
+ },
+ "targets": [
+  {
+   "id": "V1",
+   "rule": "wrong_per_question of E is at most 1/5 of B",
+   "arms": [
+    "E",
+    "B"
+   ]
+  },
+  {
+   "id": "V2",
+   "rule": "accuracy of E is at least 0.85",
+   "arms": [
+    "E"
+   ]
+  },
+  {
+   "id": "V3",
+   "rule": "unsupported_answers of E is at most 0.02",
+   "arms": [
+    "E"
+   ]
+  },
+  {
+   "id": "V4",
+   "rule": "accuracy of D is within 0.05 of E",
+   "arms": [
+    "D",
+    "E"
+   ]
+  }
+ ],
+ "budget": {
+  "hard_cap_usd": 5.0,
+  "stage_cap_usd": 1.2,
+  "source": "docs/P2_02_REAL_CALL_PREP.md, section 3",
+  "model": "nvidia/Nemotron-3.5-Super-VL",
+  "price_usd_per_million_tokens": {
+   "input": 0.3,
+   "output": 0.9
+  },
+  "price_source": "docs/P2_02_REAL_CALL_PREP.md, section 2",
+  "price_checked_on": "2026-12-25",
+  "paid_calls_so_far": 0
+ },
+ "open_decisions": [
+  "80 pages (50 normal, 10 damaged, 20 scanned) or about 100 pages with at least 200 questions.",
+  "Which public documents to use, and who writes and checks their questions.",
+  "Whether an answered unanswerable question also counts in the primary numerator. The draft keeps it apart.",
+  "Who reviews held cells for arm F."
+ ],
+ "secured": {
+  "main_result": {
+   "documents": 0,
+   "pages": 0,
+   "normal": 0,
+   "damaged": 0,
+   "scanned": 0,
+   "questions": 0,
+   "unanswerable": 0
+  },
+  "synthetic_rehearsal_only": {
+   "documents": 75,
+   "pages": 80,
+   "normal": 50,
+   "damaged": 10,
+   "scanned": 20,
+   "questions": 221,
+   "unanswerable": 75
+  }
+ },
+ "shortfall": {
+  "pages_80": {
+   "pages": 80,
+   "normal": 50,
+   "damaged": 10,
+   "scanned": 20
+  },
+  "draft_100": {
+   "pages": 100,
+   "min_documents": 5,
+   "min_questions": 200,
+   "min_unanswerable": 50
+  }
+ }
+}

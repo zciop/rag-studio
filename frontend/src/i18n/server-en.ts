@@ -1,12 +1,12 @@
 // 서버가 한국어로 보내는 글의 영어 표. {}는 값 자리이고 영어에서는 {0}, {1} 순서로 쓴다.
 // {0!}는 사용자가 붙인 이름이 들어가는 자리라 표에 같은 말이 있어도 번역하지 않는다.
 // ERRORS는 오류 코드마다 하나씩이다. 표에 없는 글은 한국어 원문 그대로 보여 준다.
+import { exportServerEn } from "./catalog.export";
 import { transferEn } from "./catalog.transfer";
 
 const TRANSFER_ERRORS = Object.fromEntries(
   Object.entries(transferEn).filter(([key]) => key.startsWith("error.")).map(([key, text]) => [key.slice(6), text]),
 );
-import { exportServerEn } from "./catalog.export";
 
 export const ERRORS: Readonly<Record<string, string>> = {
   ...TRANSFER_ERRORS,

@@ -1,0 +1,495 @@
+{
+ "kit": "C05",
+ "source": "independent",
+ "collected_by": "scripts/studio_v6_independent_eval.py",
+ "collected_at": "2026-12-29",
+ "description": "answer_overall_f1 · eval_7a55d1d10875 대 eval_94724ae55808 · split test",
+ "records": [
+  {
+   "case_id": "case_e67bc48f639f",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1079.0,
+   "candidate_cost": 763.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_fd94b5b64786",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1009.0,
+   "candidate_cost": 725.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_d79f500fae72",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1029.0,
+   "candidate_cost": 726.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_436437a7e015",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.36363636363636365,
+   "baseline_cost": 996.0,
+   "candidate_cost": 714.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_fc78b13abc55",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1079.0,
+   "candidate_cost": 758.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_a3e508dd0282",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1017.0,
+   "candidate_cost": 646.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_5756149d1c53",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1174.0,
+   "candidate_cost": 866.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_d2b6e6f2c0a7",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.11764705882352941,
+   "baseline_cost": 1130.0,
+   "candidate_cost": 813.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_836330024de2",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1091.0,
+   "candidate_cost": 805.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_eb49eac8a182",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1145.0,
+   "candidate_cost": 834.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_315740891287",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1015.0,
+   "candidate_cost": 744.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_a85da78ec03b",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1054.0,
+   "candidate_cost": 737.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_052123fbeb4e",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1043.0,
+   "candidate_cost": 762.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_637ee5b2cdcb",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1201.0,
+   "candidate_cost": 946.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_35577f392f3b",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1106.0,
+   "candidate_cost": 756.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_fa233b2c8b8a",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1301.0,
+   "candidate_cost": 976.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_5f96f74574c0",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1199.0,
+   "candidate_cost": 808.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_ed2931eac8be",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1092.0,
+   "candidate_cost": 801.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_87a047a93077",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1026.0,
+   "candidate_cost": 777.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_dfd175ccc8b7",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.4444444444444444,
+   "baseline_cost": 1035.0,
+   "candidate_cost": 703.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_0abd9957a94e",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1104.0,
+   "candidate_cost": 791.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_fb5b51685104",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1155.0,
+   "candidate_cost": 831.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_4b0a7a99b17d",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1140.0,
+   "candidate_cost": 806.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_00b9d60a9e2b",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1082.0,
+   "candidate_cost": 786.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_768fc0267ead",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1061.0,
+   "candidate_cost": 795.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_d3c0a10c3fda",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1349.0,
+   "candidate_cost": 793.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_20a2eb2bbb36",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1085.0,
+   "candidate_cost": 785.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_4f31ce4075b8",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1095.0,
+   "candidate_cost": 712.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_24f03a322732",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1038.0,
+   "candidate_cost": 630.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_c35f08d99570",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1087.0,
+   "candidate_cost": 639.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_a9dd306f8649",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1084.0,
+   "candidate_cost": 806.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_e1c1ddb6371c",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1173.0,
+   "candidate_cost": 815.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_e4a1e0940a31",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1006.0,
+   "candidate_cost": 661.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_7973424b7295",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1218.0,
+   "candidate_cost": 661.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_257e58d6a607",
+   "baseline_quality": 0.09302325581395349,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1098.0,
+   "candidate_cost": 689.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_dcabbcd9b656",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1059.0,
+   "candidate_cost": 736.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_58c36d496e8e",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1204.0,
+   "candidate_cost": 863.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_55054fb9e79d",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1122.0,
+   "candidate_cost": 715.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_5a28df1075ee",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1148.0,
+   "candidate_cost": 855.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_4b6477f5e107",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 950.0,
+   "candidate_cost": 651.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_0e8d059e46db",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1057.0,
+   "candidate_cost": 745.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_3b940f84f44a",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1110.0,
+   "candidate_cost": 796.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_16b204190096",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 971.0,
+   "candidate_cost": 625.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_806f025aca3a",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1337.0,
+   "candidate_cost": 950.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_081c84f672d4",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1459.0,
+   "candidate_cost": 1038.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_79ecea368be2",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 930.0,
+   "candidate_cost": 670.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_d219ed5a6837",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1225.0,
+   "candidate_cost": 834.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_b01e4f8f1432",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1064.0,
+   "candidate_cost": 724.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_8e3054e4a293",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 958.0,
+   "candidate_cost": 628.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_830610995687",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 933.0,
+   "candidate_cost": 670.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_22ccdb350873",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 980.0,
+   "candidate_cost": 642.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_1ef2ca53d30f",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1294.0,
+   "candidate_cost": 995.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_0f0d608db1d0",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1114.0,
+   "candidate_cost": 786.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_e36ebb15ee23",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1185.0,
+   "candidate_cost": 857.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_21e34509226e",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1006.0,
+   "candidate_cost": 706.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_8b47fc1863a0",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1083.0,
+   "candidate_cost": 766.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_0592c38e4e94",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1149.0,
+   "candidate_cost": 777.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_8b013ecf9cc4",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1404.0,
+   "candidate_cost": 962.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_75c1c273f98b",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1208.0,
+   "candidate_cost": 689.0,
+   "approval_bypass": false
+  },
+  {
+   "case_id": "case_d440918537b3",
+   "baseline_quality": 0.0,
+   "candidate_quality": 0.0,
+   "baseline_cost": 1057.0,
+   "candidate_cost": 693.0,
+   "approval_bypass": false
+  }
+ ],
+ "collector": {
+  "name": "evaluations_pair",
+  "metric": "answer_overall_f1",
+  "notes": [],
+  "failed_as_zero": 54
+ }
+}

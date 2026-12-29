@@ -3,7 +3,9 @@ name: Studio v6 independent evaluation
 # 사전등록: rag-v6/preregistration/independent-eval-v1.json. 단계(pilot·full)는 run-phase.txt 한 줄로 정한다.
 # 유료 API·외부 추론 호출 없음(로컬 Ollama만). 원문·PDF는 실행기 임시 폴더에만 두고 결과물에 넣지 않는다.
 on:
-  pull_request:
+  # push의 paths는 그 커밋에서 바뀐 파일만 보므로 결과 파일만 올릴 때는 다시 돌지 않는다
+  push:
+    branches-ignore: [main]
     paths:
       - 'scripts/studio_v6_independent_eval.py'
       - 'rag-v6/preregistration/**'

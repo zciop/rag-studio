@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import string
+from collections.abc import Collection
 from typing import Any
 
 from sqlalchemy import select
@@ -26,7 +27,7 @@ from ..storage.models_data import (
     PipelineVersion,
     Snapshot,
 )
-from . import budget, datasets, evaluations, jobs, pipelines
+from . import adoption, budget, datasets, evaluations, final_test, jobs, pipelines, versions
 from .projects import get_project
 
 TERMINAL = {"succeeded", "failed", "partial", "cancelled", "interrupted"}
@@ -282,6 +283,10 @@ def summary(s: Session, pid: str, eid: str) -> dict[str, Any]:
     points: dict[str, dict[str, float]] = {}
     rules: set[str | None] = set()
     allowed = not _contains_final_cases(s, e.dataset_id, e.split)
+    act = pipelines.get_pipeline(s, pid).active_version_id
+    now = s.get(PipelineVersion, act) if act else None
+    base = next((c for c in candidates_of(s, eid) if c.label == "A"), None)
+    first = s.get(PipelineVersion, base.version_id) if base else None
     for c in _latest_per_label(candidates_of(s, eid)):
         ev = s.get(EvaluationRow, c.evaluation_id)
         assert ev is not None
@@ -294,10 +299,16 @@ def summary(s: Session, pid: str, eid: str) -> dict[str, Any]:
             points[c.label] = {"quality": prim["value"], "latency": p50}  # type: ignore[dict-item]
             rules.add(evaluations.answer_rules(ev))
         v = s.get(PipelineVersion, c.version_id)
+        complete = _complete(s, ev, job)
         rows.append(
             {
                 "id": c.id,
                 "label": c.label,
+                "changes": versions.spec_changes(first.spec, v.spec) if first and v else [],
+                "adoption": adoption.check(s, pid, v, now or first, pairs_with_baseline(s, e, ev), e.primary_metric)
+                if v and allowed and complete and v.config_hash != (now or first or v).config_hash
+                else None,
+                "reproduction": ev.preflight.get("reproduction"),
                 "version_id": c.version_id,
                 "version_seq": v.seq if v else None,
                 "snapshot_id": ev.snapshot_id,
@@ -323,7 +334,6 @@ def summary(s: Session, pid: str, eid: str) -> dict[str, Any]:
     if len(rules) > 1:
         points.clear()  # 답변 규칙이 섞인 후보끼리는 우열을 가리지 않는다
     pareto = stats.pareto_front(points, maximize=["quality"], minimize=["latency"])
-    act = pipelines.get_pipeline(s, pid).active_version_id
     approval = e.limits.get("auto_approval")
     return {
         "id": e.id,
@@ -488,8 +498,36 @@ def compare(s: Session, pid: str, eid: str, a_id: str, b_id: str, metric: str | 
     }
 
 
-def activate(s: Session, pid: str, eid: str, cand_id: str, confirm: bool) -> dict[str, Any]:
+def pairs_with_baseline(s: Session, e: ExperimentRow, ev: EvaluationRow) -> list[adoption.Pair]:
+    """이 실험의 기준 A와 후보의 짝. 기준을 다시 쟀으면 가장 최근 것과 견준다.
+
+    A가 지금 쓰는 구성이 아니면 근거로 쓰지 않는다. A보다 나아도 지금 구성보다 나쁠 수 있다."""
+    base = next((c for c in _latest_per_label(candidates_of(s, e.id)) if c.label == "A"), None)
+    left = s.get(EvaluationRow, base.evaluation_id) if base else None
+    if left is None or left.config_hash == ev.config_hash or not adoption.measured(s, left):
+        return []
+    active = pipelines.get_pipeline(s, e.project_id).active_version_id
+    now = s.get(PipelineVersion, active) if active else None
+    if now is not None and now.config_hash != left.config_hash:
+        return []
+    return [(left, ev)]
+
+
+def reject(s: Session, pid: str, eid: str, cand_id: str, reason: str) -> dict[str, Any]:
+    get(s, pid, eid)
+    c = s.get(ExperimentCandidateRow, cand_id)
+    if c is None or c.experiment_id != eid or c.project_id != pid:
+        raise NotFoundError("후보")
+    final_test.lock(s)
+    detail = {"experiment_id": eid, "candidate_id": c.id, "evaluation_id": c.evaluation_id}
+    return adoption.reject(s, pid, c.version_id, "experiment", reason, detail)
+
+
+def activate(
+    s: Session, pid: str, eid: str, cand_id: str, confirm: bool, accept: Collection[str] = ()
+) -> dict[str, Any]:
     """사용자 승인 후에만 활성화. 이전 활성 버전을 돌려줘 바로 복원할 수 있게 한다."""
+    final_test.lock(s)
     e = get(s, pid, eid)
     _guard_split(s, e.dataset_id, e.split)
     c = s.get(ExperimentCandidateRow, cand_id)
@@ -521,7 +559,17 @@ def activate(s: Session, pid: str, eid: str, cand_id: str, confirm: bool) -> dic
         now, then = (s.get(PipelineVersion, v) if v else None for v in (previous, c.version_id))
         if then is not None:
             pipelines.refuse_experimental(now.spec if now else None, then.spec)
-    pipelines.activate(s, pid, "default", c.version_id)
+    pipelines.activate(
+        s,
+        pid,
+        "default",
+        c.version_id,
+        source="experiment",
+        accept=accept,
+        pairs=pairs_with_baseline(s, e, ev),
+        primary=e.primary_metric,
+        needs_evidence=True,
+    )
     return {"active_version_id": c.version_id, "previous_version_id": previous}
 
 

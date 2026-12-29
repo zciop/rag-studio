@@ -533,3 +533,56 @@ class ExportRow(Base):
     verification: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     job_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AdoptionEvent(Base):
+    """구성 적용의 감사 기록(추가 전용): 승인·거절·적용·차단·되돌리기와 그때의 판정·근거."""
+
+    __tablename__ = "adoption_events"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id"), index=True)
+    action: Mapped[str] = mapped_column(String(16))  # approve | reject | apply | blocked | rollback | baseline
+    source: Mapped[str] = mapped_column(String(24))
+    version_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    previous_version_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    config_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    detail: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PurposeSession(Base):
+    """목적을 묻고 답한 대화. 답하지 않은 항목은 answers에 없고 UNKNOWN으로 보인다."""
+
+    __tablename__ = "purpose_sessions"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id"), index=True)
+    status: Mapped[str] = mapped_column(String(16))  # open | cancelled | completed
+    revision: Mapped[int] = mapped_column(Integer, default=0)  # 두 창에서 함께 고치는 것을 막는다
+    answers: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    result: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ToolRun(Base):
+    """작업 도구 실행. 결과 항목은 모두 원문 위치를 가지고, 근거가 없는 항목은 held에만 남는다."""
+
+    __tablename__ = "tool_runs"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id"), index=True)
+    tool_id: Mapped[str] = mapped_column(String(40))
+    tool_version: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16))  # queued | running | succeeded | partial | failed | cancelled
+    run_mode: Mapped[str] = mapped_column(String(16))
+    snapshot_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    answer_rules_version: Mapped[str] = mapped_column(String(16))
+    input: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    result: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    held: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    attempts: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)  # 복습 문제를 푼 기록
+    job_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

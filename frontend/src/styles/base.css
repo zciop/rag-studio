@@ -2826,3 +2826,9 @@ legend {
     height: 60vh;
   }
 }
+
+/* 목적 대화·작업 도구 */
+.workspace .stack > * { margin: 0; }
+.workspace ul.stack { list-style: none; padding: 0; }
+.workspace .quote-card { margin: 0; }
+.workspace > .row { margin-bottom: var(--space-4); }

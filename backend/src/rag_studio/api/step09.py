@@ -56,7 +56,7 @@ def optimization(pid: str, oid: str, s: DB) -> dict[str, Any]:
 
 @router.post("/projects/{pid}/optimizations/{oid}:apply")
 def apply(pid: str, oid: str, s: DB, body: ApprovalInput) -> dict[str, Any]:
-    return {"data": {"version_id": opt.apply(s, pid, oid, body.candidate_id, body.confirm).id}}
+    return {"data": {"version_id": opt.apply(s, pid, oid, body.candidate_id, body.confirm, body.accept).id}}
 
 
 @router.get("/projects/{pid}/connections")

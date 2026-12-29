@@ -9,6 +9,7 @@ import json
 import math
 import random
 import time
+from collections.abc import Collection
 from typing import Any
 
 import optuna
@@ -22,7 +23,7 @@ from ..runtime import engine, llm, stats
 from ..runtime import metrics as M
 from ..runtime.nodes import validate_spec
 from ..storage.models_data import EvalCaseRow, IndexRow, Job, OptimizationRow, PipelineVersion
-from . import datasets, evaluations, final_test, jobs, pipelines
+from . import datasets, evaluations, final_test, jobs, pipelines, snapshots
 from .projects import get_project
 
 SPACE = {
@@ -124,6 +125,7 @@ def prepare(s: Session, pid: str, body: OptimizationInput) -> dict[str, Any]:
         "metric_def_version": M.METRIC_DEF_VERSION,
         "snapshot_id": snap.id,
         "index_id": index.id,
+        "source_revisions": sorted(snapshots.current_revisions(s, pid)),
         "case_ids": case_ids,
         "conversation": evaluations.conversation_context(cases),
         "question_hashes": sorted(hashes),
@@ -519,7 +521,9 @@ def run(ctx: jobs.JobContext) -> None:
     ctx.event("log", f"dev 탐색 완료 — 실제 문항 실행 {used}회, 자동 활성화하지 않아요")
 
 
-def apply(s: Session, pid: str, oid: str, candidate_id: str, confirm: bool) -> PipelineVersion:
+def apply(
+    s: Session, pid: str, oid: str, candidate_id: str, confirm: bool, accept: Collection[str] = ()
+) -> PipelineVersion:
     if confirm is not True:
         raise _blocked("후보를 검토한 뒤 명시적으로 승인하세요")
     final_test.lock(s)
@@ -559,6 +563,8 @@ def apply(s: Session, pid: str, oid: str, candidate_id: str, confirm: bool) -> P
     )
     s.add(version)
     s.flush()
-    pipelines.activate(s, pid, "default", version.id)
+    if set(row.config.get("source_revisions") or snap.revision_ids) != snapshots.current_revisions(s, pid):
+        raise _blocked("탐색한 뒤에 자료가 바뀌었어요. 다시 탐색하세요", "EVIDENCE_STALE")
+    pipelines.activate(s, pid, "default", version.id, source="optimizer", accept=accept)
     row.applied_version_id = version.id
     return version

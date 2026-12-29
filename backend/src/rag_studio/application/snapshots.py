@@ -509,6 +509,17 @@ def experimental_snapshot(s: Session, snap: Snapshot) -> bool:
     return bool(job and job.params.get("experimental"))
 
 
+def current_revisions(s: Session, pid: str) -> set[str]:
+    """지금 프로젝트에 있고 읽을 수 있는 자료."""
+    return set(
+        s.scalars(
+            select(DocumentRevision.id)
+            .join(Document, Document.current_revision_id == DocumentRevision.id)
+            .where(Document.project_id == pid, Document.deleted_at.is_(None), DocumentRevision.parse_status == "parsed")
+        )
+    )
+
+
 def latest_regular(s: Session, pid: str) -> Snapshot | None:
     rows = s.scalars(select(Snapshot).where(Snapshot.project_id == pid).order_by(Snapshot.seq.desc()))
     return next((sn for sn in rows if not experimental_snapshot(s, sn)), None)

@@ -1,8 +1,8 @@
 {
   "features": 63,
   "status": {
-    "PARTIAL": 28,
-    "IMPLEMENTED": 22,
+    "PARTIAL": 27,
+    "IMPLEMENTED": 23,
     "BLOCKED": 5,
     "NOT_STARTED": 8
   },
@@ -11,7 +11,7 @@
     "PASS": 19,
     "BLOCKED": 5
   },
-  "implemented": 22,
+  "implemented": 23,
   "acceptance_pass": 19,
   "research_pass": 0,
   "research": {
@@ -19,10 +19,10 @@
     "BLOCKED": 3
   },
   "progress_pct": {
-    "P0": 73.9,
+    "P0": 76.1,
     "P1": 75.0,
     "P2": 25.0,
-    "all": 57.1
+    "all": 57.9
   },
   "scope_counts": {
     "P0": 23,

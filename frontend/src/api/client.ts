@@ -1423,6 +1423,23 @@ export interface SourceAnalysis {
   next: "upload" | "wait" | "recover" | "goal";
 }
 
+/** 자료 위험(v6 A07). 찾은 값은 가린 미리보기(preview)와 원문 locator로만 온다. */
+export interface SourceRiskLocator {
+  document_id: string | null; revision_id: string | null; name: string; page: number | null;
+  char_start: number | null; char_end: number | null; preview: string | null;
+}
+export interface SourceRiskItem extends SourceRiskLocator {
+  category: "pii" | "conflict" | "missing"; kind: string; severity: "high" | "medium" | "low";
+  checked?: boolean; pages?: number[]; page_total?: number; chars_per_page?: number; regions?: number; error_code?: string | null;
+  value?: string; count?: number; other?: SourceRiskLocator & { value: string };
+}
+export interface SourceRisks {
+  counts: { pii: number; conflict: number; missing: number; total: number };
+  kinds: Record<string, number>; severity: { high: number; medium: number; low: number };
+  items: SourceRiskItem[]; truncated: boolean; documents_scanned: number; documents_limited: boolean; conflict_pairs_limited: boolean;
+  recall_measured: boolean; external_calls: number;
+}
+
 export interface AutoMeasure {
   answerable: number; unanswerable: number; right: number; mixed: number; wrong: number; held: number;
   unsupported: number; gold_found: number; other_document: number; p50_ms: number | null; p95_ms: number | null;

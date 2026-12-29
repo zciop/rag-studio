@@ -83,11 +83,19 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "A07",
         "Risk discovery",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/source_analysis.py", "application/transfers.py"],
-        ["test_source_analysis.py", "test_transfers.py"],
-        "상충·외부 전송 위험만. PII 탐지 recall 측정 없음",
+        [
+            "application/source_risks.py",
+            "runtime/pii_scan.py",
+            "application/source_analysis.py",
+            "runtime/material_profile.py",
+            "application/transfers.py",
+        ],
+        ["test_source_risks.py", "test_source_analysis.py", "test_transfers.py"],
+        "v6-04: GET sources:risks(개인정보 6종·P4-01 상충·빠진 자료, 가린 값+원문 locator, 외부 호출 0). "
+        "SYNTHETIC 40사례 recall 37/41=90.2%(전화 10/10·메일 4/4·주민 5/5·카드 4/4·계좌 3/4·여권 2/2·상충 3/6·"
+        "빠진 자료 6/6), 심각 누락 1, 개인정보 오탐 0. 합성 자료라 인수 근거 아님. 실제 전문가 표시 사례 없음",
     ),
     (
         "B01",

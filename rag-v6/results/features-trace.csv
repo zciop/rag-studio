@@ -4,7 +4,7 @@ A02,Task discovery,P0,PARTIAL,NOT_MET,application/tools.py,test_workspace.py,17,
 A03,Knowledge profiler,P0,IMPLEMENTED,PASS,application/source_analysis.py;runtime/material_profile.py,test_source_analysis.py,8,0,P4-01 자료 분석
 A04,AI suitability,P0,PARTIAL,NOT_MET,runtime/design_advisor.py;runtime/domain_profile.py,test_learning.py;test_domain_profile.py,65,0,RAG/SQL/Agent 적합성 판정 40사례 측정 없음
 A05,Purpose recommendation,P0,IMPLEMENTED,PASS,application/purpose.py;application/auto_design.py,test_workspace.py;test_auto_design.py,25,0,P4-05 목적 대화 → 자동 구성
-A07,Risk discovery,P0,PARTIAL,NOT_MET,application/source_analysis.py;application/transfers.py,test_source_analysis.py;test_transfers.py,59,0,상충·외부 전송 위험만. PII 탐지 recall 측정 없음
+A07,Risk discovery,P0,IMPLEMENTED,NOT_MET,application/source_risks.py;runtime/pii_scan.py;application/source_analysis.py;runtime/material_profile.py;application/transfers.py,test_source_risks.py;test_source_analysis.py;test_transfers.py,66,0,"v6-04: GET sources:risks(개인정보 6종·P4-01 상충·빠진 자료, 가린 값+원문 locator, 외부 호출 0). SYNTHETIC 40사례 recall 37/41=90.2%(전화 10/10·메일 4/4·주민 5/5·카드 4/4·계좌 3/4·여권 2/2·상충 3/6·빠진 자료 6/6), 심각 누락 1, 개인정보 오탐 0. 합성 자료라 인수 근거 아님. 실제 전문가 표시 사례 없음"
 B01,Purpose-to-architecture,P0,IMPLEMENTED,PASS,application/auto_design.py,test_auto_design.py,8,0,P4-02
 B02,Zero-config creation,P0,IMPLEMENTED,PASS,application/auto_design.py;application/templates.py,test_auto_design.py;test_templates.py,13,0,P4-02 자동 구성 작업
 B04,Automatic evaluation,P0,IMPLEMENTED,PASS,application/auto_evaluation.py;runtime/question_design.py,test_auto_evaluation.py,13,0,P4-03

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..adapters import image_vision
 from ..adapters.parsers import MAX_BYTES, ParseError
-from ..application import cell_review, feeds, region_recovery, source_analysis
+from ..application import cell_review, feeds, region_recovery, source_analysis, source_risks
 from ..application import jobs as job_svc
 from ..application import sources as svc
 from ..application.projects import get_project
@@ -62,6 +62,12 @@ def list_sources(pid: str, s: DB, status: str | None = None) -> dict[str, Any]:
 def analyze_sources(pid: str, s: DB, fs: FS) -> dict[str, Any]:
     """올린 파일 전체의 상태와 자료 특성. 모델을 부르지 않는다."""
     return {"data": source_analysis.analyze(s, _need_files(fs), pid)}
+
+
+@router.get("/projects/{pid}/sources:risks")
+def source_risk_report(pid: str, s: DB, fs: FS) -> dict[str, Any]:
+    """개인정보·값 상충·빠진 자료. 찾은 값은 가린 미리보기와 원문 locator로만 낸다. 모델·외부 호출 없음."""
+    return {"data": source_risks.report(s, _need_files(fs), pid)}
 
 
 @router.get("/projects/{pid}/sources/{doc_id}")

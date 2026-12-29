@@ -2,7 +2,9 @@
 
 - **현재 ID**: P4-04~P4-06을 구현하고 무료 검증(LOCAL)을 마쳤다. 실제 사용자 자료, 생성 모델 답, 사람이 검수한 30문항 이상의 실험은 확인하지 않아 PARTIAL이다(LIVE 0회).
 - **main**: P4-01~03은 PR #38로 병합했다. 병합 커밋 `f29af6d`, main CI 12/12 통과. 답변 규칙은 버전 9다. P4-04~06은 PR #39로 병합했다(병합 커밋 `570474d`). P4-07은 PR #40이며 결과는 `rag-v5/results/p4-07-language.md`에 있다.
-- **P4-08**: 독립 모듈은 PR #42, 앱 연결은 `feat/v5-p4-08-integration`. Playground의 유료 질문은 내용을 승인해야 나간다. 설계와 결과는 `rag-v5/plans/P4-08.md`.
+- **P4-08**: 독립 모듈은 PR #42(병합 커밋 `d6e356f`), 앱 연결은 PR #43. Playground의 유료 질문은 내용을 승인해야 나간다. 설계와 결과는 `rag-v5/plans/P4-08.md`.
+- **P1~P3 대조**: 조건 89개 중 충족 69(MOCK으로만 확인한 것 포함), 남음 4, 막힘 11, 미달 5. `rag-v5/results/p1-p3-acceptance.md`. P3-01~06은 PARTIAL 그대로다.
+- **P5**: P5-01~08을 LOCAL·MOCK으로 구현했다. 유료 실측과 GPU는 BLOCKED, 사람 검수는 참여자 0명, 자료는 공개 문서 0쪽이다. 준비 자료: `benchmarks/vl-recovery-v2.draft.json`(DRAFT), `docs/human-review/`, `docs/RELEASE_GATE.md`.
 - **다음**: 평가·문항 생성·비교·비전 판독의 묶음 승인 방식을 소유자가 정한다(`rag-v5/plans/P4-08-integration.md` 4절). 새 외부 모델 호출은 `transfers.call`을 쓴다.
 - **대조 기록**: `rag-v5/AUDIT.md`. 비공개 명세 PDF와 일부 카드는 저장소에 올리지 않고 소유자 PC에만 둔다.
 

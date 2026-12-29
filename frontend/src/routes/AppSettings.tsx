@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient, type UseMutationResult } from "@
 import { api, errorMessage, type BudgetSettings, type GeneralSettings, type SecuritySettings, type UnresolvedCall, type Usage } from "../api/client";
 import { Badge, Button, Card, Checkbox, Notice, SelectField, Spinner, TextField } from "../components/ui";
 import { LoadProblems } from "../components/LoadProblems";
+import { UnsavedGuard } from "../components/UnsavedGuard";
 import { useToast } from "../components/Toast";
 import { CapabilitiesSettings } from "./CapabilitiesSettings";
 import { DeploySettings } from "./DeploySettings";
@@ -103,6 +104,7 @@ function GeneralForm({ initial, m }: { initial: GeneralSettings; m: SectionMutat
   const [v, setV] = useState<GeneralSettings>(initial);
   return (
     <Card title={tx("일반")}>
+      <UnsavedGuard dirty={(["theme", "term_order", "default_project_language", "start_page"] as const).some((k) => v[k] !== initial[k])} />
       <SelectField id="g-lang" label={tx("화면 언어")} value={lang} onChange={(e) => setLang(e.target.value as Lang)}
         hint={tx("고르면 바로 바뀌어요. 자료와 답변의 언어는 바뀌지 않아요.")}
         options={[{ value: "ko", label: tx("한국어") }, { value: "en", label: "English" }]} />
@@ -138,8 +140,10 @@ function Budget() {
   const rate = rateEdit ?? (q.data.krw_per_usd ? String(q.data.krw_per_usd) : "");
   const rateErr = Number.isNaN(Number(rate)) || Number(rate) < 0 ? tx("0 이상의 숫자를 입력하세요") : null;
   const u = usage.data;
+  const dirty = limit !== String(q.data.app_limit) || Number(rate) !== (q.data.krw_per_usd ?? 0);
   return (
     <>
+      <UnsavedGuard dirty={dirty} />
       <LoadProblems queries={[usage]} />
       <Card title={tx("이번 달 사용액 ({0})", u?.month ?? "—")} actions={<Badge tone="warn">{tx("추정")}</Badge>}>
         <p className="stat">{u ? tx("{0}원", u.total_cost_est.toLocaleString("ko-KR")) + usd(u.total_cost_est) : "—"}</p>
@@ -258,8 +262,12 @@ function SecurityForm({ initial, m }: { initial: SecuritySettings; m: SectionMut
   const [v, setV] = useState<SecuritySettings>(initial);
   const [hosts, setHosts] = useState(initial.url_allowlist.join(String.fromCharCode(10)));
   const [folders, setFolders] = useState(initial.folder_roots.join("\n"));
+  const lines = (text: string) => text.split("\n").map((x) => x.trim()).filter(Boolean);
+  const dirty = (["external_transfer", "log_scope", "usage_stats", "local_programs"] as const).some((k) => v[k] !== initial[k])
+    || lines(hosts).join("\n") !== initial.url_allowlist.join("\n") || lines(folders).join("\n") !== initial.folder_roots.join("\n");
   return (
     <Card title={tx("보안·개인정보")}>
+      <UnsavedGuard dirty={dirty} />
       <dl className="kv">
         <dt>{tx("접속 주소")}</dt>
         <dd>
@@ -296,8 +304,8 @@ function SecurityForm({ initial, m }: { initial: SecuritySettings; m: SectionMut
             external_transfer: v.external_transfer,
             log_scope: v.log_scope,
             usage_stats: v.usage_stats,
-            url_allowlist: hosts.split("\n").map((h) => h.trim()).filter(Boolean),
-            folder_roots: folders.split("\n").map((f) => f.trim()).filter(Boolean),
+            url_allowlist: lines(hosts),
+            folder_roots: lines(folders),
             local_programs: v.local_programs,
           })
         }

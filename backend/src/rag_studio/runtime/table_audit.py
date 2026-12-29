@@ -379,6 +379,45 @@ def _skipped(check: str, reason: str, evidence: dict[str, Any] | None = None) ->
 # ---------------------------------------------------------------- ① 합계 행 = 세부 행 합
 
 
+def _summed_rows(
+    rows: Sequence[Sequence[str]],
+    data_start: int,
+    totals: Sequence[int],
+    default: list[int],
+    total_cells: Mapping[int, Number],
+    tolerance: Decimal | None,
+    dash_as_zero: bool,
+) -> list[int]:
+    """이 합계 행이 더한 행. 소계가 여럿인 표는 앞 소계를 다시 더하지 않는다.
+
+    보통은 앞 합계 행부터 바로 윗줄까지다. 합계가 둘 이상이면 (1) 앞 합계 뒤의 줄, (2) 소계들과 어디에도 들지 않은 줄,
+    (3) 소계를 뺀 모든 세부 줄도 본다. 줄 전체에서 더 많은 열이 맞을 때만 바꾸고, 같으면 처음 것을 그대로 쓴다."""
+    r, before = totals[-1], list(totals[:-1])
+    if not before:
+        return default
+    data = [i for i in range(data_start, r) if _row_is_data(rows[i])]
+    details = [i for i in data if i not in before]
+    choices = [
+        default,
+        [i for i in details if i > before[-1]],
+        [i for i in data if i in before or i > before[-1]],
+        details,
+    ]
+
+    def matched(terms: list[int]) -> int:
+        count = 0
+        for c, total in total_cells.items():
+            found = [_cell_number(rows[i][c], dash_as_zero=dash_as_zero) for i in terms]
+            numbers = [n for n in found if n is not None and not _year_like(n)]
+            if not terms or len(numbers) < len(terms):
+                continue
+            slack = tolerance if tolerance is not None else sum(map(_half_unit, [*numbers, total]), Decimal(0))
+            count += abs(total.value - sum((n.value for n in numbers), Decimal(0))) <= slack
+        return count
+
+    return max(choices, key=matched)  # 같으면 앞의 것이 이긴다
+
+
 def _checks_total_sum(
     rows: Sequence[Sequence[str]],
     width: int,
@@ -391,6 +430,7 @@ def _checks_total_sum(
     checks: list[dict[str, Any]] = []
     prev_total: int | None = None
     found_total = False
+    totals: list[int] = []  # 지금까지 나온 합계 행
     # 비율·증감률 열은 더하는 열이 아니다(총계 행의 비율은 가중평균이지 합이 아니다). 비중 열만 예외로 더한다.
     additive = [not _label_means_percent(col_labels[c]) or _is_share_label(col_labels[c]) for c in range(width)]
     for r in range(data_start, len(rows)):
@@ -399,6 +439,7 @@ def _checks_total_sum(
         if noun is None:
             continue
         found_total = True
+        totals.append(r)
         block_start = prev_total if prev_total is not None else data_start
         term_rows = [i for i in range(block_start, r) if _row_is_data(rows[i])]
         total_cells: dict[int, Number] = {}
@@ -444,6 +485,7 @@ def _checks_total_sum(
                 )
                 prev_total = r
                 continue
+        term_rows = _summed_rows(rows, data_start, totals, term_rows, total_cells, tolerance, dash_as_zero)
         for c in sorted(total_cells):
             total_num = total_cells[c]
             terms: list[tuple[int, Number]] = []

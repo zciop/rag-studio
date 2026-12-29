@@ -10,6 +10,7 @@ import { playgroundEn, playgroundKo } from "./catalog.playground";
 import { productEn, productKo } from "./catalog.product";
 import { feedsEn, feedsKo } from "./catalog.feeds";
 import { researchEn, researchKo } from "./catalog.research";
+import { replayEn, replayKo } from "./catalog.replay";
 
 export type Lang = "ko" | "en";
 
@@ -350,7 +351,7 @@ const baseEn: Record<keyof typeof baseKo, string> = {
 };
 
 // 화면별 카탈로그(소유자 확인·Builder·Playground)와 백엔드 노드 영문 라벨을 한 카탈로그로 합친다.
-export const ko = { ...baseKo, ...ownerKo, ...builderKo, ...playgroundKo, ...productKo, ...excelKo, ...researchKo, ...feedsKo } as const;
+export const ko = { ...baseKo, ...ownerKo, ...builderKo, ...playgroundKo, ...productKo, ...excelKo, ...researchKo, ...replayKo, ...feedsKo } as const;
 
 export type MessageKey = keyof typeof ko;
 
@@ -359,7 +360,7 @@ export const en: Record<MessageKey, string> = {
   ...ownerEn,
   ...builderEn,
   ...playgroundEn,
-  ...productEn, ...excelEn, ...researchEn, ...feedsEn,
+  ...productEn, ...excelEn, ...researchEn, ...replayEn, ...feedsEn,
   ...nodeEn,
 };
 

@@ -1940,5 +1940,23 @@
       "analogy": "Writing down a recipe to cook the same dish again",
       "when_to_change": "If results differ, compare the conditions of the two evaluations first"
     }
+  },
+  "rater_agreement": {
+    "term": "평가자 간 일치도",
+    "short": "같은 답을 본 사람들이 같은 판정을 했는지 재요. 일치율은 그대로 센 비율이고, 알파는 우연히 맞을 만큼을 뺀 값이에요.",
+    "analogy": "심판 두 명이 같은 장면에 같은 판정을 내리는지 보기",
+    "when_to_change": "일치도가 낮으면 점수를 믿기 전에 판정 기준부터 맞추세요",
+    "related": [
+      "reproduction"
+    ],
+    "aliases": [
+      "krippendorff alpha"
+    ],
+    "en": {
+      "term": "Rater agreement",
+      "short": "Shows whether people who read the same answer gave the same verdict. Agreement is the plain share; alpha removes what chance alone would give.",
+      "analogy": "Checking whether two referees make the same call on one play",
+      "when_to_change": "If agreement is low, settle the scoring rules before trusting the scores"
+    }
   }
 }

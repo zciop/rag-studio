@@ -485,7 +485,17 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
     ("F03", "Universal Skills", "P2", "BLOCKED", False, [], [], "실제 호스트 실행 필요"),
     ("F05", "Claude integration", "P2", "BLOCKED", False, [], [], "Claude 클라이언트 설치·실행 필요(소유자)"),
     ("F06", "Codex integration", "P2", "BLOCKED", False, [], [], "Codex 클라이언트 설치·실행 필요(소유자)"),
-    ("F07", "Skill generator", "P2", "NOT_STARTED", False, [], [], ""),
+    (
+        "F07",
+        "Skill generator",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/skill_generator.py", "application/export_plugin.py"],
+        ["test_skill_generator.py"],
+        "v6-07 내보낼 때 쓰는 때·쓰지 않을 때 문장만 받는 Skill 생성(규칙 검사). 정상 10 통과·악성 10 거절,"
+        " 권한·진입점은 manifest 그대로(확대 0). 실제 호스트 실행률은 못 재 인수 NOT_MET",
+    ),
     (
         "F08",
         "Skill packaging",

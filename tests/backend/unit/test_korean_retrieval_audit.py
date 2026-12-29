@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
+import importlib
 import importlib.util
 import json
 import math
@@ -19,6 +21,8 @@ from rag_studio.runtime import chunking, engine
 from rag_studio.runtime.nodes import validate_spec
 
 ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))  # 스크립트끼리 가져오는 studio_hub
 
 
 def load(name: str) -> ModuleType:
@@ -108,6 +112,86 @@ def test_verify_parquet_checks_size_and_sha256(tmp_path: Path):
     tampered.write_bytes(payload + b"x")
     with pytest.raises(ValueError, match="size mismatch|sha256 mismatch"):
         audit.verify_parquet(tampered, expected_sha256=digest, expected_bytes=len(payload))
+
+
+class _Hub:
+    """자료 저장소 흉내. 정한 응답을 차례로 돌려주고 받은 주소를 남긴다."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, *replies: tuple[int, bytes]) -> None:
+        self.replies, self.urls, self.slept = list(replies), [], []
+        client = httpx.Client(transport=httpx.MockTransport(self.reply))
+        monkeypatch.setattr(audit.httpx, "stream", client.stream)
+        monkeypatch.setattr(sys.modules["studio_hub"]._hub.time, "sleep", self.slept.append)
+
+    def reply(self, request: httpx.Request) -> httpx.Response:
+        self.urls.append(str(request.url))
+        status, body = self.replies.pop(0)
+        return httpx.Response(status, content=body)
+
+
+def _pin(monkeypatch: pytest.MonkeyPatch, body: bytes) -> None:
+    """고정값 검사는 그대로 두고, 시험용 내용의 크기와 해시로만 바꾼다."""
+    monkeypatch.setattr(audit.verify_parquet, "__defaults__", (hashlib.sha256(body).hexdigest(), len(body)))
+
+
+def test_download_without_a_cache_retries_then_keeps_the_pinned_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    """캐시가 있으면 이 경로를 지나지 않아, 없는 함수를 불러도 CI가 통과했다."""
+    body = b"pinned parquet"
+    _pin(monkeypatch, body)
+    hub = _Hub(monkeypatch, (503, b"busy"), (200, body))
+    path = audit.download_pinned(tmp_path / "empty")
+    assert path.read_bytes() == body and hub.slept == [2.0]
+    assert (
+        hub.urls
+        == [f"https://huggingface.co/datasets/{audit.DATASET}/resolve/{audit.REVISION}/{audit.PARQUET_PATH}"] * 2
+    )
+    assert [p.name for p in path.parent.iterdir()] == [path.name]
+    assert audit.download_pinned(tmp_path / "empty") == path and len(hub.urls) == 2  # 다시 받지 않는다
+    # 받아 둔 파일이 고정한 해시와 다르면 버리고 다시 받는다
+    path.write_bytes(b"broken")
+    hub.replies.append((200, body))
+    assert audit.download_pinned(tmp_path / "empty").read_bytes() == body and len(hub.urls) == 3
+
+
+def test_download_does_not_retry_a_missing_file_or_accept_other_content(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    _pin(monkeypatch, b"pinned parquet")
+    hub = _Hub(monkeypatch, (404, b""), (200, b"other content!"))
+    with pytest.raises(httpx.HTTPStatusError):
+        audit.download_pinned(tmp_path)
+    assert hub.slept == [] and len(hub.urls) == 1
+    with pytest.raises(ValueError, match="sha256 mismatch"):
+        audit.load_pinned_rows(None, tmp_path)
+
+
+def test_scripts_only_use_names_that_exist_in_the_runtime():
+    """함수를 옮길 때 호출부가 빠지면, 그 줄이 실행되기 전에 여기서 실패한다."""
+    missing: list[str] = []
+    checked = 0
+    for path in sorted((ROOT / "scripts").glob("*.py")):
+        nodes = list(ast.walk(ast.parse(path.read_text(encoding="utf-8"))))
+        modules: dict[str, ModuleType] = {}
+        for node in nodes:
+            if not isinstance(node, ast.ImportFrom) or not (node.module or "").startswith("rag_studio"):
+                continue
+            package = importlib.import_module(str(node.module))
+            for name in node.names:
+                if not hasattr(package, name.name):
+                    try:
+                        importlib.import_module(f"{node.module}.{name.name}")
+                    except ModuleNotFoundError:
+                        missing.append(f"{path.name}:{node.lineno} {node.module}.{name.name}")
+                        continue
+                found = getattr(package, name.name)
+                if isinstance(found, ModuleType):
+                    modules[name.asname or name.name] = found
+        for node in nodes:
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in modules:
+                checked += 1
+                if not hasattr(modules[node.value.id], node.attr):
+                    missing.append(f"{path.name}:{node.lineno} {node.value.id}.{node.attr}")
+    assert checked > 300 and missing == []
 
 
 def test_repo_manifest_declares_pinned_dataset_hashes_and_gates():

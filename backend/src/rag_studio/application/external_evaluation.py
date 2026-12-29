@@ -29,10 +29,11 @@ from ..storage.models_data import (
     ExternalConnection,
     RunRow,
 )
-from . import datasets, evaluations, final_test, jobs, settings_service, sources
+from . import consent, datasets, evaluations, final_test, jobs, settings_service, sources
 from .projects import get_project
 
 POLICY = {
+    *consent.CODES,
     "EXTERNAL_BLOCKED",
     "EXTERNAL_CONFIRM",
     "EXTERNAL_URL",
@@ -52,7 +53,7 @@ def _error(code: str, message: str) -> DomainError:
     return DomainError(code, message, status_code=422)
 
 
-def _security(s: Session, cfg: ConnectionInput, transfer: bool, free: bool) -> tuple[list[str], str | None]:
+def _security(s: Session, pid: str, cfg: ConnectionInput, transfer: bool, free: bool) -> tuple[list[str], str | None]:
     security = settings_service.get_section(s, "security")
     if cfg.kind == "program":
         if s.info.get("remote"):
@@ -64,6 +65,7 @@ def _security(s: Session, cfg: ConnectionInput, transfer: bool, free: bool) -> t
         return [], None
     if security["external_transfer"] != "ask":
         raise _error("EXTERNAL_BLOCKED", "보안 설정에서 외부 전송이 차단돼 있어요")
+    consent.require_external(s, pid)
     if transfer is not True or free is not True:
         raise _error("EXTERNAL_CONFIRM", "질문 외부 전송과 무료 엔드포인트임을 확인하세요")
     hosts = security["url_allowlist"]
@@ -262,7 +264,7 @@ class Caller:
 def test(s: Session, files: Any, pid: str, cid: str, body: TestConnectionInput) -> dict[str, Any]:
     row = get(s, pid, cid)
     cfg = ConnectionInput.model_validate(row.config)
-    hosts, key = _security(s, cfg, body.confirm_external, body.confirm_no_cost)
+    hosts, key = _security(s, pid, cfg, body.confirm_external, body.confirm_no_cost)
     t0 = time.monotonic()
     with Caller(cfg) as caller:
         raw = caller.ask(body.question, hosts, key)
@@ -557,7 +559,7 @@ def submit(s: Session, pid: str, cid: str, body: ExternalEvaluationInput) -> Eva
     cfg = ConnectionInput.model_validate(row.config)
     if row.capability is None:
         raise _error("EXTERNAL_TEST_REQUIRED", "연결 테스트와 매핑 확인을 먼저 마치세요")
-    _security(s, cfg, body.confirm_external, body.confirm_no_cost)
+    _security(s, pid, cfg, body.confirm_external, body.confirm_no_cost)
     ev = _new_eval(s, pid, body.dataset_id, body.split, body.k, cid, row.config, cfg.mapping)
     _repeat_conditions(s, pid, ev, body.repeat_of, body.revision_label)
     limit = 500 if cfg.kind == "program" else 100  # 남의 서버에 한 번에 몰아 보내지 않는다. 내 PC는 여유를 둔다
@@ -586,7 +588,7 @@ def run(ctx: jobs.JobContext) -> None:
                         evaluations.get_evaluation(s, ctx.project_id, ctx.params["evaluation_id"]), case
                     )
                     assert case is not None
-                    hosts, key = _security(s, cfg, True, True)
+                    hosts, key = _security(s, ctx.project_id, cfg, True, True)
                     question = case.question
                 t0 = time.monotonic()
                 err = None

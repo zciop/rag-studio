@@ -331,7 +331,7 @@ def first_build(pid: str, s: DB, body: FirstBuildInput) -> dict[str, Any]:
     pipelines.put_draft(s, pid, p.id, raw, p.draft_etag)
     method = "로컬 모델 생성" if body.ollama_model is not None else "로컬 근거 문장 추출"
     version = pipelines.freeze(s, pid, p.id, f"간편 시작 · {method} · 품질 미검증")
-    pipelines.activate(s, pid, p.id, version.id)
+    pipelines.activate(s, pid, p.id, version.id, source="first_build")
     return {"data": {"status": "active", "version_id": version.id, "index_id": ready.id}}
 
 

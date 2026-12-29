@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from ..domain.schemas import Citation, Locator, MetricResult, MetricStatus, MetricValue
 from ..errors import DomainError, NotFoundError
-from ..runtime import answer_metrics, diagnose, eval_compare, judge, llm, memory
+from ..runtime import answer_match, answer_metrics, diagnose, eval_compare, judge, llm, memory
 from ..runtime import metrics as M
 from ..runtime.execution_cache import ExecutionCache
 from ..runtime.generate import ANSWER_RULES_VERSION
@@ -42,7 +42,7 @@ from ..storage.models_data import (
     RunRow,
     Snapshot,
 )
-from . import budget, datasets, final_test, jobs, pipelines, query
+from . import budget, datasets, final_test, jobs, pipelines, query, reproduction, snapshots
 from .pipelines import find_index, get_pipeline, parse_spec, resolve_snapshot
 
 ANSWER_METRICS = ("abstention_accuracy", "citation_validity", *answer_metrics.ANSWER_TEXT_METRICS)
@@ -250,6 +250,7 @@ def preflight(s: Session, pid: str, body: dict[str, Any], *, final_pair: Evaluat
     v = _version(s, pid, body.get("version_id"))
     target = snap_id = index_id = config_hash = None
     est_cost: float | None = 0.0
+    index_models: list[dict[str, Any]] = []
     snap_revs: set[str] = set()
     if v is None:
         blockers.append(_block("VERSION_REQUIRED", "저장된 구성 버전이 없어요 — Builder에서 버전을 저장·적용하세요"))
@@ -274,7 +275,7 @@ def preflight(s: Session, pid: str, body: dict[str, Any], *, final_pair: Evaluat
         if snap is not None and (row is None or row.status != "ready"):
             blockers.append(_block("INDEX_REQUIRED", "이 버전에 맞는 최신 색인이 없어요 — Builder에서 색인을 만드세요"))
         elif row is not None:
-            index_id = row.id
+            index_id, index_models = row.id, list(row.models)
         ans = next((n for n in spec.nodes if n.type.startswith("answer.") and n.id in spec.lanes.online), None)
         if mode == "answer" and ans is None:
             blockers.append(
@@ -323,25 +324,32 @@ def preflight(s: Session, pid: str, body: dict[str, Any], *, final_pair: Evaluat
             1 for c in cases if any(g["revision_id"] not in snap_revs for g in c.gold_locators) and snap_revs
         ),
     }
+    conditions = {
+        "dataset_id": d.id,
+        "dataset_version": d.version,
+        "split": split,
+        "target": target,
+        "config_hash": config_hash,
+        "snapshot_id": snap_id,
+        "index_id": index_id,
+        "mode": mode,
+        "k": k,
+        "metrics": wanted,
+        "metric_def_version": M.METRIC_DEF_VERSION,
+        "limits": limits,
+        "judge": judge_cfg,
+        "execution_cache": cache_enabled,
+        "execution_cache_persistent": persistent,
+        "answer_rules_version": ANSWER_RULES_VERSION if mode == "answer" else None,
+    }
     return {
-        "conditions": {
-            "dataset_id": d.id,
-            "dataset_version": d.version,
-            "split": split,
-            "target": target,
-            "config_hash": config_hash,
-            "snapshot_id": snap_id,
-            "index_id": index_id,
-            "mode": mode,
-            "k": k,
-            "metrics": wanted,
-            "metric_def_version": M.METRIC_DEF_VERSION,
-            "limits": limits,
-            "judge": judge_cfg,
-            "execution_cache": cache_enabled,
-            "execution_cache_persistent": persistent,
-            "answer_rules_version": ANSWER_RULES_VERSION if mode == "answer" else None,
-        },
+        "conditions": conditions,
+        "reproduction": reproduction.record(
+            parse_spec(v.spec), conditions, case_digest(cases), index_models, d.split_seed
+        )
+        | {"source_revisions": sorted(snapshots.current_revisions(s, pid))}
+        if v is not None
+        else None,
         "case_ids": [c.id for c in cases],
         "case_input_sha256": case_digest(cases),
         "case_input_hashes": {case.id: case_input_hash(case) for case in cases},
@@ -668,6 +676,11 @@ def run_case(
             "evidence_dna": (out or {}).get("evidence_dna"),
             "stage_timings": (out or {}).get("stage_timings"),
             "quote_verification": (out or {}).get("quote_verification"),
+            "answer_grade": answer_match.grade(
+                (out or {}).get("run", {}).get("answer"), case.reference_answer, case.question
+            )
+            if answer_status == "answered" and case.answerable
+            else None,
             "rss_mib": memory.current_rss_mib(),
             "context_chars": None if sys_err else sum(len(read.get(x, "")) for x in used),
         },
@@ -769,6 +782,11 @@ def _run(ctx: jobs.JobContext) -> None:
                     **ev.preflight,
                     "conditions": {**conditions, "answer_rules_version": ANSWER_RULES_VERSION},
                 }
+        made = ev.preflight.get("reproduction") or {}
+        if made and made.get("code_sha256") != reproduction.code_sha256():
+            # 접수한 뒤 앱이 바뀌었다. 이미 잰 문항이 있으면 두 코드의 결과가 섞이므로 비교에 쓰지 않는다.
+            now = {"code_sha256": reproduction.code_sha256()} if not done else {"mixed": True}
+            ev.preflight = {**ev.preflight, "reproduction": {**made, **now}}
         persistent = bool(ev.preflight.get("conditions", {}).get("execution_cache_persistent"))
         cache = (
             ExecutionCache()

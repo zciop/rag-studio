@@ -3,6 +3,9 @@ import { lazy, Suspense, useState } from "react";
 import { createBrowserRouter, Link, RouterProvider } from "react-router-dom";
 import { AppShell } from "./app/AppShell";
 import { AutoDesignPage } from "./features/auto/AutoDesignPage";
+import { PurposePage } from "./features/workspace/PurposePage";
+import { ToolRunPage } from "./features/workspace/ToolRunPage";
+import { ToolsPage } from "./features/workspace/ToolsPage";
 import { EmptyState, Spinner } from "./components/ui";
 import { ToastProvider } from "./components/Toast";
 import { useI18n } from "./i18n";
@@ -54,6 +57,9 @@ export function routes() {
         { path: "/settings/:section", element: <AppSettings /> },
         { path: "/projects/:pid", element: <ProjectHome /> },
         { path: "/projects/:pid/settings", element: <ProjectSettings /> },
+        { path: "/projects/:pid/purpose", element: <PurposePage /> },
+        { path: "/projects/:pid/tools", element: <ToolsPage /> },
+        { path: "/projects/:pid/tools/:rid", element: <ToolRunPage /> },
         { path: "/projects/:pid/contract", element: <ContractPage /> },
         { path: "/projects/:pid/sources", element: <SourcesPage /> },
         { path: "/projects/:pid/sources/:doc/review", element: <ReviewPage /> },

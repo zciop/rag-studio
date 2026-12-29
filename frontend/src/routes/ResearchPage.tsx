@@ -1,4 +1,5 @@
 // 연구 에이전트(P0-03): 한도 확인 → 실행 → 관찰·가설·실측을 나눠 보기 → 승인. 추천은 실측 결과로만 나온다.
+import { AdoptionProblem } from "../features/adoption/Adoption";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -256,7 +257,7 @@ function RunDetail({ pid, rid }: { pid: string; rid: string }) {
         <p className="muted">{t("research.usage", { evaluations: r.used_evaluations ?? 0, calls: r.usage.model_calls, external: r.usage.external_calls, tokens: r.usage.tokens_in === null && r.usage.tokens_out === null ? "—" : num((r.usage.tokens_in ?? 0) + (r.usage.tokens_out ?? 0)), cost: r.usage.cost === null ? "—" : t("research.won", { n: num(r.usage.cost) }) })}</p>
         <h3 className="section-title">{t("research.steps")}</h3>
         <ol className="stack">{r.steps.map((s) => <Step key={s.seq} step={s} />)}</ol>
-        {act.isError && <Notice tone="err">{errorMessage(act.error)}</Notice>}
+        {act.isError && <AdoptionProblem key={act.submittedAt} error={act.error} pending={act.isPending} onAccept={(accept) => act.mutate({ verb: act.variables!.verb, body: { ...(act.variables!.body as object), accept } })} />}
         <div className="row">
           {(r.status === "running" || r.status === "interrupted") && <Button disabled={act.isPending} onClick={() => act.mutate({ verb: "cancel" })}>{t("research.cancel")}</Button>}
           {r.kind === "optimize" && r.status !== "running" && !!r.rounds?.length && (
@@ -390,7 +391,6 @@ function Approval({ run, pending, act }: { run: ResearchRun; pending: boolean; a
   const { t } = useI18n();
   const [confirm, setConfirm] = useState(false);
   const [unreviewed, setUnreviewed] = useState(false);
-  const [changed, setChanged] = useState(false);
   const applied = run.status === "approved";
   return (
     <Card emphasis title={t("research.approval")}>
@@ -399,11 +399,11 @@ function Approval({ run, pending, act }: { run: ResearchRun; pending: boolean; a
       <Changes rows={run.recommended_diff ?? []} />
       {!applied && run.pins_snapshot && <p className="muted">{t("research.pinsSnapshot")}</p>}
       {!applied && !run.review && <><Notice tone="warn">{t("research.unreviewed")}</Notice><Checkbox id="research-unreviewed" label={t("research.acceptUnreviewed")} checked={unreviewed} onChange={(e) => setUnreviewed(e.target.checked)} /></>}
-      {!applied && run.sources_changed && <><Notice tone="warn">{t("research.sourcesChanged")}</Notice><Checkbox id="research-changed" label={t("research.acceptChanged")} checked={changed} onChange={(e) => setChanged(e.target.checked)} /></>}
+      {!applied && run.sources_changed && <Notice tone="warn">{t("research.sourcesChanged")}</Notice>}
       <Checkbox id="research-approve" label={t(applied ? "research.confirmRollback" : "research.confirmApprove")} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
       <div className="row">
-        <Button variant={applied ? "secondary" : "primary"} disabled={!confirm || pending || (!applied && ((!run.review && !unreviewed) || (!!run.sources_changed && !changed)))}
-          onClick={() => { setConfirm(false); act(applied ? "rollback" : "approve", applied ? { confirmed: true } : { confirmed: true, accept_unreviewed: unreviewed, accept_changed_sources: changed }); }}>
+        <Button variant={applied ? "secondary" : "primary"} disabled={!confirm || pending || (!applied && ((!run.review && !unreviewed) || !!run.sources_changed))}
+          onClick={() => { setConfirm(false); act(applied ? "rollback" : "approve", applied ? { confirmed: true } : { confirmed: true, accept_unreviewed: unreviewed }); }}>
           {t(applied ? "research.rollback" : "research.approve")}
         </Button>
       </div>

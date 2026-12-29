@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Header
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..application import adoption
 from ..application import pipelines as svc
 from ..application import versions as versions_svc
 from ..application.projects import get_project
@@ -90,8 +91,23 @@ def list_versions(pid: str, pl: str, s: DB) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/pipelines/{pl}/versions/{vid}:activate")
-def activate(pid: str, pl: str, vid: str, s: DB) -> dict[str, Any]:
-    return {"data": svc.draft_out(svc.activate(s, pid, pl, vid))}
+def activate(pid: str, pl: str, vid: str, s: DB, body: JsonBody = {}) -> dict[str, Any]:  # noqa: B006
+    accept = [str(x) for x in body.get("accept") or []]
+    return {"data": svc.draft_out(svc.activate(s, pid, pl, vid, accept=accept))}
+
+
+@router.get("/projects/{pid}/pipelines/{pl}/versions/{vid}/adoption")
+def adoption_check(pid: str, pl: str, vid: str, s: DB) -> dict[str, Any]:
+    """이 버전을 지금 구성 대신 써도 되는지. 읽기만 하고 아무것도 바꾸지 않는다."""
+    p = svc.get_pipeline(s, pid, pl)
+    active = s.get(PipelineVersion, p.active_version_id) if p.active_version_id else None
+    return {"data": adoption.check(s, pid, versions_svc.get_version(s, pid, vid), active)}
+
+
+@router.get("/projects/{pid}/adoption-events")
+def adoption_events(pid: str, s: DB) -> dict[str, Any]:
+    """승인·거절·적용·차단·되돌리기 기록. 최신순."""
+    return {"data": adoption.events(s, pid)}
 
 
 def _version_out(v: PipelineVersion) -> dict[str, Any]:
@@ -127,7 +143,7 @@ def version_diff(pid: str, pl: str, a: str, b: str, s: DB) -> dict[str, Any]:
 
 
 @router.post("/projects/{pid}/pipelines/{pl}/versions/{vid}:restore", status_code=201)
-def restore_version(pid: str, pl: str, vid: str, s: DB) -> dict[str, Any]:
+def restore_version(pid: str, pl: str, vid: str, s: DB, body: JsonBody = {}) -> dict[str, Any]:  # noqa: B006
     """되돌리기: 이 버전의 사본을 새 버전으로 만들어 활성화한다(이력은 지우지 않는다)."""
     svc.get_pipeline(s, pid, pl)
-    return {"data": versions_svc.restore(s, pid, vid)}
+    return {"data": versions_svc.restore(s, pid, vid, [str(x) for x in body.get("accept") or []])}

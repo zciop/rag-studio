@@ -46,12 +46,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):  # type: ignore[no-untyped-def]
-        from .application import jobs, purge, research, transfers
+        from .application import budget, jobs, purge, research, transfers
 
         if settings.mode == Mode.LOCAL:
             research.recover(db)
             jobs.mark_interrupted(db)
             transfers.recover(db)
+            budget.recover(db)  # 전송 기록을 먼저 정리한 뒤 남은 예약을 '결과 모름'으로 둔다(v6 C06)
             purge.resume(db, files)
         worker = jobs.LocalWorker(db, files) if settings.run_worker and settings.mode == Mode.LOCAL else None
         if worker:

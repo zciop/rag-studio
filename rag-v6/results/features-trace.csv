@@ -4,7 +4,7 @@ A02,Task discovery,P0,PARTIAL,NOT_MET,application/tools.py,test_workspace.py,17,
 A03,Knowledge profiler,P0,IMPLEMENTED,PASS,application/source_analysis.py;runtime/material_profile.py,test_source_analysis.py,8,0,P4-01 자료 분석
 A04,AI suitability,P0,PARTIAL,NOT_MET,runtime/design_advisor.py;runtime/domain_profile.py,test_learning.py;test_domain_profile.py,65,0,RAG/SQL/Agent 적합성 판정 40사례 측정 없음
 A05,Purpose recommendation,P0,IMPLEMENTED,PASS,application/purpose.py;application/auto_design.py,test_workspace.py;test_auto_design.py,25,0,P4-05 목적 대화 → 자동 구성
-A07,Risk discovery,P0,PARTIAL,NOT_MET,application/source_analysis.py;application/transfers.py,test_source_analysis.py;test_transfers.py,59,0,상충·외부 전송 위험만. PII 탐지 recall 측정 없음
+A07,Risk discovery,P0,IMPLEMENTED,NOT_MET,application/source_risks.py;runtime/pii_scan.py;application/source_analysis.py;runtime/material_profile.py;application/transfers.py,test_source_risks.py;test_source_analysis.py;test_transfers.py,59,0,"v6-04: GET sources:risks(개인정보 6종·P4-01 상충·빠진 자료, 가린 값+원문 locator, 외부 호출 0). SYNTHETIC 40사례 recall 37/41=90.2%(전화 10/10·메일 4/4·주민 5/5·카드 4/4·계좌 3/4·여권 2/2·상충 3/6·빠진 자료 6/6), 심각 누락 1, 개인정보 오탐 0. 합성 자료라 인수 근거 아님. 실제 전문가 표시 사례 없음"
 B01,Purpose-to-architecture,P0,IMPLEMENTED,PASS,application/auto_design.py,test_auto_design.py,8,0,P4-02
 B02,Zero-config creation,P0,IMPLEMENTED,PASS,application/auto_design.py;application/templates.py,test_auto_design.py;test_templates.py,13,0,P4-02 자동 구성 작업
 B04,Automatic evaluation,P0,IMPLEMENTED,PASS,application/auto_evaluation.py;runtime/question_design.py,test_auto_evaluation.py,13,0,P4-03
@@ -25,7 +25,7 @@ F16,Supply chain security,P0,PARTIAL,NOT_MET,../../../scripts/check_secrets.py;.
 B03,Adaptive architecture,P1,PARTIAL,NOT_MET,application/auto_optimize.py;application/improvement_cycle.py,test_optimize.py;test_learning.py,95,0,후보 탐색 있음. 독립 +5pp 측정 없음
 B08,AI version management,P1,IMPLEMENTED,PASS,application/versions.py;runtime/adoption.py;application/adoption.py,test_overview_versions.py;test_adoption.py,32,0,승인·적용·되돌리기 관문
 C03,Planning engine,P1,PARTIAL,NOT_MET,application/research_plan.py;runtime/diagnostic_planner.py,test_research.py;test_diagnostic_planner.py,75,0,규칙 기반 연구 계획. 20개 복합 과업 측정 없음
-C06,Persistent execution,P1,PARTIAL,NOT_MET,application/jobs.py;application/research.py,test_research.py;test_sources_jobs.py,86,0,작업 체크포인트·이어 실행. 20개 중단·재개 시나리오 없음
+C06,Persistent execution,P1,IMPLEMENTED,NOT_MET,application/jobs.py;application/research.py;application/evaluations.py;application/budget.py;application/transfers.py,test_research.py;test_sources_jobs.py;test_resume_scenarios.py,86,0,"중단·재개 20개 시나리오(LOCAL·가짜 제공자) 통과: 승인 항목당 외부 호출 1회 이하(중복 0), 기대 상태 복구 20/20. 강제 종료는 프로세스 안 BaseException으로 흉내 냈고(실제 OS 종료·실제 제공자 아님), 명세의 시나리오 목록과 대조하지 못해 인수는 NOT_MET. 자동 구성은 단계 이어 하기가 없어 처음부터 다시 한다"
 C07,Research memory,P1,IMPLEMENTED,PASS,application/research.py;application/research_models.py,test_research.py,68,0,연구 기록 저장·재사용
 C08,Human approval,P1,IMPLEMENTED,PASS,application/adoption.py;application/consent.py;application/transfers.py,test_adoption.py;test_transfers.py,79,0,적용 관문·전송 승인
 C10,Verified execution,P1,PARTIAL,NOT_MET,runtime/answer_policy.py;runtime/improvement_guard.py,test_answer_policy.py;test_improvement_guard.py,9,0,적용 전 검증. 독립 과업 검증 없음

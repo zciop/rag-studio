@@ -83,11 +83,19 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "A07",
         "Risk discovery",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/source_analysis.py", "application/transfers.py"],
-        ["test_source_analysis.py", "test_transfers.py"],
-        "상충·외부 전송 위험만. PII 탐지 recall 측정 없음",
+        [
+            "application/source_risks.py",
+            "runtime/pii_scan.py",
+            "application/source_analysis.py",
+            "runtime/material_profile.py",
+            "application/transfers.py",
+        ],
+        ["test_source_risks.py", "test_source_analysis.py", "test_transfers.py"],
+        "v6-04: GET sources:risks(개인정보 6종·P4-01 상충·빠진 자료, 가린 값+원문 locator, 외부 호출 0). "
+        "SYNTHETIC 40사례 recall 37/41=90.2%(전화 10/10·메일 4/4·주민 5/5·카드 4/4·계좌 3/4·여권 2/2·상충 3/6·"
+        "빠진 자료 6/6), 심각 누락 1, 개인정보 오탐 0. 합성 자료라 인수 근거 아님. 실제 전문가 표시 사례 없음",
     ),
     (
         "B01",
@@ -293,11 +301,19 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "C06",
         "Persistent execution",
         "P1",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/jobs.py", "application/research.py"],
-        ["test_research.py", "test_sources_jobs.py"],
-        "작업 체크포인트·이어 실행. 20개 중단·재개 시나리오 없음",
+        [
+            "application/jobs.py",
+            "application/research.py",
+            "application/evaluations.py",
+            "application/budget.py",
+            "application/transfers.py",
+        ],
+        ["test_research.py", "test_sources_jobs.py", "test_resume_scenarios.py"],
+        "중단·재개 20개 시나리오(LOCAL·가짜 제공자) 통과: 승인 항목당 외부 호출 1회 이하(중복 0), 기대 상태 복구 20/20."
+        " 강제 종료는 프로세스 안 BaseException으로 흉내 냈고(실제 OS 종료·실제 제공자 아님), 명세의 시나리오 목록과"
+        " 대조하지 못해 인수는 NOT_MET. 자동 구성은 단계 이어 하기가 없어 처음부터 다시 한다",
     ),
     (
         "C07",

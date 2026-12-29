@@ -42,7 +42,7 @@ from ..storage.models_data import (
     PipelineVersion,
     Snapshot,
 )
-from . import adoption, budget, export_readme, final_test, jobs, pipelines, snapshots
+from . import adoption, budget, export_plugin, export_readme, final_test, jobs, pipelines, snapshots
 from .projects import get_project
 
 PKG_ROOT = Path(__file__).resolve().parents[1]  # backend/src/rag_studio
@@ -395,6 +395,7 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
             "rag.py",
             "mcp_server.py",
             "mcp.config.example.json",
+            "plugin.json",
         ]
         + [
             "fixtures/expected.json",
@@ -408,6 +409,8 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
     )
     if cross or reader_meta:
         files.append("prepare_models.py")
+    name = slug(str(body.get("name") or f"rag-v{v.seq}"))
+    files.append(export_plugin.skill_path(export_plugin.skill_name({"name": name, "spec": {"version_seq": v.seq}})))
     return {
         "conditions": {
             "version_id": v.id,
@@ -419,7 +422,7 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
             "enable_local_answer": local_requested,
             "external_config": external_config if external_requested else None,
         },
-        "name": slug(str(body.get("name") or f"rag-v{v.seq}")),
+        "name": name,
         "checks": checks,
         "blockers": blockers,
         "models": models,
@@ -665,13 +668,8 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
     english = f"{x.name} (RAG Studio export, setup v{v.seq})"
     _write(root, "README.en.md", export_readme.english(english, *about).encode("utf-8"))
 
-    # 5) manifest(파일 해시·라이선스·모델)
-    hashes = {
-        p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in sorted(root.rglob("*"))
-        if p.is_file() and p.name != "manifest.json" and "__pycache__" not in p.parts
-    }
-    manifest = {
+    # 5) manifest(파일 해시·라이선스·모델). 파일 해시는 Skill을 쓴 뒤 채운다.
+    manifest: dict[str, Any] = {
         "format": FORMAT,
         "runtime": runtime_info(),
         "name": x.name,
@@ -686,7 +684,7 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
             for n in spec.nodes
             if n.type == "index.dense"
         ],
-        "files": hashes,
+        "files": {},
         "cross_model": cross_meta,
         "reader_models": reader_meta or {},
         "fixture_questions": len(fixtures),
@@ -715,7 +713,24 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
             "network_egress": "none_by_default",
         },
     }
+    # 6) 에이전트 Skill(F08): manifest에 적힌 사실로만 만든다.
+    skill_name = export_plugin.skill_name(manifest)
+    manifest["plugin"] = {
+        "manifest": export_plugin.PLUGIN_FILE,
+        "schema": export_plugin.SCHEMA,
+        "skill": export_plugin.skill_path(skill_name),
+        "permissions": export_plugin.permissions(manifest),
+    }
+    _write(root, export_plugin.skill_path(skill_name), export_plugin.skill_markdown(manifest).encode("utf-8"))
+    manifest["files"] = {
+        p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and p.name not in ("manifest.json", export_plugin.PLUGIN_FILE) and "__pycache__" not in p.parts
+    }
     _write(root, "manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))
+    # 7) 플러그인 계약(F13): manifest.json까지 모든 파일의 SHA256 · 진입점 · 선언 권한
+    plugin = export_plugin.plugin_manifest(root, x.id, manifest)
+    _write(root, export_plugin.PLUGIN_FILE, json.dumps(plugin, ensure_ascii=False, indent=2).encode("utf-8"))
     return manifest
 
 
@@ -854,7 +869,24 @@ def scan_package(s: Session, files: FileStore, root: Path, x: ExportRow) -> list
     return results
 
 
-SCAN_LABELS = {"secrets": "비밀값 검사", "private": "개인 경로 검사", "raw_text": "원문 포함 검사"}
+SCAN_LABELS = {
+    "secrets": "비밀값 검사",
+    "private": "개인 경로 검사",
+    "raw_text": "원문 포함 검사",
+    "plugin": "플러그인 계약 검사",
+}
+
+
+def plugin_scan(root: Path, export_id: str, manifest: dict[str, Any]) -> dict[str, Any]:
+    """막 만든 패키지의 plugin.json·Skill을 같은 검사기로 확인한다(코드 실행 없음)."""
+    problems = export_plugin.validate(root, export_id, manifest)
+    return {
+        "key": "plugin",
+        "status": "fail" if problems else "ok",
+        "message": f"플러그인 계약 문제 {len(problems)}건: {'; '.join(problems[:3])}"
+        if problems
+        else "plugin.json · SKILL.md · 파일 SHA256 · 읽기 전용 권한 확인",
+    }
 
 
 @jobs.handler("export.build")
@@ -872,10 +904,11 @@ def _build(ctx: jobs.JobContext) -> None:
                 "key": "generate",
                 "label": "패키지 생성",
                 "status": "ok",
-                "detail": f"파일 {len(manifest['files']) + 1}개",
+                "detail": f"파일 {len(manifest['files']) + 2}개",
             }
         )
         scans = scan_package(s, files, package_dir(files, x), x)
+        scans.append(plugin_scan(package_dir(files, x), x.id, manifest))
         for r in scans:
             steps.append({"label": SCAN_LABELS[r["key"]], **r})
         failed = any(r["status"] == "fail" for r in scans)

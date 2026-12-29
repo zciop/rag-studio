@@ -1,4 +1,4 @@
-// P13 평가 결과 리포트: 해석 문장(규칙 기반) → 요약 지표(분모 포함) → 유형별 성능 → 실패 원인 분류 → 비교 가능 여부 → 보고서
+// P13 평가 결과 리포트: 해석 문장(규칙 기반) → 요약 지표(분모 포함) → 유형별 성능 → 언어 방향별 성능 → 실패 원인 분류 → 비교 가능 여부 → 보고서
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import { SharePanel } from "./SharePanel";
 import { EvaluationReceiptCard, HumanReviewBadge, TrapBadge } from "../features/evidence/EvidenceReceipt";
 import { ScoreStatus } from "../features/auto/AutoEvaluationCard";
 import { EasyResultCard } from "../features/eval-compare/EasyResultCard";
+import { LanguageBreakdown } from "../features/eval-compare/LanguageBreakdown";
 import { FailureBreakdown } from "../features/evidence/FailureAnalysis";
 import { CAUSE_LABEL } from "./FailureCasePage";
 import { tx, useLang, sx, errorText } from "../i18n/tx";
@@ -227,6 +228,8 @@ export function EvalReportPage() {
             )}
             <p className="field__hint">{tx("실행에 실패한 문항은 0점으로 계산해요. 정답 근거가 없거나 답이 없는 문항은 검색 지표에서 빼고 따로 표시해요.")}</p>
           </Card>
+
+          <LanguageBreakdown pid={pid} eid={eid} k={k} enabled={!running && s.executed > 0} stamp={s.executed} />
 
           {!!s.by_turn?.length && <Card title={tx("대화 턴별 Recall@{0}", k)}><div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("턴")}</th><th className="num">{tx("문항")}</th><th className="num">Recall</th><th className="num">{tx("평가 / 실패")}</th></tr></thead><tbody>{s.by_turn.map((t) => <tr key={t.turn}><td>{t.turn}</td><td className="num">{t.n}</td><td className="num">{metricValue(t.metrics.recall)}</td><td className="num">{t.metrics.recall ? `${t.metrics.recall.eligible} / ${t.metrics.recall.failed}` : "—"}</td></tr>)}</tbody></table></div><p className="field__hint">{tx("같은 split·그룹 안의 이전 사용자 질문만 사용하고, 이전 답변은 이어받지 않아요.")}</p></Card>}
 

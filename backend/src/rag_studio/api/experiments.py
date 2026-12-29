@@ -7,6 +7,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from ..application import counterfactual
 from ..application import experiments as svc
 from .deps import JsonBody, db_session
 
@@ -45,6 +46,19 @@ def rerun(pid: str, eid: str, cid: str, s: DB, body: JsonBody) -> dict[str, Any]
 @router.get("/projects/{pid}/experiments/{eid}/compare")
 def compare(pid: str, eid: str, a: str, b: str, s: DB, metric: str | None = None) -> dict[str, Any]:
     return {"data": svc.compare(s, pid, eid, a, b, metric)}
+
+
+@router.get("/projects/{pid}/experiments/{eid}/counterfactual")
+def counterfactual_report(
+    pid: str,
+    eid: str,
+    s: DB,
+    candidate: str | None = None,
+    control: str | None = None,
+    metric: str | None = None,
+) -> dict[str, Any]:
+    """반사실 보고(v6 D04): 같은 질문의 개입 전후 문항 전이 · 음성 대조군 · 교란 변수. 구성을 바꾸지 않는다."""
+    return {"data": counterfactual.report(s, pid, eid, candidate=candidate, control=control, metric=metric)}
 
 
 @router.post("/projects/{pid}/experiments/{eid}/candidates/{cid}:activate")

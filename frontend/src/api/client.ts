@@ -653,6 +653,25 @@ export interface TypeBreakdown {
   metrics: Record<string, MetricResultInfo>;
 }
 
+/** 질문 언어 → 정답 근거 언어 방향별 지표(GET …/breakdown?by=language). 언어는 자동 감지값이다. */
+export interface LanguageGroup {
+  query_language: string;
+  evidence_language: string;
+  direction: "same" | "cross" | "undetermined";
+  n: number;
+  metrics: Record<string, MetricResultInfo>;
+}
+
+export interface LanguageBreakdownInfo {
+  groups: LanguageGroup[];
+  n: number;
+  labels: "DETECTED";
+  language_rules_version: string;
+  translation: boolean;
+  external_calls: number;
+  independent: boolean;
+}
+
 export interface EvaluationSummary {
   id: string;
   conditions: {

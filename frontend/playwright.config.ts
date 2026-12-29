@@ -1,7 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
 // 실제 백엔드(rag-studio)가 빌드된 화면을 제공하는 상태로 E2E를 돈다. mock 없음.
-const PORT = 8790;
+// 다른 작업 폴더의 E2E와 동시에 돌릴 때만 RAG_E2E_PORT로 바꾼다. CI는 기본값을 쓴다.
+const PORT = Number(process.env.RAG_E2E_PORT ?? 8790);
 
 export default defineConfig({
   testDir: "./e2e",

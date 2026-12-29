@@ -1,0 +1,23 @@
+/* 두 언어 공통 바탕. 색·글자·간격 토큰은 바꾸지 않고, 좁은 화면과 모션 감소만 다룬다. */
+
+/* 영어 설명은 한국어보다 길다. 좁은 화면에서는 한 줄을 고집하지 않는다. */
+@media (max-width: 768px) {
+  .control-bar .checkbox {
+    height: auto;
+    white-space: normal;
+  }
+  /* 메뉴는 열리는 즉시 보이게 한다. 숨은 채로 미끄러지면 키보드 초점을 받지 못한다. */
+  .shell__sidebar.is-open {
+    transition-property: transform;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

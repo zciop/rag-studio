@@ -60,7 +60,7 @@ def region_fixtures() -> Path:
     folder = DATA / "regions"
     folder.mkdir()
     replies = {}
-    for kind in ("ruled", "chart", "text"):
+    for kind in ("ruled", "chart", "text", "borderless", "continued", "columns"):
         doc = document(kind, "e2e")
         (folder / f"{kind}.pdf").write_bytes(doc["data"])
         found = [r for p in page_regions.analyze(doc["data"])["pages"] for r in p["regions"] if r["need"] == "image"]

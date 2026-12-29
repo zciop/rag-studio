@@ -8,6 +8,7 @@ import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toast";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, SelectField, Spinner, TextField, type Tone } from "../components/ui";
 import { LoadProblems } from "../components/LoadProblems";
+import { formatNumber } from "../i18n/format";
 import { tx, useLang, sx, errorText } from "../i18n/tx";
 
 type Filter = "all" | "flagged" | "draft" | "no_gold" | "excluded";
@@ -151,6 +152,7 @@ export function DatasetsPage() {
   for (const h of ds?.generation_history ?? []) {
     Object.assign(difficulty, h.difficulty);
     for (const [id, found] of Object.entries(h.quality_flags ?? {})) if (found.length && all.some((c) => c.id === id && c.review_status === "draft")) flagged.set(id, found);
+    for (const id of h.bulk_reviewed ?? []) if (all.some((c) => c.id === id && c.review_status === "reviewed" && c.split === "test")) flagged.set(id, ["bulk_approved"]);
   }
   const shown = all.filter((c) => (!typeFilter || c.qtype === typeFilter) && (
     filter === "all"
@@ -236,7 +238,7 @@ export function DatasetsPage() {
 
           {ds && !ds.frozen && ds.parent_id && list.some(d => d.id === ds.parent_id && d.frozen) && <Notice tone="neutral">{tx("현재 편집 버전 v{0}이에요.", ds.version)}{" "}<Link to={`/projects/${pid}/evaluations?new=1&ds=${ds.parent_id}&split=dev`}>{tx("직전 잠긴 버전으로 DEV 평가")}</Link>{" "}{tx("· 자동 개선에는 잠긴 평가셋을 사용하세요.")}</Notice>}
           {ds && ds.review.reviewed > 0 && !ds.frozen && !ds.splits.dev && <Notice tone="warn">{tx("검수한 문항은 split 나누기로 배정해요. DEV에는 조건·예외·복합 유형을 충분히 넣고, test는 최종 검증용으로 남겨 두세요.")}</Notice>}
-          {ds && <ReadinessCard pid={pid} did={did} stamp={`${ds.case_count}-${ds.review.reviewed}-${ds.review.draft}-${ds.frozen}-${ds.splits.test}`} onShowFlagged={() => { setFilter("flagged"); questions.current?.scrollIntoView(); }} />}
+          {ds && <ReadinessCard pid={pid} did={did} stamp={`${ds.case_count}-${ds.review.reviewed}-${ds.review.draft}-${ds.frozen}-${ds.splits.test}-${flagged.size}`} onShowFlagged={() => { setFilter("flagged"); questions.current?.scrollIntoView(); }} />}
           {ds && <SemanticScanPanel key={did} pid={pid} did={did} cases={cases.data ?? []}/>}
           {!!ds?.generation_totals && Object.keys(ds.generation_totals.requested).length>0 && <Card title={tx("누적 AI 출제 목표 및 결과")}><p className="muted">{tx("실제로 저장한 이력 기준이라 검수를 마친 문항 수와 달라요.")}</p><div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("유형")}</th><th>{tx("요청")}</th><th>{tx("생성")}</th><th>{tx("부족")}</th></tr></thead><tbody>{Object.entries(ds.generation_totals.requested).map(([t,n])=><tr key={t}><td>{QTYPE_LABEL[t]??t}</td><td>{n}</td><td>{ds.generation_totals?.generated[t]??0}</td><td>{ds.generation_totals?.missing[t]??0}</td></tr>)}</tbody></table></div></Card>}
           {!!ds?.active_ai_jobs?.length && <Notice tone="neutral">{tx("자동 문항 작업 진행 중 ·")}{" "}<Link to={`/projects/${pid}/jobs`}>{tx("실행 이력에서 진행률·취소 확인")}</Link></Notice>}
@@ -359,11 +361,11 @@ function ImportModal({ open, onOpenChange, pid, did, onDone }: { open: boolean; 
       return api.post<{ rows: ImportedRow[] }>(base + ":import-questions", { format, text, preview: true });
     },
     onSuccess: (r) => { setPreviewRows(r.rows.filter((row) => row.question.trim())); setError(null); },
-    onError: (e) => { setPreviewRows(null); setError(errorMessage(e)); },
+    onError: (e) => { setPreviewRows(null); setError(e); },
   });
   const [text, setText] = useState("");
   const [result, setResult] = useState<ImportResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const run = useMutation({
     mutationFn: (body: Record<string, unknown>) => {
       const base = `/projects/${pid}/datasets/${did}`;
@@ -377,7 +379,7 @@ function ImportModal({ open, onOpenChange, pid, did, onDone }: { open: boolean; 
       setError(null);
       onDone();
     },
-    onError: (e) => setError(errorMessage(e)),
+    onError: (e) => setError(e),
   });
   return (
     <Modal
@@ -439,7 +441,7 @@ function ImportModal({ open, onOpenChange, pid, did, onDone }: { open: boolean; 
           <div className="row"><Button size="sm" disabled={run.isPending || !!officialSplit} onClick={() => setPreviewRows((old) => old?.filter((_, j) => j !== i) ?? null)}>{tx("제외")}</Button>{i > 0 && <Button size="sm" disabled={run.isPending || !!officialSplit} onClick={() => setPreviewRows((old) => old ? old.map((r, j) => j === i - 1 ? { ...r, question: r.question + "\n" + row.question } : r).filter((_, j) => j !== i) : null)}>{tx("앞 문항에 병합")}</Button>}</div>
         </div>)}
       </Card>}
-      {error && <Notice tone="err">{error}</Notice>}
+      {error && <Notice tone="err">{errorMessage(error)}</Notice>}
       {result && (
         <Notice tone={result.missing_question_rows || result.unresolved_quotes.length ? "warn" : "ok"}>
           {tx("{0}개를 추가했어요. 질문 없는 행 {1}개는 건너뛰었어요.", result.added, result.missing_question_rows)}
@@ -539,7 +541,7 @@ function AIQuestionModal({ open, onOpenChange, pid, did, official, cases, onDone
     {mode === "generate" && profile === "custom" && <fieldset disabled={busy}><legend>{tx("질문 유형")}</legend><div className="row wrap">{AI_TYPES.map((t) => <label className="checkbox" key={t}><input type="checkbox" checked={types.includes(t)} onChange={(e) => { setTypes((old) => e.target.checked ? [...old, t] : old.filter((v) => v !== t)); reset(); }} />{QTYPE_LABEL[t]}</label>)}</div>{types.map((t) => <TextField key={t} id={`weight-${t}`} label={tx("{0} 상대 비중", QTYPE_LABEL[t])} type="number" min={1} max={100} value={weights[t] ?? 1} onChange={(e) => { setWeights((old) => ({...old,[t]:Math.max(1,Math.min(100,Math.floor(Number(e.target.value) || 1)))})); reset(); }} />)}</fieldset>}
     <p className="field__hint">{tx("답변 불가 후보·잘못된 전제·적대적 입력은 전체 자료 부재를 자동 확정하지 않아요. 사람이 검수하세요.")}</p>
     <p className="field__hint">{tx("생성은 미사용 청크를 우선하며 한 번 최대 16개 청크·20문항이에요. 보완은 최대 8개 기존 질문이며 공식 test는 전송하지 않아요.")}</p>
-    {checked && <Card title={tx("실행 조건 · 사전 확인")}><p>{checked.destination} · {checked.model}</p><p>{tx("전송 입력 {0}자 · 이번 원문 구간 {1}/{2} · 기존 전송 {3} · 보완 {4}문항", checked.input_characters.toLocaleString(), checked.sampled_chunks, checked.total_chunks, checked.previously_sent, checked.targets)}</p><p>{tx("예상 비용 {0}원 · {1}", checked.budget.estimate.toLocaleString(), Object.entries(checked.quota).map(([t,n]) => tx("{0} {1}개", QTYPE_LABEL[t], n)).join(" · "))}</p>
+    {checked && <Card title={tx("실행 조건 · 사전 확인")}><p>{checked.destination} · {checked.model}</p><p>{tx("전송 입력 {0}자 · 이번 원문 구간 {1}/{2} · 기존 전송 {3} · 보완 {4}문항", formatNumber(checked.input_characters), checked.sampled_chunks, checked.total_chunks, checked.previously_sent, checked.targets)}</p><p>{tx("예상 비용 {0}원 · {1}", formatNumber(checked.budget.estimate), Object.entries(checked.quota).map(([t,n]) => tx("{0} {1}개", QTYPE_LABEL[t], n)).join(" · "))}</p>
       {checked.budget.paid && <label className="checkbox"><input type="checkbox" checked={confirm} disabled={busy} onChange={(e) => setConfirm(e.target.checked)} />{tx("표시된 API로 자료·목적·평가 기준을 전송하고 예상 비용을 확인했어요.")}</label>}
     </Card>}
     {checked && !reuseCovered && targets.length === 0 && <Card title={mode==="generate"?tx("자료 자동 배치 생성"):mode==="audit"?tx("미검수 문항 자동 품질 검토"):tx("미검수 문항 자동 정답 보완")}>
@@ -556,7 +558,7 @@ function AIQuestionModal({ open, onOpenChange, pid, did, official, cases, onDone
     {plan.isError && <Notice tone="err">{errorMessage(plan.error)}</Notice>}
     {run.isError && <Notice tone="err">{errorMessage(run.error)}</Notice>}
     {run.data?.quality_reviews && <Card title={tx("AI 의미 검토 후보 · {0}개", run.data.reviewed_candidates ?? 0)}>{Object.entries(run.data.quality_reviews).map(([id,v])=><div key={id}><p>{cases.find((c)=>c.id===id)?.question ?? id}</p><p className="muted">{v.support} · {v.context} · {v.reason}{v.duplicate_of ? tx(" · 유사 문항 {0}", v.duplicate_of) : ""}</p></div>)}</Card>}
-    {run.data && !run.data.quality_reviews && <Notice tone={run.data.added === run.data.requested ? "ok" : "warn"}>{tx("{0}개 요청 · {1}개 저장 · {2}개 검증 탈락 · 누적 전송 원문 구간 {3}/{4} · 비용", run.data.requested, run.data.added, run.data.rejected, run.data.covered_chunks, run.data.total_chunks)}{" "}{run.data.cost === null ? tx("미측정/로컬") : run.data.cost.toLocaleString() + tx("원")}{" "}{tx("· {0}. 부족 유형:", Object.entries(run.data.by_type).map(([t,n]) => tx("{0} {1}개", QTYPE_LABEL[t], n)).join(" · "))}{" "}{Object.entries(run.data.missing_by_type).filter(([,n]) => n > 0).map(([t,n]) => tx("{0} {1}개", QTYPE_LABEL[t], n)).join(" · ") || tx("없음")}{tx(". 모두 미검수예요.")}</Notice>}
+    {run.data && !run.data.quality_reviews && <Notice tone={run.data.added === run.data.requested ? "ok" : "warn"}>{tx("{0}개 요청 · {1}개 저장 · {2}개 검증 탈락 · 누적 전송 원문 구간 {3}/{4} · 비용", run.data.requested, run.data.added, run.data.rejected, run.data.covered_chunks, run.data.total_chunks)}{" "}{run.data.cost === null ? tx("미측정/로컬") : formatNumber(run.data.cost) + tx("원")}{" "}{tx("· {0}. 부족 유형:", Object.entries(run.data.by_type).map(([t,n]) => tx("{0} {1}개", QTYPE_LABEL[t], n)).join(" · "))}{" "}{Object.entries(run.data.missing_by_type).filter(([,n]) => n > 0).map(([t,n]) => tx("{0} {1}개", QTYPE_LABEL[t], n)).join(" · ") || tx("없음")}{tx(". 모두 미검수예요.")}</Notice>}
   </Modal>;
 }
 
@@ -579,7 +581,7 @@ function SemanticScanPanel({pid,did,cases}:{pid:string;did:string;cases:EvalCase
     {scan.data&&<p>{tx("{0} · {1}/{2} · 실행 기준 {3}", scan.data.status, scan.data.progress_done, scan.data.progress_total, scan.data.threshold)}</p>}
     {scan.data?.stale&&<Notice tone="warn">{tx("문항이 변경됐어요. 기존 결과는 현재 평가셋에 적용하지 말고 다시 비교하세요.")}</Notice>}
     {scan.data?.error&&<Notice tone="warn">{errorText(scan.data.error)}</Notice>}
-    {scan.data?.result&&<><p>{tx("{0}문항 · {1}/{2}쌍 비교 · 유사 후보 {3}쌍", scan.data.result.cases, scan.data.result.pairs_examined.toLocaleString(), scan.data.result.pairs_expected.toLocaleString(), scan.data.result.matches.toLocaleString())}{scan.data.result.truncated?tx(" (상위 200쌍 표시)"):""}</p>
+    {scan.data?.result&&<><p>{tx("{0}문항 · {1}/{2}쌍 비교 · 유사 후보 {3}쌍", scan.data.result.cases, formatNumber(scan.data.result.pairs_examined), formatNumber(scan.data.result.pairs_expected), formatNumber(scan.data.result.matches))}{scan.data.result.truncated?tx(" (상위 200쌍 표시)"):""}</p>
       <details><summary>{tx("유사 후보 확인")}</summary>{scan.data.result.candidates.map(p=><p key={p.a+p.b}>{(p.similarity*100).toFixed(1)}% · {byId.get(p.a)??p.a} / {byId.get(p.b)??p.b}</p>)}</details></>}
     {[start.error,cancel.error,scan.error].filter(Boolean).map((e,i)=><Notice key={i} tone="warn">{errorMessage(e)}</Notice>)}
   </Card>;

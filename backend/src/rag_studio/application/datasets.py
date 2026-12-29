@@ -218,7 +218,7 @@ def freeze(s: Session, pid: str, did: str) -> dict[str, Any]:
     history = []
     for record in d.generation_history:
         copied = dict(record)
-        for key in ("target_ids", "unresolved_ids", "case_ids"):
+        for key in ("target_ids", "unresolved_ids", "case_ids", "bulk_reviewed"):
             if key in copied:
                 copied[key] = [copied_ids[cid] for cid in copied[key] if cid in copied_ids]
         for key in ("quality_flags", "quality_reviews", "audit_hashes", "difficulty"):
@@ -346,6 +346,7 @@ def update_case(s: Session, pid: str, cid: str, patch: dict[str, Any]) -> EvalCa
                 )
             c.review_status = v
             c.reviewed_at = now() if v == "reviewed" else c.reviewed_at
+            _mark_bulk(d, {cid}, False)  # 문항을 하나씩 확인했거나 되돌렸다
         elif k == "exclude_reason":
             c.exclude_reason = v
     if c.answerable is False:
@@ -433,6 +434,21 @@ def _flagged(d: Dataset) -> tuple[set[str], set[str]]:
     return made, flagged
 
 
+def bulk_reviewed(d: Dataset) -> set[str]:
+    """목록으로 한꺼번에 승인한 자동 문항. 하나씩 원문과 대조한 문항과 구분한다."""
+    return {x for h in d.generation_history for x in h.get("bulk_reviewed", [])}
+
+
+def _mark_bulk(d: Dataset, ids: set[str], on: bool) -> None:
+    history = []
+    for h in d.generation_history:
+        before = set(h.get("bulk_reviewed", []))
+        after = before | (ids & set(h.get("case_ids", []))) if on else before - ids
+        history.append(h if after == before else {**h, "bulk_reviewed": sorted(after)})
+    if history != d.generation_history:
+        d.generation_history = history
+
+
 def bulk_review_preview(s: Session, pid: str, did: str) -> dict[str, Any]:
     """가져온 문항과 자동 확인을 통과한 자동 설계 문항의 구조만 검증한다. 뜻과 정답은 사용자가 승인한다."""
     d = get_dataset(s, pid, did)
@@ -476,6 +492,8 @@ def bulk_review(s: Session, pid: str, did: str, token: str, confirmed: bool) -> 
         raise DomainError("REVIEW_STALE", "후보를 다시 확인하고 일괄 승인을 선택하세요", status_code=409)
     for row in preview["eligible"]:
         update_case(s, pid, row["id"], {"review_status": "reviewed"})
+    d = get_dataset(s, pid, did)
+    _mark_bulk(d, {row["id"] for row in preview["eligible"]} & _flagged(d)[0], True)
     return {"approved": len(preview["eligible"])}
 
 
@@ -603,6 +621,24 @@ def plan_splits(
         split_of = {g: ("train" if i < cut1 else "dev" if i < cut2 else "test") for i, g in enumerate(order)}
         split_of |= {g: "dev" for g in seen if split_of[g] == "test"}
     return {c.id: split_of[groups[c.id]] for c in cases}
+
+
+def designed_cases(s: Session, d: Dataset, cases: list[EvalCaseRow]) -> set[str]:
+    """자동 구성이 후보를 고를 때 본 자료(거의 같은 문서까지)로 만든 문항. 최종 시험에 있으면 점수가 부풀 수 있다."""
+    used = set((get_project(s, d.project_id).settings or {}).get(DESIGNED, []))
+    if not used or not cases:
+        return set()
+    revisions = s.scalars(
+        select(DocumentRevision).where(DocumentRevision.project_id == d.project_id).order_by(DocumentRevision.seq)
+    )
+    root = source_analysis.clusters(list({r.document_id: r for r in revisions}.values()))
+    seen = {root.get(x, x) for x in used}
+    out = set()
+    for c in cases:
+        about = {g["document_id"] for g in c.gold_locators} | ({_about(c)} - {None})
+        if any(root.get(x, x) in seen for x in about if x):
+            out.add(c.id)
+    return out
 
 
 def used_test_documents(s: Session, pid: str) -> set[str]:

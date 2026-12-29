@@ -157,7 +157,7 @@ function ParamField({ id, nodeType, name, prop, value, onChange }: { id: string;
 function JsonField({ id, label, hint, value, onChange }: { id: string; label: string; hint?: string; value: unknown; onChange: (v: unknown) => void }) {
   const { t } = useI18n();
   const [text, setText] = useState(() => JSON.stringify(value ?? {}, null, 1));
-  const [err, setErr] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>
@@ -172,16 +172,16 @@ function JsonField({ id, label, hint, value, onChange }: { id: string; label: st
           setText(e.target.value);
           try {
             onChange(JSON.parse(e.target.value || "{}"));
-            setErr(null);
+            setBad(false);
           } catch {
-            setErr(t("builder.inspector.invalidJson"));
+            setBad(true);
           }
         }}
       />
       {hint && <p className="field__hint">{hint}</p>}
-      {err && (
+      {bad && (
         <p className="field__error" role="alert">
-          {err}
+          {t("builder.inspector.invalidJson")}
         </p>
       )}
     </div>

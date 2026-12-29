@@ -2,10 +2,11 @@
 import { Link } from "react-router-dom";
 import type { Locator } from "../../api/client";
 import { Badge } from "../../components/ui";
-import { tx } from "../../i18n/tx";
+import { tx, useLang } from "../../i18n/tx";
 import type { GuardCell, NumberGuard } from "./numberGuard";
 
 export function HeldCells({ guard, href, compare }: { guard: NumberGuard; href: (loc: Locator, cell?: string | null) => string; compare?: (loc: Locator, cell?: string | null) => string }) {
+  useLang();
   const conflict = guard.state === "CONFLICT";
   const row = (cell: GuardCell, label: string, i: number) => {
     const name = [cell.row, cell.column ?? cell.field].filter(Boolean).join(" · ");

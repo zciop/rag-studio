@@ -2,14 +2,14 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, errorMessage, type AutoDesign, type AutoMeasure, type AutoResult, type AutoRun } from "../../api/client";
+import { api, errorMessage, type AutoDesign, type AutoMeasure, type AutoReading, type AutoResult, type AutoRun } from "../../api/client";
 import { Badge, Button, Card, Notice, SelectField, Spinner, TextField } from "../../components/ui";
 import { JOB_STATUS } from "../../components/status";
 import { errorText, sx, tx, useLang } from "../../i18n/tx";
 
 const STAGE: Record<string, () => string> = {
   snapshot: () => tx("자료 준비"), questions: () => tx("비교용 문항 만들기"), candidates: () => tx("검색 방법 비교"),
-  chunking: () => tx("조각 크기 비교"), answer: () => tx("답변 방식 비교"), apply: () => tx("구성 저장"),
+  chunking: () => tx("조각 크기 비교"), answer: () => tx("답변 방식 비교"), reading: () => tx("읽기 방법 비교"), apply: () => tx("구성 저장"),
 };
 const PLAN: Record<string, () => string> = {
   fast: () => tx("빠른 시작"), balanced: () => tx("균형"), quality: () => tx("품질 우선"), meaning: () => tx("의미 검색"),
@@ -19,6 +19,9 @@ const DECISION: Record<string, () => string> = {
   RECOMMENDED_HELD: () => tx("추천안보다 뚜렷이 나은 후보가 없어 추천안을 골랐어요."),
   NOT_SEPARATED: () => tx("모든 후보의 점수가 같아 이 문항으로는 우열을 가리지 못했어요. 추천 규칙을 따랐어요."),
   TOO_FEW_QUESTIONS: () => tx("비교할 문항이 적어 측정값 대신 추천 규칙을 따랐어요."),
+};
+const READER: Record<string, () => string> = {
+  "pdf.pypdf": () => tx("기본 읽기"), "pdf.layout": () => tx("표·좌표 보존 읽기"), "pdf.recovered": () => tx("표·단 복구 읽기"),
 };
 const DIMENSION: Record<string, () => string> = {
   parsing: () => tx("문서 읽기"), chunking: () => tx("조각 크기"), embedding: () => tx("의미 검색 모델"),
@@ -31,6 +34,10 @@ const WHY: Record<string, (count?: number) => string> = {
   MODEL_NOT_INSTALLED: () => tx("의미 검색 모델이 설치되지 않아 로컬 핵심어 검색으로 만들었어요."),
   LARGE_CORPUS: () => tx("자료가 많아 이 비교는 건너뛰었어요."),
   TOO_FEW_QUESTIONS: () => tx("비교할 문항이 적어 건너뛰었어요."),
+  ONE_READER: () => tx("PDF가 없어 비교할 읽기 방법이 없었어요."),
+  KEPT_FOR_TEST: () => tx("PDF가 모두 최종 시험 몫이라 비교에 쓰지 않았어요."),
+  MANUAL_READER: () => tx("직접 고른 읽기 설정이 있어 비교하지 않고 그대로 두었어요."),
+  READ_FAILED: () => tx("다른 방법으로는 읽지 못해 비교하지 못했어요."),
   NO_TABLE: () => tx("표가 없어 비교할 것이 없었어요."),
 };
 const ACTIVE = ["queued", "running"];
@@ -163,12 +170,35 @@ function Result({ pid, result, onAgain }: { pid: string; result: AutoResult; onA
         </div>
         <ul className="stack">
           {result.dimensions.map((d) => (
-            <li key={d.name}><strong>{DIMENSION[d.name]?.() ?? d.name}</strong> <Badge tone={d.compared ? "ok" : "neutral"}>{d.compared ? tx("비교함") : tx("비교 안 함")}</Badge> {WHY[d.reason]?.(d.count) ?? d.reason}</li>
+            <li key={d.name}><strong>{DIMENSION[d.name]?.() ?? d.name}</strong> <Badge tone={d.compared ? "ok" : "neutral"}>{d.compared ? tx("비교함") : tx("비교 안 함")}</Badge> {WHY[d.reason]?.(d.count ?? undefined) ?? d.reason}{d.compared && !!d.scanned && ` ${WHY.PAGES_NEED_OCR!(d.scanned)}`}</li>
           ))}
         </ul>
+        {result.reading && <Reading base={base} r={result.reading} />}
         <p className="muted">{tx("조각 최대 글자 {0} · 비용 0원 · 외부 호출 0회", result.chunk_chars)}</p>
       </details>
     </Card>
+  );
+}
+
+/** 읽기 방법 비교는 제안이다. 다시 읽으면 근거 위치가 바뀌므로 사람이 자료 화면에서 직접 고른다. */
+function Reading({ base, r }: { base: string; r: AutoReading }) {
+  if (!r.rows || !r.current) return null;
+  const now = READER[r.current]?.() ?? r.current;
+  const best = r.picked && r.picked !== r.current ? (READER[r.picked]?.() ?? r.picked) : null;
+  return (
+    <section className="stack" aria-label={tx("읽기 방법 비교")}>
+      <h3>{tx("읽기 방법 비교")}</h3>
+      {best
+        ? <Notice>{tx("추천 읽기 방법: {0}. 지금 방법({1})보다 더 맞혔고 오답·보류·근거 없는 답은 늘지 않았어요.", best, now)} {tx("자료는 바꾸지 않았어요. 다시 읽으면 근거 위치가 바뀌니 색인과 평가 문항을 다시 확인하세요.")} <Link to={`${base}/sources`}>{tx("자료에서 다시 읽기")}</Link></Notice>
+        : <p>{r.decision ? tx("지금 읽기 방법({0})을 유지하세요. 더 맞힌 방법이 있어도 오답·보류·근거 없는 답이 늘면 권하지 않아요.", now) : WHY[r.reason ?? ""]?.() ?? r.reason}</p>}
+      <div className="table-scroll" tabIndex={0}>
+        <table className="table">
+          <thead><tr>{[tx("읽기 방법"), tx("맞음"), tx("값 섞임"), tx("틀림"), tx("보류"), tx("근거 없는 답"), tx("근거 찾음"), tx("p95 지연")].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody>{r.rows.map((x) => x.measured ? <Row key={x.id} name={READER[x.id]?.() ?? x.id} m={x.measured} /> : <tr key={x.id}><td>{READER[x.id]?.() ?? x.id}</td><td colSpan={7}>{tx("읽기 실패")}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <p className="muted">{tx("PDF {0}개를 같은 문항으로 쟀어요. 표 문항은 표를 되살린 읽기에서 만들어진 것이 많아요. OCR과 외부 판독은 비교하지 않았어요.", r.documents ?? 0)}</p>
+    </section>
   );
 }
 

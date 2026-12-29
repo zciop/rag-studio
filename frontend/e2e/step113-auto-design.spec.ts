@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 // P4-01~03: 자료를 올린 뒤 설정 없이 분석 → 자동 구성 → 질문 → 평가 문항까지. 모두 이 컴퓨터에서 실행하고 외부 호출은 없다.
@@ -84,6 +85,28 @@ test("평가 문항은 초안으로 만들고, 검수 전에는 점수를 확정
   await expect(page.getByText("참고용 점수")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/사람이 검수한 문항 3개로 쟀어요/)).toBeVisible();
   await fits(page, "score-status");
+});
+
+test("PDF는 읽기 방법끼리 비교해 제안만 하고, 자료는 다시 읽지 않는다", async ({ page }) => {
+  test.setTimeout(180_000);
+  const made = await page.request.post("/api/v1/projects", { data: { name: "읽기 비교 E2E" } });
+  const base = `/api/v1/projects/${((await made.json()) as { data: { id: string } }).data.id}`;
+  const read = async () => ((await (await page.request.get(`${base}/sources`)).json()) as { data: { status: string; current_revision: { id: string } }[] }).data;
+  for (const kind of ["ruled", "borderless", "continued", "columns", "text"]) {
+    const buffer = readFileSync(path.resolve(process.cwd(), `../.e2e-data/regions/${kind}.pdf`));
+    expect((await page.request.post(`${base}/sources`, { multipart: { files: { name: `${kind}.pdf`, mimeType: "application/pdf", buffer } } })).ok()).toBe(true);
+  }
+  await expect.poll(async () => (await read()).every((d) => d.status === "parsed"), { timeout: 90_000 }).toBe(true);
+  const before = (await read()).map((d) => d.current_revision.id).sort();
+  await page.goto(`${base.replace("/api/v1", "")}/auto`);
+  await page.getByRole("button", { name: "로컬에서 시작" }).click();
+  await expect(page.getByText(/첫 구성을 만들었어요/)).toBeVisible({ timeout: 120_000 });
+  await page.getByText("비교한 후보와 비교하지 못한 항목").click();
+  const part = page.getByRole("region", { name: "읽기 방법 비교" });
+  for (const name of ["기본 읽기", "표·좌표 보존 읽기", "표·단 복구 읽기"]) await expect(part.getByRole("cell", { name, exact: true })).toBeVisible();
+  await expect(part.getByText(/OCR과 외부 판독은 비교하지 않았어요/)).toBeVisible();
+  expect((await read()).map((d) => d.current_revision.id).sort()).toEqual(before);
+  await fits(page, "readers");
 });
 
 test("영어 화면에도 한국어 안내가 남지 않는다", async ({ page }) => {

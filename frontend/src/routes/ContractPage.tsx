@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type DatasetInfo, type MetricCatalogItem, type ProductContract, type ProductContractDetail, type SnapshotInfo } from "../api/client";
 import { Badge, Button, Card, Notice, SelectField, Spinner, TextField, type Tone } from "../components/ui";
 import { useToast } from "../components/Toast";
+import { formatDateTime, formatNumber } from "../i18n/format";
 import { useI18n, type I18nValue } from "../i18n";
 import { METRIC_LABEL } from "./EvaluationsPage";
 
@@ -51,7 +52,7 @@ function metricLabel(id: string, { t, lang }: Pick<I18nValue, "t" | "lang">) {
 function Judgement({ pid, contract }: { pid: string; contract: ProductContractDetail }) {
   const { t, lang } = useI18n();
   const { judgement: j, pins } = contract;
-  const num = (v: number) => v.toLocaleString(lang === "ko" ? "ko-KR" : "en-US", { maximumFractionDigits: 4 });
+  const num = (v: number) => formatNumber(v, { maximumFractionDigits: 4 });
   return (
     <Card title={`${t("contract.judgement")} · ${t("contract.version", { seq: contract.seq })}`} actions={<Badge tone={pins.valid ? "ok" : "err"}>{t(pins.valid ? "contract.pinsOk" : "contract.pinsBroken")}</Badge>}>
       {!pins.valid && <Notice tone="err">{pins.problems.map((p) => t(`contract.problem.${p}`)).join(" ")}</Notice>}
@@ -173,13 +174,13 @@ function ContractForm({ pid, current, snapshots, datasets, metrics }: {
 }
 
 function History({ rows }: { rows: ProductContract[] }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   return (
     <Card title={t("contract.history")}>
       <ul className="stack">
         {rows.map((r) => (
           <li key={r.id}>
-            <strong>{t("contract.version", { seq: r.seq })}</strong> · {new Date(r.created_at).toLocaleString(lang === "ko" ? "ko-KR" : "en-US", { dateStyle: "short", timeStyle: "short" })}
+            <strong>{t("contract.version", { seq: r.seq })}</strong> · {formatDateTime(r.created_at)}
             <div className="muted">{r.content.purpose}</div>
             <div className="muted">{t("contract.fingerprint")} <code>{r.content_hash.slice(0, 12)}</code></div>
           </li>

@@ -51,7 +51,7 @@ export function ConnectionsPage() {
   const [transfer, setTransfer] = useState(false);
   const [free, setFree] = useState(false);
   const [jsonl, setJsonl] = useState("");
-  const [fileError, setFileError] = useState("");
+  const [fileError, setFileError] = useState<"" | "size" | "read">("");
   const [readingFile, setReadingFile] = useState(false);
   const packet = useMutation({ mutationFn: async (datasetId: string) => {
     const cases = await api.get<{ id: string; question: string; review_status: string; external_id?: string | null }[]>(`${base}/datasets/${datasetId}/cases?split=dev&status=reviewed`);
@@ -139,11 +139,11 @@ export function ConnectionsPage() {
           setFileError("");
           setJsonl("");
           e.target.value = "";
-          if (file.size > 1000000) { setFileError(tx("결과 파일은 1MB 이하여야 해요.")); return; }
+          if (file.size > 1000000) { setFileError("size"); return; }
           setReadingFile(true);
-          try { setJsonl(await file.text()); } catch { setFileError(tx("파일을 읽지 못했어요.")); } finally { setReadingFile(false); }
+          try { setJsonl(await file.text()); } catch { setFileError("read"); } finally { setReadingFile(false); }
         }} />
-        {fileError && <Notice tone="err">{fileError}</Notice>}
+        {fileError && <Notice tone="err">{fileError === "size" ? tx("결과 파일은 1MB 이하여야 해요.") : tx("파일을 읽지 못했어요.")}</Notice>}
         <p className="muted mono">{tx("{\"case_id\":\"case_...\",\"response\":{\"answer\":\"답변\"}}")}</p>
         <label htmlFor="ext-jsonl">{tx("JSONL 결과")}</label>
         <textarea id="ext-jsonl" className="input" rows={6} value={jsonl} disabled={readingFile || imp.isPending} onChange={(e) => { setJsonl(e.target.value); setFileError(""); }} />

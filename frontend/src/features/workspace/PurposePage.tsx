@@ -8,6 +8,7 @@ import { Badge, Button, Card, Checkbox, Notice, Spinner, TextField } from "../..
 import { architectureName, routeReason } from "../routing/RouteCard";
 import { tx, useLang } from "../../i18n/tx";
 import { MISSING, ROLE, TOOL } from "./labels";
+import { Opportunities } from "./Opportunities";
 
 const GOAL: Record<string, () => string> = {
   ask: () => tx("자료에서 답 찾기"), practice: () => tx("문제 풀며 복습하기"), compare: () => tx("여러 자료 비교하기"), build: () => tx("RAG를 만들고 평가하기"),
@@ -139,6 +140,7 @@ function Question({ id, view, busy, position, onAnswer, onSkip, onClose }: { id:
           <textarea id="purpose-text" className="input" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={tx("예: 강의 자료로 시험 공부를 하고 싶어요")} /></div>}
         {id === "goals" && <fieldset className="stack"><legend className="sr-only">{step.ask()}</legend>{Object.entries(GOAL).map(([g, label]) => (
           <Checkbox key={g} id={`goal-${g}`} label={label()} checked={picked.includes(g)} onChange={(e) => setPicked(e.target.checked ? [...picked, g] : picked.filter((x) => x !== g))} />))}</fieldset>}
+        {id === "goals" && <Opportunities view={view.discovered} labels={GOAL} picked={picked} busy={busy} onToggle={(g) => setPicked(picked.includes(g) ? picked.filter((x) => x !== g) : [...picked, g])} />}
         <div className="row wrap">
           {id === "purpose" && <Button variant="primary" disabled={busy || !text.trim()} onClick={() => onAnswer(text)}>{tx("다음")}</Button>}
           {id === "goals" && <Button variant="primary" disabled={busy || picked.length === 0} onClick={() => onAnswer(picked)}>{tx("다음")}</Button>}

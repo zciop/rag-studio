@@ -1562,6 +1562,8 @@ export interface PurposeView {
   next: string | null;
   unknown: string[];
   suggested: { role: string[]; goals: string[] };
+  /** 자료에서 찾은 쓰임새(v6 A01). 답으로 저장하지 않는다. */
+  discovered?: Opportunities;
   advice: {
     documents: number;
     keeps_existing: boolean;
@@ -1575,6 +1577,29 @@ export interface PurposeView {
   };
   result: { project_id: string; job_id: string | null; target: string } | null;
 }
+
+export interface OpportunityEvidence {
+  document_id: string;
+  document: string;
+  revision_id: string;
+  page: number | null;
+  char_start: number;
+  char_end: number;
+  quote: string;
+  truncated: boolean;
+}
+
+export interface Opportunity {
+  goal: "numbers" | "changes" | "compare" | "practice" | "plan" | "ask";
+  strength: "strong" | "some";
+  hits: number;
+  documents: number;
+  evidence: OpportunityEvidence[];
+  tools: string[];
+  reason: string;
+}
+
+export interface Opportunities { documents: number; skipped: number; opportunities: Opportunity[]; basis: "rule"; version: number }
 
 export interface ToolInfo { id: string; version: string; roles: string[]; ready: boolean; missing: string[] }
 

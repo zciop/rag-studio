@@ -122,7 +122,7 @@ class AnswerExtractiveP(ReaderP):
     tables: bool = Field(
         False,
         title="표 계산",
-        description="엑셀 표를 묻는 질문이면 맞는 칸을 찾아 계산. 확실하지 않으면 문장으로 답함",
+        description="엑셀 표·PDF 선 표를 묻는 질문이면 맞는 칸을 찾아 계산. 확실하지 않으면 문장으로 답함",
     )
     # 아래 셋은 answer_policy.EXPERIMENTAL과 이름이 같다. 사람이 켤 때만 작동한다.
     other_topic: bool = Field(

@@ -1,0 +1,155 @@
+{
+ "preregistration_sha256": "af7e31c67d3a87ed71f8926d26df1cb322d7e00495a6235a957155ee9bc35625",
+ "used_material": {
+  "repo_files": 290,
+  "dev_files": 2
+ },
+ "name_mentions": {
+  "allganize": 0,
+  "multihop": 0
+ },
+ "allganize": {
+  "license": {
+   "registered": "MIT(질문·정답·문서 목록)",
+   "card": "mit"
+  },
+  "files_sha256": {
+   "README.md": "f0c98513e9d5693009ad1b6921f220d8aac7635beab444f1ef3ad03bbe00f794",
+   "documents.csv": "48d4035f6608f2b5afddd8781c2873b0bf0cace6a954ffacfd1132f3ed3f7d8f",
+   "rag_evaluation_result.csv": "b78fd2bc6b5fd7d36d9be9e23db6fe43677de5a9f6431a7b2826c03992938049"
+  },
+  "documents": {
+   "listed": 64,
+   "obtained": 20,
+   "status": {
+    "no_matching_attachment": 22,
+    "ok": 20,
+    "error_RemoteProtocolError": 2,
+    "page_count_mismatch": 2,
+    "http_404": 8,
+    "error_ConnectTimeout": 4,
+    "error_ConnectError": 5,
+    "error_ReadTimeout": 1
+   },
+   "obtained_hosts": {
+    "www.kofia.or.kr": 2,
+    "www.mois.go.kr": 1,
+    "www.molit.go.kr": 2,
+    "www.mafra.go.kr": 1,
+    "kjfm.or.kr": 1,
+    "www.hallym.or.kr": 1,
+    "www.kca.go.kr": 1,
+    "cancer.go.kr": 1,
+    "coloproctol.org": 1,
+    "e-enm.org": 1,
+    "cancer.amc.seoul.kr": 1,
+    "pdfs.semanticscholar.org": 1,
+    "www.kacpta.or.kr": 1,
+    "lib.mezzomedia.co.kr": 1,
+    "bespinglobal.com": 1,
+    "www.kinternet.org": 1,
+    "www.shippingnewsnet.com": 1,
+    "www.kca.kr": 1
+   },
+   "rights": "PDF 권리는 각 원 게시처. 데이터 카드에 PDF 라이선스 없음 → 원 게시처 주소에서 실행 중에만 받아 쓰고 저장소·결과물에 넣지 않는다(해시만 기록)",
+   "sha256": {
+    "d02": "cdc661d55c3a5f92bcc358282c282d404a00100cf19ef6abee09ad66701df75f",
+    "d03": "ce014774ce984417127bff298a0e883db7ad2652e7cb66d49bbbb2423cc4176c",
+    "d15": "10a65670740075aaed0fe0366922a49e47885a5405cc116671cc204281606dce",
+    "d19": "2d7be633968442c625188c066e640ae80e8a33a4ab1cc14b9a05c7b3b4e74851",
+    "d20": "cd5037e2af18817065f261349f6eb9fe61dce6afab4296107eb675d02357221b",
+    "d21": "141f7a4c8cd5598bab065f74591699907274cee4146f1872a020c79c205b2721",
+    "d23": "59f0441c05951a8363185140227bf84b966aa33e70268a5696494a6db62e33f2",
+    "d27": "00e3e664189502e2de1f98c1bd157b87c8fa0dd3beaabee6ccc5f5520bb6facd",
+    "d29": "ded398da9cc2041ce91228935457a9add71fc8bd80a9eb3aa8726bbc586355ac",
+    "d33": "a1239c4ed94140da4959e1318de3d13803f638b36557734e308cfd813cc4db61",
+    "d36": "146aa051979cdc9fcf557d82dc15265bdfc357c27bd1c78e55acf99e109bace9",
+    "d37": "525e0ad36c5d58a69037998f91e3bd6a96be78a868c89e3ee2e4035dca02d02b",
+    "d39": "503d780edcbfbdf0b015f94aceae0fb76315740a3a0f985d5369ad5febce5bea",
+    "d40": "468aeb027b32b4dcfc953667782468a8b11b1102d4f85eed131be717a7a20824",
+    "d49": "a21ac6d54141d0ae16e16450d9ae70de47c34256109a827434a152dab6965edd",
+    "d54": "76676679cd866862981420ec87184d4905f58c720d324db89fdbb987757ef19c",
+    "d55": "676ce8159c004e0783617cd1ea822f230b5c709cc580c2b4e89f910e79323c3e",
+    "d58": "befcec61a4dc8f48ee7874fdbcc9da30462516abb8d361be451e2e5eeae07af0",
+    "d59": "1e8923ed4b85ecf0ec90cdf342b2387e9db81018d3015d206689313c8dc1786a",
+    "d62": "01ce8f18e584edcad64e81f2f55dd4ee379fd2b52e0301482e79b3ee65419667"
+   }
+  },
+  "questions": {
+   "total": 300,
+   "eligible": 90,
+   "excluded": {
+    "target_not_obtained": 209,
+    "target_not_in_documents_csv": 1
+   },
+   "split": {
+    "dev": 44,
+    "check": 19,
+    "test": 27
+   },
+   "by_type_test": {
+    "table": 11,
+    "image": 5,
+    "paragraph": 7,
+    "text": 4
+   },
+   "by_domain_test": {
+    "public": 7,
+    "medical": 8,
+    "commerce": 12
+   }
+  },
+  "groups": {
+   "count": 20,
+   "merged_by_content": 0
+  },
+  "overlap_with_development": {
+   "docs_at_or_over_10pct": 0,
+   "max_doc_overlap": 0.0004,
+   "same_question_as_dev": 0
+  },
+  "leakage": {
+   "documents_in_both_sides": 0,
+   "test_questions_duplicating_search_questions": 0,
+   "max_final_doc_shingle_overlap_with_search_doc": 0.0,
+   "answer_text_inside_question": 0
+  }
+ },
+ "multihop": {
+  "license": {
+   "registered": "ODC-BY(데이터), 기사 저작권은 각 언론사 → 실행 중에만 쓰고 저장소에 넣지 않는다",
+   "card": "odc-by"
+  },
+  "files_sha256": {
+   "MultiHopRAG.json": "03cfb4926461f868684903aadc8024447bdda5bb3f6804741424cce338515bff",
+   "corpus.json": "20b61b5ab84de84a927420c5d265b7ec8d859ae49980699958a787ade9e4d28f",
+   "README.md": "f671db44cf1802f359451e466d82c68c5059d58451b8976ce8329b74d8b89001"
+  },
+  "corpus": 609,
+  "questions": {
+   "eligible": 2255,
+   "excluded": {
+    "null_query": 301
+   },
+   "sample": 60
+  },
+  "sample_by_type": {
+   "inference_query": 24,
+   "comparison_query": 21,
+   "temporal_query": 15
+  },
+  "overlap_with_development": {
+   "articles_at_or_over_10pct": 0,
+   "max_article_overlap": 0.0008,
+   "same_question_as_dev": 0
+  },
+  "leakage": {
+   "config_search": "없음(구성 탐색 안 함, 표본 전부 잠근 test)",
+   "duplicate_questions_in_sample": 0,
+   "answer_text_inside_question": 5,
+   "yes_no_answers": 34
+  },
+  "duplicate_titles": 0
+ },
+ "contamination": "두 자료 모두 2023~2024년 공개라 모델 학습 자료에 들어 있을 수 있다. 확인할 방법이 없어 위험으로만 적는다"
+}

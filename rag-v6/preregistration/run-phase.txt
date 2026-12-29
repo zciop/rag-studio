@@ -1,2 +1,2 @@
-allganize=pilot
-multihop=full
+allganize=full
+multihop=done

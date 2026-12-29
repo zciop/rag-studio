@@ -73,9 +73,10 @@ jobs:
       - run: uv sync --locked
       - name: 단계
         run: echo "PHASE=$(grep '^${{ matrix.set }}=' rag-v6/preregistration/run-phase.txt | cut -d= -f2 | tr -d '[:space:]')" >> "$GITHUB_ENV"
-      - run: uv run --no-sync python scripts/studio_v6_independent_eval.py fetch --cache "$RUNNER_TEMP/v6" --set "${{ matrix.set }}"
+      - if: env.PHASE != 'done'
+        run: uv run --no-sync python scripts/studio_v6_independent_eval.py fetch --cache "$RUNNER_TEMP/v6" --set "${{ matrix.set }}"
       - name: 검색용 로컬 모델(고정 revision)
-        if: matrix.models
+        if: matrix.models && env.PHASE != 'done'
         run: |
           uv run --no-sync python - <<'PY'
           import os
@@ -87,12 +88,14 @@ jobs:
               print(mid, optional_models.download(root, mid))
           PY
       - name: 로컬 Ollama(CPU)
+        if: env.PHASE != 'done'
         run: |
           docker run -d --name rs-ollama -p 127.0.0.1:11434:11434 ollama/ollama:0.40.17
           for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 2; done
           docker exec rs-ollama ollama pull qwen2.5:1.5b
           curl -fsS http://127.0.0.1:11434/api/tags
       - name: 실행
+        if: env.PHASE != 'done'  # 이미 끝낸 자료는 다시 돌리지 않는다
         run: |
           EXTRA=()
           if [ "${{ matrix.models }}" = true ]; then EXTRA=(--models "$RUNNER_TEMP/models"); fi

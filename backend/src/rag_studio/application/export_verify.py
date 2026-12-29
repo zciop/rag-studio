@@ -24,7 +24,7 @@ from typing import Any
 from ..runtime.answer_evidence import LOCATOR_KEYS
 from ..storage.files import LocalFileStore
 from ..storage.models_data import ExportRow
-from . import exports, jobs
+from . import export_plugin, exports, jobs
 
 STEP_TIMEOUT = 280
 SERVER_WAIT = 90
@@ -102,6 +102,16 @@ def integrity(root: Path, manifest: dict[str, Any]) -> str:
     if bad:
         raise StepFailed(f"manifest와 다른 파일 {len(bad)}개: {', '.join(bad[:3])}")
     return f"파일 {len(manifest['files'])}개 해시 일치"
+
+
+def plugin_contract(root: Path, export_id: str, manifest: dict[str, Any]) -> str:
+    """plugin.json 엄격 검사(F13). plugin을 선언한 패키지에서 plugin.json이 없거나 바뀌면 실패다."""
+    if "plugin" not in manifest:  # 이 계약 전에 만든 패키지: 확인하지 않은 것을 통과로 적지 않는다
+        return "플러그인 계약 없음(이전 버전에서 만듦)"
+    try:
+        return export_plugin.check(root, export_id, manifest)
+    except export_plugin.PluginInvalid as exc:
+        raise StepFailed(f"플러그인 계약 위반 {len(exc.problems)}건: {'; '.join(exc.problems[:3])}") from exc
 
 
 def install(root: Path) -> str:
@@ -286,7 +296,9 @@ def run_verification(files: LocalFileStore, x: ExportRow, save: Callable[[dict[s
     root = work_parent / x.name
     manifest = x.manifest or {}
     steps: list[dict[str, Any]] = [
-        s for s in (x.verification or {}).get("steps", []) if s["key"] in ("generate", "secrets", "private", "raw_text")
+        s
+        for s in (x.verification or {}).get("steps", [])
+        if s["key"] in ("generate", "secrets", "private", "raw_text", "plugin")
     ]
     plan = [
         ("copy", "새 폴더로 복사"),
@@ -316,7 +328,8 @@ def run_verification(files: LocalFileStore, x: ExportRow, save: Callable[[dict[s
                 shutil.copytree(src, root, ignore=shutil.ignore_patterns("__pycache__", ".venv"))
                 done(key, "ok", f"{root}", time.monotonic() - t0)
             elif key == "integrity":
-                done(key, "ok", integrity(root, manifest), time.monotonic() - t0)
+                checked = integrity(root, manifest)
+                done(key, "ok", f"{checked} · {plugin_contract(root, x.id, manifest)}", time.monotonic() - t0)
             elif key == "venv":
                 done(key, "ok", install(root), time.monotonic() - t0)
             elif key == "contract":

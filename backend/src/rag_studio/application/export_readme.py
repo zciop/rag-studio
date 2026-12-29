@@ -174,6 +174,8 @@ and `answer_question` returns `answer`, `citations`, and `abstained` (true when 
 ## 들어 있는 것 / 없는 것
 
 - MCP 서버: `mcp_server.py`(stdio) · `mcp.config.example.json` · `requirements-mcp.txt`(선택 의존성 mcp, MIT)
+- 에이전트 Skill: `skills/<이름>/SKILL.md`(name·description 머리말과 실행 안내) · 플러그인 계약 `plugin.json`
+  (계약 버전·내보내기 버전·진입점·선언 권한·모든 파일의 SHA256). Studio의 검증이 이 계약을 엄격하게 확인해요.
 - 데이터 정책: {"원문 포함(청크 글 포함, 동의함)" if include_text else "색인만 — 청크 글과 원본 문서는 넣지 않았어요"}
 - API 키·비밀값은 넣지 않았어요. 파일 목록·해시·의존성 라이선스·모델은 `manifest.json`에 있어요.
 - `fixtures/expected.json`: Studio에서 같은 질문으로 낸 검색 순위·근거 위치·답변(독립 실행 검증의 기준).
@@ -332,6 +334,9 @@ Without the `mcp` package, the server prints how to install it and stops.
 ## What is inside and what is not
 
 - MCP server: `mcp_server.py` (stdio), `mcp.config.example.json`, `requirements-mcp.txt` (optional dependency mcp, MIT)
+- Agent skill: `skills/<name>/SKILL.md` (name and description front matter plus run steps) and the plugin contract
+  `plugin.json` (contract version, export version, entry points, declared permissions, SHA256 of every file). Studio's
+  verification checks this contract strictly.
 - Data: {
         "Chunk text is included, with your consent. The original files are not."
         if include_text

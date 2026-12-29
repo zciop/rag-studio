@@ -19,7 +19,7 @@ from ..errors import DomainError
 from ..secret_patterns import PATTERNS
 from ..storage.files import FileStore
 from ..storage.models_data import EvaluationRow, PurposeSession
-from . import adoption, auto_design, final_test, jobs, pipelines, projects, routing, tools
+from . import adoption, auto_design, final_test, jobs, opportunities, pipelines, projects, routing, tools
 from . import purpose_rules as rules
 from .projects import get_project
 
@@ -111,6 +111,8 @@ def view(s: Session, files: FileStore, pid: str) -> dict[str, Any]:
         "next": next((x["id"] for x in steps if x["state"] == "open"), None),
         "unknown": [x["id"] for x in steps if x["value"] == UNKNOWN],
         "suggested": rules.suggest(answers.get("purpose") or ""),
+        # 자료를 읽고 찾은 쓰임새(v6 A01). 답으로 저장하지 않는다. 사람이 목표 질문에서 고른다.
+        "discovered": opportunities.discover(s, files, pid),
         "advice": advise(s, files, pid, answers),
         "result": (row.result or {}).get("done") if row else None,
     }

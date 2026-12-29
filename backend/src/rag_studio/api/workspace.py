@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from ..application import purpose, tools
+from ..application import opportunities, purpose, tools
 from ..domain.workspace import Attempt, PurposeAct, PurposeComplete, PurposePatch
 from ..errors import DomainError
 from ..storage.files import FileStore
@@ -31,6 +31,12 @@ FS = Annotated[FileStore, Depends(_store)]
 def get_purpose(pid: str, s: DB, fs: FS) -> dict[str, Any]:
     """질문과 지금까지의 답, 자료를 보고 한 추천. 읽기만 한다."""
     return {"data": purpose.view(s, fs, pid)}
+
+
+@router.get("/projects/{pid}/opportunities")
+def get_opportunities(pid: str, s: DB, fs: FS) -> dict[str, Any]:
+    """올린 자료로 할 수 있는 일과 그 근거(원문 위치). 모델을 부르지 않고 읽기만 한다."""
+    return {"data": opportunities.discover(s, fs, pid)}
 
 
 @router.post("/projects/{pid}/purpose")

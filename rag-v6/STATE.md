@@ -85,10 +85,24 @@ v6.0은 v5 저장소에 **하나의 RAG Studio로** 합친다. v6 시제품을 �
 - 추적표: D04 PARTIAL → IMPLEMENTED. 인수는 독립 자료가 필요해 NOT_MET 그대로. 진행률 P1 72.2% → 75.0%, 전체 53.2% → 54.0%.
 - DB 변경 없음(기존 EvaluationRow·ExperimentCandidateRow에서 계산). 화면은 아직 없다.
 
+## 통합 단위 v6-05: 목적 발견(A01) · PDF 선 표 계산(P2 PDF·표·Excel)
+
+PR #51(반사실 화면·C06·A07)과 겹치지 않게 main `97b3f30`에서 따로 시작했다. ZIP에는 A01·표·Excel 코드가 없어(`intake.py`는 txt·md·csv·pdf 글만 읽음) v5 위에 새로 구현했다.
+
+| 항목 | 내용 | 시험 |
+|---|---|---|
+| A01 활용 목적 찾기 | `application/opportunities.py`, `GET …/opportunities`, 목적 대화 응답의 `discovered`. 읽은 자료에서 표의 숫자 칸 → `numbers`, 학습 목표·문제 → `practice`, 조항·절차·규정 → `ask`, 요구사항·인터뷰 → `plan`, 개정·시행일 → `changes`, 내용이 거의 같은 다른 판(글자까지 같은 사본 제외) → `compare`·`changes`. 제안마다 원문 locator와 그 자리의 글(최대 120자)을 붙이고, 그 글이 정규화 텍스트의 그 범위와 같지 않으면 버린다. 근거 없으면 제안 없음. 답으로 저장하지 않고 목표 질문에서 사람이 고른다. 삭제한 문서·다른 프로젝트는 읽지 않는다. 모델·외부 호출 0 | `test_opportunities.py` 6, `Opportunities.test.tsx` 2 |
+| PDF 선 표 → 표 계산 | 표·좌표 보존 읽기(`pdf_layout`)의 표 행을 엑셀 표와 같은 행 글(`시트 1쪽 표1 / 행 2 \| A2 (Region): Seoul \| …`)로 쓰고, 칸마다 literal·verified 근거(주소·필드·좌표)를 남긴다. 병합 칸은 처음 칸 주소. 표 계산을 켠 구성에서 PDF 표의 차이·합계를 칸 주소와 쪽 인용으로 계산한다. 선 없는 표·스캔 쪽은 기존 경로(복원 읽기·OCR) 그대로 | `test_pdf_table_answer.py` 5(업로드→다시 읽기→색인→질문 포함) |
+
+- 읽기 비교 시험 `test_more_right_answers_do_not_excuse_one_more_unsupported_answer`: 선 그린 표만 있는 자료에서는 이제 `pdf.layout`도 `pdf.recovered`처럼 모두 맞혀(합성 5문서, 32/32) '하나뿐인 더 나은 후보'라는 전제가 깨졌다. 기대값은 그대로 두고 자료를 선 없는 표로 바꿨다(그 자료에서는 복원 읽기만 맞힘). 선 표 계산은 새 시험으로 따로 확인한다. 합성 자료라 성능 근거가 아니다.
+- 추적표: A01 PARTIAL → IMPLEMENTED(인수 NOT_MET: 전문가 확인 20묶음 recall 85%는 저장소 안에서 잴 수 없다). P2-DOC 범위에 `pdf_layout`·`test_pdf_table_answer.py`를 이었다(63개 밖 범위라 진행률 숫자는 변하지 않는다).
+- 진행률(main 기준): P0 73.9% → 76.1%(+2.2%p), 전체 57.1% → 57.9%(+0.8%p), 구현 22 → 23. PR #51과 합치면 P0 78.3%, P1 77.8%, P2 25.0%, 전체 59.5%, 구현 25/63.
+- `rag-v6/results/`는 전체 재실행 junit으로 낸 값이라 이번에는 다시 내지 않았다(바꾼 부분 시험만 돌림, 전체는 CI).
+
 ## 남은 일 (다음 실행 범위)
 
 1. **P1**: 반사실 보고(D04)를 실험 화면에 보인다. 중단·재개(C06) 시나리오 시험.
-2. **P0**: 목적 발견(A01)·위험 발견(A07)을 자료 분석에 잇는다. 언어 방향 표는 v6-02에서 화면에 보였다.
+2. **P0**: 목적 발견(A01)은 v6-05에서 구현(인수 NOT_MET). 위험 발견(A07)은 PR #51. 언어 방향 표는 v6-02에서 화면에 보였다.
 3. **P2**: 플러그인 계약(F13)·Skill 패키징(F08)은 v6-02에서 구현(인수 NOT_MET). Claude·Codex·Deep Agents·Nebius 실측은 소유자 계정·키가 필요해 BLOCKED.
 
 ## 소유자 확인 필요

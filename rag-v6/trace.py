@@ -33,11 +33,12 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "A01",
         "AI opportunity discovery",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/purpose.py", "application/purpose_rules.py"],
-        ["test_workspace.py"],
-        "목적 대화는 있음. 자료 묶음에서 활용 목적을 찾아 제안하는 기능과 전문가 recall 측정은 없음",
+        ["application/opportunities.py", "application/purpose.py", "application/purpose_rules.py"],
+        ["test_opportunities.py", "test_workspace.py"],
+        "v6-05: 자료(표의 숫자 칸·학습·규정·요구사항 글·여러 판)에서 쓰임새를 찾아 원문 locator 근거와 함께 제안"
+        "(GET …/opportunities, 목적 대화 목표 질문). 근거 없으면 제안 없음, 답으로 저장 안 함. 전문가 recall 미측정",
     ),
     (
         "A02",
@@ -559,9 +560,15 @@ P2_SCOPE: list[tuple[str, str, list[str], list[str], str]] = [
     (
         "P2-DOC",
         "PDF·이미지·표·Excel",
-        ["runtime/structured_xlsx.py", "runtime/table_answer.py"],
-        ["test_xlsx_parser.py", "test_table_answer.py", "test_parsers.py", "test_v6_intake.py"],
-        "",
+        ["runtime/structured_xlsx.py", "runtime/table_answer.py", "adapters/pdf_layout.py"],
+        [
+            "test_xlsx_parser.py",
+            "test_table_answer.py",
+            "test_parsers.py",
+            "test_v6_intake.py",
+            "test_pdf_table_answer.py",
+        ],
+        "v6-05: PDF 선 표(표·좌표 보존 읽기)를 엑셀 표와 같은 행 글로 읽어 표 계산에 연결. 선 없는 표·스캔은 기존 경로",
     ),
     (
         "P2-ARENA",

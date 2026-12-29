@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.dependencies import models as dependency_models
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
@@ -35,6 +36,17 @@ def close_test_engines(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def release_test_apps() -> Iterator[None]:
+    """FastAPI는 경로 함수의 종류를 전역 캐시에 적어, 시험마다 만든 앱이 통째로 남는다.
+
+    2천 개를 이어 돌리면 메모리 정리 한 번이 10초까지 늘어 시간을 재는 시험이 실패했다. 앱을 하나만 띄우는 제품에는 없는 일이다."""
+    yield
+    for value in vars(dependency_models).values():
+        if clear := getattr(value, "cache_clear", None):
+            clear()
+
+
+@pytest.fixture(autouse=True)
 def local_address(monkeypatch: pytest.MonkeyPatch) -> None:
     """로컬 서버는 이 PC의 주소만 받는다. 주소를 따로 정하지 않은 TestClient는 실제 사용자처럼 127.0.0.1로 접속한다."""
     original = TestClient.__init__
@@ -47,7 +59,7 @@ def local_address(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def steady_clock(monkeypatch: pytest.MonkeyPatch) -> None:
-    """평가의 시계를 부를 때마다 1ms씩 가게 한다. 시험 컴퓨터가 잠깐 멈춘 것을 후보가 느려진 것으로 재지 않는다.
+    """평가의 시계를 부를 때마다 1ms씩 가게 한다. 메모리 정리 등으로 시험이 잠깐 멈춘 것을 후보가 느려진 것으로 재지 않는다.
 
     '느려짐' 판정 자체는 정해 둔 지연 값으로 따로 시험한다. 판정 기준과 제한 시간은 그대로다."""
     ticks = count(1)

@@ -149,7 +149,7 @@ export const transferEn: Record<TransferKey, string> = {
   "trash.title": "Trash",
   "trash.restore": "Restore",
   "trash.restoreOf": "Restore {name}",
-  "trash.purgeOf": "Delete {name} permanently",
+  "trash.purgeOf": "Delete permanently: {name}",
   "purge.title": "Delete project permanently",
   "purge.desc": "Deletes all sources, indexes, evaluations and run history. This cannot be undone.",
   "purge.rows": "Records to delete",

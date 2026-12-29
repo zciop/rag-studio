@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setTxLang, sx } from "../i18n/tx";
-import { ReportDownload } from "./EvalReportPage";
+import lines from "../test/report-lines.json";
+import { ReportDownload, reportText } from "./EvalReportPage";
 
 // application/evaluations.py의 report_md가 쓰는 줄 모양이다.
 const REPORT = [
@@ -24,6 +25,14 @@ describe("평가 보고서", () => {
     render(<QueryClientProvider client={new QueryClient()}><ReportDownload href="/report.md" name="r.md" /></QueryClientProvider>);
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(saved).toHaveLength(1));
+  });
+
+  // 목록은 서버 코드에서 만들고 tests/backend/unit/test_eval_result.py가 최신인지 확인한다.
+  it("서버가 보고서에 쓸 수 있는 모든 문장이 영어로 바뀐다", () => {
+    setTxLang("en");
+    expect(lines.length).toBeGreaterThan(50);
+    expect(reportText(lines.map((line) => line.startsWith("- ") ? line : `- ${line}`).join("\n")).split("\n").filter((line) => /[가-힣]/.test(line))).toEqual([]);
+    expect(lines.filter((line) => !line.startsWith("- ")).map((line) => sx(line)).filter((line) => /[가-힣]/.test(line))).toEqual([]);
   });
 
   it("비교 경고와 버전 메모도 영어로 바뀐다", () => {

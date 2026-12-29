@@ -15,7 +15,7 @@ function RunMeta({ tag, meta }: { tag: string; meta: CompareRunMeta }) {
       <span className="compare-meta__sub">
         {[
           meta.n !== null ? tx("{0}문항", meta.n) : null,
-          meta.mode,
+          sx(meta.mode),
           meta.source,
         ]
           .filter(Boolean)

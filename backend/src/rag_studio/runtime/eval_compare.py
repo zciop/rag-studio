@@ -656,6 +656,15 @@ def compare_runs(run_a: dict[str, Any], run_b: dict[str, Any]) -> dict[str, Any]
     }
 
 
+def withhold_winner(card: dict[str, Any]) -> None:
+    """조건이 다른 두 실행이다. 값과 차이는 그대로 두고 우세 표시만 모두 거둔다."""
+    for part in [*card["sections"], *card["summary"]["sections"]]:
+        part.update(winner=None, verdict="판정 안 함")
+        for row in part.get("rows", []):
+            row["winner"] = None
+    card["summary"].update(overall=None, line="우세를 판정하지 않았어요 — 두 평가의 조건이 달라요")
+
+
 # ---------------------------------------------------------------- 표기·Markdown
 
 

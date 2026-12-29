@@ -1,5 +1,7 @@
+import { experimentEn } from "./catalog.experiment";
 // 화면 문구의 영어 표. 키는 화면 코드의 tx("…")에 적힌 한국어와 글자까지 같아야 한다(tx.test.ts).
 export const EN: Readonly<Record<string, string>> = {
+  ...experimentEn,
   "앱 설정": "App settings",
   "이 PC 전체에 적용돼요. 프로젝트별 선택은 각 프로젝트 설정에서 바꿔요.": "These apply to this whole PC. Per-project choices are in each project's settings.",
   "설정 영역": "Settings sections",
@@ -124,7 +126,6 @@ export const EN: Readonly<Record<string, string>> = {
   "Run A (기준)": "Run A (baseline)",
   "Run B (후보)": "Run B (candidate)",
   "평가 결과 보기:": "Open evaluation:",
-  ". 조건(평가셋·split·k·스냅샷)이 다르면 카드에 경고가 붙어요. 결과는 참고용이며 공식 점수가 아니에요.": ". If conditions differ (dataset, split, k, snapshot), the card shows a warning. Results are for reference and are not official scores.",
   "Run A와 Run B에 서로 다른 평가를 고르세요.": "Choose different evaluations for Run A and Run B.",
   "외부 RAG": "External RAG",
   "검수된 dev 문항이 없어요.": "There are no reviewed dev questions.",

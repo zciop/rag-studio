@@ -152,6 +152,7 @@ export function DatasetsPage() {
   for (const h of ds?.generation_history ?? []) {
     Object.assign(difficulty, h.difficulty);
     for (const [id, found] of Object.entries(h.quality_flags ?? {})) if (found.length && all.some((c) => c.id === id && c.review_status === "draft")) flagged.set(id, found);
+    for (const id of h.bulk_reviewed ?? []) if (all.some((c) => c.id === id && c.review_status === "reviewed" && c.split === "test")) flagged.set(id, ["bulk_approved"]);
   }
   const shown = all.filter((c) => (!typeFilter || c.qtype === typeFilter) && (
     filter === "all"
@@ -237,7 +238,7 @@ export function DatasetsPage() {
 
           {ds && !ds.frozen && ds.parent_id && list.some(d => d.id === ds.parent_id && d.frozen) && <Notice tone="neutral">{tx("현재 편집 버전 v{0}이에요.", ds.version)}{" "}<Link to={`/projects/${pid}/evaluations?new=1&ds=${ds.parent_id}&split=dev`}>{tx("직전 잠긴 버전으로 DEV 평가")}</Link>{" "}{tx("· 자동 개선에는 잠긴 평가셋을 사용하세요.")}</Notice>}
           {ds && ds.review.reviewed > 0 && !ds.frozen && !ds.splits.dev && <Notice tone="warn">{tx("검수한 문항은 split 나누기로 배정해요. DEV에는 조건·예외·복합 유형을 충분히 넣고, test는 최종 검증용으로 남겨 두세요.")}</Notice>}
-          {ds && <ReadinessCard pid={pid} did={did} stamp={`${ds.case_count}-${ds.review.reviewed}-${ds.review.draft}-${ds.frozen}-${ds.splits.test}`} onShowFlagged={() => { setFilter("flagged"); questions.current?.scrollIntoView(); }} />}
+          {ds && <ReadinessCard pid={pid} did={did} stamp={`${ds.case_count}-${ds.review.reviewed}-${ds.review.draft}-${ds.frozen}-${ds.splits.test}-${flagged.size}`} onShowFlagged={() => { setFilter("flagged"); questions.current?.scrollIntoView(); }} />}
           {ds && <SemanticScanPanel key={did} pid={pid} did={did} cases={cases.data ?? []}/>}
           {!!ds?.generation_totals && Object.keys(ds.generation_totals.requested).length>0 && <Card title={tx("누적 AI 출제 목표 및 결과")}><p className="muted">{tx("실제로 저장한 이력 기준이라 검수를 마친 문항 수와 달라요.")}</p><div className="table-scroll" tabIndex={0}><table className="table"><thead><tr><th>{tx("유형")}</th><th>{tx("요청")}</th><th>{tx("생성")}</th><th>{tx("부족")}</th></tr></thead><tbody>{Object.entries(ds.generation_totals.requested).map(([t,n])=><tr key={t}><td>{QTYPE_LABEL[t]??t}</td><td>{n}</td><td>{ds.generation_totals?.generated[t]??0}</td><td>{ds.generation_totals?.missing[t]??0}</td></tr>)}</tbody></table></div></Card>}
           {!!ds?.active_ai_jobs?.length && <Notice tone="neutral">{tx("자동 문항 작업 진행 중 ·")}{" "}<Link to={`/projects/${pid}/jobs`}>{tx("실행 이력에서 진행률·취소 확인")}</Link></Notice>}

@@ -121,3 +121,14 @@ def test_newer_version_is_named_only_inside_a_similar_group(client: TestClient, 
     data = analysis(client, pid)
     assert {d["name"]: d["newer"] for d in data["documents"]} == {"old.md": "new.md", "new.md": None, "z.md": None}
     assert data["summary"]["similar_groups"] == 1 and data["summary"]["independent_groups"] == 2
+
+
+def test_domains_are_counted_and_unclear_files_stay_unknown(client: TestClient, app):
+    pid = new_project(client)
+    money = "3분기 매출은 120억원, 영업이익은 14억원이다. 부채는 줄었고 배당은 주주총회에서 정한다.\n".encode()
+    upload(client, app, pid, ("분기 보고.md", money), ("캠핑.md", "캠핑 정원은 12명입니다.\n".encode()))
+    data = analysis(client, pid)
+    assert data["summary"]["domains"] == {"finance": 1, "unknown": 1}
+    docs = {d["name"]: d for d in data["documents"]}
+    assert docs["분기 보고.md"]["domain"] == "finance" and len(docs["분기 보고.md"]["domain_evidence"]) == 3
+    assert docs["캠핑.md"]["domain"] == "unknown" and docs["캠핑.md"]["domain_evidence"] == []

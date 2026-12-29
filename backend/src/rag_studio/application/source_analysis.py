@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..runtime import material_profile
+from ..runtime import domain_profile, material_profile
 from ..storage.files import FileStore
 from ..storage.models_data import Document, DocumentRevision, QualityIssue, SourceIntake
 from . import region_recovery, similarity, sources
@@ -23,14 +23,14 @@ BAD_CHARS = 0.01
 
 def profile_of(files: FileStore, pid: str, rev: DocumentRevision, name: str) -> dict[str, Any]:
     """리비전마다 한 번만 계산해 둔다. 리비전은 바뀌지 않으므로 다시 볼 필요가 없다."""
-    key = f"analysis/{rev.id}-v{material_profile.VERSION}.json"
+    key = f"analysis/{rev.id}-v{material_profile.VERSION}-d{domain_profile.VERSION}.json"
     if files.exists(pid, key):
         try:
             return json.loads(files.get(pid, key))
         except ValueError:
             pass
     text, blocks = sources.read_text(files, pid, rev.id), sources.read_blocks(files, pid, rev.id)
-    out = material_profile.profile(name, text, blocks)
+    out = material_profile.profile(name, text, blocks) | {"domain": domain_profile.estimate(text)}
     files.put(pid, key, json.dumps(out, ensure_ascii=False).encode())
     return out
 
@@ -162,6 +162,8 @@ def analyze(s: Session, files: FileStore, pid: str) -> dict[str, Any]:
                 "kind": r.kind,
                 "state": _state(r),
                 "language": prof["language"] if prof else "unknown",
+                "domain": prof["domain"]["domain"] if prof else domain_profile.UNKNOWN,
+                "domain_evidence": prof["domain"]["evidence"] if prof else [],
                 "tables": bool(prof and (prof["table_rows"] or r.kind in ("csv", "xlsx"))),
                 "pages": r.page_count,
                 "scanned_pages": pages,
@@ -193,6 +195,7 @@ def analyze(s: Session, files: FileStore, pid: str) -> dict[str, Any]:
             "documents": len(usable),
             "kinds": dict(Counter(d["kind"] for d in usable).most_common()),
             "languages": dict(Counter(d["language"] for d in usable).most_common()),
+            "domains": dict(Counter(d["domain"] for d in usable).most_common()),
             "with_tables": sum(d["tables"] for d in usable),
             "scanned_pages": scanned,
             "image_regions": images,

@@ -281,8 +281,8 @@ def _against_table(
             return stop("sign", same[0].token, [cell])
         return None
     scaled, rounded = _same_size(cell, unit, answer, said)
-    if scaled:
-        return None
+    if scaled and unit is not None:
+        return None  # 표가 단위를 말하지 않으면 배수가 맞는지 알 수 없으므로 다른 칸의 값인지 먼저 본다
     table = next((t for t in read_tables(chunk_ids, corpus) if t.cells[0].table == cell.table), None)
     if table is None:
         return None
@@ -291,7 +291,7 @@ def _against_table(
         if others:
             period = all(c.series == cell.series and c.period != cell.period for c in others)
             return stop("period" if period else "cell", x.token, others)
-    if rounded:
+    if scaled or rounded:
         return None
     # 표에도 근거 글에도 없는 수다. 표가 값을 정해 주는데 그 값을 말하지 않았으므로 확정하지 않는다
     seen = {abs(x.value) for text in evidence for x in _said_numbers("", _ROW_PLACE.sub("", text))}

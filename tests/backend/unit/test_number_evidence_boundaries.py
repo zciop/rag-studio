@@ -207,6 +207,16 @@ def test_rounded_value_is_not_withheld():
     assert generated(c, "2025년 매출은 약 1.3천억원이다 [3].", ask).status == "abstained"
 
 
+def test_other_cell_is_not_excused_as_a_scale_when_the_table_names_no_unit():
+    """단위 없는 표에서 30을 물었는데 다른 칸의 3을 '3천원'이라고 하면, 배수만 바꾼 30으로 보지 않는다."""
+    rows = [["매출", "300", "30"], ["비용", "3", "5"]]
+    c = blocks(DATED, rows, printed(rows), unit="")
+    ask = "2025년 매출은 얼마인가요?"
+    for wrong in ("3백원", "3천원", "3억원", "300만원"):
+        assert generated(c, f"2025년 매출은 {wrong}이다 [3].", ask).status == "abstained", wrong
+    assert generated(c, "2025년 매출은 30만원이다 [3].", ask).status == "answered"
+
+
 def test_compound_korean_amount_is_one_number():
     c = blocks(DATED, [["매출", "9,000", "12,345"]], "(단위: 억원)\n구분 2024 2025\n매출 9,000 12,345")
     ask = "2025년 매출은 얼마인가요?"

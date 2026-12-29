@@ -107,6 +107,7 @@ def prepare(s: Session, pid: str, body: R.OptimizeInput) -> dict[str, Any]:
         "planner": {"kind": "rules"},
         "source_version_id": active,
         "baseline_spec": spec,
+        "source_revisions": sorted(snapshots.current_revisions(s, pid)),
         "snapshot_id": snapshot_id,
         "chunk_config": snap.chunk_config,
         "revision_ids": sorted(snap.revision_ids),

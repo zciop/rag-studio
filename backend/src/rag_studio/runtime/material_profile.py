@@ -54,10 +54,10 @@ class Fact:
     @property
     def template(self) -> str:
         at = self.sentence.find(self.value)
-        return _squeeze(self.sentence[:at] + "\0" + self.sentence[at + len(self.value) :])
+        return squeeze(self.sentence[:at] + "\0" + self.sentence[at + len(self.value) :])
 
 
-def _squeeze(text: str) -> str:
+def squeeze(text: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
 
 
@@ -123,7 +123,7 @@ def conflicts(profiles: Mapping[str, Mapping[str, Any]], limit: int = 20) -> lis
         single = {doc: found[0] for doc, found in owners.items() if len(found) == 1}
         for a, b in combinations(sorted(single), 2):
             x, y = single[a], single[b]
-            if _squeeze(x.value) == _squeeze(y.value) or different_subjects(profiles[a]["names"], profiles[b]["names"]):
+            if squeeze(x.value) == squeeze(y.value) or different_subjects(profiles[a]["names"], profiles[b]["names"]):
                 continue
             pairs[a, b].append(
                 {

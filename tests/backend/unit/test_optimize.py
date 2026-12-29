@@ -793,8 +793,8 @@ def test_restored_project_keeps_the_order_of_tied_chunks(client: TestClient, app
     assert orders[0] == orders[1] and len(orders[0]) == 40
 
 
-def test_sources_added_after_the_final_need_a_separate_yes(client: TestClient, app, monkeypatch):
-    """승인을 기다리는 동안 자료가 늘었으면, 적용할 때 새 자료가 빠진다는 것을 따로 확인받는다."""
+def test_sources_added_after_the_final_void_the_approval(client: TestClient, app, monkeypatch):
+    """승인을 기다리는 동안 자료가 늘었으면 그 평가로는 승인할 수 없다. 확인 표시를 보내도 마찬가지다."""
     x = setup(client, app)
     force(monkeypatch, WIDE)
     run = optimize(client, app, x, stages=["search"])
@@ -810,10 +810,10 @@ def test_sources_added_after_the_final_need_a_separate_yes(client: TestClient, a
     data(client.post(f"{x['base']}/snapshots", json={"chunk_config": config}))
     drain(app)
     assert data(client.get(url))["sources_changed"] is True
-    assert code(client.post(f"{url}:approve", json={"confirmed": True})) == "SOURCES_CHANGED_CONFIRM_REQUIRED"
+    for extra in ({}, {"accept_changed_sources": True}):
+        assert code(client.post(f"{url}:approve", json={"confirmed": True, **extra})) == "EVIDENCE_STALE"
     assert active(client, x) == x["vid"]
-    yes = {"confirmed": True, "accept_changed_sources": True}
-    assert data(client.post(f"{url}:approve", json=yes))["status"] == "approved"
+    assert data(client.get(url))["status"] == "awaiting_approval"
 
 
 def test_read_characters_include_neighbours_and_evidence_limit(client: TestClient, app, monkeypatch):

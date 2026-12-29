@@ -15,6 +15,8 @@ import { useDrawerFocus } from "./useDrawerFocus";
 
 const PROJECT_ICONS: Record<string, IconName> = {
   "nav.home": "home",
+  "nav.purpose": "message",
+  "nav.tools": "clipboardCheck",
   "nav.contract": "compass",
   "nav.sources": "fileText",
   "nav.feeds": "layers",

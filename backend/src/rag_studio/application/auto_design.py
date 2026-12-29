@@ -220,6 +220,7 @@ def measure(
     """정답·값 섞임·오답·보류·근거 없는 답·다른 문서 인용을 따로 센다. 합쳐서 한 점수로 만들지 않는다."""
     n = dict.fromkeys(("right", "mixed", "wrong", "held", "unsupported", "refused", "gold_found", "other_document"), 0)
     times = []
+    marks = []  # 문항마다 한 글자. 합계가 같아도 맞던 문항을 잃었는지 본다
     if drafts:
         runner.ask(drafts[0].question)  # 형태소 사전을 처음 읽는 시간이 첫 후보의 지연으로 잡히지 않게 한다
     for i, d in enumerate(drafts):
@@ -231,6 +232,7 @@ def measure(
         answered = got.result.status == "answered"
         if not d.answerable:
             n["unsupported" if answered else "refused"] += 1
+            marks.append("u" if answered else "f")
             continue
         seen = [spans[c] for c in got.evidence if c in spans]
         n["gold_found"] += all(
@@ -238,8 +240,11 @@ def measure(
         )
         if not answered:
             n["held"] += 1
+            marks.append("h")
             continue
-        n[answer_match.grade(got.result.answer, d.answer, d.question) or "wrong"] += 1
+        grade = answer_match.grade(got.result.answer, d.answer, d.question) or "wrong"
+        n[grade] += 1
+        marks.append(grade[0])
         cited = {spans[c][0] for c in got.cited if c in spans}
         n["other_document"] += bool(cited - {g.revision_id for g in d.golds})
     times.sort()
@@ -249,6 +254,7 @@ def measure(
 
     return {
         **n,
+        "marks": "".join(marks),
         "answerable": sum(d.answerable for d in drafts),
         "unanswerable": sum(not d.answerable for d in drafts),
         "p50_ms": at(0.5),
@@ -290,8 +296,18 @@ def _gain(m: dict[str, Any]) -> tuple[int, int]:
     return m["right"], m["gold_found"]
 
 
+def lost_right(base: dict[str, Any], new: dict[str, Any]) -> int:
+    """기준은 맞혔는데 후보가 맞히지 못한 문항 수. 예전 기록에는 문항별 표시가 없다."""
+    a, b = base.get("marks") or "", new.get("marks") or ""
+    return sum(x == "r" != y for x, y in zip(a, b, strict=True)) if len(a) == len(b) else 0
+
+
 def _better(base: dict[str, Any], new: dict[str, Any]) -> bool:
-    return _gain(new) > _gain(base) and route.adoptable(_judged(base), _judged(new))["ok"] is True
+    return (
+        _gain(new) > _gain(base)
+        and not lost_right(base, new)
+        and route.adoptable(_judged(base), _judged(new))["ok"] is True
+    )
 
 
 def _dense(balanced: dict[str, Any]) -> dict[str, Any]:
@@ -387,7 +403,7 @@ def _apply(ctx: _Step, raw: dict[str, Any], snapshot_id: str) -> dict[str, Any]:
         if pristine(s, p):
             pipelines.put_draft(s, ctx.project_id, p.id, raw, p.draft_etag)
             version = pipelines.freeze(s, ctx.project_id, p.id, note)
-            pipelines.activate(s, ctx.project_id, p.id, version.id)
+            pipelines.activate(s, ctx.project_id, p.id, version.id, source="auto_design")
         elif same is not None:
             version = same
         else:

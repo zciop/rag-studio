@@ -181,10 +181,8 @@ def apply(raw: dict[str, Any], hypothesis: HypothesisOut, menu: list[dict[str, A
         chosen.append((option, change.value))
     if not chosen:
         raise ValueError("시험할 변경이 없어요")
-    if len({o["id"] for o, _ in chosen}) != len(chosen):
-        raise ValueError("같은 변경을 두 번 골랐어요")
-    if sum("technique" in o for o, _ in chosen) > 1:
-        raise ValueError("기술 추가는 후보마다 하나만 할 수 있어요")
+    if len(chosen) > 1:  # 둘을 함께 바꾸면 무엇 때문에 달라졌는지 알 수 없다
+        raise ValueError("한 번에 한 가지만 바꿔 시험해요. 변경을 하나만 고르세요")
     spec = copy.deepcopy(raw)
     for option, _value in chosen:  # 구조 변경을 먼저 해도 기존 노드 ID는 유지된다
         if "technique" in option:

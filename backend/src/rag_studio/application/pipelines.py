@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from bisect import bisect_right
 from collections import OrderedDict
+from collections.abc import Collection
 from dataclasses import replace
 from functools import lru_cache
 from itertools import accumulate
@@ -325,16 +326,32 @@ def require_manual_activation_allowed(s: Session, pid: str, version_id: str) -> 
             )
 
 
-def activate(s: Session, pid: str, pl: str, version_id: str) -> Pipeline:
+def activate(
+    s: Session,
+    pid: str,
+    pl: str,
+    version_id: str,
+    *,
+    source: str = "builder",
+    accept: Collection[str] = (),
+    **evidence: Any,
+) -> Pipeline:
+    """활성 버전을 바꾸는 한 곳. 나빠진 구성은 어느 화면이나 API로 와도 여기서 막힌다(application.adoption)."""
+    from . import adoption
+
     final_test.lock(s)
     p = get_pipeline(s, pid, pl)
+    s.refresh(p)  # 잠금을 기다리는 동안 다른 요청이 먼저 바꿨을 수 있다
     v = s.get(PipelineVersion, version_id)
     if v is None or v.pipeline_id != p.id:
         raise NotFoundError("버전")
     if p.active_version_id == v.id:
         return p
     require_manual_activation_allowed(s, pid, v.id)
+    previous = p.active_version_id
+    verdict = adoption.authorize(s, pid, v, previous, source, accept=accept, **evidence)
     p.active_version_id = v.id
+    adoption.applied(s, pid, v, previous, source, verdict, accept)
     return p
 
 

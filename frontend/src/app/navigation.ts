@@ -16,6 +16,8 @@ export const PROJECT_NAV: ProjectNavGroup[] = [
     groupKey: "nav.work",
     items: [
       { path: "", labelKey: "nav.home" },
+      { path: "purpose", labelKey: "nav.purpose" },
+      { path: "tools", labelKey: "nav.tools" },
       { path: "contract", labelKey: "nav.contract" },
       { path: "sources", labelKey: "nav.sources" },
       { path: "feeds", labelKey: "nav.feeds" },

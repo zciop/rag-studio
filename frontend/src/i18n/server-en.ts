@@ -970,4 +970,6 @@ export const SERVER: Readonly<Record<string, string>> = {
   "초안 문항으로 비교": "compared on draft questions",
   "품질 미확정": "quality not confirmed",
   "적용 안 함": "not applied",
+  "지금 쓰는 구성보다 나아진 것을 확인한 버전이에요": "This version was confirmed to be better than the current setup",
+  "지금 쓰는 구성이 아니에요. 더 나은지 확인하지 못한 버전이에요": "This is not the current setup, and it was not confirmed to be better",
 };

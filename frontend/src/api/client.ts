@@ -946,7 +946,31 @@ export interface ExperimentAcceptance {
   max_p95_ms: number;
 }
 
+export interface AdoptionReason { code: string; count: number; cases?: string[]; values?: unknown }
+/** 구성을 적용해도 되는지. 판정은 서버가 하고 화면은 보여 주기만 한다. */
+export interface AdoptionVerdict {
+  decision: "adopt" | "review" | "blocked" | "not_comparable" | "stale" | "unmeasured";
+  improved: boolean;
+  rejected: boolean;
+  was_active: boolean;
+  must_accept: string[];
+  reasons: AdoptionReason[];
+  stale: string[];
+}
+export interface AdoptionEvent {
+  id: string;
+  action: string;
+  source: string;
+  version_seq: number | null;
+  previous_seq: number | null;
+  detail: { verdict?: { decision: string; reasons?: (AdoptionReason | string)[] }; note?: string };
+  created_at: string;
+}
+
 export interface ExperimentCandidate {
+  changes?: SpecChange[];
+  adoption?: AdoptionVerdict | null;
+  reproduction?: { code_sha256: string; environment: { app: string; python: string; system: string }; [key: string]: unknown } | null;
   snapshot_id?: string;
   id: string;
   label: string;
@@ -1375,4 +1399,69 @@ export interface DatasetReadiness {
   dataset_id: string; can_confirm: boolean; blockers: { code: string; count: number; need?: number }[];
   reviewed: number; drafts: number; flagged: number; flags: Record<string, number>;
   splits: Record<SplitName, number>; document_groups: Record<string, number>;
+}
+
+// ---------------------------------------------------------------- 목적 대화·작업 도구 (P4-05·06)
+
+export interface PurposeView {
+  status: "new" | "open" | "cancelled" | "completed";
+  revision: number;
+  steps: { id: string; state: "open" | "answered" | "skipped"; value: string | string[] }[];
+  next: string | null;
+  unknown: string[];
+  suggested: { role: string[]; goals: string[] };
+  advice: {
+    documents: number;
+    keeps_existing: boolean;
+    architecture: string;
+    approach: string;
+    reasons: RouteReason[];
+    before: RouteReason[];
+    unsupported: { id: string; requested: boolean }[];
+    basis: { kind: "rule" | "compared" | "confirmed"; evaluation_id: string | null; cases: number };
+    tools: ToolInfo[];
+  };
+  result: { project_id: string; job_id: string | null; target: string } | null;
+}
+
+export interface ToolInfo { id: string; version: string; roles: string[]; ready: boolean; missing: string[] }
+
+export interface ToolRunSummary {
+  id: string;
+  tool_id: string;
+  status: JobStatus;
+  job_id: string | null;
+  error: { code: string; message: string } | null;
+  external_calls: number;
+  cost: number;
+  created_at: string;
+}
+
+export interface ToolEvidence { document_id: string; revision_id: string; page: number | null; char_start: number; char_end: number; name: string | null; quote: string | null; verified: boolean }
+
+export interface ToolItem {
+  id: string;
+  question?: string;
+  claim?: string;
+  kind?: string;
+  status?: string;
+  evidence?: ToolEvidence[];
+  documents?: { document_id: string; name: string; status: string; evidence: ToolEvidence[] }[];
+  missing?: string[];
+}
+
+export interface ToolRunView extends ToolRunSummary {
+  stale: boolean;
+  held: { item: string | null; status: string; reason_code: string }[];
+  solved?: Record<string, { grade: string; response: string; tries: number; answer: string; evidence: ToolEvidence[] }>;
+  wrong?: string[];
+  result: {
+    items?: ToolItem[];
+    auto?: boolean;
+    hypotheses?: { id: string; problem: string; requirement: string; status: string }[];
+    reproduction?: { original: string; again: string; same: boolean | null; changed_cases: string[]; cases: number; result_sha256: string[] | null };
+    measured?: Record<string, number> | null;
+    candidates?: { version_id: string; seq: number; decision: string; reasons: AdoptionReason[] }[];
+    config?: { seq: number; config_hash: string };
+  };
 }

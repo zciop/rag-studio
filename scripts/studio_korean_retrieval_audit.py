@@ -26,10 +26,11 @@ from statistics import mean
 from typing import Any
 
 import httpx
+from studio_hub import hub_retry
 
 from rag_studio.application import model_library, pipelines
 from rag_studio.domain.schemas import PipelineSpec
-from rag_studio.runtime import chunking, dense, engine, generate, llm
+from rag_studio.runtime import chunking, engine, generate, llm
 
 DATASET = "KorQuAD/squad_kor_v1"
 SPLIT = "validation"
@@ -97,7 +98,7 @@ def download_pinned(folder: Path) -> Path:
             dest.unlink()
     url = f"https://huggingface.co/datasets/{DATASET}/resolve/{REVISION}/{PARQUET_PATH}"
     partial = dest.with_suffix(".part")
-    dense.hub_retry(lambda: _stream(url, partial))
+    hub_retry(lambda: _stream(url, partial))
     partial.replace(dest)
     return dest
 

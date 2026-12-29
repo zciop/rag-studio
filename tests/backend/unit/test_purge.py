@@ -163,6 +163,7 @@ def test_interrupted_purge_resumes(client: TestClient, app, monkeypatch: pytest.
         purge.purge(db, files, pid, PurgeInput(confirm=pid, delete_backups=False))
     assert err.value.code == "PURGE_FILES"
     assert client.post(f"/api/v1/projects/{pid}:restore").json()["error"]["code"] == "TRASH_EXPIRED"
+    assert purge.resume(db, files) == []  # 파일이 아직 잠겨 있어도 앱은 켜지고, 다음에 다시 한다
     monkeypatch.undo()
     assert purge.resume(db, files) == [pid] and purge.resume(db, files) == []
     assert rows_with(app, pid) == {}

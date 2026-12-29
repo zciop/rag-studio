@@ -19,6 +19,7 @@ from sqlalchemy.exc import SAWarning
 from sqlalchemy.orm import Session
 
 from ..domain.transfer import PurgeInput, fail
+from ..errors import DomainError
 from ..storage.db import Database, IdempotencyRecord, Project
 from ..storage.files import FileStore, LocalFileStore, StorageError, project_key
 from ..storage.models_transfer import PurgeRecord, TransferApproval
@@ -94,12 +95,17 @@ def purge(db: Database, files: FileStore | None, pid: str, body: PurgeInput) -> 
 
 
 def resume(db: Database, files: FileStore | None) -> list[str]:
-    """시작할 때 부른다. 사용자가 이미 확인했으나 끝나지 않은 삭제만 이어서 한다."""
+    """시작할 때 부른다. 사용자가 이미 확인했으나 끝나지 않은 삭제만 이어서 하고, 끝낸 것을 돌려준다."""
     with db.session() as s:
         pids = list(s.scalars(select(PurgeRecord.project_id).where(PurgeRecord.status == "running")))
+    finished = []
     for pid in pids:
-        _run(db, files, pid)
-    return pids
+        try:
+            _run(db, files, pid)
+        except DomainError:
+            continue  # 잠긴 파일이 있어도 앱은 켜져야 한다. 기록이 running으로 남아 다음에 이어서 한다
+        finished.append(pid)
+    return finished
 
 
 def _out(r: PurgeRecord) -> dict[str, Any]:

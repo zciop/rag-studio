@@ -9,6 +9,7 @@ import { setTxLang } from "../../i18n/tx";
 import { PurgeDialog } from "./PurgeDialog";
 import { TransferDialog } from "./TransferDialog";
 import { TransferHistory } from "./TransferHistory";
+import { TrashProjects } from "./TrashProjects";
 import { neededApproval, type TransferPreview } from "./types";
 
 const shown: TransferPreview = {
@@ -136,4 +137,16 @@ test("한국어와 영어의 키와 값 자리가 같다", () => {
     expect([key, places(en)]).toEqual([key, places(ko)]);
     expect(en).not.toMatch(/[가-힣]/);
   }
+});
+
+test("휴지통은 비었으면 보이지 않고, 있으면 되돌리기와 완전히 지우기를 준다", async () => {
+  let items = [{ id: "p1", name: "옛 자료" }];
+  reply = (url) => ({ body: { data: url.endsWith("/purge") ? { project_id: "p1", name: "옛 자료", rows: { runs: 3 }, files: 2, backups: 0 } : url.endsWith("/trash/projects") ? items : {} } });
+  show(<TrashProjects />);
+  await userEvent.click(await screen.findByRole("button", { name: "옛 자료 완전히 지우기" }));
+  await userEvent.type(await screen.findByLabelText(/프로젝트 ID p1/), "p1");
+  items = [];
+  await userEvent.click(screen.getByRole("button", { name: "완전히 지우기" }));
+  await waitFor(() => expect(screen.queryByText("휴지통")).toBeNull());
+  expect(asked.filter((a) => a.body)).toEqual([{ url: "/api/v1/projects/p1:purge", body: { confirm: "p1", delete_backups: false } }]);
 });

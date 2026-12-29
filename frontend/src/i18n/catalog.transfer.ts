@@ -2,7 +2,7 @@
 // 오류는 "error.<코드>"로 둔다. 백엔드 domain/transfer.py의 모든 코드가 여기 있는지 시험이 확인한다.
 export const transferKo = {
   "title": "외부로 보내기 전에 확인하세요",
-  "desc": "아래 내용은 아직 보내지 않았어요. 승인하면 이 내용만 한 번 보내요.",
+  "desc": "아래 내용은 아직 보내지 않았어요. 승인하면 이 내용만 보내고, 같은 승인은 다시 쓸 수 없어요.",
   "provider": "보낼 곳",
   "model": "모델",
   "documents": "보낼 자료",
@@ -55,6 +55,10 @@ export const transferKo = {
   "next.approve_again": "자동으로 다시 보내지 않아요. 다시 하려면 새로 승인하세요.",
   "next.reconcile_first": "비용이 나갔을 수 있어요. 앱 설정의 비용·사용량에서 실제 청구를 확인한 뒤 새로 승인하세요.",
   "stopSending": "보내기 취소",
+  "trash.title": "휴지통",
+  "trash.restore": "되돌리기",
+  "trash.restoreOf": "{name} 되돌리기",
+  "trash.purgeOf": "{name} 완전히 지우기",
   "purge.title": "프로젝트 완전히 지우기",
   "purge.desc": "원문, 색인, 평가, 실행 기록을 모두 지워요. 되돌릴 수 없어요.",
   "purge.rows": "지울 기록",
@@ -89,7 +93,7 @@ export type TransferKey = keyof typeof transferKo;
 
 export const transferEn: Record<TransferKey, string> = {
   "title": "Check before sending outside",
-  "desc": "Nothing has been sent yet. If you approve, only this content is sent, once.",
+  "desc": "Nothing has been sent yet. If you approve, only this content is sent, and the approval cannot be reused.",
   "provider": "Destination",
   "model": "Model",
   "documents": "Sources to send",
@@ -142,6 +146,10 @@ export const transferEn: Record<TransferKey, string> = {
   "next.approve_again": "It is never resent automatically. Approve again to retry.",
   "next.reconcile_first": "You may have been charged. Check the actual charge under Cost and usage in app settings, then approve again.",
   "stopSending": "Cancel transfer",
+  "trash.title": "Trash",
+  "trash.restore": "Restore",
+  "trash.restoreOf": "Restore {name}",
+  "trash.purgeOf": "Delete {name} permanently",
   "purge.title": "Delete project permanently",
   "purge.desc": "Deletes all sources, indexes, evaluations and run history. This cannot be undone.",
   "purge.rows": "Records to delete",

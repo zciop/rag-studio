@@ -1,7 +1,7 @@
 // 외부 전송 이력(화면 25). 무엇이 나갔는지, 비용이 확인됐는지, 다시 하려면 무엇을 해야 하는지 보여 준다.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
-import { Badge, Button, Notice, Spinner, type Tone } from "../../components/ui";
+import { Badge, Button, Card, Notice, Spinner, type Tone } from "../../components/ui";
 import { localeTag, useLang } from "../../i18n/tx";
 import { transferError, tt } from "./text";
 import type { Transfer, TransferStatus } from "./types";
@@ -22,7 +22,7 @@ export function TransferHistory({ pid }: { pid: string }) {
   });
   return (
     <section aria-label={tt("history")}>
-      <h2 className="section-title">{tt("history")}</h2>
+      <Card title={tt("history")}>
       {cancel.isError && <Notice tone="err">{transferError(cancel.error)}</Notice>}
       {list.isError ? <Notice tone="err">{transferError(list.error)}</Notice>
         : !list.data ? <Spinner label={tt("loading")} />
@@ -40,6 +40,7 @@ export function TransferHistory({ pid }: { pid: string }) {
             {x.recovery && <p className="muted">{tt(`next.${x.recovery.next}`)}</p>}
           </li>
         ))}</ul>}
+      </Card>
     </section>
   );
 }

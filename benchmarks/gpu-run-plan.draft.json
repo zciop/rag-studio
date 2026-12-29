@@ -1,0 +1,35 @@
+{
+ "schema_version": 1,
+ "status": "DRAFT",
+ "approved_by_owner": false,
+ "purpose": "Repeat the synthetic rehearsal with a real local vision model on a rented GPU. Exploratory, not a registered result.",
+ "machine": {
+  "needs": "One Linux machine with an NVIDIA GPU that Ollama can use",
+  "provider": null,
+  "gpu": null,
+  "created": false
+ },
+ "price": {
+  "usd_per_hour": null,
+  "fixed_usd": null,
+  "source": null,
+  "checked_on": null,
+  "note": "No GPU price with a source and a date is recorded in this repository."
+ },
+ "stop": {
+  "max_minutes": 120,
+  "max_usd": 5.0,
+  "idle_minutes": 10,
+  "delete_margin_minutes": 15
+ },
+ "commands": [
+  {"where": "provider console", "who": "owner", "run": null, "what": "Create the machine after approving this plan. This tool never creates it."},
+  {"where": "gpu machine", "who": "operator", "run": "git clone https://github.com/zciop/rag-studio.git && cd rag-studio && git checkout <commit>", "what": "Use the exact commit that is being reproduced."},
+  {"where": "gpu machine", "who": "operator", "run": "uv sync --frozen", "what": "Install the locked versions."},
+  {"where": "gpu machine", "who": "operator", "run": "uv run python scripts/studio_vl_manifest.py check", "what": "Stop here if any material hash differs."},
+  {"where": "gpu machine", "who": "operator", "run": "ollama pull qwen2.5vl:3b", "what": "Download the model the app already supports. Record the digest printed by 'ollama list'."},
+  {"where": "gpu machine", "who": "operator", "run": "uv run python scripts/studio_gpu_plan.py watch -- uv run python -u scripts/studio_vl_experiment.py run --reader ollama --out result.json", "what": "Run under the time, cost and idle limits."},
+  {"where": "own computer", "who": "operator", "run": "scp <machine>:rag-studio/result.json .", "what": "Copy the result before deleting anything."},
+  {"where": "provider console", "who": "owner", "run": null, "what": "Delete the machine and its disk, then check that billing has stopped."}
+ ]
+}

@@ -11,6 +11,9 @@ afterEach(() => vi.unstubAllGlobals());
 const dataset = { id: "ds_1", name: "연구", version: 1, frozen: true, case_count: 4, splits: { train: 0, dev: 4, test: 0 } };
 const evaluation = { id: "eval_1", split: "dev", mode: "retrieve", executed: 4, total: 4, created_at: "2026-12-24T00:00:00Z", ended_at: "2026-12-24T00:01:00Z" };
 
+// 기록 목록에 새로 붙은 칸(P5-06)
+const kept = { sources: { snapshot_id: null, seq: null, missing: true, total: null, deleted: 0, deleted_names: [] }, dataset: null, failures: null, blockers: [] };
+
 function open(routes: Record<string, () => unknown>) {
   const posts: { path: string; body: Record<string, unknown> }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -55,7 +58,7 @@ it("외부 모델은 비용 승인까지 해야 시작되고, 설정을 바꾸�
 
 it("연구가 끝나면 그 연구가 만든 평가를 바로 진단할 수 있다", async () => {
   let running = true;
-  const row = () => ({ id: "res_1", kind: "improve", status: running ? "running" : "completed", reason: null, phase: "design", purpose: "규정 찾기", source: "rules", model: null, created_at: "2026-12-24T00:00:00Z", ended_at: null });
+  const row = () => ({ id: "res_1", kind: "improve", status: running ? "running" : "completed", reason: null, phase: "design", purpose: "규정 찾기", source: "rules", model: null, created_at: "2026-12-24T00:00:00Z", ended_at: null, ...kept });
   open({
     "/research": () => [row()], "/datasets": () => [dataset],
     "/evaluations": () => (running ? [] : [evaluation]),
@@ -99,7 +102,7 @@ it("단계별 최적화는 점검과 동의 뒤에만 시작되고, 최종 문�
 it("최종 평가를 통과하지 못하면 구간과 이유를 보여 주고 승인 버튼을 내지 않는다", async () => {
   const paired = { metric: "ndcg", n: 200, before: 0.9727, after: 0.976, diff: 0.0033, ci95: [-0.005, 0.012], better: 4, worse: 3, small_sample: false };
   const measured = { evaluation_id: "e", metrics: { ndcg: { value: 0.97, eligible: 200, failed: 0 } }, p95_ms: 8, peak_rss_mib: 690 };
-  const row = { id: "res_1", kind: "optimize", status: "completed", reason: "기준 구성을 유지해요", phase: "opt_final", purpose: "", source: "rules", model: null, created_at: "2026-12-24T00:00:00Z", ended_at: "2026-12-24T00:01:00Z" };
+  const row = { ...kept, id: "res_1", kind: "optimize", status: "completed", reason: "기준 구성을 유지해요", phase: "opt_final", purpose: "", source: "rules", model: null, created_at: "2026-12-24T00:00:00Z", ended_at: "2026-12-24T00:01:00Z" };
   open({
     "/research": () => [row], "/datasets": () => [dataset], "/evaluations": () => [],
     "/research-planners": () => [{ kind: "rules", source: "rules", available: true, reason: null }],

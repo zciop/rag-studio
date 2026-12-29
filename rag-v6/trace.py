@@ -363,11 +363,13 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "D04",
         "Counterfactual experiment",
         "P1",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/experiments.py", "application/failure_fix.py"],
-        ["test_experiments.py", "test_failure_fix_wiring.py"],
-        "문항 단위 실험. 음성 대조군·교란 변수 기록 없음",
+        ["application/experiments.py", "application/failure_fix.py", "application/counterfactual.py"],
+        ["test_experiments.py", "test_failure_fix_wiring.py", "test_counterfactual.py"],
+        "실험 반사실 보고(GET …/experiments/{eid}/counterfactual): 같은 문항 전후 통과 전이·짝 차이, "
+        "음성 대조군(A 재실행·같은 구성 버전), 교란 변수 기록(기록 없으면 unknown). "
+        "인수는 독립 자료가 필요해 NOT_MET",
     ),
     (
         "D05",

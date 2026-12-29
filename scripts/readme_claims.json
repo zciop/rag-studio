@@ -1,0 +1,1127 @@
+{
+ "claims": [
+  {
+   "id": "intro-trap",
+   "en": "English trap questions from 71/100 to 11/100",
+   "ko": "영어 함정 질문에 답한 것이 71/100에서 11/100으로",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Answered a trap question | — | — | 79/100 → 8/100 | 71/100 → 11/100 |"
+    }
+   ]
+  },
+  {
+   "id": "intro-fact",
+   "en": "contain the correct fact from 74.3% to 87.7%",
+   "ko": "정답 사실이 든 답은 74.3%에서 87.7%로",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct fact | 241/300 → 288/300 (96.0%) | 244/300 → 280/300 (93.3%) | 222/300 → 267/300 (89.0%) | 223/300 → 263/300 (87.7%) |"
+    }
+   ],
+   "math": [
+    [
+     "223/300",
+     "74.3%"
+    ],
+    [
+     "263/300",
+     "87.7%"
+    ]
+   ]
+  },
+  {
+   "id": "intro-multi",
+   "en": "6.0% of questions that need several documents were answered correctly",
+   "ko": "여러 문서를 함께 봐야 하는 질문은 6.0%만 맞혔고",
+   "evidence": [
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/multi/summary/rules_9/counts/right",
+     "value": 48
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/multi/summary/rules_9/answerable",
+     "value": 800
+    }
+   ],
+   "math": [
+    [
+     "48/800",
+     "6.0%"
+    ]
+   ]
+  },
+  {
+   "id": "intro-unsupported",
+   "en": "46.5% of unanswerable single-document questions got an answer anyway",
+   "ko": "답이 없는 단일 문서 질문의 46.5%에 근거 없이 답했어요",
+   "evidence": [
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/single/summary/rules_9/counts/unsupported",
+     "value": 279
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/single/summary/rules_9/unanswerable",
+     "value": 600
+    }
+   ],
+   "math": [
+    [
+     "279/600",
+     "46.5%"
+    ]
+   ]
+  },
+  {
+   "id": "built-trap",
+   "en": "English trap questions answered 79/100 → 8/100, and on new questions 71/100 → 11/100",
+   "ko": "영어 함정 질문에 답한 것이 79/100 → 8/100, 새 질문에서는 71/100 → 11/100",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Answered a trap question | — | — | 79/100 → 8/100 | 71/100 → 11/100 |"
+    }
+   ]
+  },
+  {
+   "id": "gate-en-trap",
+   "en": "| English: answered a trap question | 71/100 → 11/100 | 79/100 → 8/100 |",
+   "ko": "| 영어: 함정 질문에 답함 | 71/100 → 11/100 | 79/100 → 8/100 |",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Answered a trap question | — | — | 79/100 → 8/100 | 71/100 → 11/100 |"
+    }
+   ]
+  },
+  {
+   "id": "gate-en-corpus",
+   "en": "| English: answered a question that is not in the corpus | 8/100 → 3/100 | 10/100 → 5/100 |",
+   "ko": "| 영어: 자료에 없는 질문에 답함 | 8/100 → 3/100 | 10/100 → 5/100 |",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Answered, not in corpus | 5/100 → 1/100 | 9/100 → 4/100 | 10/100 → 5/100 | 8/100 → 3/100 |"
+    }
+   ]
+  },
+  {
+   "id": "gate-en-fact",
+   "en": "| English: answer contains the correct fact | 74.3% → 87.7% (263/300) | 74.0% → 89.0% (267/300) |",
+   "ko": "| 영어: 답에 정답 사실이 있음 | 74.3% → 87.7% (263/300) | 74.0% → 89.0% (267/300) |",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct fact | 241/300 → 288/300 (96.0%) | 244/300 → 280/300 (93.3%) | 222/300 → 267/300 (89.0%) | 223/300 → 263/300 (87.7%) |"
+    }
+   ],
+   "math": [
+    [
+     "223/300",
+     "74.3%"
+    ],
+    [
+     "263/300",
+     "87.7%"
+    ],
+    [
+     "222/300",
+     "74.0%"
+    ],
+    [
+     "267/300",
+     "89.0%"
+    ]
+   ]
+  },
+  {
+   "id": "gate-en-refused",
+   "en": "| English: refused a question it could have answered | 17.7% → 11.0% | 17.3% → 9.0% |",
+   "ko": "| 영어: 답할 수 있는 질문을 거부함 | 17.7% → 11.0% | 17.3% → 9.0% |",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Refused, answerable | 25/300 → 9/300 | 31/300 → 17/300 | 52/300 → 27/300 | 53/300 → 33/300 |"
+    }
+   ],
+   "math": [
+    [
+     "53/300",
+     "17.7%"
+    ],
+    [
+     "33/300",
+     "11.0%"
+    ],
+    [
+     "52/300",
+     "17.3%"
+    ],
+    [
+     "27/300",
+     "9.0%"
+    ]
+   ]
+  },
+  {
+   "id": "gate-ko-corpus",
+   "en": "| Korean: answered a question that is not in the corpus | 9/100 → 4/100 | 5/100 → 1/100 |",
+   "ko": "| 한국어: 자료에 없는 질문에 답함 | 9/100 → 4/100 | 5/100 → 1/100 |",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Answered, not in corpus | 5/100 → 1/100 | 9/100 → 4/100 | 10/100 → 5/100 | 8/100 → 3/100 |"
+    }
+   ]
+  },
+  {
+   "id": "gate-ko-fact",
+   "en": "| Korean: answer contains the correct fact | 81.3% → 93.3% (280/300) | 80.3% → 96.0% (288/300) |",
+   "ko": "| 한국어: 답에 정답 사실이 있음 | 81.3% → 93.3% (280/300) | 80.3% → 96.0% (288/300) |",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct fact | 241/300 → 288/300 (96.0%) | 244/300 → 280/300 (93.3%) | 222/300 → 267/300 (89.0%) | 223/300 → 263/300 (87.7%) |"
+    }
+   ],
+   "math": [
+    [
+     "244/300",
+     "81.3%"
+    ],
+    [
+     "280/300",
+     "93.3%"
+    ],
+    [
+     "241/300",
+     "80.3%"
+    ],
+    [
+     "288/300",
+     "96.0%"
+    ]
+   ]
+  },
+  {
+   "id": "gate-ko-refused",
+   "en": "| Korean: refused a question it could have answered | 10.3% → 5.7% | 8.3% → 3.0% |",
+   "ko": "| 한국어: 답할 수 있는 질문을 거부함 | 10.3% → 5.7% | 8.3% → 3.0% |",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Refused, answerable | 25/300 → 9/300 | 31/300 → 17/300 | 52/300 → 27/300 | 53/300 → 33/300 |"
+    }
+   ],
+   "math": [
+    [
+     "31/300",
+     "10.3%"
+    ],
+    [
+     "17/300",
+     "5.7%"
+    ],
+    [
+     "25/300",
+     "8.3%"
+    ],
+    [
+     "9/300",
+     "3.0%"
+    ]
+   ]
+  },
+  {
+   "id": "dec26-table",
+   "en": "| Table questions correct ≥ 90% | 27/100 | 25.0% → 43.0% (86/200) | FAIL |",
+   "ko": "| 표 질문 정답 ≥ 90% | 27/100 | 25.0% → 43.0% (86/200) | FAIL |",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01_BENCHMARK.md",
+     "text": "| Table facts ≥ 90% | 27/100 | 49/100 | 86/200 (43.0%) | **FAIL** |"
+    },
+    {
+     "file": "rag-v5/results/p3-01-table-200.json",
+     "path": "systems/기준",
+     "where": {
+      "main": "right"
+     },
+     "value": 50
+    },
+    {
+     "file": "rag-v5/results/p3-01-table-200.json",
+     "path": "systems/기준 + 표 계산",
+     "where": {
+      "main": "right"
+     },
+     "value": 86
+    }
+   ],
+   "math": [
+    [
+     "50/200",
+     "25.0%"
+    ],
+    [
+     "86/200",
+     "43.0%"
+    ]
+   ]
+  },
+  {
+   "id": "dec26-fact",
+   "en": "| English: answer contains the correct fact ≥ 90% | 87.7% | 91.0% → 92.7% (278/300) | PASS |",
+   "ko": "| 영어: 답에 정답 사실이 있음 ≥ 90% | 87.7% | 91.0% → 92.7% (278/300) | PASS |",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct fact | 232/300 | 273/300 (91.0%) | **278/300 (92.7%)** | ≥ 90%: met |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct facts ≥ 90% | 93.3%, **met** | 87.7%, **missed** | 96.0%, **met** | 89.0%, **missed** |"
+    }
+   ],
+   "math": [
+    [
+     "273/300",
+     "91.0%"
+    ],
+    [
+     "278/300",
+     "92.7%"
+    ]
+   ]
+  },
+  {
+   "id": "dec26-unsupported",
+   "en": "| English: answered without evidence ≤ 2% | 7% | 6.0% → 5.5% (11/200) | FAIL |",
+   "ko": "| 영어: 근거 없이 답함 ≤ 2% | 7% | 6.0% → 5.5% (11/200) | FAIL |",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Answered without evidence | 75/200 | 12/200 (6.0%) | **11/200 (5.5%)** | ≤ 2%: **missed** |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Unsupported answers ≤ 2% | 4/100, **missed** | 14/200 = 7%, **missed** | 1/100, **met** | 13/200 = 6.5%, **missed** |"
+    }
+   ],
+   "math": [
+    [
+     "12/200",
+     "6.0%"
+    ],
+    [
+     "11/200",
+     "5.5%"
+    ],
+    [
+     "14/200",
+     "7%"
+    ]
+   ]
+  },
+  {
+   "id": "dec26-improve",
+   "en": "| Auto-improvement ≥ 7/10 | 6/10 | 6/10 → 7/10 | PASS |",
+   "ko": "| 자동 개선 ≥ 7/10 | 6/10 | 6/10 → 7/10 | PASS |",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01_BENCHMARK.md",
+     "text": "| Auto-improvement ≥ 70% | 6/10 | 7/10 | 7/10 | PASS |"
+    },
+    {
+     "file": "docs/en/P2_01_BENCHMARK.md",
+     "text": "The second change came after seeing 6/10 on the first new questions"
+    }
+   ]
+  },
+  {
+   "id": "tradeoff",
+   "en": "to the 2% goal drops correct facts to about 80%",
+   "ko": "2% 목표까지 줄이면 정답 사실이 약 80%로",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "cutting unsupported answers to 2% drops correct facts to about 80%"
+    }
+   ]
+  },
+  {
+   "id": "dec26-first",
+   "en": "The first-run 87.7% and 7% were measured",
+   "ko": "처음 값 87.7%와 7%는",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct facts ≥ 90% | 93.3%, **met** | 87.7%, **missed** | 96.0%, **met** | 89.0%, **missed** |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Unsupported answers ≤ 2% | 4/100, **missed** | 14/200 = 7%, **missed** | 1/100, **met** | 13/200 = 6.5%, **missed** |"
+    }
+   ]
+  },
+  {
+   "id": "v5-single",
+   "en": "| One document (KLUE-MRC, TyDi QA) | 436/800 (54.5%) | 245/800 | 119/800 | 279/600 (46.5%) |",
+   "ko": "| 문서 하나 (KLUE-MRC, TyDi QA) | 436/800 (54.5%) | 245/800 | 119/800 | 279/600 (46.5%) |",
+   "evidence": [
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/single/summary/rules_9/counts/right",
+     "value": 436
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/single/summary/rules_9/counts/wrong",
+     "value": 245
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/single/summary/rules_9/counts/held",
+     "value": 119
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/single/summary/rules_9/counts/unsupported",
+     "value": 279
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/single/summary/rules_9/answerable",
+     "value": 800
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/single/summary/rules_9/unanswerable",
+     "value": 600
+    }
+   ],
+   "math": [
+    [
+     "436/800",
+     "54.5%"
+    ],
+    [
+     "279/600",
+     "46.5%"
+    ]
+   ]
+  },
+  {
+   "id": "v5-multi",
+   "en": "| Several documents (MuSiQue) | 48/800 (6.0%) | 484/800 | 268/800 | 21/286 (7.3%) |",
+   "ko": "| 여러 문서 (MuSiQue) | 48/800 (6.0%) | 484/800 | 268/800 | 21/286 (7.3%) |",
+   "evidence": [
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/multi/summary/rules_9/counts/right",
+     "value": 48
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/multi/summary/rules_9/counts/wrong",
+     "value": 484
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/multi/summary/rules_9/counts/held",
+     "value": 268
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/multi/summary/rules_9/counts/unsupported",
+     "value": 21
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/multi/summary/rules_9/answerable",
+     "value": 800
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/multi/summary/rules_9/unanswerable",
+     "value": 286
+    }
+   ],
+   "math": [
+    [
+     "48/800",
+     "6.0%"
+    ],
+    [
+     "21/286",
+     "7.3%"
+    ]
+   ]
+  },
+  {
+   "id": "v5-similar",
+   "en": "| Look-alike documents we made up, before → after | 4/240 → 76/240 | 112/240 → 48/240 | 124/240 → 116/240 | 36/196 → 16/196 |",
+   "ko": "| 우리가 지어낸 비슷한 문서, 전 → 후 | 4/240 → 76/240 | 112/240 → 48/240 | 124/240 → 116/240 | 36/196 → 16/196 |",
+   "evidence": [
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/similar_documents/summary/main/right",
+     "value": 4
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/similar_documents/summary/main/mixed",
+     "value": 104
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/similar_documents/summary/main/wrong",
+     "value": 8
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/similar_documents/summary/main/held",
+     "value": 124
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/similar_documents/summary/main/unsupported",
+     "value": 36
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/similar_documents/summary/main/right_hold",
+     "value": 160
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/similar_documents/summary/rules_9/right",
+     "value": 76
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/similar_documents/summary/rules_9/mixed",
+     "value": 48
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/similar_documents/summary/rules_9/wrong",
+     "value": 0
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/similar_documents/summary/rules_9/held",
+     "value": 116
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/similar_documents/summary/rules_9/unsupported",
+     "value": 16
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/similar_documents/summary/rules_9/right_hold",
+     "value": 180
+    }
+   ]
+  },
+  {
+   "id": "v5-same",
+   "en": "All 2,486 of them got the same verdict before and after",
+   "ko": "2,486문항의 판정이 전과 후에 모두 같아요",
+   "evidence": [
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/single/main_to_rules_9/changed",
+     "value": {}
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/multi/main_to_rules_9/changed",
+     "value": {}
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/single/summary/main/questions",
+     "value": 1400
+    },
+    {
+     "file": "rag-v5/results/p4-rule-isolation.json",
+     "path": "independent/multi/summary/main/questions",
+     "value": 1086
+    }
+   ]
+  },
+  {
+   "id": "v5-tables",
+   "en": "correct 171/400 → 169/400, wrong 210/400 → 179/400, stopped 19/400 → 52/400",
+   "ko": "정답 171/400 → 169/400, 오답 210/400 → 179/400, 멈춤 19/400 → 52/400",
+   "evidence": [
+    {
+     "file": "rag-v5/results/p3-final-holdout.json",
+     "path": "count",
+     "value": 400
+    },
+    {
+     "file": "rag-v5/results/p3-final-holdout.json",
+     "path": "summary/기준 + 표 계산/main/right",
+     "value": 171
+    },
+    {
+     "file": "rag-v5/results/p3-final-holdout.json",
+     "path": "summary/기준 + 표 계산/final/right",
+     "value": 169
+    },
+    {
+     "file": "rag-v5/results/p3-final-holdout.json",
+     "path": "summary/기준 + 표 계산/main/wrong",
+     "value": 210
+    },
+    {
+     "file": "rag-v5/results/p3-final-holdout.json",
+     "path": "summary/기준 + 표 계산/final/wrong",
+     "value": 179
+    },
+    {
+     "file": "rag-v5/results/p3-final-holdout.json",
+     "path": "summary/기준 + 표 계산/main/held",
+     "value": 19
+    },
+    {
+     "file": "rag-v5/results/p3-final-holdout.json",
+     "path": "summary/기준 + 표 계산/final/held",
+     "value": 52
+    }
+   ]
+  },
+  {
+   "id": "v5-recovery",
+   "en": "took correct answers from 16/68 to 39/68",
+   "ko": "정답이 16/68에서 39/68로",
+   "evidence": [
+    {
+     "file": "rag-v5/results/p3-06-recovery-sealed.json",
+     "path": "documents",
+     "value": 36
+    },
+    {
+     "file": "rag-v5/results/p3-06-recovery-sealed.json",
+     "path": "conditions/baseline/counts/correct",
+     "value": 16
+    },
+    {
+     "file": "rag-v5/results/p3-06-recovery-sealed.json",
+     "path": "conditions/local/counts/correct",
+     "value": 39
+    },
+    {
+     "file": "rag-v5/results/p3-06-recovery-sealed.json",
+     "path": "conditions/local/counts/answerable",
+     "value": 68
+    },
+    {
+     "file": "rag-v5/results/p3-06-recovery-sealed.json",
+     "path": "conditions/local/mode",
+     "value": "LOCAL"
+    },
+    {
+     "file": "rag-v5/results/p3-06-recovery-sealed.json",
+     "path": "reader",
+     "value": "MOCK"
+    }
+   ]
+  },
+  {
+   "id": "v5-recovery-unsupported",
+   "en": "still answered 25/36 of the unanswerable questions (30/36 before)",
+   "ko": "여전히 25/36에 답했어요(전에는 30/36)",
+   "evidence": [
+    {
+     "file": "rag-v5/results/p3-06-recovery-sealed.json",
+     "path": "conditions/local/counts/unsupported",
+     "value": 25
+    },
+    {
+     "file": "rag-v5/results/p3-06-recovery-sealed.json",
+     "path": "conditions/local/counts/right_hold",
+     "value": 11
+    },
+    {
+     "file": "rag-v5/results/p3-06-recovery-sealed.json",
+     "path": "conditions/baseline/counts/unsupported",
+     "value": 30
+    },
+    {
+     "file": "rag-v5/results/p3-06-recovery-sealed.json",
+     "path": "conditions/baseline/counts/right_hold",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "limit-goals",
+   "en": "at least 90% of answers and unsupported answers in at most 2%",
+   "ko": "정답 사실이 든 답 90% 이상, 근거 없는 답 2% 이하",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "The goals in the code before measuring were correct facts ≥ 90% and unsupported answers ≤ 2%"
+    }
+   ]
+  },
+  {
+   "id": "limit-korean",
+   "en": "meets the first (93.3%) and misses the second (4%)",
+   "ko": "첫째를 채우고(93.3%) 둘째를 놓쳤어요(4%)",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct facts ≥ 90% | 93.3%, **met** | 87.7%, **missed** | 96.0%, **met** | 89.0%, **missed** |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Unsupported answers ≤ 2% | 4/100, **missed** | 14/200 = 7%, **missed** | 1/100, **met** | 13/200 = 6.5%, **missed** |"
+    }
+   ],
+   "math": [
+    [
+     "280/300",
+     "93.3%"
+    ],
+    [
+     "4/100",
+     "4%"
+    ]
+   ]
+  },
+  {
+   "id": "limit-english",
+   "en": "misses both (87.7%, and 14/200 = 7%)",
+   "ko": "둘 다 놓쳤어요(87.7%, 그리고 14/200 = 7%)",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct facts ≥ 90% | 93.3%, **met** | 87.7%, **missed** | 96.0%, **met** | 89.0%, **missed** |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Unsupported answers ≤ 2% | 4/100, **missed** | 14/200 = 7%, **missed** | 1/100, **met** | 13/200 = 6.5%, **missed** |"
+    }
+   ],
+   "math": [
+    [
+     "263/300",
+     "87.7%"
+    ],
+    [
+     "14/200",
+     "7%"
+    ]
+   ]
+  },
+  {
+   "id": "limit-after",
+   "en": "the 2% goal is still missed (5.5%)",
+   "ko": "2% 목표는 아직 못 채웠어요(5.5%)",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Answered without evidence | 75/200 | 12/200 (6.0%) | **11/200 (5.5%)** | ≤ 2%: **missed** |"
+    }
+   ],
+   "math": [
+    [
+     "11/200",
+     "5.5%"
+    ]
+   ]
+  },
+  {
+   "id": "limit-default-en",
+   "en": "answers 86/100 trap questions with 80.3% correct facts in English",
+   "ko": "함정 질문 86/100에 답하고 정답 사실은 80.3%",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Not in corpus · trap | 17/100 | 19/100 · 86/100 |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct fact | 256/300 (85.3%) | 241/300 (80.3%) |"
+    }
+   ],
+   "math": [
+    [
+     "241/300",
+     "80.3%"
+    ]
+   ]
+  },
+  {
+   "id": "limit-default-ko",
+   "en": "17/100 not-in-corpus questions with 85.3% in Korean",
+   "ko": "자료에 없는 질문 17/100에 답하고 정답 사실은 85.3%",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Not in corpus · trap | 17/100 | 19/100 · 86/100 |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct fact | 256/300 (85.3%) | 241/300 (80.3%) |"
+    }
+   ],
+   "math": [
+    [
+     "256/300",
+     "85.3%"
+    ]
+   ]
+  },
+  {
+   "id": "limit-census",
+   "en": "gave 4 correct answers and 6 from the wrong cell (4 wrong column, 2 wrong row); 18 stopped and 2 held no table value",
+   "ko": "정답 4개, 틀린 칸 6개(열 4, 행 2)였어요. 18개는 멈췄고 2개에는 표 값이 없었어요",
+   "evidence": [
+    {
+     "file": "benchmarks/public_tables/census_columns/README.md",
+     "text": "| Reader Gate on (`\"en\"`) | 4 | **4** | **2** | 2 | 18 |"
+    },
+    {
+     "file": "benchmarks/public_tables/census_columns/README.md",
+     "text": "| Reader Gate off (default) | 0 | 0 | 0 | 19 | 11 |"
+    }
+   ]
+  },
+  {
+   "id": "limit-time",
+   "en": "about 1.7 seconds (English) to 2.2 seconds (Korean) per question",
+   "ko": "질문마다 약 1.7초(영어)~2.2초(한국어)",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "about 1.7 seconds (English) to 2.2 seconds (Korean) per question"
+    }
+   ]
+  },
+  {
+   "id": "limit-size",
+   "en": "models of 1.7 to 2.3 GB per language",
+   "ko": "언어마다 1.7~2.3GB의 모델",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "571 MB + 1.15 GB"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "1.74 GB + 571 MB"
+    }
+   ]
+  },
+  {
+   "id": "bench-size",
+   "en": "1,400 questions from 7 public datasets",
+   "ko": "공개 데이터셋 7개의 1,400문항",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01_BENCHMARK.md",
+     "text": "1,400 distinct questions from 7 public datasets"
+    }
+   ]
+  },
+  {
+   "id": "bench-goals",
+   "en": "key facts ≥90%, unsupported answers ≤2%, and auto-improvement ≥70% (it fixed 6 of 10 planted problems",
+   "ko": "핵심 사실 ≥90%, 근거 없는 답 ≤2%, 자동 개선 ≥70%(처음에는 심어 둔 문제 10개 중 6개를 고쳤어요)",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "The goals in the code before measuring were correct facts ≥ 90% and unsupported answers ≤ 2%"
+    },
+    {
+     "file": "docs/en/P2_01_BENCHMARK.md",
+     "text": "| Auto-improvement ≥ 70% | 6/10 | **FAIL** |"
+    }
+   ]
+  },
+  {
+   "id": "public-tables",
+   "en": "72 verified gold cells, 9 gold and trap questions",
+   "ko": "확인한 정답 칸 72개, 정답·함정 질문 9개",
+   "evidence": [
+    {
+     "file": "benchmarks/public_tables/README.en.md",
+     "text": "72 hand-checked gold cells and 9 questions"
+    }
+   ]
+  },
+  {
+   "id": "scan-tables",
+   "en": "240 cells, 40 questions",
+   "ko": "칸 240개, 질문 40개",
+   "evidence": [
+    {
+     "file": "benchmarks/public_tables/README.en.md",
+     "text": "20 pages · 240 cells · 40 questions"
+    }
+   ]
+  },
+  {
+   "id": "interval",
+   "en": "with 95% intervals",
+   "ko": "95% 구간을 붙인",
+   "not_a_result": "실험 화면이 보여 주는 신뢰구간의 폭이고 잰 결과가 아니다"
+  },
+  {
+   "id": "dates",
+   "en": "after 3/12",
+   "ko": "3/12 이후",
+   "not_a_result": "날짜다"
+  },
+  {
+   "id": "replay-trap",
+   "replay": "71/100 → 11/100",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Answered a trap question | — | — | 79/100 → 8/100 | 71/100 → 11/100 |"
+    }
+   ]
+  },
+  {
+   "id": "replay-fact-en",
+   "replay": "74.3% → 87.7% Goal ≥ 90% — missed (263/300)",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct fact | 241/300 → 288/300 (96.0%) | 244/300 → 280/300 (93.3%) | 222/300 → 267/300 (89.0%) | 223/300 → 263/300 (87.7%) |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "The goals in the code before measuring were correct facts ≥ 90% and unsupported answers ≤ 2%"
+    }
+   ]
+  },
+  {
+   "id": "replay-fact-ko",
+   "replay": "81.3% → 93.3% Goal ≥ 90% — met (280/300)",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct fact | 241/300 → 288/300 (96.0%) | 244/300 → 280/300 (93.3%) | 222/300 → 267/300 (89.0%) | 223/300 → 263/300 (87.7%) |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "The goals in the code before measuring were correct facts ≥ 90% and unsupported answers ≤ 2%"
+    }
+   ]
+  },
+  {
+   "id": "replay-table",
+   "replay": "25.0% → 43.0% Goal ≥ 90% — FAIL (86/200)",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01_BENCHMARK.md",
+     "text": "| Table facts ≥ 90% | 27/100 | 49/100 | 86/200 (43.0%) | **FAIL** |"
+    },
+    {
+     "file": "rag-v5/results/p3-01-table-200.json",
+     "path": "systems/기준",
+     "where": {
+      "main": "right"
+     },
+     "value": 50
+    },
+    {
+     "file": "rag-v5/results/p3-01-table-200.json",
+     "path": "systems/기준 + 표 계산",
+     "where": {
+      "main": "right"
+     },
+     "value": 86
+    }
+   ]
+  },
+  {
+   "id": "replay-unsupported",
+   "replay": "6.0% → 5.5% Goal ≤ 2% — FAIL (11/200)",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Answered without evidence | 75/200 | 12/200 (6.0%) | **11/200 (5.5%)** | ≤ 2%: **missed** |"
+    }
+   ]
+  },
+  {
+   "id": "replay-tradeoff",
+   "replay": "the 2% goal and correct facts drop to about 80%",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "cutting unsupported answers to 2% drops correct facts to about 80%"
+    }
+   ]
+  },
+  {
+   "id": "replay-improve",
+   "replay": "6/10 → 7/10 Goal 7/10 — met",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01_BENCHMARK.md",
+     "text": "| Auto-improvement ≥ 70% | 6/10 | 7/10 | 7/10 | PASS |"
+    }
+   ]
+  },
+  {
+   "id": "replay-goals",
+   "replay": "correct fact ≥ 90%, unsupported answers ≤ 2%",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "The goals in the code before measuring were correct facts ≥ 90% and unsupported answers ≤ 2%"
+    }
+   ]
+  },
+  {
+   "id": "replay-first",
+   "replay": "87.7% and 7% on the first new questions",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct facts ≥ 90% | 93.3%, **met** | 87.7%, **missed** | 96.0%, **met** | 89.0%, **missed** |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Unsupported answers ≤ 2% | 4/100, **missed** | 14/200 = 7%, **missed** | 1/100, **met** | 13/200 = 6.5%, **missed** |"
+    }
+   ],
+   "math": [
+    [
+     "263/300",
+     "87.7%"
+    ],
+    [
+     "14/200",
+     "7%"
+    ]
+   ]
+  },
+  {
+   "id": "replay-after",
+   "replay": "92.7% and 5.5%",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct fact | 232/300 | 273/300 (91.0%) | **278/300 (92.7%)** | ≥ 90%: met |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Correct facts ≥ 90% | 93.3%, **met** | 87.7%, **missed** | 96.0%, **met** | 89.0%, **missed** |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Answered without evidence | 75/200 | 12/200 (6.0%) | **11/200 (5.5%)** | ≤ 2%: **missed** |"
+    },
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "| Unsupported answers ≤ 2% | 4/100, **missed** | 14/200 = 7%, **missed** | 1/100, **met** | 13/200 = 6.5%, **missed** |"
+    }
+   ],
+   "math": [
+    [
+     "278/300",
+     "92.7%"
+    ],
+    [
+     "11/200",
+     "5.5%"
+    ]
+   ]
+  },
+  {
+   "id": "replay-together",
+   "replay": "the 2% unsupported goal cannot be met together with the 90% fact goal",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "cutting unsupported answers to 2% drops correct facts to about 80%"
+    }
+   ]
+  },
+  {
+   "id": "replay-threshold",
+   "replay": "to 2% drops correct facts to about 80%",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01B_READER_GATE.md",
+     "text": "cutting unsupported answers to 2% drops correct facts to about 80%"
+    }
+   ]
+  },
+  {
+   "id": "replay-scan",
+   "replay": "needs_ocr 20/20",
+   "evidence": [
+    {
+     "file": "benchmarks/public_tables/README.en.md",
+     "text": "`needs_ocr` = all 20 pages"
+    },
+    {
+     "file": "benchmarks/public_tables/README.en.md",
+     "text": "0 blocks · 0 chars"
+    }
+   ]
+  },
+  {
+   "id": "replay-museum-table",
+   "replay": "25.0% → 43.0% (86/200) — goal 90%, FAIL. 42 of 94 calculated answers",
+   "evidence": [
+    {
+     "file": "docs/en/P2_01_BENCHMARK.md",
+     "text": "| Table facts ≥ 90% | 27/100 | 49/100 | 86/200 (43.0%) | **FAIL** |"
+    },
+    {
+     "file": "rag-v5/results/p3-01-table-200.json",
+     "path": "systems/기준",
+     "where": {
+      "main": "right"
+     },
+     "value": 50
+    },
+    {
+     "file": "rag-v5/results/p3-01-table-200.json",
+     "path": "systems/기준 + 표 계산",
+     "where": {
+      "main": "right"
+     },
+     "value": 86
+    },
+    {
+     "file": "docs/en/P2_01_BENCHMARK.md",
+     "text": "42 of its 94 calculated answers were still wrong"
+    }
+   ]
+  },
+  {
+   "id": "replay-census",
+   "replay": "Gate off (default) 0 0 0 19 11 Gate on 4 4 2 2 18",
+   "evidence": [
+    {
+     "file": "benchmarks/public_tables/census_columns/README.md",
+     "text": "| Reader Gate on (`\"en\"`) | 4 | **4** | **2** | 2 | 18 |"
+    },
+    {
+     "file": "benchmarks/public_tables/census_columns/README.md",
+     "text": "| Reader Gate off (default) | 0 | 0 | 0 | 19 | 11 |"
+    }
+   ]
+  }
+ ]
+}

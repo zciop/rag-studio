@@ -6,6 +6,7 @@ import { CartesianGrid, LabelList, ResponsiveContainer, Scatter, ScatterChart, T
 import { HelpButton } from "../features/learning/Learning";
 import { api, errorMessage, type JobInfo, type ExperimentCandidate, type ExperimentCompare, type ExperimentSummary, type PipelineVersionInfo } from "../api/client";
 import { AcceptLosses, AdoptionProblem, DecisionBadge, Verdict } from "../features/adoption/Adoption";
+import { CounterfactualCard } from "../features/eval-compare/CounterfactualCard";
 import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toast";
 import { Badge, Button, Card, EmptyState, Notice, SelectField, Spinner, TextField, type Tone } from "../components/ui";
@@ -316,6 +317,8 @@ export function ExperimentPage() {
               </>
             )}
           </Card>
+
+          <CounterfactualCard pid={pid} xid={xid} candidates={cands} />
         </div>
 
         <aside className="report__side">

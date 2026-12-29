@@ -25,7 +25,7 @@ from ..domain import run_mode
 from ..domain.providers import Price, PricingSettings, Provider, ProvidersSettings
 from ..errors import DomainError, NotFoundError
 from ..runtime import llm
-from ..storage.db import BudgetLock, BudgetReservation, Project, UsageRecord
+from ..storage.db import BudgetLock, BudgetReservation, Database, Project, UsageRecord
 from ..storage.models_data import EvaluationRow, ExperimentCandidateRow
 from . import consent
 from .settings_service import app_budget, get_section
@@ -419,6 +419,22 @@ STALE_MINUTES = 10  # 이보다 오래 끝나지 않은 예약은 앱이 꺼져 
 RETRY_CODES = frozenset({"LLM_RATE_LIMIT", "LLM_OVERLOADED"})
 MAX_BACKOFF_S = 30.0
 SLEEP = time.sleep  # 테스트에서 기다리지 않게 바꾼다
+
+
+def recover(db: Database) -> int:
+    """앱 시작 때(로컬) 부른다. 이전 실행에서 정산하지 못한 예약을 '결과 모름(unknown)'으로 바꾼다.
+
+    v6 C06: 예약은 네트워크 요청 직전에 커밋되므로, 앱이 꺼진 뒤 남은 reserved는 요청이 나갔는지·과금됐는지 모른다.
+    전에는 STALE_MINUTES(10분)가 지나야 추가 유료 호출을 막아, 다시 켜자마자 재시도하면 같은 유료 호출을
+    다시 보낼 수 있었다. 지금은 시작하자마자 unknown으로 두어 소유자가 정산할 때까지 유료 호출을 막는다.
+    """
+    with db.session() as s, Session(_engine(s)) as ledger, ledger.begin():
+        _lock(ledger)
+        rows = list(ledger.scalars(select(BudgetReservation).where(BudgetReservation.state == "reserved")))
+        for row in rows:
+            row.state, row.finished_at = "unknown", datetime.now(UTC)
+            row.receipt = {**(row.receipt or {}), "error": "APP_STOPPED"}
+        return len(rows)
 
 
 def _aware(value: datetime) -> datetime:

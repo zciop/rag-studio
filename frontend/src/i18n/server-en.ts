@@ -3,6 +3,7 @@
 // ERRORS는 오류 코드마다 하나씩이다. 표에 없는 글은 한국어 원문 그대로 보여 준다.
 import { exportServerEn } from "./catalog.export";
 import { transferEn } from "./catalog.transfer";
+import { counterfactualServerEn } from "./catalog.counterfactual";
 
 const TRANSFER_ERRORS = Object.fromEntries(
   Object.entries(transferEn).filter(([key]) => key.startsWith("error.")).map(([key, text]) => [key.slice(6), text]),
@@ -101,6 +102,7 @@ export const ERRORS: Readonly<Record<string, string>> = {
   EVAL_COST_HISTORY_UNKNOWN: "The cost history of the earlier evaluation is unclear. Start a new evaluation.",
   EVAL_COST_LIMIT: "The cost limit of this evaluation was reached, so further paid calls were stopped.",
   EVAL_RULES_CHANGED: "The answer rules changed after it was interrupted. Start a new evaluation.",
+  EVAL_UNSAVED_PAID_CALL: "A paid call that was already sent has no saved result, so resuming stopped to avoid sending it again. Check usage, then start a new evaluation.",
   EXPERIMENT_APPROVAL_REQUIRED: "The paid experiment has not been approved.",
   EXPERIMENT_COST_LIMIT: "The estimated cost is over the remaining budget.",
   EXPERIMENT_COST_REQUIRED: "Enter a cost limit for the paid comparison.",
@@ -343,6 +345,7 @@ export const ERRORS: Readonly<Record<string, string>> = {
 
 export const SERVER: Readonly<Record<string, string>> = {
   ...exportServerEn,
+  ...counterfactualServerEn,
   "마지막 평가({})의 Recall@{}는 이전 평가({})보다 {} · 같은 평가셋 v{}·split {}·스냅샷·지표 정의 v{} · {}": "Recall@{1} of the last evaluation ({0}) compared with the previous one ({2}): {3} · same dataset v{4}, split {5}, snapshot and metric definition v{6} · {7}",
   "{}으로 같아요": "unchanged at {0}",
   "{} → {}({})로 {}": "{0} → {1} ({2}), {3}",

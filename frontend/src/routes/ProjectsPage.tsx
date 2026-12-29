@@ -8,6 +8,7 @@ import { LoadProblems } from "../components/LoadProblems";
 import { Menu } from "../components/Menu";
 import { useToast } from "../components/Toast";
 import { useI18n } from "../i18n";
+import { TrashProjects } from "../features/transfer/TrashProjects";
 import { NewProjectModal } from "./NewProjectModal";
 import { sx } from "../i18n/tx";
 
@@ -222,6 +223,7 @@ export function ProjectsPage() {
         </>
       )}
 
+      <TrashProjects />
       <NewProjectModal mode={modal} onClose={() => setModal(null)} />
     </div>
   );

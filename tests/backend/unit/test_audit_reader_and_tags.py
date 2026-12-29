@@ -370,7 +370,9 @@ def test_paid_comparison_asks_once_for_both_versions(client: TestClient, app, mo
     base = f"/api/v1/projects/{pid}"
     other = client.post(f"{base}/pipelines/default/versions", json={"note": "b"}).json()["data"]["id"]
     body = {"question": "연차 휴가는 며칠인가요?", "version_ids": [vid, other]}
-    one = client.post(f"{base}/query", json={"question": body["question"]}).json()["error"]["details"]["estimate"]
+    one = client.post(f"{base}/query", json={"question": body["question"]}).json()["error"]["details"]["transfer"][
+        "cost_max"
+    ]
     ask = client.post(f"{base}/query:compare", json=body)
     assert ask.status_code == 409 and ask.json()["error"]["code"] == "COST_CONFIRM_REQUIRED" and sent == []
     assert ask.json()["error"]["details"]["estimate"] == pytest.approx(one * 2, abs=0.02)

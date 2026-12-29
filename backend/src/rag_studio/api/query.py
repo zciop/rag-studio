@@ -57,6 +57,7 @@ def query(pid: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
             version_id=body.get("version_id"),
             mode=mode,
             confirm_cost=body.get("confirm_cost") is True,
+            transfer_id=str(body["transfer_id"]) if body.get("transfer_id") else None,
             history=_history(body),
             use_reviewed_graph=body.get("use_reviewed_graph") is True,
             reader_gate=body.get("reader_gate"),

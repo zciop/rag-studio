@@ -12,6 +12,8 @@ import { HeldCells } from "../features/evidence/HeldCells";
 import { sourceHref } from "../features/evidence/sourceLink";
 import { numberGuard } from "../features/evidence/numberGuard";
 import { routeReason, RouteWhy } from "../features/routing/RouteCard";
+import { TransferDialog } from "../features/transfer/TransferDialog";
+import { neededApproval, type TransferPreview } from "../features/transfer/types";
 import { VisualSearchPanel } from "./VisualSearchPanel";
 import { Modal } from "../components/Modal";
 import type { VersionInfo } from "../features/builder/types";
@@ -53,14 +55,15 @@ function ProjectPlayground({ pid }: { pid: string }) {
   const [selectedCite, setSelectedCite] = useState<string | null>(null);
   const [trace, setTrace] = useState<QueryResult | null>(null);
   const [costAsk, setCostAsk] = useState<CostAsk | null>(null);
+  const [transferAsk, setTransferAsk] = useState<{ transfer: TransferPreview; input: QueryInput } | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
 
   const submitting = useRef(false);
   const usd = useUsd();
   const versions = useQuery({ queryKey: ["versions", pid], queryFn: () => api.get<VersionInfo[]>(`/projects/${pid}/pipelines/default/versions`) });
   const run = useMutation({
-    mutationFn: ({ input, confirm }: { input: QueryInput; confirm: boolean }) =>
-      api.post<QueryResult>(`/projects/${pid}/query`, { ...input, confirm_cost: confirm }),
+    mutationFn: ({ input, confirm, transferId }: { input: QueryInput; confirm: boolean; transferId?: string }) =>
+      api.post<QueryResult>(`/projects/${pid}/query`, { ...input, confirm_cost: confirm, transfer_id: transferId }),
     onMutate: () => {
       setFailure(null);
       setResult(null);
@@ -77,7 +80,9 @@ function ProjectPlayground({ pid }: { pid: string }) {
     },
     onSettled: () => { submitting.current = false; },
     onError: (e, variables) => {
-      if (e instanceof ApiError && e.body.code === "COST_CONFIRM_REQUIRED") {
+      const transfer = neededApproval(e);
+      if (transfer) setTransferAsk({ transfer, input: variables.input });
+      else if (e instanceof ApiError && e.body.code === "COST_CONFIRM_REQUIRED") {
         const d = (e.body.details ?? {}) as { estimate?: number; remaining?: number };
         setCostAsk({ message: errorText(e.body), estimate: d.estimate, remaining: d.remaining, input: variables.input });
       } else if (e instanceof ApiError) setFailure(e);
@@ -128,6 +133,9 @@ function ProjectPlayground({ pid }: { pid: string }) {
 
   return (
     <div className="page page--wide">
+      {transferAsk && <TransferDialog transfer={transferAsk.transfer} onCancelled={() => setTransferAsk(null)}
+        onApproved={(transferId) => { const { input } = transferAsk; setTransferAsk(null); run.mutate({ input, confirm: false, transferId }); }}
+        onLocal={() => { const { input } = transferAsk; setTransferAsk(null); run.mutate({ input: { ...input, mode: "retrieve" }, confirm: false }); }} />}
       <header className="page__head">
         <div>
           <h1 className="page__title">{t("playground.title")}</h1>

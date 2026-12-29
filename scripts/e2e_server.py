@@ -72,6 +72,35 @@ def region_fixtures() -> Path:
     return path
 
 
+def fake_provider() -> None:
+    """외부 제공자 자리의 시험용 응답(MOCK). provider.invalid로 가는 요청만 가로채고 부른 횟수를 파일에 센다.
+
+    실제 외부 전송과 비용은 없다. 다른 주소로 가는 요청은 그대로 둔다."""
+    import os
+
+    import httpx
+
+    from rag_studio.application import query
+
+    os.environ["E2E_MOCK_KEY"] = "mock-only"
+    calls = DATA / "provider-calls.txt"
+    calls.write_text("0", encoding="utf-8")
+
+    class Provider(httpx.BaseTransport):
+        def __init__(self) -> None:
+            self.real = httpx.HTTPTransport()
+
+        def handle_request(self, request: httpx.Request) -> httpx.Response:
+            if request.url.host != "provider.invalid":
+                return self.real.handle_request(request)
+            calls.write_text(str(int(calls.read_text(encoding="utf-8")) + 1), encoding="utf-8")
+            usage = {"prompt_tokens": 40, "completion_tokens": 8}
+            answer = {"message": {"content": "환불 기한은 14일이에요 [1]"}, "finish_reason": "stop"}
+            return httpx.Response(200, json={"choices": [answer], "usage": usage})
+
+    query.TRANSPORT = Provider()
+
+
 def main() -> None:
     port = sys.argv[1] if len(sys.argv) > 1 else "8790"
     shutil.rmtree(DATA, ignore_errors=True)
@@ -84,6 +113,7 @@ def main() -> None:
 
     fake_english_reader()
     ticking_clock()
+    fake_provider()
     os.environ["RAG_STUDIO_REGION_FIXTURES"] = str(region_fixtures())
     cli(["--local", "--no-browser", "--port", port])
 

@@ -181,7 +181,13 @@ def restore_project(s: Session, pid: str) -> Project:
 
 
 def list_trash(s: Session) -> list[Project]:
-    return list(s.scalars(select(Project).where(Project.deleted_at.is_not(None)).order_by(Project.deleted_at.desc())))
+    return list(
+        s.scalars(
+            select(Project)
+            .where(Project.deleted_at.is_not(None), Project.status != "purged")
+            .order_by(Project.deleted_at.desc())
+        )
+    )
 
 
 def duplicate_project(s: Session, files: FileStore | None, pid: str) -> Project:

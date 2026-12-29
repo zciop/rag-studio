@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import copy
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -35,7 +35,19 @@ from ..storage.models_data import (
     ResearchStepRow,
     Snapshot,
 )
-from . import budget, datasets, evaluations, experiments, final_test, improvement_cycle, jobs, learning, pipelines
+from . import (
+    adoption,
+    budget,
+    datasets,
+    evaluations,
+    experiments,
+    final_test,
+    improvement_cycle,
+    jobs,
+    learning,
+    pipelines,
+    snapshots,
+)
 from . import research_models as models
 from . import research_plan as plan
 from .projects import get_project
@@ -148,6 +160,7 @@ def prepare(s: Session, pid: str, body: R.ResearchInput, confirm_cost: bool = Tr
         "planner": _planner(s, pid, body.planner, body.limits, confirm_cost),
         "source_version_id": active,
         "baseline_spec": spec,
+        "source_revisions": sorted(snapshots.current_revisions(s, pid)),
         "snapshot_id": snapshot_id,
         "dev_cases": len(cases),
         "review_cases": len(review),
@@ -289,6 +302,8 @@ def _follows_latest(spec: dict[str, Any] | None) -> bool:
 
 def sources_changed(s: Session, pid: str, cfg: dict[str, Any]) -> bool:
     """기준 구성이 지금 쓰는 자료가 연구를 시작할 때와 다른지. 내용이 같은 스냅샷을 다시 만든 것은 바뀐 것이 아니다."""
+    if cfg.get("source_revisions") is not None and set(cfg["source_revisions"]) != snapshots.current_revisions(s, pid):
+        return True  # 아직 스냅샷으로 만들지 않은 자료도 바뀐 자료다
     if not cfg.get("baseline_spec"):
         return False
     before = s.get(Snapshot, cfg["snapshot_id"])
@@ -542,8 +557,22 @@ def resume(s: Session, pid: str, rid: str) -> dict[str, Any]:
 # ---------------------------------------------------------------- 승인·되돌리기
 
 
-def _switch(s: Session, pid: str, expected: str | None, target: str | None) -> None:
+def _switch(
+    s: Session,
+    pid: str,
+    expected: str | None,
+    target: str | None,
+    pairs: Sequence[adoption.Pair] | None = None,
+    accept: Collection[str] = (),
+) -> None:
+    """pairs가 있으면 측정 결과로 적용하는 것이고, 없으면 되돌리기다."""
     pipeline = pipelines.get_pipeline(s, pid)
+    version = s.get(PipelineVersion, target) if target else None
+    verdict = None
+    if version is not None and pairs is not None:
+        verdict = adoption.authorize(
+            s, pid, version, expected, "research", accept=accept, pairs=pairs, needs_evidence=True
+        )
     changed = s.execute(
         update(Pipeline)
         .where(
@@ -555,6 +584,10 @@ def _switch(s: Session, pid: str, expected: str | None, target: str | None) -> N
     )
     if changed.scalar_one_or_none() != pipeline.id:
         raise DomainError("CONDITION_MISMATCH", "활성 버전이 바뀌었어요. 다른 변경을 덮어쓰지 않아요", status_code=409)
+    if version is not None and verdict is not None:
+        adoption.applied(s, pid, version, expected, "research", verdict, accept)
+    else:
+        adoption.record(s, pid, "rollback", "research", version, expected)
 
 
 def approve(s: Session, pid: str, rid: str, body: R.ApproveInput) -> dict[str, Any]:
@@ -569,11 +602,9 @@ def approve(s: Session, pid: str, rid: str, body: R.ApproveInput) -> dict[str, A
         raise DomainError(
             "UNREVIEWED_CONFIRM_REQUIRED", "별도 문항으로 검토하지 않은 결과라는 점을 확인하세요", status_code=409
         )
-    if sources_changed(s, pid, run.config) and not body.accept_changed_sources:
+    if sources_changed(s, pid, run.config):
         raise DomainError(
-            "SOURCES_CHANGED_CONFIRM_REQUIRED",
-            "평가한 뒤에 자료가 바뀌었어요. 적용하면 새 자료가 검색에서 빠진다는 점을 확인하세요",
-            status_code=409,
+            "EVIDENCE_STALE", "평가한 뒤에 자료가 바뀌어 이 승인은 쓸 수 없어요. 다시 연구하세요", status_code=409
         )
     target = state["recommended_version_id"]
     version = s.get(PipelineVersion, target)
@@ -586,7 +617,13 @@ def approve(s: Session, pid: str, rid: str, body: R.ApproveInput) -> dict[str, A
     previous = run.config["source_version_id"]
     now = s.get(PipelineVersion, previous) if previous else None
     pipelines.refuse_experimental(now.spec if now else None, version.spec)
-    _switch(s, pid, previous, target)
+    sides = [(state["origin_evaluation_id"], best.id)] if state.get("origin_evaluation_id") else []
+    if state.get("review"):
+        sides.append((state["review_evaluations"]["baseline"], state["review_evaluations"]["candidate"]))
+    found = [(evaluations.get_evaluation(s, pid, a), evaluations.get_evaluation(s, pid, b)) for a, b in sides]
+    # 최종 문항으로 잰 결과가 있으면 best는 최종 평가라 탐색 때의 기준과 조건이 다르다. 견줄 수 있는 짝만 쓴다.
+    pairs = [p for p in found if adoption.condition(s, p[0]) == adoption.condition(s, p[1])]
+    _switch(s, pid, previous, target, pairs, accept=body.accept)
     state["adoption"] = {"status": "active", "previous_version_id": previous, "active_version_id": target}
     run.status, run.state = "approved", state
     _step(s, run, "approve", "engine", {**state["adoption"], "reviewed": bool(state.get("review"))})
@@ -895,6 +932,10 @@ def _numbers(report: dict[str, Any]) -> dict[str, Any]:
     return {m: {k: v.get(k) for k in keys} for m, v in report["metrics"].items()}
 
 
+NO_GAIN_LIMIT = 2
+MEASURED = ("improved", "unchanged", "rejected")
+
+
 def _stop_reason(r: _Run, state: dict[str, Any]) -> str | None:
     if r.expired:
         return "시간 한도에 닿았어요"
@@ -902,6 +943,10 @@ def _stop_reason(r: _Run, state: dict[str, Any]) -> str | None:
         return "개선 라운드 한도에 닿았어요"
     if r.limits.max_evaluations - state["used_evaluations"] < 2:
         return "평가 횟수 한도에 닿았어요"
+    tried = [x for x in state["rounds"][1:] if any(c.get("outcome") in MEASURED for c in x["candidates"])]
+    recent = [any(c.get("outcome") == "improved" for c in x["candidates"]) for x in tried[-NO_GAIN_LIMIT:]]
+    if len(recent) == NO_GAIN_LIMIT and not any(recent):
+        return f"{NO_GAIN_LIMIT}번 이어서 나아지지 않아 멈췄어요"
     return None
 
 

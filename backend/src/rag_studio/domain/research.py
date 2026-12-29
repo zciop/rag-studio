@@ -114,7 +114,10 @@ class DiagnoseInput(_Strict):
 class ApproveInput(_Strict):
     confirmed: bool = False
     accept_unreviewed: bool = Field(default=False, description="별도 검토 평가 없이 적용하는 것을 받아들임")
-    accept_changed_sources: bool = Field(default=False, description="평가 뒤에 바뀐 자료를 쓰지 않는 것을 받아들임")
+    accept_changed_sources: bool = Field(
+        default=False, description="쓰지 않는다. 자료가 바뀌면 승인은 무효이고 다시 연구해야 한다", deprecated=True
+    )
+    accept: list[str] = Field(default_factory=list, max_length=10, description="받아들인 손실 이유 코드")
 
 
 class ConfirmInput(_Strict):

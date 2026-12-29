@@ -31,7 +31,7 @@ from ..runtime.cross_encoder import cross_model_of, cross_models_of
 from ..runtime.nodes import params_of
 from ..storage.files import FileStore, LocalFileStore
 from ..storage.models_data import Chunk, EvalCaseRow, ExportRow, IndexRow, PipelineVersion, Snapshot
-from . import budget, final_test, jobs, pipelines, snapshots
+from . import adoption, budget, final_test, jobs, pipelines, snapshots
 from .projects import get_project
 
 PKG_ROOT = Path(__file__).resolve().parents[1]  # backend/src/rag_studio
@@ -123,6 +123,23 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
         raise DomainError("VALIDATION_ERROR", "데이터 정책은 index_only 또는 include_text예요", status_code=422)
     checks: list[dict[str, Any]] = []
     blockers: list[dict[str, str]] = []
+    active_id = pipelines.get_pipeline(s, pid).active_version_id
+    if active_id != v.id:
+        gate = adoption.check(s, pid, v, s.get(PipelineVersion, active_id) if active_id else None)
+        if gate["rejected"]:
+            blockers.append({"code": "CANDIDATE_REJECTED", "message": "거절한 후보예요. 다시 평가한 뒤 내보내세요"})
+        elif gate["decision"] == "blocked" and not gate["was_active"]:
+            blockers.append({"code": "ADOPTION_BLOCKED", "message": "지금 구성보다 나빠진 후보라 내보내지 않아요"})
+        else:
+            checks.append(
+                {
+                    "key": "adoption",
+                    "status": "ok" if gate["improved"] else "warn",
+                    "message": "지금 쓰는 구성보다 나아진 것을 확인한 버전이에요"
+                    if gate["improved"]
+                    else "지금 쓰는 구성이 아니에요. 더 나은지 확인하지 못한 버전이에요",
+                }
+            )
     snap: Snapshot | None = None
     row: IndexRow | None = None
     try:

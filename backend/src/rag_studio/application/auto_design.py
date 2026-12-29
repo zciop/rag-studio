@@ -31,7 +31,7 @@ from ..storage.models_data import (
     PipelineVersion,
     Snapshot,
 )
-from . import auto_evaluation, datasets, final_test, jobs, learning, pipelines, snapshots
+from . import auto_evaluation, datasets, final_test, jobs, learning, pipelines, reader_compare, snapshots
 from .projects import get_project
 
 KIND = "auto.design"
@@ -40,7 +40,7 @@ MIN_ANSWERABLE = 8  # 이보다 적으면 후보를 고르지 않고 추천 규�
 LARGE_CHUNKS = 5000
 DENSE_CHUNKS = 2000
 OTHER_CHUNK = ChunkConfig(max_chars=400, overlap_chars=50)
-STAGES = ("snapshot", "questions", "candidates", "chunking", "answer", "apply")
+STAGES = ("snapshot", "questions", "candidates", "chunking", "answer", "reading", "apply")
 
 
 class _Step(jobs.JobContext):
@@ -111,6 +111,8 @@ def view(s: Session, pid: str) -> dict[str, Any] | None:
             done[e.data["stage"]] = e.data
         elif e.type == "result":
             result = e.data
+    # 단계가 늘기 전에 끝난 작업에는 새 단계의 기록이 없다. 하다 만 것처럼 보이지 않게 뺀다.
+    stages = [x for x in STAGES if x in done or job.status != "succeeded"]
     return {
         "job_id": job.id,
         "status": job.status,
@@ -118,8 +120,8 @@ def view(s: Session, pid: str) -> dict[str, Any] | None:
         "error": job.error,
         "created_at": job.created_at,
         "ended_at": job.ended_at,
-        "progress": {"done": job.progress_done, "total": len(STAGES)},
-        "stages": [{"stage": x, "done": x in done, **done.get(x, {})} for x in STAGES],
+        "progress": {"done": job.progress_done, "total": len(stages)},
+        "stages": [{"stage": x, "done": x in done, **done.get(x, {})} for x in stages],
         "result": result,
     }
 
@@ -211,6 +213,12 @@ def _questions(ctx: _Step, files: FileStore, snapshot_id: str) -> tuple[list[que
     }
 
 
+def _spoken(got: local_runner.Outcome) -> local_runner.Outcome:
+    """표에서 계산한 답은 결과 값만 채점한다. 뒤에 붙인 계산 과정은 섞인 다른 값이 아니다(평가·실패 분석과 같다)."""
+    table = got.result.notes.get("table") or {}
+    return replace(got, result=replace(got.result, answer=table["result"])) if table.get("result") else got
+
+
 def measure(
     runner: local_runner.Runner,
     drafts: Sequence[question_design.Draft],
@@ -226,7 +234,7 @@ def measure(
         if i % 10 == 0:
             stop()
         t0 = time.perf_counter()
-        got = runner.ask(d.question)
+        got = _spoken(runner.ask(d.question))
         times.append((time.perf_counter() - t0) * 1000)
         answered = got.result.status == "answered"
         if not d.answerable:
@@ -344,6 +352,34 @@ def _other_chunks(ctx: _Step, files: FileStore, snapshot_id: str) -> tuple[list[
         return pipelines.corpus_of(s, draft, files), _spans(s, draft)
 
 
+def _reading(
+    ctx: _Step, files: FileStore, snapshot_id: str, cfg: ChunkConfig, raw: dict[str, Any], corpus: Any, spans: Any
+) -> dict[str, Any]:
+    """PDF 읽기 방법만 바꿔 같은 문항으로 잰다. 제안만 하고 자료를 다시 읽지는 않는다."""
+    with ctx.db.session() as s:
+        snap = s.get(Snapshot, snapshot_id)
+        assert snap is not None
+        material = auto_evaluation.Material.load(s, files, snap)
+        used = datasets.used_test_documents(s, ctx.project_id)
+        blocked = {x.group for x in material.sources if x.document_id in used}
+        groups = compare_groups([x.group for x in material.sources]) - blocked
+        items, why = reader_compare.targets(s, files, snap, material, groups)
+    if not items:
+        return {"reason": why}
+
+    def run(chunks: Any, drafts: Any, where: Any) -> dict[str, Any]:
+        return _run_one(ctx, raw, chunks, drafts, where)
+
+    got = reader_compare.compare(items, cfg, corpus, spans, run, ctx.halt)
+    out = {**got, "documents": len(items), "names": sorted(t.name for t in items)}
+    if sum("measured" in r for r in got["rows"]) < 2:
+        return {**out, "reason": "READ_FAILED"}
+    picked, decision = pick(got["rows"], got["current"])
+    if decision == "TOO_FEW_QUESTIONS":
+        return {**out, "reason": decision}
+    return {**out, "picked": picked, "decision": decision}
+
+
 def _with_snapshot(raw: dict[str, Any], snapshot_id: str) -> dict[str, Any]:
     out = copy.deepcopy(raw)
     for node in out["nodes"]:
@@ -411,6 +447,7 @@ def _run(ctx: jobs.JobContext) -> None:
     dims: list[dict[str, Any]] = []
     chosen: dict[str, Any] = {}
     reason, has_tables, alternative, other = "", False, False, None
+    scanned, reading = 0, {}
 
     def said(stage: str, message: str, **data: Any) -> None:
         ctx.event("stage", message, {"stage": stage, **data})
@@ -433,14 +470,6 @@ def _run(ctx: jobs.JobContext) -> None:
                 )
                 scanned = sum(len((r.parse_error or {}).get("pages") or []) for r in _revisions(s, ctx.project_id))
             has_tables = rec["stats"]["table_signal"]
-            dims.append(
-                {
-                    "name": "parsing",
-                    "compared": False,
-                    "reason": "PAGES_NEED_OCR" if scanned else "ALL_READ",
-                    "count": scanned,
-                }
-            )
             said(stage, "자료 준비", documents=rec["stats"]["documents"], chunks=len(corpus), reused=reused)
         elif stage == "questions":
             drafts, info = _questions(step, files, snapshot_id)
@@ -537,6 +566,21 @@ def _run(ctx: jobs.JobContext) -> None:
             )
             if better:
                 chosen = {**chosen, "spec": plain, "measured": without}
+        elif stage == "reading":
+            raw = copy.deepcopy(chosen["spec"])
+            if not has_tables:  # 지금 읽기가 표를 못 찾았어도, 표를 되살리는 읽기가 그 표로 답할 수 있어야 한다
+                next(n for n in raw["nodes"] if n["type"] == "answer.extractive")["params"]["tables"] = True
+            if len(corpus) > LARGE_CHUNKS:
+                reading = {"reason": "LARGE_CORPUS"}
+            else:
+                cfg = OTHER_CHUNK if alternative else base_cfg
+                reading = _reading(step, files, snapshot_id, cfg, raw, corpus, spans)
+            compared = "decision" in reading
+            # 글자가 없는 쪽은 여기서 비교한 방법으로 풀리지 않는다. 비교 여부와 따로 알린다.
+            why = "SAME_QUESTIONS" if compared else "PAGES_NEED_OCR" if scanned else reading["reason"]
+            count = scanned if why == "PAGES_NEED_OCR" else reading.get("documents")
+            dims.insert(0, {"name": "parsing", "compared": compared, "reason": why, "count": count, "scanned": scanned})
+            said(stage, "읽기 방법 비교", **reading)
         else:
             if alternative:
                 snapshot_id, _ = _snapshot(step, OTHER_CHUNK)
@@ -557,6 +601,7 @@ def _run(ctx: jobs.JobContext) -> None:
                     "measured": chosen["measured"],
                     "alternatives": [{k: r[k] for k in ("id", "label", "tradeoffs", "measured")} for r in rows],
                     "dimensions": dims,
+                    "reading": reading,
                     "basis": "draft",
                     "cost": 0,
                     "external_calls": 0,

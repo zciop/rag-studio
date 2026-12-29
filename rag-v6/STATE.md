@@ -29,6 +29,23 @@ v6.0은 v5 저장소에 **하나의 RAG Studio로** 합친다. v6 시제품을 �
 | 추적표 | 전체 | `rag-v6/trace.py`: 63개 기능·14개 연구를 v5 모듈·시험 파일에 잇는다. 근거 파일이 없으면 실패 | `test_v6_trace.py` 2 |
 | main E2E 실패 | P0 UX | 휴지통 버튼 접근 이름 수정, 시험 2건 선택자 정밀화 | CI E2E |
 
+## 통합 단위 v6-02: Skill 패키징(F08) · 플러그인 계약(F13)
+
+별도 앱이 아니라 v5 내보내기(`application/exports.py`) 위에 얹었다. MCP 서버처럼 모든 패키지에 기본으로 들어간다.
+
+| 항목 | 내용 |
+|---|---|
+| Skill | `skills/<이름>/SKILL.md`. Agent Skills 머리말(name·description) + MCP 서버·`rag.py` 실행 안내. 이름·구성 버전·문서 수·MCP 도구·rag.py 명령·답변 능력·데이터 정책은 manifest에서만 가져온다. 검색 전용 패키지는 '항상 기권'으로 적고 없는 답변 능력을 적지 않는다 |
+| 플러그인 계약 | `plugin.json`(`rag-studio-plugin/1`): 내보내기 ID·형식·구성 버전·구성 해시·manifest SHA256, 진입점(mcp·query·answer·info, 모두 `python <패키지 안 스크립트>`), 권한(`read_package` + manifest가 요구하는 네트워크만: `model_download`·`local_ollama`, 기본 없음), plugin.json을 뺀 모든 파일의 SHA256 |
+| 검사기 | `export_plugin.validate`: 모르는 계약 버전, manifest·Studio 저장본과 버전·ID 불일치, 해시 불일치, 목록에 없는 파일, 절대 경로·`..`·역슬래시·드라이브, 심볼릭 링크, 넘친 권한, 패키지 밖·목록 밖 진입점, 중복 JSON 키를 거부한다. 파일을 읽고 해시만 계산하며 패키지 코드를 불러오거나 실행하지 않는다 |
+| 연결 | 생성 직후 '플러그인 계약 검사' 단계, 독립 실행 검증의 '파일 해시 확인' 단계. plugin.json이 바뀌거나 없으면 검증 실패(설치·실행 단계는 건너뜀). 이 계약 전에 만든 패키지는 '플러그인 계약 없음(이전 버전)'으로 적고 통과로 세지 않는다 |
+| 시험 | `test_export_plugin.py` 31개(LOCAL). 기존 내보내기 시험 5개 파일 그대로 통과 |
+
+- 상태: F08·F13 IMPLEMENTED, 인수 NOT_MET. 명세의 인수 기준(실제 Claude·Codex 호스트 실행, 적대적 패키지 벤치마크)은 저장소 안에서 확인할 수 없다. 실제 호스트에서 Skill을 불러 본 적 없다.
+- `plugin.json`은 RAG Studio 자체 형식이다. 특정 호스트(예: Claude Code 플러그인)의 매니페스트 형식이라고 주장하지 않는다.
+- 진행률: P2 15.9% → 25.0%(+9.1%p), 전체 53.2% → 56.3%(+3.1%p). P0·P1 변화 없음.
+- 이 브랜치 기준 커밋(`fb1c81a`)에서 이미 `test_english_errors.py` 1건이 실패한다(v6-01의 SDK·breakdown 오류 글 5개에 영어 없음). 이번 단위의 글은 영어를 넣었고, 그 5개는 v6-01 쪽에서 고칠 일로 남긴다.
+
 ## 진행률 (가중치: 구현 1, 일부 0.5, 미착수·차단 0)
 
 `uv run python rag-v6/trace.py --junit <결과.xml> --out rag-v6/results`로 다시 낸다. 숫자는 `rag-v6/results/trace-summary.json`.
@@ -61,7 +78,7 @@ v6.0은 v5 저장소에 **하나의 RAG Studio로** 합친다. v6 시제품을 �
 
 1. **P1**: 반사실 보고(D04)를 실험 화면에 보인다. 중단·재개(C06) 시나리오 시험.
 2. **P0**: 평가 화면에 언어 방향 표를 보인다. 목적 발견(A01)·위험 발견(A07)을 자료 분석에 잇는다.
-3. **P2**: 플러그인 계약(F13)·Skill 패키징(F08)을 v5 Export 위에 만든다. Claude·Codex·Deep Agents·Nebius 실측은 소유자 계정·키가 필요해 BLOCKED.
+3. **P2**: 플러그인 계약(F13)·Skill 패키징(F08)은 v6-02에서 구현(인수 NOT_MET). Claude·Codex·Deep Agents·Nebius 실측은 소유자 계정·키가 필요해 BLOCKED.
 4. Windows 판정 시간 시험의 일시 지연을 다시 보면 원인을 따로 본다.
 
 ## 소유자 확인 필요

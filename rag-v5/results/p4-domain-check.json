@@ -1,0 +1,63 @@
+{
+ "mode": "LOCAL",
+ "rule_version": 1,
+ "sets": {
+  "finqa": {
+   "expected": "finance",
+   "documents": 299,
+   "right": 116,
+   "unknown": 179,
+   "other": 4,
+   "by_domain": {
+    "unknown": 179,
+    "finance": 116,
+    "policy": 4
+   },
+   "right_when_decided": 0.967,
+   "recall": 0.388,
+   "recall_95": [
+    0.334,
+    0.444
+   ]
+  },
+  "tatqa": {
+   "expected": "finance",
+   "documents": 277,
+   "right": 44,
+   "unknown": 232,
+   "other": 1,
+   "by_domain": {
+    "unknown": 232,
+    "finance": 44,
+    "policy": 1
+   },
+   "right_when_decided": 0.978,
+   "recall": 0.159,
+   "recall_95": [
+    0.121,
+    0.207
+   ]
+  },
+  "repository_docs": {
+   "expected": "technical",
+   "documents": 97,
+   "right": 22,
+   "unknown": 75,
+   "other": 0,
+   "by_domain": {
+    "unknown": 75,
+    "technical": 22
+   },
+   "right_when_decided": 1.0,
+   "recall": 0.227,
+   "recall_95": [
+    0.155,
+    0.32
+   ]
+  }
+ },
+ "files": {
+  "finqa": "a847fb7e0d61a3125a1e2909852df6b89f1ee64d2c5ff1bf689e332214deee51",
+  "tatqa": "c4d08418359c1d76468dec420ee748a37f48c06b63cb8ec2766f19d5d314b597"
+ }
+}

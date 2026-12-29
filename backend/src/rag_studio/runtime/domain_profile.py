@@ -35,12 +35,14 @@ TERMS: dict[str, tuple[str, ...]] = {
         "api", "database", "troubleshooting", "voltage", "command line",
     ),
     "medical": (
-        "환자", "진료", "처방", "복용", "투여", "부작용", "질환", "증상", "의약품", "임상", "수술", "patient", "patients",
-        "clinical", "dosage", "symptoms", "diagnosis", "disease", "treatment", "adverse", "cancer", "therapy",
+        "환자", "진료", "처방", "복용", "투여", "부작용", "질환", "증상", "의약품", "임상", "수술", "patient",
+        "patients", "clinical", "dosage", "symptoms", "diagnosis", "disease", "treatment", "adverse",
+        "cancer", "therapy",
     ),
     "education": (
-        "강의", "수강", "학습 목표", "과제", "교과", "학생", "시험 범위", "학점", "교재", "단원", "syllabus", "coursework",
-        "students", "curriculum", "homework", "lecture", "learning objectives", "semester", "classroom", "grading",
+        "강의", "수강", "학습 목표", "과제", "교과", "학생", "시험 범위", "학점", "교재", "단원", "syllabus",
+        "coursework", "students", "curriculum", "homework", "lecture", "learning objectives", "semester",
+        "classroom", "grading",
     ),
     "research": (
         "선행 연구", "연구 방법", "가설", "실험군", "대조군", "참고문헌", "초록", "표본", "통계적으로 유의", "논문",

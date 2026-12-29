@@ -653,4 +653,5 @@ export const MESSAGES: Readonly<Record<string, string>> = {
   "keep은 0.3에서 1.0 사이 숫자예요": "keep must be a number from 0.3 to 1.0.",
   "끝난 평가에서만 효과를 잴 수 있어요": "Impact can only be measured on a finished evaluation.",
   "손으로 할 때 걸리는 시간은 0분보다 크고 600분 이하로 적어 주세요": "Enter the manual time as more than 0 and at most 600 minutes.",
+  "수준은 beginner, intermediate, expert 중 하나예요": "The level must be beginner, intermediate or expert.",
 };

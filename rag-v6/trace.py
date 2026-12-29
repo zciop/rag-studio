@@ -543,7 +543,17 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "무결성 단계에 연결. 실제 호스트 설치·적대적 벤치마크 없음 → 인수 NOT_MET",
     ),
     ("F15", "Contribution system", "P2", "PARTIAL", False, ["../../../CONTRIBUTING.md"], [], "기여 안내 문서만"),
-    ("A06", "Expertise profiling", "P2", "NOT_STARTED", False, [], [], "역할만으로 숙련도 추정 금지"),
+    (
+        "A06",
+        "Expertise profiling",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/learning_progress.py"],
+        ["test_learning_progress.py"],
+        "v6-09 스스로 말한 수준과 복습 처음 정답률로 본 수준 비교(10문항 미만은 판단 안 함), 역할 미사용."
+        " 실제 과업 결과 비교가 없어 인수 NOT_MET",
+    ),
     (
         "A08",
         "Impact estimation",
@@ -555,7 +565,18 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "v6-08 평가의 실측 실행 시간과 사용자가 적은 수작업 시간을 나란히 보이고 아낀 시간은 추정으로만 표시."
         " 사람 과업 시간 실측이 없어 인수 NOT_MET",
     ),
-    ("E03", "Adaptive explanation", "P2", "NOT_STARTED", False, [], [], ""),
+    (
+        "E03",
+        "Adaptive explanation",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/learning_progress.py", "application/learning.py"],
+        ["test_learning_progress.py"],
+        "v6-09 개념 도움말을 수준(처음·중간·숙련)에 맞게 고름."
+        " 수준은 사용자가 고르거나 복습 결과로 봄(역할로 짐작 안 함)."
+        " 이해도 +10pp는 사람 실험이 필요해 인수 NOT_MET",
+    ),
     (
         "E05",
         "Failure education",
@@ -576,8 +597,28 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         ["test_eval_result.py"],
         "확정·참고용 점수 표시. 수용률 측정 없음",
     ),
-    ("E07", "Concept progress", "P2", "NOT_STARTED", False, [], [], ""),
-    ("E08", "Knowledge transfer", "P2", "NOT_STARTED", False, [], [], ""),
+    (
+        "E07",
+        "Concept progress",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/learning_progress.py"],
+        ["test_learning_progress.py"],
+        "v6-09 복습 문제 처음 푼 결과로 개념별 진도와 숙련을 따로, 사전(첫 묶음)·사후(새 묶음) 비교."
+        " 실제 학습자 자료가 없어 인수 NOT_MET",
+    ),
+    (
+        "E08",
+        "Knowledge transfer",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/learning_progress.py"],
+        ["test_learning_progress.py"],
+        "v6-09 앞서 보지 않은 문서 근거 문항과 본 문서 문항의 처음 정답률 비교."
+        " +10pp는 실제 학습자 자료가 필요해 인수 NOT_MET",
+    ),
     (
         "E09",
         "Learning assessment",

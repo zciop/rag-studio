@@ -34,6 +34,7 @@ export const PROJECT_NAV: ProjectNavGroup[] = [
       { path: "research", labelKey: "nav.research" },
       { path: "optimize", labelKey: "nav.optimize" },
       { path: "connections", labelKey: "nav.connections" },
+      { path: "acceptance", labelKey: "nav.acceptance" },
     ],
   },
   {

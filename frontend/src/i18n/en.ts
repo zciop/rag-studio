@@ -5,6 +5,7 @@ import { languageEn } from "./catalog.language";
 import { counterfactualEn } from "./catalog.counterfactual";
 import { purposeEn } from "./catalog.purpose";
 import { riskEn } from "./catalog.risk";
+import { acceptanceEn } from "./catalog.acceptance";
 
 export const EN: Readonly<Record<string, string>> = {
   ...exportEn,
@@ -13,6 +14,7 @@ export const EN: Readonly<Record<string, string>> = {
   ...counterfactualEn,
   ...riskEn,
   ...purposeEn,
+  ...acceptanceEn,
   "앱 설정": "App settings",
   "이 PC 전체에 적용돼요. 프로젝트별 선택은 각 프로젝트 설정에서 바꿔요.": "These apply to this whole PC. Per-project choices are in each project's settings.",
   "설정 영역": "Settings sections",

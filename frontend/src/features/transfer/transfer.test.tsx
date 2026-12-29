@@ -15,7 +15,7 @@ const shown: TransferPreview = {
   id: "trf_1", project_id: "p1", status: "pending", provider_id: "ext", endpoint: "api.example.com", model: "m",
   payload_sha256: "a".repeat(64),
   manifest: { documents: [{ document_id: "d1", pages: [1, 3] }], chars: 1200, images: 0, masked: { "이메일": 2 } },
-  cost_max: 1.5, remaining: 10, sent: false, cost: null, error_code: null, recovery: null, created_at: "2026-12-29T00:00:00Z",
+  cost_max: 1.5, remaining: 10, document_names: { d1: "규정.pdf" }, sent: false, cost: null, error_code: null, recovery: null, created_at: "2026-12-29T00:00:00Z",
   preview: [{ role: "user", text: "환불 기한은? [이메일]" }],
   local_options: [{ id: "extractive", ready: true }, { id: "ollama", ready: null }],
 };
@@ -41,7 +41,7 @@ function show(node: ReactNode) {
 
 function dialog(transfer = shown) {
   const on = { approved: vi.fn(), cancelled: vi.fn(), local: vi.fn() };
-  show(<TransferDialog transfer={transfer} names={{ d1: "규정.pdf" }} onApproved={on.approved} onCancelled={on.cancelled} onLocal={on.local} />);
+  show(<TransferDialog transfer={transfer} onApproved={on.approved} onCancelled={on.cancelled} onLocal={on.local} />);
   return on;
 }
 

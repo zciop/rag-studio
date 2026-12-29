@@ -188,10 +188,8 @@ def prepare(
     get_project(s, pid)
     masked, counts, images = mask_messages(messages)
     ids = {str(d["document_id"]) for d in documents}
-    known = (
-        set(s.scalars(select(Document.id).where(Document.project_id == pid, Document.id.in_(ids)))) if ids else set()
-    )
-    if known != ids:
+    names = {d.id: d.name for d in s.scalars(select(Document).where(Document.project_id == pid, Document.id.in_(ids)))}
+    if set(names) != ids:
         raise NotFoundError("문서")
     text = "\n".join(llm.message_text(m["content"]) for m in masked)
     info = budget.gate(s, pid, p, model, text, max_tokens, True, extra_input_tokens=extra_input_tokens)
@@ -239,10 +237,11 @@ def prepare(
         own.add(row)
         _event(own, row, "previewed", masked=sum(counts.values()), images=images)
         out = to_out(own, row)
-    # 가린 본문은 이 응답에만 있다. 저장하지 않는다.
+    # 가린 본문과 문서 이름은 이 응답에만 있다. 저장하지 않는다.
     return {
         **out,
         "remaining": info["remaining"],
+        "document_names": names,
         "preview": [{"role": m["role"], "text": llm.message_text(m["content"])} for m in masked],
         "local_options": local_options(s, purpose),
     }

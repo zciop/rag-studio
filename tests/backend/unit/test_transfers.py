@@ -128,6 +128,7 @@ def test_preview_then_approval_then_one_masked_send(db: Database):  # noqa: F811
     assert wire.sent == []
     assert (shown["endpoint"], shown["model"], shown["status"]) == ("api.example.com", "m", "pending")
     assert shown["manifest"]["documents"] == [{"document_id": "d1", "pages": [1, 3]}]
+    assert shown["document_names"] == {"d1": "규정"}
     assert shown["manifest"]["masked"] == {"이메일": 1, "전화번호": 1}
     assert "hong@" not in str(shown) and "[이메일]" in shown["preview"][1]["text"]
     assert shown["cost_max"] > 0 and shown["remaining"] == 10

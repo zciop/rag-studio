@@ -27,6 +27,7 @@ export interface Transfer {
 
 export interface TransferPreview extends Transfer {
   remaining: number;
+  document_names: Record<string, string>;
   preview: { role: "system" | "user" | "assistant"; text: string }[];
   local_options: { id: "extractive" | "ollama"; ready: boolean | null }[];
 }

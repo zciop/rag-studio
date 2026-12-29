@@ -8,9 +8,8 @@ import { localeTag, sx, useLang } from "../../i18n/tx";
 import { transferError, tt } from "./text";
 import type { Transfer, TransferPreview } from "./types";
 
-export function TransferDialog({ transfer, names = {}, onApproved, onCancelled, onLocal }: {
+export function TransferDialog({ transfer, onApproved, onCancelled, onLocal }: {
   transfer: TransferPreview;
-  names?: Record<string, string>;
   onApproved: (transferId: string) => void;
   onCancelled: () => void;
   onLocal: () => void;
@@ -50,7 +49,7 @@ export function TransferDialog({ transfer, names = {}, onApproved, onCancelled, 
         <dt>{tt("model")}</dt><dd className="mono">{transfer.model}</dd>
         <dt>{tt("documents")}</dt>
         <dd>{m.documents.length === 0 ? tt("documentsNone") : m.documents.map((d) => {
-          const name = names[d.document_id] ?? d.document_id;
+          const name = transfer.document_names[d.document_id] ?? d.document_id;
           return <div key={d.document_id}>{d.pages.length ? tt("pages", { name, pages: d.pages.join(", ") }) : name}</div>;
         })}</dd>
         <dt>{tt("size")}</dt><dd>{tt("sizeValue", { chars: plain(m.chars), images: m.images })}</dd>

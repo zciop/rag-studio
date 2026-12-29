@@ -17,6 +17,8 @@ from rag_studio.runtime import answer_metrics, engine, memory
 from rag_studio.settings import Settings
 from rag_studio.storage.models_data import CaseResultRow, Chunk, EvaluationRow, IndexRow, Job, ResearchRunRow
 
+pytestmark = pytest.mark.usefixtures("steady_clock")
+
 ANIMALS = (
     "수달 고래 여우 사슴 늑대 참새 부엉이 거북 문어 연어 토끼 고슴도치 두루미 황새 너구리 다람쥐 표범 물개 해마 가재"
 )

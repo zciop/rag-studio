@@ -132,6 +132,7 @@ def steps(run: dict[str, Any], kind: str) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------- 전체 흐름
 
 
+@pytest.mark.usefixtures("steady_clock")
 @pytest.mark.parametrize("kind", ["rules", "mock"])
 def test_full_flow_measures_then_waits_for_approval(client: TestClient, app, kind: str):
     x = setup(client, app)
@@ -180,6 +181,7 @@ def test_full_flow_measures_then_waits_for_approval(client: TestClient, app, kin
     assert active(client, x) == x["vid"]
 
 
+@pytest.mark.usefixtures("steady_clock")
 def test_unreviewed_result_needs_explicit_acceptance_and_other_paths_are_closed(client: TestClient, app):
     x = setup(client, app)
     run = study(client, app, x)
@@ -466,6 +468,7 @@ def test_paused_time_is_not_charged_by_other_work(client: TestClient, app):
     assert left() == pytest.approx(before, abs=8)
 
 
+@pytest.mark.usefixtures("steady_clock")
 def test_crashed_review_is_a_failed_review(client: TestClient, app, monkeypatch):
     """실행 오류로 끝난 검토는 '검토하지 않음'으로 넘기지 않는다."""
     x = setup(client, app)
@@ -489,6 +492,7 @@ def test_crashed_review_is_a_failed_review(client: TestClient, app, monkeypatch)
     )
 
 
+@pytest.mark.usefixtures("steady_clock")
 def test_unexecuted_review_is_not_a_failed_review(client: TestClient, app):
     """한도가 남아 있어도 다 실행하지 못한 검토는 탈락이 아니라 '검토하지 못함'이다."""
     x = setup(client, app)
@@ -544,6 +548,7 @@ def test_silent_server_can_be_cancelled_before_the_first_chunk():
     assert caught.value.code == "LLM_CANCELLED" and time.monotonic() - began < 5
 
 
+@pytest.mark.usefixtures("steady_clock")
 def test_time_limit_covers_review_and_leaves_it_unreviewed(client: TestClient, app):
     x = setup(client, app)
     review = dataset(client, x["base"], "검토", x["rows"][12:])  # type: ignore[arg-type]
@@ -569,6 +574,7 @@ def test_time_limit_covers_review_and_leaves_it_unreviewed(client: TestClient, a
     assert code(client.post(f"{url}:approve", json={"confirmed": True})) == "UNREVIEWED_CONFIRM_REQUIRED"
 
 
+@pytest.mark.usefixtures("steady_clock")
 def test_approved_version_stays_usable_after_manual_change(client: TestClient, app):
     x = setup(client, app)
     run = study(client, app, x)
@@ -932,6 +938,7 @@ def test_external_planner_is_blocked_by_default(client: TestClient, app, monkeyp
     assert not model.requests
 
 
+@pytest.mark.usefixtures("steady_clock")
 def test_external_contract_reserves_settles_and_stops_at_budget(client: TestClient, app, monkeypatch):
     x = setup(client, app)
     monkeypatch.setenv("NEBIUS_API_KEY", "test-value")  # check-secrets: allow

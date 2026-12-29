@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
+from rag_studio.runtime import llm
 from rag_studio.storage import db
 from rag_studio.storage.migrate import downgrade, upgrade
 
@@ -41,6 +43,15 @@ def local_address(monkeypatch: pytest.MonkeyPatch) -> None:
         original(self, app, base_url, **kwargs)
 
     monkeypatch.setattr(TestClient, "__init__", init)
+
+
+@pytest.fixture
+def steady_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """평가의 시계를 부를 때마다 1ms씩 가게 한다. 시험 컴퓨터가 잠깐 멈춘 것을 후보가 느려진 것으로 재지 않는다.
+
+    '느려짐' 판정 자체는 정해 둔 지연 값으로 따로 시험한다. 판정 기준과 제한 시간은 그대로다."""
+    ticks = count(1)
+    monkeypatch.setattr(llm, "monotonic", lambda: next(ticks) / 1000)
 
 
 @pytest.fixture

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -17,6 +18,8 @@ from rag_studio.runtime import adoption as policy
 from rag_studio.runtime import route
 from rag_studio.settings import Settings
 from rag_studio.storage.models_data import AdoptionEvent, CaseResultRow, EvaluationRow
+
+pytestmark = pytest.mark.usefixtures("steady_clock")
 
 
 def rows(marks: str, score: Any = None, **extra: Any) -> list[policy.Case]:
@@ -52,6 +55,14 @@ def test_policy(before: str, after: str, decision: str, code: str | None):
     got = policy.judge(rows(before), rows(after), "q")
     assert got["decision"] == decision and (code is None or code in codes(got))
     assert got["improved"] is (decision == "adopt")  # 같거나 표본이 적으면 개선이라고 하지 않는다
+
+
+@pytest.mark.parametrize(("after", "asked"), [(10.0, False), (59.0, False), (61.0, True), (6468.0, True)])
+def test_policy_asks_when_a_better_candidate_is_slower(after: float, asked: bool):
+    """더 맞혀도 느려졌으면 확인을 받는다. 50ms 이하의 흔들림은 느려진 것으로 보지 않는다."""
+    slow = [replace(r, latency_ms=after) for r in rows("rrhh" * 10)]
+    got = policy.judge(rows("rwhh" * 10), slow, "q")
+    assert ("SLOWER" in codes(got)) is asked and got["decision"] == ("review" if asked else "adopt")
 
 
 def test_policy_reports_the_lost_questions_and_never_hides_them_behind_a_better_total():

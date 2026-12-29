@@ -15,6 +15,8 @@ from rag_studio.application.experiments import paired_acceptance
 from rag_studio.settings import Settings
 from rag_studio.storage.models_data import EvaluationRow
 
+pytestmark = pytest.mark.usefixtures("steady_clock")
+
 
 @pytest.fixture
 def app(tmp_path: Path, migrated_url: str):

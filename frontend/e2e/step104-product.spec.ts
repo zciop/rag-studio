@@ -123,7 +123,7 @@ test("P1-03: 모든 화면을 영어로 쓰고, 목표·독립 실행 결과가 
     await audit(page, path, wide.has(path) ? [1280, 1440, 1920] : [1280]);
     await page.locator("details:not([open]) > summary").evaluateAll((all) => all.forEach((x) => ((x.parentElement as HTMLDetailsElement).open = true)));
     // 시험 도중 다른 시험이 만든 프로젝트·템플릿 이름은 사용자가 쓴 글이므로 목록과 설정 화면에서는 세지 않는다
-    const projects = async () => [...await get("/projects?include_archived=true"), ...await get("/backups")].flatMap((x) => Object.values(x).filter((v) => typeof v === "string"));
+    const projects = async () => [...await get("/projects?include_archived=true"), ...await get("/trash/projects"), ...await get("/backups")].flatMap((x) => Object.values(x).filter((v) => typeof v === "string"));
     const own = path === "/" || path.startsWith("/settings/") ? await projects() : path === "/templates" ? (await get("/templates")).flatMap((t: { name: string; purpose: string }) => [t.name, t.purpose]) : [];
     const left = (await hangul(page)).filter((x) => !own.some((name: string) => name && x.includes(name)));
     expect.soft(left, `${path} 남은 한국어`).toEqual([]);

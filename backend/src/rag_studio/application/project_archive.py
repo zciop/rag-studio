@@ -371,6 +371,9 @@ def _rewrite(rows: dict[str, list[dict[str, Any]]], mapping: dict[str, str]) -> 
         if row["status"] == "running":  # 멈춘 연구를 다른 프로젝트에서 이어서 하지 않는다
             row["status"] = "cancelled"
             row["state"] = {**row["state"], "reason": "가져온 이력이에요. 새 연구를 시작하세요", "pending_step": None}
+    for row in rewritten["tool_runs"]:
+        if row["status"] in ("queued", "running"):
+            row["status"] = "cancelled"
     for row in rewritten["evaluations"]:
         row["preflight"]["budget_scope_version"] = None
     for row in rewritten["external_connections"]:

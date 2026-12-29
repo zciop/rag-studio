@@ -5,9 +5,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CartesianGrid, LabelList, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import { HelpButton } from "../features/learning/Learning";
 import { api, errorMessage, type JobInfo, type ExperimentCandidate, type ExperimentCompare, type ExperimentSummary, type PipelineVersionInfo } from "../api/client";
+import { AcceptLosses, AdoptionProblem, DecisionBadge, Verdict } from "../features/adoption/Adoption";
 import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toast";
-import { Badge, Button, Card, EmptyState, Notice, SelectField, Spinner, type Tone } from "../components/ui";
+import { Badge, Button, Card, EmptyState, Notice, SelectField, Spinner, TextField, type Tone } from "../components/ui";
 import { LoadProblems } from "../components/LoadProblems";
 import { METRIC_LABEL } from "./EvaluationsPage";
 import { denominators, metricValue } from "./EvalReportPage";
@@ -49,6 +50,9 @@ export function ExperimentPage() {
   const [metric, setMetric] = useState<string | null>(null);
   const [asked, setAsked] = useState(false);
   const [applyTarget, setApplyTarget] = useState<ExperimentCandidate | null>(null);
+  const [accepted, setAccepted] = useState<string[]>([]);
+  const [rejecting, setRejecting] = useState<ExperimentCandidate | null>(null);
+  const [reason, setReason] = useState("");
   const [restore, setRestore] = useState<{ previous: string | null; applied: string } | null>(null);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["experiment", pid, xid] });
@@ -67,13 +71,18 @@ export function ExperimentPage() {
   });
   const apply = useMutation({
     mutationFn: (c: ExperimentCandidate) =>
-      api.post<{ active_version_id: string; previous_version_id: string | null }>(`/projects/${pid}/experiments/${xid}/candidates/${c.id}:activate`, { confirm: true }),
+      api.post<{ active_version_id: string; previous_version_id: string | null }>(`/projects/${pid}/experiments/${xid}/candidates/${c.id}:activate`, { confirm: true, accept: accepted }),
     onSuccess: (r) => {
       setApplyTarget(null);
       setRestore({ previous: r.previous_version_id, applied: r.active_version_id });
       refresh();
       qc.invalidateQueries({ queryKey: ["versions", pid] });
     },
+    onError: refresh, // 판정이 바뀌었을 수 있다. 이유는 대화 상자 안에 보인다
+  });
+  const reject = useMutation({
+    mutationFn: (c: ExperimentCandidate) => api.post(`/projects/${pid}/experiments/${xid}/candidates/${c.id}:reject`, { reason }),
+    onSuccess: () => { setRejecting(null); setReason(""); refresh(); toast({ tone: "ok", message: tx("거절을 기록했어요. 다시 평가하기 전에는 어디서도 적용되지 않아요") }); },
     onError: onErr,
   });
   const undo = useMutation({
@@ -110,6 +119,8 @@ export function ExperimentPage() {
   const points = done
     .filter((c) => c.metrics[e.primary_metric]?.value !== null && c.metrics[e.primary_metric] && c.latency_ms.p50 !== null)
     .map((c) => ({ label: c.label, x: Math.round(c.latency_ms.p50 ?? 0), y: c.metrics[e.primary_metric].value as number, pareto: e.pareto.includes(c.label) }));
+
+  const target = cands.find((c) => c.id === applyTarget?.id) ?? applyTarget;
 
   return (
     <div className="page page--wide">
@@ -204,6 +215,7 @@ export function ExperimentPage() {
                           <Badge tone={st.tone}>{st.label}</Badge>
                           {!complete && <span className="muted"> {c.executed}/{c.total}</span>}
                           {c.error && <div className="muted">{errorText(c.error)}</div>}
+                          {c.adoption && <div><DecisionBadge decision={c.adoption.decision} /> {c.adoption.rejected && <Badge tone="err">{tx("거절한 후보")}</Badge>}</div>}
                           {c.acceptance && <><div><Badge tone={c.acceptance.passed?"ok":"warn"}>{c.acceptance.passed?tx("목표 충족"):tx("적용 보류")}</Badge></div>{!c.acceptance.passed && <div className="muted">{c.acceptance.reasons.join(" · ")}</div>}{c.acceptance.paired !== undefined && <div className="muted">{tx("하락 {0}/{1}문항", c.acceptance.worsened, c.acceptance.paired)}</div>}</>}
                         </td>
                         <td>
@@ -218,9 +230,10 @@ export function ExperimentPage() {
                           <Button size="sm" variant="ghost" disabled={e.approval_locked || !ready || rerun.isPending} onClick={() => rerun.mutate(c.id)}>
                             {tx("다시 실행")}
                           </Button>
-                          <Button size="sm" disabled={!complete || c.version_id === e.active_version_id || c.acceptance?.passed === false} onClick={() => setApplyTarget(c)}>
+                          <Button size="sm" disabled={!complete || c.version_id === e.active_version_id || c.acceptance?.passed === false || c.adoption?.rejected || c.adoption?.decision === "blocked"} onClick={() => { apply.reset(); setAccepted([]); setApplyTarget(c); }}>
                             {tx("적용…")}
                           </Button>
+                          {complete && c.version_id !== e.active_version_id && !c.adoption?.rejected && <Button size="sm" variant="ghost" onClick={() => setRejecting(c)}>{tx("거절…")}</Button>}
                         </td>
                       </tr>
                     );
@@ -230,6 +243,16 @@ export function ExperimentPage() {
             )}
             <p className="field__hint">{tx("일반 실험은 동일 스냅샷, 청킹 실험은 승인된 동일 원문 스냅샷만 비교해요. 실패한 후보도 행은 남고 점수는 ‘—’로 보여요.")}</p>
           </Card>
+
+          {cands.length > 1 && (
+            <Card title={tx("바꾼 변수와 재현 정보")}>
+              <ul className="stack">{cands.map((c) => (
+                <li key={c.id}><strong>{c.label}</strong>{" "}
+                  {c.changes?.length ? c.changes.map((x) => `${x.node}${x.path ? `.${x.path}` : ""}: ${JSON.stringify(x.a) ?? "—"} → ${JSON.stringify(x.b) ?? "—"}`).join(" · ") : tx("기준과 같은 설정")}
+                  <div className="muted mono">{c.reproduction ? `code ${c.reproduction.code_sha256.slice(0, 12)} · app ${c.reproduction.environment.app} · python ${c.reproduction.environment.python} · seed ${f.seed}` : tx("재현 정보가 없는 예전 평가예요")}</div></li>
+              ))}</ul>
+            </Card>
+          )}
 
           <Card title={tx("차이 검정 · 문항 단위")}>
             {done.length < 2 ? (
@@ -332,12 +355,15 @@ export function ExperimentPage() {
         footer={
           <>
             <Button onClick={() => setApplyTarget(null)}>{tx("취소")}</Button>
-            <Button variant="primary" disabled={apply.isPending} onClick={() => applyTarget && apply.mutate(applyTarget)}>
+            <Button variant="primary" disabled={apply.isPending || (target?.adoption?.must_accept ?? []).some((x) => !accepted.includes(x))} onClick={() => applyTarget && apply.mutate(applyTarget)}>
               {tx("적용")}
             </Button>
           </>
         }
       >
+        {target?.adoption && <Verdict verdict={target.adoption} />}
+        {!!target?.adoption?.must_accept.length && target.adoption.decision !== "blocked" && <AcceptLosses codes={target.adoption.must_accept} reasons={target.adoption.reasons} value={accepted} onChange={setAccepted} />}
+        {apply.isError && <AdoptionProblem error={apply.error} />}
         {applyTarget && (
           <ul className="preflight__list">
             <li>
@@ -351,6 +377,12 @@ export function ExperimentPage() {
             </li>
           </ul>
         )}
+      </Modal>
+
+      <Modal open={!!rejecting} onOpenChange={(o) => !o && setRejecting(null)} title={rejecting ? tx("{0}(v{1})를 거절할까요?", rejecting.label, rejecting.version_seq) : ""}
+        description={tx("이 구성은 다시 평가하기 전까지 적용하거나 내보낼 수 없어요. 지금 구성은 그대로예요.")}
+        footer={<><Button onClick={() => setRejecting(null)}>{tx("취소")}</Button><Button variant="danger" disabled={reject.isPending} onClick={() => rejecting && reject.mutate(rejecting)}>{tx("거절")}</Button></>}>
+        <TextField id="reject-reason" label={tx("거절한 이유 (선택)")} value={reason} maxLength={400} onChange={(ev) => setReason(ev.target.value)} />
       </Modal>
     </div>
   );

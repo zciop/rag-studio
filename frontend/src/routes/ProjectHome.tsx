@@ -51,6 +51,7 @@ export function ProjectHome() {
           {indexReady&&!sourceBlocked&&d.next_action.kind!=="open_playground"&&<Button onClick={()=>nav(base+"/playground")}>{tx("실제 질문으로 확인")}</Button>}
           {evaluated&&indexReady&&!sourceBlocked&&<Button onClick={()=>nav(base+"/export")}>{tx("내보내기 점검")}</Button>}
         </div>
+        <p className="row wrap"><Link to={base+"/purpose"}>{tx("목적 정하기")}</Link><Link to={base+"/tools"}>{tx("작업 도구")}</Link></p>
       </section>
 
       <section aria-label={tx("현재 RAG 준비 상태")} className="project-home__section">

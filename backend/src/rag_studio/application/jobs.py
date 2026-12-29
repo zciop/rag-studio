@@ -247,7 +247,7 @@ def _claim(db: Database) -> Job | None:
                 )
                 if pending is not None:
                     continue
-            waits = candidate.params.get("job_ids") if candidate.kind == "research.step" else None
+            waits = candidate.params.get("job_ids") if candidate.kind in ("research.step", "tool.run") else None
             if waits:
                 pending = s.scalar(
                     select(Job.id).where(Job.id.in_(waits), Job.status.in_(("queued", "running"))).limit(1)

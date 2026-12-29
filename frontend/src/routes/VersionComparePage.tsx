@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type PipelineVersionInfo, type SpecChange, type VersionDiff } from "../api/client";
+import { AdoptionLog, AdoptionProblem } from "../features/adoption/Adoption";
 import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toast";
 import { Badge, Button, Card, EmptyState, Notice, SelectField, Spinner } from "../components/ui";
@@ -44,15 +45,16 @@ export function VersionComparePage() {
     queryFn: () => api.get<VersionDiff>(`/projects/${pid}/pipelines/default/versions/${a}/diff/${b}`),
   });
   const restore = useMutation({
-    mutationFn: () => api.post<{ version: { id: string; seq: number } }>(`/projects/${pid}/pipelines/default/versions/${a}:restore`),
+    mutationFn: (accept: string[]) => api.post<{ version: { id: string; seq: number } }>(`/projects/${pid}/pipelines/default/versions/${a}:restore`, { accept }),
     onSuccess: (r) => {
       setConfirm(false);
       qc.invalidateQueries({ queryKey: ["versions", pid] });
       qc.invalidateQueries({ queryKey: ["pipeline", pid] });
+      qc.invalidateQueries({ queryKey: ["adoption-events", pid] });
       setParams({ a, b: r.version.id });
       toast({ tone: "ok", message: tx("v{0}을 새 활성 버전으로 만들었어요 — 이전 버전 이력은 그대로예요", r.version.seq) });
     },
-    onError: (e) => toast({ tone: "err", message: errorMessage(e) }),
+    onError: () => { setConfirm(false); void qc.invalidateQueries({ queryKey: ["adoption-events", pid] }); },
   });
   const opts = list.map((v) => ({ value: v.id, label: `v${v.seq}${v.active ? tx(" (활성)") : ""}${v.note ? ` · ${v.note}` : ""}` }));
   const d = diff.data;
@@ -74,6 +76,7 @@ export function VersionComparePage() {
         )}
       </header>
       <LoadProblems queries={[versions]} />
+      {restore.isError && <AdoptionProblem key={restore.submittedAt} error={restore.error} pending={restore.isPending} onAccept={(accept) => restore.mutate(accept)} />}
 
       {versions.isLoading ? (
         <Spinner />
@@ -207,7 +210,7 @@ export function VersionComparePage() {
         footer={
           <>
             <Button onClick={() => setConfirm(false)}>{tx("취소")}</Button>
-            <Button variant="primary" disabled={restore.isPending} onClick={() => restore.mutate()}>
+            <Button variant="primary" disabled={restore.isPending} onClick={() => restore.mutate([])}>
               {tx("새 버전으로 되돌리기")}
             </Button>
           </>
@@ -219,6 +222,7 @@ export function VersionComparePage() {
           </p>
         )}
       </Modal>
+      <AdoptionLog pid={pid} />
     </div>
   );
 }

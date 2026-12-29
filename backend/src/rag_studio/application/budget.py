@@ -27,6 +27,7 @@ from ..errors import DomainError, NotFoundError
 from ..runtime import llm
 from ..storage.db import BudgetLock, BudgetReservation, Project, UsageRecord
 from ..storage.models_data import EvaluationRow, ExperimentCandidateRow
+from . import consent
 from .settings_service import app_budget, get_section
 
 
@@ -217,6 +218,7 @@ def gate(
                 stage="generate",
             )
         return {"paid": False, "estimate": 0.0}
+    consent.require_external(s, project_id, paid=True)
     if not run_mode.allows(p):
         raise DomainError(
             "RUN_MODE_BLOCKED",

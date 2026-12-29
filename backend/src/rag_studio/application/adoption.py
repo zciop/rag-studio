@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Collection, Sequence
 from datetime import UTC, timedelta
 from typing import Any
@@ -48,6 +49,12 @@ def cases(rows: Sequence[CaseResultRow], mode: str) -> list[policy.Case]:
             kind = policy.outcome(bool(given.get("answerable", True)), r.answer_status, grade, r.failed)
         out.append(policy.Case(r.case_id, kind, scores, r.latency_ms))
     return out
+
+
+def outcome_counts(s: Session, ev: EvaluationRow) -> dict[str, int] | None:
+    """답변 평가의 결과 수. 검색만 잰 평가에는 없다."""
+    found = Counter(c.outcome for c in cases(evaluations.results_of(s, ev.id), ev.mode) if c.outcome)
+    return {k: found[k] for k in policy.OUTCOMES} if found else None
 
 
 def result_sha256(rows: Sequence[CaseResultRow]) -> str:

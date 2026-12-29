@@ -22,7 +22,7 @@ from ..domain.review import TraceSendInput
 from ..errors import DomainError
 from ..runtime import external
 from ..storage.models_data import RunRow
-from . import evaluations, settings_service
+from . import consent, evaluations, settings_service
 
 SPACE = uuid.UUID("6f0c7f3e-6b54-4b7c-9f0a-1b6f2f1a5d10")
 HOSTS = {"us": "api.smith.langchain.com", "eu": "eu.api.smith.langchain.com"}
@@ -160,6 +160,7 @@ def send(s: Session, pid: str, eid: str, body: TraceSendInput) -> dict[str, Any]
     security = settings_service.get_section(s, "security")
     if security["external_transfer"] != "ask":
         raise _error("EXTERNAL_BLOCKED", "보안 설정에서 외부 전송이 차단돼 있어요")
+    consent.require_external(s, pid)
     if not body.confirm_external:
         raise _error("EXTERNAL_CONFIRM", "미리보기 내용을 LangSmith로 보내는 데 동의하세요", 409)
     runs, hidden, questions = _payload(s, pid, eid, body.include_text)

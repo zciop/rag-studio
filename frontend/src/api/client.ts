@@ -1036,6 +1036,83 @@ export interface ExperimentSummary {
   created_at: string;
 }
 
+/** 반사실 보고(v6 D04, counterfactual.v1). backend application/counterfactual.py와 같은 모양. */
+export type CounterfactualTransition = "pass_pass" | "pass_fail" | "fail_pass" | "fail_fail";
+
+export interface CounterfactualArm {
+  candidate_id: string;
+  label: string;
+  version_id: string;
+  evaluation_id: string;
+  config_hash: string | null;
+  rerun_of: string | null;
+}
+
+export interface CounterfactualField {
+  field: string;
+  role: "intervention" | "derived" | "fixed";
+  status: "same" | "differs" | "unknown";
+  baseline: unknown;
+  candidate: unknown;
+  confounder: boolean;
+}
+
+export interface CounterfactualConfounders {
+  fields: CounterfactualField[];
+  intervention: { config_same: boolean; spec_changes: SpecChange[] | null; variables: string[] };
+  confounders: string[];
+  unknown: string[];
+}
+
+export interface CounterfactualReport {
+  schema_version: "counterfactual.v1";
+  experiment_id: string;
+  metric: string;
+  baseline: CounterfactualArm;
+  candidate: CounterfactualArm;
+  paired: {
+    n: number;
+    transitions: Record<CounterfactualTransition, number>;
+    flipped: number;
+    pass_rate: { baseline: number | null; candidate: number | null; delta: number | null };
+    metric: {
+      name: string;
+      n: number;
+      baseline: number | null;
+      candidate: number | null;
+      delta: number | null;
+      changed_cases: number;
+      ci95: [number, number] | null;
+      p_value: number | null;
+      significant: boolean;
+      small_sample: boolean;
+      seed: number;
+    };
+    cases: {
+      case_id: string;
+      seq: number | null;
+      transition: CounterfactualTransition;
+      baseline: { passed: boolean; score: number | null };
+      candidate: { passed: boolean; score: number | null };
+      score_delta: number | null;
+    }[];
+  };
+  negative_control: {
+    run: boolean;
+    status: "missing" | "incomplete" | "unpaired" | "passed" | "failed";
+    arm: (CounterfactualArm & { kind: "rerun" | "same_config_version" }) | null;
+    reasons?: string[];
+    transitions?: Record<CounterfactualTransition, number>;
+    flipped?: number;
+    pass_rate_delta?: number | null;
+    metric_delta?: number | null;
+    changed_cases?: number;
+    confounders?: CounterfactualConfounders;
+  };
+  confounders: CounterfactualConfounders;
+  verdict: { controlled: boolean; evidence: boolean; adoptable: boolean; reasons: string[]; warnings: string[]; note: string };
+}
+
 export interface ExperimentCompare {
   metric: string;
   a: { id: string; label: string };

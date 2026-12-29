@@ -16,6 +16,11 @@ from .storage.migrate import upgrade
 
 def main(argv: list[str] | None = None) -> None:
     args_list = list(sys.argv[1:] if argv is None else argv)
+    if args_list and args_list[0] == "api":
+        code = api_cli(args_list[1:])
+        if code:
+            raise SystemExit(code)
+        return
     if args_list and args_list[0] == "table-check":
         from .runtime.table_check import cli as table_check_cli
 
@@ -26,7 +31,7 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(
         prog="rag-studio",
         description="RAG Studio 로컬 실행",
-        epilog="표 안전 검사: rag-studio table-check <pdf>",
+        epilog="표 안전 검사: rag-studio table-check <pdf> · 켜 둔 앱 부르기: rag-studio api --help",
     )
     ap.add_argument("--no-browser", action="store_true", help="브라우저를 열지 않음")
     ap.add_argument("--port", type=int, default=None)
@@ -71,6 +76,54 @@ def main(argv: list[str] | None = None) -> None:
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()
     # 로컬 서버 앞에는 프록시가 없다. 요청이 적어 온 X-Forwarded-*를 믿지 않는다.
     uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="info", proxy_headers=False)
+
+
+def api_cli(argv: list[str], client: object | None = None) -> int:
+    """켜 둔 RAG Studio를 SDK로 부른다. 결과는 JSON으로 출력한다. 비용 확인·외부 전송 승인은 보내지 않는다."""
+    import json
+
+    from .sdk import StudioClient, StudioError
+
+    ap = argparse.ArgumentParser(prog="rag-studio api", description="실행 중인 RAG Studio(이 PC)를 명령줄에서 부른다")
+    ap.add_argument("--url", default="http://127.0.0.1:8765", help="이 PC의 Studio 주소")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("projects", help="프로젝트 목록")
+    ev = sub.add_parser("evaluations", help="프로젝트의 평가 목록")
+    ev.add_argument("project")
+    bd = sub.add_parser("breakdown", help="평가를 유형 또는 언어 방향별로 나눈 지표")
+    bd.add_argument("project")
+    bd.add_argument("evaluation")
+    bd.add_argument("--by", choices=["type", "language"], default="type")
+    ask = sub.add_parser("ask", help="질문하기(유료 모델은 화면에서 승인해야 해요)")
+    ask.add_argument("project")
+    ask.add_argument("question")
+    ask.add_argument("--mode", choices=["answer", "retrieve"], default="answer")
+    args = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    try:
+        c = client if client is not None else StudioClient(args.url)
+    except ValueError as exc:
+        ap.error(str(exc))
+    assert isinstance(c, StudioClient)
+    try:
+        if args.cmd == "projects":
+            out = c.projects()
+        elif args.cmd == "evaluations":
+            out = c.evaluations(args.project)
+        elif args.cmd == "breakdown":
+            out = c.breakdown(args.project, args.evaluation, args.by)
+        else:
+            out = c.ask(args.project, args.question, mode=args.mode)
+    except (StudioError, ValueError) as exc:
+        print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        return 1
+    finally:
+        if client is None:
+            c.close()
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0
 
 
 if __name__ == "__main__":

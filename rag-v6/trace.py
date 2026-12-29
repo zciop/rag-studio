@@ -1,0 +1,685 @@
+"""v6.0 기능 63개·연구 14개 추적표를 만든다(실행 근거 기반).
+
+    uv run python rag-v6/trace.py --junit <pytest junit xml> [--out rag-v6/results]
+
+- 기능마다 v5 저장소의 실제 모듈·시험 파일을 적는다. 파일이 없으면 이 스크립트가 실패한다(근거 없는 '구현' 금지).
+- 구현 상태: IMPLEMENTED(동작 코드+시험), PARTIAL(일부), NOT_STARTED, BLOCKED(외부 계정·키·호스트가 필요).
+- 인수: 명세의 인수 기준이 '기존 계약 및 회귀 테스트 통과'(REUSE)인 기능만, 연결한 시험 파일이 junit에서 전부 통과하면
+  PASS다. 전문가 판정·독립 자료·사람 실험·실제 호스트가 필요한 기준은 이 저장소 안에서 확인할 수 없어 NOT_MET이다.
+- 연구 14개는 실험을 돌린 기록이 없으면 NOT_RUN이다. 합성 자료 결과는 독립 성능 근거로 세지 않는다.
+- 원본 명세(v6 ZIP의 feature_integration.csv·research_trace.csv)는 비공개 계획이라 저장소에 올리지 않는다.
+  여기에는 ID·기능 이름과 v5 대응만 둔다.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import xml.etree.ElementTree as ET
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = "backend/src/rag_studio/"
+T = "tests/backend/unit/"
+
+# 사용자가 정한 범위: P0 자동 구축·평가·작업 공간·SDK·CLI·MCP·백업·복원·Export·UX /
+# P1 연구 Agent·실패·근거·연구 기억·반사실·후보·중단 재개·홀드아웃·승인·되돌리기·재평가 /
+# P2 다국어·멀티모달·모델 비교·라우팅·외부 Agent·Deep Agents·Claude·Codex·플러그인·설치 (+학습형 UX 확장)
+# (id, 기능, 범위, 상태, REUSE 인수, v5 모듈, 시험 파일, 메모)
+FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
+    (
+        "A01",
+        "AI opportunity discovery",
+        "P0",
+        "PARTIAL",
+        False,
+        ["application/purpose.py", "application/purpose_rules.py"],
+        ["test_workspace.py"],
+        "목적 대화는 있음. 자료 묶음에서 활용 목적을 찾아 제안하는 기능과 전문가 recall 측정은 없음",
+    ),
+    (
+        "A02",
+        "Task discovery",
+        "P0",
+        "PARTIAL",
+        False,
+        ["application/tools.py"],
+        ["test_workspace.py"],
+        "역할별 작업 도구 4종. top3 도구 추천 측정 없음",
+    ),
+    (
+        "A03",
+        "Knowledge profiler",
+        "P0",
+        "IMPLEMENTED",
+        True,
+        ["application/source_analysis.py", "runtime/material_profile.py"],
+        ["test_source_analysis.py"],
+        "P4-01 자료 분석",
+    ),
+    (
+        "A04",
+        "AI suitability",
+        "P0",
+        "PARTIAL",
+        False,
+        ["runtime/design_advisor.py", "runtime/domain_profile.py"],
+        ["test_learning.py", "test_domain_profile.py"],
+        "RAG/SQL/Agent 적합성 판정 40사례 측정 없음",
+    ),
+    (
+        "A05",
+        "Purpose recommendation",
+        "P0",
+        "IMPLEMENTED",
+        True,
+        ["application/purpose.py", "application/auto_design.py"],
+        ["test_workspace.py", "test_auto_design.py"],
+        "P4-05 목적 대화 → 자동 구성",
+    ),
+    (
+        "A07",
+        "Risk discovery",
+        "P0",
+        "PARTIAL",
+        False,
+        ["application/source_analysis.py", "application/transfers.py"],
+        ["test_source_analysis.py", "test_transfers.py"],
+        "상충·외부 전송 위험만. PII 탐지 recall 측정 없음",
+    ),
+    (
+        "B01",
+        "Purpose-to-architecture",
+        "P0",
+        "IMPLEMENTED",
+        True,
+        ["application/auto_design.py"],
+        ["test_auto_design.py"],
+        "P4-02",
+    ),
+    (
+        "B02",
+        "Zero-config creation",
+        "P0",
+        "IMPLEMENTED",
+        True,
+        ["application/auto_design.py", "application/templates.py"],
+        ["test_auto_design.py", "test_templates.py"],
+        "P4-02 자동 구성 작업",
+    ),
+    (
+        "B04",
+        "Automatic evaluation",
+        "P0",
+        "IMPLEMENTED",
+        True,
+        ["application/auto_evaluation.py", "runtime/question_design.py"],
+        ["test_auto_evaluation.py"],
+        "P4-03",
+    ),
+    (
+        "B05",
+        "Model recommendation",
+        "P0",
+        "IMPLEMENTED",
+        True,
+        ["application/model_library.py", "application/optional_models.py"],
+        ["test_language_and_models.py"],
+        "로컬 모델 목록·추천",
+    ),
+    (
+        "B06",
+        "Capability validation",
+        "P0",
+        "PARTIAL",
+        False,
+        ["application/capabilities.py", "capabilities.json"],
+        ["test_product_contract.py"],
+        "기능 계약 있음. 독립 과업 검증 없음",
+    ),
+    (
+        "B07",
+        "Build verification",
+        "P0",
+        "PARTIAL",
+        False,
+        ["application/export_verify.py", "application/final_test.py"],
+        ["test_export_release.py", "test_auto_evaluation.py"],
+        "Export 검증·최종 시험. 독립 과업 검증 없음",
+    ),
+    (
+        "C09",
+        "Work artifact generator",
+        "P0",
+        "IMPLEMENTED",
+        True,
+        ["application/tools.py"],
+        ["test_workspace.py"],
+        "P4-06 작업 도구(규칙 기반)",
+    ),
+    (
+        "E01",
+        "Learning by building",
+        "P0",
+        "PARTIAL",
+        False,
+        ["application/learning.py"],
+        ["test_learning.py"],
+        "학습 안내 있음. 독립 과업 검증 없음",
+    ),
+    (
+        "E02",
+        "Contextual explanation",
+        "P0",
+        "PARTIAL",
+        False,
+        ["application/learning.py", "runtime/design_advisor.py"],
+        ["test_learning.py"],
+        "규칙 기반 설명",
+    ),
+    (
+        "E04",
+        "Interactive evidence",
+        "P0",
+        "IMPLEMENTED",
+        True,
+        ["runtime/evidence_receipt.py", "application/evidence_chain.py"],
+        ["test_evidence_receipt.py", "test_failure_case.py"],
+        "근거 영수증·근거 사슬",
+    ),
+    (
+        "F01",
+        "License audit",
+        "P0",
+        "PARTIAL",
+        False,
+        ["../../../scripts/studio_sbom.py"],
+        ["test_release_checklist.py"],
+        "SBOM 스크립트. 라이선스 판정 독립 검증 없음",
+    ),
+    (
+        "F02",
+        "Independent core",
+        "P0",
+        "PARTIAL",
+        False,
+        ["export_template/rag.py", "application/export_verify.py"],
+        ["test_export_standalone.py"],
+        "Export 독립 실행. UI 없는 Studio CLI는 rag-studio api(서버 필요)",
+    ),
+    (
+        "F04",
+        "MCP server",
+        "P0",
+        "IMPLEMENTED",
+        True,
+        ["export_template/mcp_server.py"],
+        ["test_export_mcp.py"],
+        "Export에 포함한 읽기 전용 MCP 서버",
+    ),
+    (
+        "F11",
+        "Python SDK",
+        "P0",
+        "IMPLEMENTED",
+        True,
+        ["sdk.py"],
+        ["test_sdk.py"],
+        "v6 통합 1차(이번 PR): 이 PC 주소 전용, 비용 승인 안 보냄",
+    ),
+    (
+        "F12",
+        "CLI and API",
+        "P0",
+        "IMPLEMENTED",
+        True,
+        ["cli.py", "sdk.py", "api/evaluations.py"],
+        ["test_sdk.py", "test_table_check_cli.py"],
+        "rag-studio api projects·evaluations·breakdown·ask(이번 PR)",
+    ),
+    (
+        "F14",
+        "Reproducibility package",
+        "P0",
+        "PARTIAL",
+        False,
+        ["application/replay.py", "application/reproduction.py", "application/project_archive.py"],
+        ["test_replay.py", "test_archive_completeness.py"],
+        "재현 정보·백업·복원. 독립 재현 검증 없음",
+    ),
+    (
+        "F16",
+        "Supply chain security",
+        "P0",
+        "PARTIAL",
+        False,
+        ["../../../scripts/check_secrets.py", "../../../scripts/studio_sbom.py"],
+        ["test_repo_checks.py"],
+        "비밀 검사·SBOM",
+    ),
+    (
+        "B03",
+        "Adaptive architecture",
+        "P1",
+        "PARTIAL",
+        False,
+        ["application/auto_optimize.py", "application/improvement_cycle.py"],
+        ["test_optimize.py", "test_learning.py"],
+        "후보 탐색 있음. 독립 +5pp 측정 없음",
+    ),
+    (
+        "B08",
+        "AI version management",
+        "P1",
+        "IMPLEMENTED",
+        True,
+        ["application/versions.py", "runtime/adoption.py", "application/adoption.py"],
+        ["test_overview_versions.py", "test_adoption.py"],
+        "승인·적용·되돌리기 관문",
+    ),
+    (
+        "C03",
+        "Planning engine",
+        "P1",
+        "PARTIAL",
+        False,
+        ["application/research_plan.py", "runtime/diagnostic_planner.py"],
+        ["test_research.py", "test_diagnostic_planner.py"],
+        "규칙 기반 연구 계획. 20개 복합 과업 측정 없음",
+    ),
+    (
+        "C06",
+        "Persistent execution",
+        "P1",
+        "PARTIAL",
+        False,
+        ["application/jobs.py", "application/research.py"],
+        ["test_research.py", "test_sources_jobs.py"],
+        "작업 체크포인트·이어 실행. 20개 중단·재개 시나리오 없음",
+    ),
+    (
+        "C07",
+        "Research memory",
+        "P1",
+        "IMPLEMENTED",
+        True,
+        ["application/research.py", "application/research_models.py"],
+        ["test_research.py"],
+        "연구 기록 저장·재사용",
+    ),
+    (
+        "C08",
+        "Human approval",
+        "P1",
+        "IMPLEMENTED",
+        True,
+        ["application/adoption.py", "application/consent.py", "application/transfers.py"],
+        ["test_adoption.py", "test_transfers.py"],
+        "적용 관문·전송 승인",
+    ),
+    (
+        "C10",
+        "Verified execution",
+        "P1",
+        "PARTIAL",
+        False,
+        ["runtime/answer_policy.py", "runtime/improvement_guard.py"],
+        ["test_answer_policy.py", "test_improvement_guard.py"],
+        "적용 전 검증. 독립 과업 검증 없음",
+    ),
+    (
+        "D01",
+        "Evidence-causal RAG",
+        "P1",
+        "PARTIAL",
+        False,
+        ["runtime/failure_diagnose.py", "application/failure_fix.py"],
+        ["test_failure_diagnose.py", "test_failure_fix_wiring.py"],
+        "실패 원인 가설·수정 후 재평가. 독립 +5pp 없음",
+    ),
+    (
+        "D02",
+        "Failure Graph",
+        "P1",
+        "IMPLEMENTED",
+        True,
+        ["application/failure_case.py", "runtime/improvement_graph.py"],
+        ["test_failure_case.py", "test_failure_diagnose.py"],
+        "실패 분류·원인 그래프",
+    ),
+    (
+        "D03",
+        "Evidence DNA",
+        "P1",
+        "IMPLEMENTED",
+        True,
+        ["runtime/answer_evidence.py", "runtime/evidence_receipt.py"],
+        ["test_evidence_receipt.py", "test_answer_integrity.py"],
+        "평가 문항마다 evidence_dna 저장(docs/V6_1_EVIDENCE_DNA.md)",
+    ),
+    (
+        "D04",
+        "Counterfactual experiment",
+        "P1",
+        "PARTIAL",
+        False,
+        ["application/experiments.py", "application/failure_fix.py"],
+        ["test_experiments.py", "test_failure_fix_wiring.py"],
+        "문항 단위 실험. 음성 대조군·교란 변수 기록 없음",
+    ),
+    (
+        "D05",
+        "Architecture evolution",
+        "P1",
+        "PARTIAL",
+        False,
+        ["application/auto_optimize.py", "application/optimization.py"],
+        ["test_optimize.py", "test_step09.py"],
+        "자동 최적화+되돌리기. 독립 개선 없음",
+    ),
+    (
+        "D06",
+        "Generalization gate",
+        "P1",
+        "PARTIAL",
+        False,
+        ["application/final_test.py", "runtime/adoption.py"],
+        ["test_auto_evaluation.py", "test_adoption.py"],
+        "잠근 최종 시험(holdout)·문서 묶음 분리",
+    ),
+    (
+        "D07",
+        "Evaluator reliability",
+        "P1",
+        "PARTIAL",
+        False,
+        ["application/human_review.py", "application/blind_review.py"],
+        ["test_human_review.py"],
+        "사람 검수 도구. 참여자 0명",
+    ),
+    (
+        "D08",
+        "Selective evidence recovery",
+        "P1",
+        "IMPLEMENTED",
+        True,
+        ["application/recovery.py", "application/region_recovery.py", "runtime/generation_recovery.py"],
+        ["test_region_recovery.py", "test_generation_recovery.py"],
+        "선택 복구(로컬). VL 실측은 BLOCKED",
+    ),
+    (
+        "D10",
+        "Research replay",
+        "P1",
+        "PARTIAL",
+        False,
+        ["application/replay.py"],
+        ["test_replay.py"],
+        "P5-06 재현. 독립 검증 없음",
+    ),
+    (
+        "D11",
+        "Research memory",
+        "P1",
+        "IMPLEMENTED",
+        True,
+        ["application/research.py"],
+        ["test_research.py"],
+        "C07과 통합",
+    ),
+    (
+        "D12",
+        "Research report",
+        "P1",
+        "IMPLEMENTED",
+        True,
+        ["application/research.py", "application/trace_export.py"],
+        ["test_research.py"],
+        "연구 보고",
+    ),
+    (
+        "C01",
+        "Intent router",
+        "P2",
+        "PARTIAL",
+        False,
+        ["runtime/route.py", "application/routing.py"],
+        ["test_routing.py"],
+        "질문 경로 선택",
+    ),
+    ("C02", "Deep Agents integration", "P2", "BLOCKED", False, [], [], "Deep Agents 런타임·모델 키 없음"),
+    ("C04", "Specialized subagents", "P2", "NOT_STARTED", False, [], [], ""),
+    ("C05", "Context engineering", "P2", "NOT_STARTED", False, [], [], ""),
+    (
+        "D09",
+        "Adaptive model routing",
+        "P2",
+        "PARTIAL",
+        False,
+        ["application/routing.py", "application/budget.py"],
+        ["test_routing.py", "test_budget_reservations.py"],
+        "비용 한도 안 라우팅. 외부 모델 미연결이라 비용 20% 측정 BLOCKED",
+    ),
+    ("F03", "Universal Skills", "P2", "BLOCKED", False, [], [], "실제 호스트 실행 필요"),
+    ("F05", "Claude integration", "P2", "BLOCKED", False, [], [], "Claude 클라이언트 설치·실행 필요(소유자)"),
+    ("F06", "Codex integration", "P2", "BLOCKED", False, [], [], "Codex 클라이언트 설치·실행 필요(소유자)"),
+    ("F07", "Skill generator", "P2", "NOT_STARTED", False, [], [], ""),
+    ("F08", "Skill packaging", "P2", "NOT_STARTED", False, [], [], "v6 ZIP skill_export.py는 별도 시제품 엔진 기준"),
+    (
+        "F09",
+        "Installation manager",
+        "P2",
+        "PARTIAL",
+        False,
+        ["../../../scripts/build_local_release.py"],
+        ["test_export_release.py"],
+        "로컬 설치본 빌드. 설치·업데이트·제거 20사례 없음",
+    ),
+    ("F10", "Cross-agent portability", "P2", "BLOCKED", False, [], [], "Claude·Codex 실행 필요"),
+    ("F13", "Plugin contract", "P2", "NOT_STARTED", False, [], [], "v6 ZIP distribution.py는 별도 시제품 엔진 기준"),
+    ("F15", "Contribution system", "P2", "PARTIAL", False, ["../../../CONTRIBUTING.md"], [], "기여 안내 문서만"),
+    ("A06", "Expertise profiling", "P2", "NOT_STARTED", False, [], [], "역할만으로 숙련도 추정 금지"),
+    ("A08", "Impact estimation", "P2", "NOT_STARTED", False, [], [], ""),
+    ("E03", "Adaptive explanation", "P2", "NOT_STARTED", False, [], [], ""),
+    (
+        "E05",
+        "Failure education",
+        "P2",
+        "PARTIAL",
+        False,
+        ["application/learning.py", "application/failure_case.py"],
+        ["test_learning.py"],
+        "실패 설명. 학습 효과 측정 없음",
+    ),
+    (
+        "E06",
+        "Trust calibration",
+        "P2",
+        "PARTIAL",
+        False,
+        ["application/eval_result.py"],
+        ["test_eval_result.py"],
+        "확정·참고용 점수 표시. 수용률 측정 없음",
+    ),
+    ("E07", "Concept progress", "P2", "NOT_STARTED", False, [], [], ""),
+    ("E08", "Knowledge transfer", "P2", "NOT_STARTED", False, [], [], ""),
+    (
+        "E09",
+        "Learning assessment",
+        "P2",
+        "PARTIAL",
+        False,
+        ["application/tools.py"],
+        ["test_workspace.py"],
+        "복습 문제. 사람 이중 채점 없음",
+    ),
+]
+
+# 명세 63개 밖이지만 사용자가 P2로 지정한 범위
+P2_SCOPE: list[tuple[str, str, list[str], list[str], str]] = [
+    (
+        "P2-ML",
+        "다국어·교차 언어 RAG",
+        ["runtime/language.py", "application/language_breakdown.py"],
+        ["test_language_and_models.py", "test_language_breakdown.py"],
+        "평가를 질문→근거 언어 방향별로 나눔(이번 PR). 번역 없음",
+    ),
+    (
+        "P2-MM",
+        "멀티모달(이미지·OCR·비전)",
+        ["application/vision_parse.py", "application/visual_search.py"],
+        ["test_image_ocr.py", "test_visual_retrieval.py"],
+        "비전 모델 실측 BLOCKED",
+    ),
+    (
+        "P2-DOC",
+        "PDF·이미지·표·Excel",
+        ["runtime/structured_xlsx.py", "runtime/table_answer.py"],
+        ["test_xlsx_parser.py", "test_table_answer.py", "test_parsers.py"],
+        "",
+    ),
+    (
+        "P2-ARENA",
+        "Model Arena(구성 비교)",
+        ["application/reader_compare.py", "runtime/eval_compare.py"],
+        ["test_reader_compare.py", "test_eval_compare.py"],
+        "외부 모델 비교는 키 없어 BLOCKED",
+    ),
+]
+
+RESEARCH = [
+    ("R01", "Failure Atlas"), ("R02", "Research Agent Benchmark"), ("R03", "Evidence-Causal RAG"),
+    ("R04", "Nemotron Evidence Recovery"), ("R05", "Zero-Config Benchmark"), ("R06", "RAG Arena"),
+    ("R07", "Blind RAG Challenge"), ("R08", "Expertise Gap"), ("R09", "AI Literacy Study"),
+    ("R10", "Deep Agent Efficiency"), ("R11", "Cross-Agent Portability"), ("R12", "Skill Generation Benchmark"),
+    ("R13", "Open Source Accessibility"), ("R14", "Agent Context Efficiency"),
+]  # fmt: skip
+RESEARCH_BLOCKED = {
+    "R04": "Nemotron VL·유료 호출 승인 필요",
+    "R10": "Deep Agents 미연결",
+    "R11": "Claude·Codex 실행 필요",
+}
+
+NOT_RUN_REASON = "실험 기록 없음(합성 자료는 근거로 세지 않음)"
+WEIGHT = {"IMPLEMENTED": 1.0, "PARTIAL": 0.5, "NOT_STARTED": 0.0, "BLOCKED": 0.0}
+
+
+def junit_files(path: Path | None) -> dict[str, Counter[str]]:
+    """시험 파일별 passed·failed·skipped 수."""
+    out: dict[str, Counter[str]] = {}
+    if path is None:
+        return out
+    for case in ET.parse(path).getroot().iter("testcase"):
+        name = (case.get("classname") or "").split(".")
+        file = next((p + ".py" for p in name if p.startswith("test_")), None)
+        if file is None:
+            continue
+        kind = (
+            "failed"
+            if case.find("failure") is not None or case.find("error") is not None
+            else "skipped"
+            if case.find("skipped") is not None
+            else "passed"
+        )
+        out.setdefault(file, Counter())[kind] += 1
+    return out
+
+
+def check(paths: list[str], base: str) -> None:
+    missing = [p for p in paths if not (ROOT / base / p).resolve().exists()]
+    if missing:
+        raise SystemExit(f"근거 파일이 없어요: {missing}")
+
+
+def build(junit: dict[str, Counter[str]]) -> dict:
+    assert len(FEATURES) == 63 and len({f[0] for f in FEATURES}) == 63
+    rows = []
+    for fid, name, scope, status, reuse, modules, tests, note in FEATURES:
+        check(modules, APP)
+        check(tests, T)
+        if status in ("IMPLEMENTED", "PARTIAL") and not modules:
+            raise SystemExit(f"{fid}: 모듈 없이 {status}로 둘 수 없어요")
+        ran = [junit.get(t, Counter()) for t in tests]
+        tests_ok = bool(tests) and all(c["passed"] > 0 and c["failed"] == 0 for c in ran)
+        if status == "BLOCKED":
+            acceptance = "BLOCKED"
+        elif not (reuse and status == "IMPLEMENTED"):
+            acceptance = "NOT_MET"  # 독립 자료·사람·실제 호스트가 필요한 기준
+        elif not junit:
+            acceptance = "NOT_RUN"
+        else:
+            acceptance = "PASS" if tests_ok else "FAIL"
+        rows.append(
+            dict(
+                id=fid,
+                feature=name,
+                scope=scope,
+                status=status,
+                acceptance=acceptance,
+                v5_modules=";".join(modules),
+                tests=";".join(tests),
+                tests_passed=sum(c["passed"] for c in ran),
+                tests_failed=sum(c["failed"] for c in ran),
+                note=note,
+            )
+        )
+    for _sid, _name, modules, tests, _ in P2_SCOPE:
+        check(modules, APP)
+        check(tests, T)
+    research = [
+        dict(
+            id=rid,
+            research=name,
+            status="BLOCKED" if rid in RESEARCH_BLOCKED else "NOT_RUN",
+            reason=RESEARCH_BLOCKED.get(rid, NOT_RUN_REASON),
+        )
+        for rid, name in RESEARCH
+    ]
+
+    def pct(scope: str | None) -> float:
+        rs = [r for r in rows if scope is None or r["scope"] == scope]
+        return round(100 * sum(WEIGHT[r["status"]] for r in rs) / len(rs), 1)
+
+    summary = {
+        "features": len(rows),
+        "status": dict(Counter(r["status"] for r in rows)),
+        "acceptance": dict(Counter(r["acceptance"] for r in rows)),
+        "implemented": sum(r["status"] == "IMPLEMENTED" for r in rows),
+        "acceptance_pass": sum(r["acceptance"] == "PASS" for r in rows),
+        "research_pass": 0,
+        "research": dict(Counter(r["status"] for r in research)),
+        "progress_pct": {"P0": pct("P0"), "P1": pct("P1"), "P2": pct("P2"), "all": pct(None)},
+        "scope_counts": dict(Counter(r["scope"] for r in rows)),
+        "weights": WEIGHT,
+    }
+    return {
+        "summary": summary,
+        "features": rows,
+        "research": research,
+        "p2_scope": [dict(id=s[0], scope=s[1], note=s[4]) for s in P2_SCOPE],
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--junit", type=Path)
+    ap.add_argument("--out", type=Path)
+    a = ap.parse_args()
+    result = build(junit_files(a.junit))
+    if a.out:
+        a.out.mkdir(parents=True, exist_ok=True)
+        for key in ("features", "research"):
+            with (a.out / f"{key}-trace.csv").open("w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=list(result[key][0]))
+                w.writeheader()
+                w.writerows(result[key])
+        (a.out / "trace-summary.json").write_text(
+            json.dumps(result["summary"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+    print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

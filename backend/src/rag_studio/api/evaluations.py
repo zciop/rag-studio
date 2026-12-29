@@ -8,7 +8,15 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
-from ..application import eval_result, failure_case, failure_fix, improvement_cycle, learning, rubric_scoring
+from ..application import (
+    eval_result,
+    failure_case,
+    failure_fix,
+    improvement_cycle,
+    language_breakdown,
+    learning,
+    rubric_scoring,
+)
 from ..application import evaluations as svc
 from ..application.projects import get_project
 from ..errors import DomainError
@@ -76,9 +84,12 @@ def easy_result(pid: str, eid: str, s: DB) -> dict[str, Any]:
 
 
 @router.get("/projects/{pid}/evaluations/{eid}/breakdown")
-def breakdown(pid: str, eid: str, s: DB, by: str = "type") -> dict[str, Any]:
+def breakdown(pid: str, eid: str, s: DB, fs: FS, by: str = "type") -> dict[str, Any]:
+    """by=type: 질문 유형별. by=language: 질문 언어 → 정답 근거 언어 방향별(감지한 언어, 번역·외부 호출 없음)."""
+    if by == "language":
+        return {"data": language_breakdown.breakdown(s, need_files(fs), svc.get_evaluation(s, pid, eid))}
     if by != "type":
-        raise DomainError("VALIDATION_ERROR", "by=type만 지원해요", status_code=422)
+        raise DomainError("VALIDATION_ERROR", "by=type 또는 by=language만 지원해요", status_code=422)
     return {"data": svc.breakdown(s, svc.get_evaluation(s, pid, eid))}
 
 

@@ -28,6 +28,7 @@ const PROJECT_ICONS: Record<string, IconName> = {
   "nav.research": "spark",
   "nav.optimize": "sparkles",
   "nav.connections": "plug",
+  "nav.acceptance": "clipboardCheck",
   "nav.jobs": "history",
   "nav.export": "download",
   "nav.projectSettings": "settings",

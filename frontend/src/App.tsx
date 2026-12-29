@@ -31,6 +31,7 @@ import { VersionComparePage } from "./routes/VersionComparePage";
 import { OptimizationPage } from "./routes/OptimizationPage";
 import { FeedsPage } from "./routes/FeedsPage";
 import { ResearchPage } from "./routes/ResearchPage";
+import { AcceptancePage } from "./routes/AcceptancePage";
 import { ConnectionsPage } from "./routes/ConnectionsPage";
 import { TemplatesPage } from "./routes/TemplatesPage";
 
@@ -81,6 +82,8 @@ export function routes() {
         { path: "/projects/:pid/research", element: <ResearchPage /> },
         { path: "/projects/:pid/research/:rid", element: <ResearchPage /> },
         { path: "/projects/:pid/connections", element: <ConnectionsPage /> },
+        { path: "/projects/:pid/acceptance", element: <AcceptancePage /> },
+        { path: "/projects/:pid/acceptance/studies/:sid", element: <AcceptancePage /> },
         { path: "/projects/:pid/experiments/:xid", element: (
             <Suspense fallback={<Spinner />}>
               <ExperimentPage />

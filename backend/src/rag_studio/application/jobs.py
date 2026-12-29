@@ -204,6 +204,10 @@ def retry(s: Session, job_id: str, *, final_of_research: bool = False) -> Job:
         raise DomainError(
             "JOB_NOT_RETRYABLE", f"다시 실행해도 같은 이유로 실패해요: {old.error.get('message', '')}", status_code=409
         )
+    # v6 C06: 두 창에서 '다시 실행'을 함께 누르면 같은 작업을 이어 가는 작업이 둘 생겼다(평가 밖의 종류).
+    # 위 final_test.lock으로 직렬화되므로, 이미 이어 가는 작업이 있으면 두 번째 요청을 거절한다.
+    if s.scalar(select(Job.id).where(Job.retry_of == old.id).limit(1)) is not None:
+        raise DomainError("JOB_RETRY_SUPERSEDED", "이미 새 재시도 작업이 접수됐어요", status_code=409)
     new = submit(s, old.project_id, old.kind, dict(old.params), retry_of=old.id)
     if ev is not None:
         ev.job_id = new.id

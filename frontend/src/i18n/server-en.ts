@@ -102,6 +102,7 @@ export const ERRORS: Readonly<Record<string, string>> = {
   EVAL_COST_HISTORY_UNKNOWN: "The cost history of the earlier evaluation is unclear. Start a new evaluation.",
   EVAL_COST_LIMIT: "The cost limit of this evaluation was reached, so further paid calls were stopped.",
   EVAL_RULES_CHANGED: "The answer rules changed after it was interrupted. Start a new evaluation.",
+  EVAL_UNSAVED_PAID_CALL: "A paid call that was already sent has no saved result, so resuming stopped to avoid sending it again. Check usage, then start a new evaluation.",
   EXPERIMENT_APPROVAL_REQUIRED: "The paid experiment has not been approved.",
   EXPERIMENT_COST_LIMIT: "The estimated cost is over the remaining budget.",
   EXPERIMENT_COST_REQUIRED: "Enter a cost limit for the paid comparison.",

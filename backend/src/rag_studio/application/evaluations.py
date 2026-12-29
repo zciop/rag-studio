@@ -20,7 +20,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, TypedDict
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..domain.schemas import Citation, Locator, MetricResult, MetricStatus, MetricValue
@@ -30,6 +30,7 @@ from ..runtime import metrics as M
 from ..runtime.execution_cache import ExecutionCache
 from ..runtime.generate import ANSWER_RULES_VERSION
 from ..runtime.nodes import params_of
+from ..storage.db import BudgetReservation
 from ..storage.files import LocalFileStore, StorageError
 from ..storage.models_data import (
     CaseResultRow,
@@ -765,6 +766,7 @@ def _run(ctx: jobs.JobContext) -> None:
         ev.ended_at = None
         done = set(s.scalars(select(CaseResultRow.case_id).where(CaseResultRow.evaluation_id == eid)))
         todo = [c for c in ev.case_ids if c not in done]
+        unsaved = _unsaved_paid_calls(s, eid)
         conditions = ev.preflight.get("conditions", {})
         if (
             ev.mode == "answer"
@@ -795,6 +797,16 @@ def _run(ctx: jobs.JobContext) -> None:
             and not s.info.get("remote")
             else None
         )
+    if unsaved:
+        # 이어서 실행하면 그 문항을 다시 보내 같은 유료 호출이 두 번 나간다. 0점으로 채우지도 않는다.
+        stop = DomainError(
+            "EVAL_UNSAVED_PAID_CALL",
+            "이미 보낸 유료 호출의 결과가 문항으로 저장되지 않아, 다시 보내지 않도록 이어서 실행을 멈췄어요"
+            " — 비용·사용량에서 확인한 뒤 새 평가로 실행하세요",
+            status_code=409,
+            details={"calls": unsaved},
+        )
+        raise jobs.PolicyStopped(stop, completed=_finish(ctx, eid) > 0)
     disk = None
     revision = ""
     if cache is not None and persistent and isinstance(ctx.files, LocalFileStore):
@@ -850,6 +862,24 @@ def _run(ctx: jobs.JobContext) -> None:
                 ctx.event("log", "검색 캐시 저장 실패 — 평가 결과에는 영향 없음")
     _finish(ctx, eid)
     ctx.event("log", "평가 완료")
+
+
+def _unsaved_paid_calls(s: Session, eid: str) -> int:
+    """v6 C06: 보냈을 수 있는 유료 호출 중 문항 결과로 남지 않은 것의 수.
+
+    문항 결과는 그 문항의 유료 호출(예약·정산은 따로 커밋)이 끝난 뒤에 저장된다. 그래서 마지막 문항 결과보다
+    늦게 만든 예약 중 '보내지 않음(released)'이 아닌 것은, 앱이 꺼지거나 저장 전에 멈춰 결과를 잃은 호출이다.
+    전에는 재시도가 그 문항을 다시 실행해 같은 유료 호출을 다시 보냈다(중복 외부 실행).
+    """
+    last = s.scalar(select(func.max(CaseResultRow.created_at)).where(CaseResultRow.evaluation_id == eid))
+    q = (
+        select(func.count())
+        .select_from(BudgetReservation)
+        .where(BudgetReservation.evaluation_id == eid, BudgetReservation.state != "released")
+    )
+    if last is not None:
+        q = q.where(BudgetReservation.created_at > last)
+    return int(s.scalar(q) or 0)
 
 
 def _finish(ctx: jobs.JobContext, eid: str) -> int:

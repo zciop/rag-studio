@@ -178,19 +178,6 @@ index dfc3efe..edaff17 100644
  
  
  class Database:
-diff --git a/backend/src/rag_studio/storage/migrations/versions/0029_transfer_approvals.py b/backend/src/rag_studio/storage/migrations/versions/0029_transfer_approvals.py
-index 7fd9f01..34f57a2 100644
---- a/backend/src/rag_studio/storage/migrations/versions/0029_transfer_approvals.py
-+++ b/backend/src/rag_studio/storage/migrations/versions/0029_transfer_approvals.py
-@@ -8,7 +8,7 @@ import sqlalchemy as sa
- from alembic import op
- 
- revision = "0029"
--down_revision = "0026"
-+down_revision = "0028"
- branch_labels = None
- depends_on = None
- 
 diff --git a/frontend/e2e/step116-transfer.spec.ts b/frontend/e2e/step116-transfer.spec.ts
 new file mode 100644
 index 0000000..11dd7f8

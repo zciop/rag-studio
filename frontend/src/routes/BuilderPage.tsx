@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Background, BackgroundVariant, Handle, Position, ReactFlow, type Connection, type Edge, type EdgeTypes, type Node, type NodeProps, type ReactFlowInstance, type XYPosition } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { AdoptionProblem } from "../features/adoption/Adoption";
 import { api, ApiError, errorMessage, type JobInfo } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, SelectField, Spinner } from "../components/ui";
 import { LoadProblems } from "../components/LoadProblems";
@@ -164,7 +165,7 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
     onError: (e) => toast({ tone: "err", message: errorMessage(e) }),
   });
   const activate = useMutation({
-    mutationFn: (vid: string) => api.post(`/projects/${pid}/pipelines/default/versions/${vid}:activate`),
+    mutationFn: ({ vid, accept }: { vid: string; accept: string[] }) => api.post(`/projects/${pid}/pipelines/default/versions/${vid}:activate`, { accept }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["versions", pid] });
       onSaved();
@@ -455,6 +456,7 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
 
       {(versions.data?.length ?? 0) > 0 && (
         <Card title={t("builder.versions.title")}>
+          {activate.isError && <AdoptionProblem key={activate.submittedAt} error={activate.error} pending={activate.isPending} onAccept={(accept) => activate.mutate({ vid: activate.variables!.vid, accept })} />}
           <div className="table-scroll" tabIndex={0}><table className="table">
             <thead>
               <tr>
@@ -471,7 +473,7 @@ function BuilderEditor({ pid, draft, types, onSaved }: { pid: string; draft: Dra
                   <td className="mono">{v.config_hash.slice(0, 8)}</td>
                   <td className="muted">{new Date(v.created_at).toLocaleString(lang === "ko" ? "ko-KR" : "en-US")}</td>
                   <td className="table__actions">
-                    <div className="row wrap">{v.active ? <Badge tone="ok">{t("builder.versions.active")}</Badge> : <Button size="sm" onClick={() => activate.mutate(v.id)}>{t("builder.versions.activate")}</Button>}<SaveTemplateButton pid={pid} vid={v.id} seq={v.seq} /></div>
+                    <div className="row wrap">{v.active ? <Badge tone="ok">{t("builder.versions.active")}</Badge> : <Button size="sm" onClick={() => activate.mutate({ vid: v.id, accept: [] })}>{t("builder.versions.activate")}</Button>}<SaveTemplateButton pid={pid} vid={v.id} seq={v.seq} /></div>
                   </td>
                 </tr>
               ))}

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 
 from sqlalchemy import func, select
@@ -12,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from ..errors import NotFoundError
 from ..storage.models_data import EvaluationRow, ExperimentCandidateRow, ExperimentRow, PipelineVersion
-from . import evaluations, jobs, pipelines
+from . import evaluations, final_test, jobs, pipelines
 
 COMPARE_METRICS = ("recall", "ndcg", "mrr", "abstention_accuracy")
 
@@ -160,8 +161,9 @@ def diff(s: Session, pid: str, a_id: str, b_id: str) -> dict[str, Any]:
     }
 
 
-def restore(s: Session, pid: str, vid: str) -> dict[str, Any]:
+def restore(s: Session, pid: str, vid: str, accept: Collection[str] = ()) -> dict[str, Any]:
     """vid의 사본을 새 버전으로 만들고 활성화한다. 기존 버전·이력은 그대로 둔다."""
+    final_test.lock(s)
     src = get_version(s, pid, vid)
     pipelines.require_manual_activation_allowed(s, pid, src.id)
     p = pipelines.get_pipeline(s, pid)
@@ -179,5 +181,5 @@ def restore(s: Session, pid: str, vid: str) -> dict[str, Any]:
     )
     s.add(v)
     s.flush()
-    pipelines.activate(s, pid, "default", v.id)
+    pipelines.activate(s, pid, "default", v.id, source="restore", accept=accept)
     return {"version": _out(v), "restored_from": src.id, "previous_active_id": previous}

@@ -13,7 +13,7 @@ from ..errors import DomainError, NotFoundError
 from ..runtime import improvement_guard
 from ..runtime import metrics as M
 from ..storage.models_data import EvaluationRow, Job, Pipeline, PipelineVersion
-from . import datasets, evaluations, experiments, final_test, jobs, learning, pipelines
+from . import adoption, datasets, evaluations, experiments, final_test, jobs, learning, pipelines
 
 
 def _condition(ev: EvaluationRow) -> dict[str, Any]:
@@ -406,11 +406,15 @@ def _review_conditions(state: dict[str, Any], origin: EvaluationRow, left: Evalu
             raise DomainError("CYCLE_REVIEW_MISMATCH", "캐시·외부 호출 없는 검색 평가가 필요해요", status_code=409)
 
 
-def _switch(s: Session, pid: str, expected: str, target: str) -> None:
+def _switch(s: Session, pid: str, expected: str, target: str, pair: adoption.Pair | None = None) -> None:
+    """pair가 있으면 측정 결과로 적용하는 것이고, 없으면 되돌리기다."""
     pipeline = pipelines.get_pipeline(s, pid)
     version = s.get(PipelineVersion, target)
     if version is None or version.project_id != pid or version.pipeline_id != pipeline.id:
         raise NotFoundError("버전")
+    verdict = (
+        adoption.authorize(s, pid, version, expected, "cycle", pairs=[pair], needs_evidence=True) if pair else None
+    )
     changed = s.execute(
         update(Pipeline)
         .where(Pipeline.id == pipeline.id, Pipeline.active_version_id == expected)
@@ -419,6 +423,10 @@ def _switch(s: Session, pid: str, expected: str, target: str) -> None:
     )
     if changed.scalar_one_or_none() != pipeline.id:
         raise DomainError("CONDITION_MISMATCH", "활성 버전이 변경됐어요. 다른 변경을 덮어쓰지 않아요", status_code=409)
+    if verdict is not None:
+        adoption.applied(s, pid, version, expected, "cycle", verdict)
+    else:
+        adoption.record(s, pid, "rollback", "cycle", version, expected)
 
 
 def adopt(s: Session, pid: str, root_id: str, baseline_id: str, candidate_id: str, confirmed: bool) -> dict[str, Any]:
@@ -457,7 +465,7 @@ def adopt(s: Session, pid: str, root_id: str, baseline_id: str, candidate_id: st
     now, then = (s.get(PipelineVersion, state[k]) for k in ("source_version", "recommended_version_id"))
     if then is not None:
         pipelines.refuse_experimental(now.spec if now else None, then.spec)
-    _switch(s, pid, state["source_version"], state["recommended_version_id"])
+    _switch(s, pid, state["source_version"], state["recommended_version_id"], (left, right))
     state["adoption"] = {
         "status": "active",
         "baseline_evaluation_id": left.id,

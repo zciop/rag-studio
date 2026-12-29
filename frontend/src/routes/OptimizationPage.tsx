@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type DatasetInfo, type MetricResultInfo, type PipelineVersionInfo } from "../api/client";
 import { Button, Card, Checkbox, Notice, SelectField, TextField } from "../components/ui";
+import { AdoptionProblem } from "../features/adoption/Adoption";
 import { LoadProblems } from "../components/LoadProblems";
 import { tx, useLang, errorText } from "../i18n/tx";
 
@@ -49,7 +50,7 @@ export function OptimizationPage() {
   const [previewKey, setPreviewKey] = useState("");
   const submit = useMutation({ mutationFn: () => api.post<Result>(`${base}/optimizations`, body), onSuccess: (r) => { setSelected(r.id); void qc.invalidateQueries({ queryKey: ["optimizations", pid] }); } });
   const result = list.data?.find((r) => r.id === selected) ?? list.data?.[0];
-  const apply = useMutation({ mutationFn: () => api.post(`${base}/optimizations/${result?.id}:apply`, { candidate_id: result?.recommended, confirm }), onSuccess: () => { setConfirm(false); void qc.invalidateQueries({ queryKey: ["optimizations", pid] }); } });
+  const apply = useMutation({ mutationFn: (accept: string[]) => api.post(`${base}/optimizations/${result?.id}:apply`, { candidate_id: result?.recommended, confirm, accept }), onSuccess: () => { setConfirm(false); void qc.invalidateQueries({ queryKey: ["optimizations", pid] }); } });
   const currentPreview = previewKey === key ? preview.data : undefined;
   const comparable = result ? (list.data ?? []).find((r) => {
     if (r.id === result.id || r.status !== "succeeded" || result.status !== "succeeded" || r.conditions.strategy === result.conditions.strategy || r.comparison_case_cap !== result.comparison_case_cap) return false;
@@ -110,9 +111,9 @@ export function OptimizationPage() {
           </tbody></table></div>
           {result.applied_version_id ? <Notice tone="ok">{tx("승인한 새 버전이 적용됐어요: {0}", result.applied_version_id)}</Notice> : result.recommended && <>
             <Checkbox id="opt-approve" label={tx("추천 후보를 새 활성 버전으로 적용할게요")} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
-            <Button variant="primary" disabled={!confirm || apply.isPending} onClick={() => apply.mutate()}>{tx("승인·적용")}</Button>
+            <Button variant="primary" disabled={!confirm || apply.isPending} onClick={() => apply.mutate([])}>{tx("승인·적용")}</Button>
           </>}
-          {apply.isError && <Notice tone="err">{errorMessage(apply.error)}</Notice>}
+          {apply.isError && <AdoptionProblem key={apply.submittedAt} error={apply.error} pending={apply.isPending} onAccept={(accept) => apply.mutate(accept)} />}
         </> : <p className="muted">{tx("아직 실행 결과가 없어요.")}</p>}
       </Card>
     </div>

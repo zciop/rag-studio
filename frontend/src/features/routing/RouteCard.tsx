@@ -71,7 +71,10 @@ const BLOCKED: Record<string, () => string> = {
   PRICE_UNKNOWN: () => tx("모델 단가를 몰라요"),
   PERSONAL_DATA: () => tx("자료에 개인정보로 보이는 글이 있어요"),
   RUN_MODE_BLOCKED: () => tx("지금 실행 모드에서는 부를 수 없어요"),
+  PROJECT_LOCAL_ONLY: () => tx("이 프로젝트는 외부로 보내지 않기로 했어요"),
+  PROJECT_FREE_ONLY: () => tx("이 프로젝트는 무료로만 쓰기로 했어요"),
 };
+export const architectureName = (id: string) => NAME[id]?.() ?? id;
 export const routeReason = (r: RouteReason) => WHY[r.code]?.(r.values) ?? r.code;
 
 export function RouteCard({ pid, plan, onUse, disabled }: { pid: string; plan: RoutePlan; onUse?: (spec: NonNullable<RoutePlan["architectures"][number]["spec"]>) => void; disabled?: boolean }) {

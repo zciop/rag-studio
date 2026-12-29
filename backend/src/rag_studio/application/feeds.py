@@ -20,7 +20,7 @@ from ..adapters.connectors import Connector, Content, Entry
 from ..domain.feeds import ComposioFeed, FeedInput, FolderFeed, SyncInput, WebFeed
 from ..errors import DomainError, NotFoundError
 from ..storage.models_data import Document, DocumentRevision, Job, SourceChange, SourceFeed, SourceItem
-from . import final_test, jobs, settings_service, sources
+from . import consent, final_test, jobs, settings_service, sources
 from .projects import get_project
 
 log = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ EXTERNAL = ("web", "tavily", "composio")  # 내 PC 밖으로 요청이 나가는
 CREDITS = ("tavily", "composio")  # 크레딧이나 사용량을 쓸 수 있는 것
 PERMISSION = ("CONNECTOR_PERMISSION", "CONNECTOR_DISCONNECTED", "EXTERNAL_AUTH", "FOLDER_BLOCKED", "FOLDER_PERMISSION")
 # 이 항목만의 문제가 아니라 더 해도 같은 결과라 동기화를 멈춘다.
-STOP = (*PERMISSION, "EXTERNAL_RATE_LIMIT", "EXTERNAL_CREDITS", "EXTERNAL_KEY", "EXTERNAL_BLOCKED")
+STOP = (*PERMISSION, "EXTERNAL_RATE_LIMIT", "EXTERNAL_CREDITS", "EXTERNAL_KEY", "EXTERNAL_BLOCKED", *consent.CODES)
 
 
 def _error(code: str, message: str, status: int = 422) -> DomainError:
@@ -43,12 +43,13 @@ def get(s: Session, pid: str, fid: str) -> SourceFeed:
     return row
 
 
-def _connector(s: Session, cfg: WebFeed | FolderFeed | ComposioFeed) -> Connector:
+def _connector(s: Session, pid: str, cfg: WebFeed | FolderFeed | ComposioFeed) -> Connector:
     security = settings_service.get_section(s, "security")
     if isinstance(cfg, FolderFeed):
         return connectors.Folder(cfg, security["folder_roots"])
     if security["external_transfer"] != "ask":
         raise _error("EXTERNAL_BLOCKED", "보안 설정에서 외부 전송이 차단돼 있어요")
+    consent.require_external(s, pid)
     hosts = security["url_allowlist"]
     if isinstance(cfg, ComposioFeed):
         return connectors.Composio(cfg, hosts)
@@ -60,7 +61,7 @@ def create(s: Session, pid: str, cfg: WebFeed | FolderFeed | ComposioFeed) -> So
     if s.info.get("remote"):
         raise _error("REMOTE_LOCAL_REQUIRED", "외부 자료 연결은 로컬에서만 만들어요", 409)
     if isinstance(cfg, FolderFeed):
-        _connector(s, cfg)  # 허용한 폴더인지 저장하기 전에 확인한다
+        _connector(s, pid, cfg)  # 허용한 폴더인지 저장하기 전에 확인한다
     if cfg.provider == "tavily" and not cfg.api_key_env:  # type: ignore[union-attr]
         raise _error("EXTERNAL_KEY", "Tavily 키를 넣은 환경 변수 이름이 필요해요")
     config = cfg.model_dump(mode="json")
@@ -93,7 +94,7 @@ def sync(s: Session, pid: str, fid: str, body: SyncInput) -> Job:
         raise _error("EXTERNAL_CONFIRM", "외부 사이트로 요청을 보내는 데 동의하세요", 409)
     if feed.provider in CREDITS and not body.confirm_credits:
         raise _error("CREDITS_CONFIRM", "크레딧이나 사용량이 들 수 있다는 점을 확인하세요", 409)
-    _connector(s, _FEED.validate_python(feed.config))
+    _connector(s, pid, _FEED.validate_python(feed.config))
     return jobs.submit(s, pid, "feed.sync", {"feed_id": feed.id})
 
 
@@ -313,7 +314,7 @@ def run(ctx: jobs.JobContext) -> None:
             feed = get(s, pid, fid)
             if feed.status == "disconnected":
                 raise jobs.Cancelled()
-            source = _connector(s, _FEED.validate_python(feed.config))
+            source = _connector(s, feed.project_id, _FEED.validate_python(feed.config))
         found = {_key(e.origin): e for e in source.entries()}
         listed = set(found)
         for key in ctx.items(list(found)):

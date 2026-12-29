@@ -49,4 +49,11 @@ def compare(pid: str, eid: str, a: str, b: str, s: DB, metric: str | None = None
 
 @router.post("/projects/{pid}/experiments/{eid}/candidates/{cid}:activate")
 def activate(pid: str, eid: str, cid: str, s: DB, body: JsonBody) -> dict[str, Any]:
-    return {"data": svc.activate(s, pid, eid, cid, bool(body.get("confirm")))}
+    accept = [str(x) for x in body.get("accept") or []]
+    return {"data": svc.activate(s, pid, eid, cid, bool(body.get("confirm")), accept)}
+
+
+@router.post("/projects/{pid}/experiments/{eid}/candidates/{cid}:reject")
+def reject(pid: str, eid: str, cid: str, s: DB, body: JsonBody = {}) -> dict[str, Any]:  # noqa: B006
+    """이 후보를 쓰지 않기로 정한다. 다시 평가하기 전에는 어느 화면에서도 적용되지 않는다."""
+    return {"data": svc.reject(s, pid, eid, cid, str(body.get("reason") or ""))}

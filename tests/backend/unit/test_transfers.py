@@ -16,9 +16,10 @@ from typing import Any
 
 import httpx
 import pytest
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from rag_studio.api import transfers as transfers_api
 from rag_studio.app import create_app
@@ -28,6 +29,7 @@ from rag_studio.domain.transfer import ERRORS, ApproveInput
 from rag_studio.errors import DomainError, NotFoundError
 from rag_studio.runtime import llm
 from rag_studio.settings import Settings
+from rag_studio.storage import migrate
 from rag_studio.storage.db import AppSetting, BudgetReservation, Database, Project
 from rag_studio.storage.models_data import Document
 from rag_studio.storage.models_transfer import TransferApproval, TransferEvent
@@ -609,3 +611,17 @@ def test_deleted_project_cannot_send(db: Database):  # noqa: F811
     with pytest.raises(NotFoundError):
         send(db, wire, shown["id"])
     assert wire.sent == []
+
+
+def test_older_database_upgrades_through_one_line_of_migrations(tmp_path: Path):
+    url = f"sqlite:///{(tmp_path / 'old.db').as_posix()}"
+    assert len(ScriptDirectory.from_config(migrate.alembic_config(url)).get_heads()) == 1
+    migrate.upgrade(url, "0026")
+    old = Database(url)
+    with old.session() as s:
+        s.add(Project(id="p", name="예전 자료", budget_limit=10))
+    migrate.upgrade(url)
+    with old.session() as s:
+        assert s.scalar(select(Project.name)) == "예전 자료"
+        assert s.scalar(select(func.count()).select_from(TransferApproval)) == 0
+    old.engine.dispose()

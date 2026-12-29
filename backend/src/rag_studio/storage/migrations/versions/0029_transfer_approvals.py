@@ -1,14 +1,13 @@
 """외부 모델 전송 승인·이력과 프로젝트 완전 삭제 기록.
 
-0027·0028은 P4-04~06이 쓴다. 나중에 합치는 쪽이 down_revision을 먼저 합친 쪽의 마지막 번호로 바꾼다
-(rag-v5/plans/P4-08-integration.md 1절).
+0027·0028(P4-04~06) 뒤에 잇는다.
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0029"
-down_revision = "0026"
+down_revision = "0028"
 branch_labels = None
 depends_on = None
 

@@ -40,6 +40,7 @@ class OptimizationInput(_Input):
 class ApprovalInput(_Input):
     candidate_id: str
     confirm: bool = Field(strict=True)
+    accept: list[str] = Field(default_factory=list, max_length=10, description="받아들인 손실 이유 코드")
 
 
 class ResponseMapping(_Input):

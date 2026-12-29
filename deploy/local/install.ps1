@@ -1,4 +1,4 @@
-# 로컬 릴리스 후보: Node 없이 설치, 데이터 폴더는 건드리지 않는다.
+﻿# 로컬 릴리스 후보: Node 없이 설치, 데이터 폴더는 건드리지 않는다.
 param([switch]$NoLaunch, [int]$Port = 8765)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot

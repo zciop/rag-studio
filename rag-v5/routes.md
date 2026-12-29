@@ -8,6 +8,10 @@ App.tsx 전체 경로 회귀 목록
 |/settings|24 전역 기본값|
 |/settings/:section|24 섹션 직접 진입, 잘못된 섹션 복구|
 |/projects/:pid|12·13|
+|/projects/:pid/purpose|05 목적 대화, 모름 유지·멈춤·재개|
+|/projects/:pid/auto|자동 구성 진행·결과, 새로 열어도 이어 보기|
+|/projects/:pid/tools|13 목적별 작업 도구 네 가지|
+|/projects/:pid/tools/:rid|도구 실행 결과·근거·보류 이유|
 |/projects/:pid/settings|24 상속값 표시와 프로젝트 재정의 해제|
 |/projects/:pid/contract|05·06 목적 및 평가 조건 편집|
 |/projects/:pid/sources|03·04 자료 버전 교체 시 재색인 영향 표시|

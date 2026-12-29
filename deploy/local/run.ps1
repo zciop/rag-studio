@@ -1,4 +1,4 @@
-# 설치 폴더 내 독립 환경으로 실행. DB/원문은 별도 사용자 데이터 폴더.
+﻿# 설치 폴더 내 독립 환경으로 실행. DB/원문은 별도 사용자 데이터 폴더.
 param([switch]$NoBrowser, [int]$Port = 8765)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot

@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -39,13 +40,20 @@ def venv_python(venv: Path) -> Path:
     return venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
+KEY_ENV = re.compile(
+    r"(API_KEY|SECRET|SECRET_KEY|ACCESS_KEY|ACCESS_TOKEN|AUTH_TOKEN|PASSWORD)$|^(HF|GH|GITHUB)_TOKEN$", re.I
+)
+
+
 def _clean_env() -> dict[str, str]:
-    """Studio 환경이 새어 들어가지 않게: PYTHONPATH·VIRTUAL_ENV·RAG_STUDIO_* 제거.
+    """Studio 환경이 새어 들어가지 않게: PYTHONPATH·VIRTUAL_ENV·RAG_STUDIO_*·API 키 제거.
     자식 Python의 입출력은 UTF-8로 고정한다(Windows 기본 cp949면 한글 경로가 깨진다)."""
     env = {
         k: v
         for k, v in os.environ.items()
-        if k not in ("PYTHONPATH", "VIRTUAL_ENV", "PYTHONHOME") and not k.startswith(("RAG_STUDIO_", "RS_EXPORT_"))
+        if k not in ("PYTHONPATH", "VIRTUAL_ENV", "PYTHONHOME")
+        and not k.startswith(("RAG_STUDIO_", "RS_EXPORT_"))
+        and not KEY_ENV.search(k)
     }
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
@@ -143,6 +151,25 @@ def package_contract(root: Path, fixtures: list[dict[str, Any]]) -> str:
         f"Studio 없이 실행 · {out['questions']}문항의 순위 {c['ranking']}·근거 위치 {c['evidence']}·"
         f"답변 {c['answer']}·인용 {c['citation']}건 일치"
     )
+
+
+def sample_run(root: Path, fixtures: list[dict[str, Any]]) -> dict[str, Any]:
+    """새 venv의 명령줄로 샘플 질문 하나를 실제로 묻고, 사용자가 따라 할 명령과 결과를 남긴다."""
+    python = str(venv_python(root / ".venv"))
+    answers = [fx for fx in fixtures if (fx.get("answer_result") or {}).get("answer")]
+    kind, question = ("answer", answers[0]["question"]) if answers else ("search", fixtures[0]["question"])
+    out = json.loads(_run([python, "rag.py", kind, question, "--json"], root).strip().splitlines()[-1])
+    cited = out["citations"] if kind == "answer" else [r["citation"] for r in out["results"]]
+    documents = list(dict.fromkeys(str(c["document"]) for c in cited if c.get("document")))
+    return {
+        "command": f"python rag.py {kind} {json.dumps(question, ensure_ascii=False)} --json",
+        "question": question,
+        "kind": kind,
+        "result": out["answer"] if kind == "answer" else None,
+        "count": len(cited),
+        "documents": documents[:3],
+        "python": python,
+    }
 
 
 def serve_and_compare(root: Path, fixtures: list[dict[str, Any]]) -> tuple[str, str, list[dict[str, Any]]]:
@@ -259,7 +286,7 @@ def run_verification(files: LocalFileStore, x: ExportRow, save: Callable[[dict[s
     root = work_parent / x.name
     manifest = x.manifest or {}
     steps: list[dict[str, Any]] = [
-        s for s in (x.verification or {}).get("steps", []) if s["key"] in ("generate", "secrets", "raw_text")
+        s for s in (x.verification or {}).get("steps", []) if s["key"] in ("generate", "secrets", "private", "raw_text")
     ]
     plan = [
         ("copy", "새 폴더로 복사"),
@@ -294,7 +321,8 @@ def run_verification(files: LocalFileStore, x: ExportRow, save: Callable[[dict[s
                 done(key, "ok", install(root), time.monotonic() - t0)
             elif key == "contract":
                 if (root / "rag.py").is_file():
-                    done(key, "ok", package_contract(root, fixtures), time.monotonic() - t0)
+                    same = package_contract(root, fixtures)
+                    done(key, "ok", same, time.monotonic() - t0, {"sample": sample_run(root, fixtures)})
                 else:  # 비교하지 않은 것을 통과로 적지 않는다
                     done(key, "skipped", "이 패키지에는 rag.py가 없어요(이전 버전에서 만듦)", 0.0)
             elif key == "serve":

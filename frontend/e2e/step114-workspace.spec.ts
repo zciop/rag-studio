@@ -33,6 +33,15 @@ const FILES: Record<string, string> = {
   "인터뷰.md": "# 인터뷰\n사용자는 예약 버튼을 찾기 어렵다고 말했습니다.\n예약 버튼은 첫 화면에 있어야 합니다.\n알림이 늦게 와서 불편합니다.\n",
 };
 
+// 문장에 없는 낱말이 섞인 질문. 현재 구성은 맞히고, 모든 낱말을 요구하는 후보는 보류한다.
+const QUESTIONS = [
+  ["캠핑에 참여할 수 있는 정원은 모두 몇 명인가요?", "캠핑 안내.md", "캠핑 정원은 12명입니다.", "12명"],
+  ["도서관에서 책을 빌리면 대출 기간은 며칠인가요?", "도서관 안내.md", "도서관 대출 기간은 14일입니다.", "14일"],
+  ["주차장을 한 달 쓰려면 월 요금은 얼마를 내야 하나요?", "주차장 안내.md", "주차장 월 요금은 70000원입니다.", "70000원"],
+  ["수영장 강습은 한 번에 몇 명까지 받나요? 강습 인원이 궁금해요.", "수영장 안내.md", "수영장 강습 인원은 20명입니다.", "20명"],
+  ["사물함에 물건을 맡기면 보관 기간은 며칠인가요?", "사물함 안내.md", "사물함 보관 기간은 45일입니다.", "45일"],
+] as const;
+
 test.describe.configure({ mode: "serial" });
 let pid = "";
 
@@ -117,13 +126,10 @@ test("개발자: 평가를 재현하고, 나빠진 후보는 막히고, 거절�
   test.setTimeout(240_000);
   const api = page.request;
   const base = `/projects/${pid}`;
-  await call(api, "post", `${base}/auto-evaluation`, { count: 20 });
-  await settled(api, pid);
-  const did = String(((await call(api, "get", `${base}/datasets`)) as Data[]).find((d) => Number(d.case_count) > 0)!.id);
-  // 자료 ID가 매번 달라 나뉘는 결과도 달라진다. 답이 없는 질문만 개발용에 들어가면 잃을 정답이 없으므로, 근거가 있는 문항만 검수한다.
-  const answerable = ((await call(api, "get", `${base}/datasets/${did}/cases`)) as Data[]).filter((c) => (c.gold_locators as unknown[]).length);
-  expect(answerable.length).toBeGreaterThan(3);
-  for (const c of answerable) await call(api, "patch", `${base}/cases/${c.id}`, { review_status: "reviewed" });
+  // 자동 문항은 무작위 문서 ID로 나뉘어, 드물게 채점할 수 없는 문항만 dev에 남는다. 비교할 답이 늘 있도록 문항과 split을 고정한다.
+  const did = String((await call(api, "post", `${base}/datasets`, { name: "안내 문항" })).id);
+  await call(api, "post", `${base}/datasets/${did}:commit-questions`, { official_split: "dev", rows: QUESTIONS.map(([question, doc, quote, answer], i) => ({ external_id: `q${i}`, question, reference_answer: answer, gold_quotes: [{ doc, quote }] })) });
+  for (const c of (await call(api, "get", `${base}/datasets/${did}/cases`)) as Data[]) await call(api, "patch", `${base}/cases/${c.id}`, { review_status: "reviewed" });
   const frozen = String((await call(api, "post", `${base}/datasets/${did}:freeze`)).frozen.id);
   await page.goto(`${base}/tools`);
   await page.getByRole("button", { name: "구성 점검하기 시작" }).click();

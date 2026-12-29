@@ -142,6 +142,10 @@ def compare(old: dict, new: dict) -> dict[str, Any]:
 
 
 def main() -> None:
+    if "--checklist" in sys.argv:  # 출시 전 전체 회귀 목록. 옛 런타임과 함께 쓰는 비교에는 필요 없어 여기서만 부른다
+        from studio_release_checklist import main as checklist
+
+        sys.exit(checklist([a for a in sys.argv[1:] if a != "--checklist"]))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", choices=(*RELEASES, "hotpot"))
     parser.add_argument("--cache", type=Path)

@@ -427,7 +427,7 @@ def recover(data: bytes, replaced: Mapping[str, list[ParsedBlock]] | None = None
     blocks: list[ParsedBlock] = []
     needs_ocr: list[int] = []
     tables = 0
-    name = last_title = ""
+    name = last_title = last_unit = ""
     with _open(data) as pdf:
         count = len(pdf.pages)
         if count > MAX_PAGES:
@@ -450,17 +450,21 @@ def recover(data: bytes, replaced: Mapping[str, list[ParsedBlock]] | None = None
                 if t["region"] in replaced:
                     continue
                 tables += 1
-                above = _title(got["words"], t["bbox"])
+                above, unit = _title(got["words"], t["bbox"])
+                if not unit and t["carried"]:
+                    unit = last_unit
+                last_unit = unit
+                printed = [x for x in (t["carried"], f"({unit})" if unit else "") if x]
                 # 이름이 없는 표는 어느 문서의 표인지 알 수 없다. 이어진 표는 앞 표, 그 밖에는 문서 제목을 쓴다.
                 title = above or (last_title if t["carried"] else "") or name
                 last_title = title
                 near = [line for line in _lines(got["words"]) if any(_inside(w, _pad(t["bbox"], 2)) for w in line)]
-                source = "\n".join([*([t["carried"]] if t["carried"] else []), *(_text(line) for line in near)])
+                source = "\n".join([*printed, *(_text(line) for line in near)])
                 rows = vl_table.row_blocks(
                     page=number,
                     number=tables,
                     title=title,
-                    unit="",
+                    unit=unit,
                     header=t["header"],
                     rows=t["rows"],
                     page_text=source,
@@ -509,10 +513,18 @@ def _name(words: Sequence[Word]) -> str:
     return text if len(text) <= 100 else ""
 
 
-def _title(words: Sequence[Word], box: Box) -> str:
-    """표 바로 위의 짧은 줄. 문장이면 제목으로 쓰지 않는다."""
-    above = [line for line in _lines([w for w in words if w["bottom"] <= box[1] + 1])]
-    if not above or box[1] - max(w["bottom"] for w in above[-1]) > 60:
-        return ""
-    text = _text(above[-1])
-    return "" if text.endswith((".", "?", "!", "다.", "요.")) or len(text) > 100 else text
+def _title(words: Sequence[Word], box: Box) -> tuple[str, str]:
+    """표 바로 위의 (제목, 단위 줄). 문장이면 제목으로 쓰지 않는다. '(단위: 억원)'은 제목이 아니므로 그 윗줄을 본다."""
+    unit, floor = "", box[1]
+    for line in reversed(_lines([w for w in words if w["bottom"] <= box[1] + 1])):
+        if floor - max(w["bottom"] for w in line) > 60:
+            break
+        text = _text(line)
+        found, alone = vl_table.unit_line(text)
+        if alone and not unit:
+            unit, floor = found, min(w["top"] for w in line)
+            continue
+        if text.endswith((".", "?", "!", "다.", "요.")) or len(text) > 100:
+            break
+        return text, unit or found
+    return "", unit

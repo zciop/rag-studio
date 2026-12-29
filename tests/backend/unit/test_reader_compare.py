@@ -180,10 +180,34 @@ def test_design_compares_readers_and_leaves_the_files_as_they_are(client: TestCl
     rows = {r["id"]: r["measured"] for r in stage["rows"]}
     base, rebuilt = rows["pdf.pypdf"], rows["pdf.recovered"]
     assert base["right"] == 0 and rebuilt["right"] >= 8
-    # 뽑히는 문항은 문서 ID에 따라 다르다. 정답이 크게 늘어도 근거 없는 답이 하나라도 늘면 권하지 않는다.
-    safe = rebuilt["unsupported"] <= base["unsupported"]
-    want = ("pdf.recovered", "MEASURED_BETTER") if safe else ("pdf.pypdf", "RECOMMENDED_HELD")
-    assert (stage["picked"], stage["decision"]) == want
+
+    # 뽑히는 문항은 문서 ID에 따라 다르다. 비교하는 읽기 방법은 모두(표·좌표 보존 포함) 같은 규칙으로 본다:
+    # 정답(같으면 정답 근거)이 늘고, 기준이 맞힌 문항을 놓치지 않고, 오답·보류·근거 없는 답이 하나도 늘지 않을 때만 바꾼다.
+    def gain(m):
+        return m["right"], m["gold_found"]
+
+    def lost(m):
+        a, b = base.get("marks") or "", m.get("marks") or ""
+        return len(a) == len(b) and any(x == "r" != y for x, y in zip(a, b, strict=True))
+
+    safe = {
+        rid: m
+        for rid, m in rows.items()
+        if rid != "pdf.pypdf"
+        and m
+        and gain(m) > gain(base)
+        and not lost(m)
+        and m["answerable"] + m["unanswerable"] == base["answerable"] + base["unanswerable"]
+        and m["wrong"] + m["mixed"] <= base["wrong"] + base["mixed"]
+        and m["held"] <= base["held"]
+        and m["unsupported"] <= base["unsupported"]
+    }
+    if safe:
+        top = max(gain(m) for m in safe.values())
+        assert stage["decision"] == "MEASURED_BETTER"
+        assert stage["picked"] in {rid for rid, m in safe.items() if gain(m) == top}
+    else:
+        assert (stage["picked"], stage["decision"]) == ("pdf.pypdf", "RECOMMENDED_HELD")
     assert data["result"]["external_calls"] == 0
     assert revisions(client, pid) == before  # 제안만 한다
     # 최종 시험 몫으로 남긴 문서는 비교에 쓰지 않고, 쓴 문서는 구성에 쓴 자료로 적는다

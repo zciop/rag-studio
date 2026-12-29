@@ -1,6 +1,7 @@
 """표·좌표·읽는 순서를 보존하는 PDF 파서(pdfplumber, 로컬 전용 선택 기능).
 
-- 선으로 그린 표는 행마다 블록 하나로 만들고 칸의 행·열·좌표를 meta에 남긴다.
+- 선으로 그린 표는 행마다 블록 하나로 만들고 칸의 행·열·좌표를 meta에 남긴다. 행 글은 엑셀 표와 같은 꼴
+  ('시트 1쪽 표1 / 행 2 | A2 (지역): 서울 | …')이라 표 계산이 PDF 표에도 그대로 쓰인다. 첫 행을 열 이름으로 쓴다.
 - 표 밖의 글은 단(열)을 먼저 나눈 뒤 위에서 아래로 읽는다. 단 전체를 가로지르는 줄은 구간을 나눈다.
 - 좌표는 쪽 왼쪽 위를 원점으로 하는 PDF 포인트다. 글자가 없는 쪽은 추측하지 않고 OCR 필요로 남긴다.
 """
@@ -12,6 +13,7 @@ from itertools import pairwise
 from statistics import median
 from typing import Any
 
+from ..runtime.cell_evidence import column_letter, judge_cell
 from .parsers import OCR_MIN_CHARS_PER_PAGE, ParsedBlock, ParseError, ParseResult, assemble, open_pdf
 
 PARSER = "pdf.layout"
@@ -171,6 +173,7 @@ def _table_rows(table: Any, number: int, page_no: int, size: list[float]) -> lis
     lefts = sorted({round(c[0], 1) for c in boxes})
     tops = sorted({round(c[1], 1) for c in boxes})
     carried: dict[int, dict[str, Any]] = {}
+    heads: dict[int, str] = {}
     for row_no, (row, values) in enumerate(zip(table.rows, grid, strict=True), start=1):
         cells = []
         for col, (box, value) in enumerate(zip(row.cells, values, strict=True), start=1):
@@ -191,14 +194,56 @@ def _table_rows(table: Any, number: int, page_no: int, size: list[float]) -> lis
             carried[col] = cell
             cells.append(cell)
         x = [c["bbox"] for c in cells]
-        meta: dict[str, Any] = {"table": number, "row": row_no, "cells": cells, "page_size": size}
+        sheet = f"{page_no}쪽 표{number}"
+        if row_no == 1:
+            heads = {c["col"]: c["text"] for c in cells if c["text"]}
+        parts = []
+        for c in cells:
+            if c["text"]:
+                parts.append(_cite(c, sheet, heads.get(c["col"]) or column_letter(c["col"])))
+        meta: dict[str, Any] = {"table": number, "row": row_no, "sheet": sheet, "cells": cells, "page_size": size}
         if x:
             meta["bbox"] = [min(b[0] for b in x), min(b[1] for b in x), max(b[2] for b in x), max(b[3] for b in x)]
         if row_no == 1:
             meta["header"] = True
-        text = " | ".join(c["text"] for c in cells if c["text"])
+        # 엑셀 표와 같은 행 글로 쓴다. 표 계산(table_answer)이 PDF 표의 칸도 주소로 읽어 정확히 계산한다.
+        text = f"시트 {sheet} / 행 {row_no} | " + " | ".join(parts) if parts else ""
         blocks.append(ParsedBlock(text, kind="table_row", page=page_no, meta=meta))
     return blocks
+
+
+def _cite(cell: dict[str, Any], sheet: str, field: str) -> str:
+    """칸 하나를 '주소 (열 이름): 값'으로 쓰고, 글자 층에서 그대로 읽은 칸이라는 판정을 붙인다.
+
+    병합된 칸은 처음 칸의 주소를 쓴다. 같은 값을 다른 주소로 만들어 내지 않는다.
+    """
+    address = f"{column_letter(cell['col'])}{cell['anchor_row']}"
+    field = field[:200]
+    part = f"{address} ({field}): {cell['text']}"
+    ev = judge_cell(
+        row=cell["anchor_row"],
+        col=cell["col"],
+        sheet=sheet,
+        address=address,
+        field=field,
+        value=cell["text"],
+        confidence=1.0,
+        verified=True,
+        value_basis="literal",
+    )
+    cell.update(
+        address=address,
+        cell_ref=ev["cell_ref"],
+        field=ev["field"],
+        confidence=ev["confidence"],
+        verified=ev["verified"],
+        needs_human_review=ev["needs_human_review"],
+        usable_as_evidence=ev["usable_as_evidence"],
+        reason=ev["reason"],
+        value_basis=ev["value_basis"],
+        part=part,
+    )
+    return part
 
 
 def _is_table(table: Any) -> bool:

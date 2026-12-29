@@ -1340,9 +1340,9 @@
   },
   "tables": {
     "term": "표 계산",
-    "short": "엑셀 표를 묻는 질문이면 맞는 칸을 찾아 차이, 증감률, 합계, 평균을 직접 계산해요.",
+    "short": "엑셀 표나 PDF의 선 그린 표를 묻는 질문이면 맞는 칸을 찾아 차이, 증감률, 합계, 평균을 직접 계산해요.",
     "analogy": "표에서 필요한 칸에 표시하고 계산기로 셈하기",
-    "when_to_change": "엑셀 자료에 숫자를 묻는 질문이 많을 때 켜고, 같은 DEV에서 잘못 고른 칸이 없는지 비교하세요",
+    "when_to_change": "엑셀이나 PDF 표에 숫자를 묻는 질문이 많을 때 켜고(PDF는 표·좌표 보존 읽기로 읽은 표만), 같은 DEV에서 잘못 고른 칸이 없는지 비교하세요",
     "related": [
       "extractive_answer"
     ],
@@ -1351,9 +1351,9 @@
     ],
     "en": {
       "term": "Table calculation",
-      "short": "For questions about Excel tables, finds the matching cells and calculates differences, changes, sums and averages.",
+      "short": "For questions about Excel tables or ruled PDF tables, finds the matching cells and calculates differences, changes, sums and averages.",
       "analogy": "Marking the cells you need and using a calculator",
-      "when_to_change": "Turn it on when many questions ask for numbers in Excel files, and check on the same DEV that the right cells are used"
+      "when_to_change": "Turn it on when many questions ask for numbers in Excel files or PDF tables (PDFs read with the table and layout reader), and check on the same DEV that the right cells are used"
     }
   },
   "deduplicate": {

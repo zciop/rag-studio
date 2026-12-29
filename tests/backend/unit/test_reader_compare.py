@@ -113,11 +113,22 @@ def test_table_documents_prefer_the_reader_that_rebuilds_tables():
 
 
 def test_more_right_answers_do_not_excuse_one_more_unsupported_answer():
-    got = reader_compare.compare(targets(*["ruled"] * 5), ChunkConfig(), [], {}, run)
+    # 선 없는 표: 표를 다시 세우는 읽기가 하나(pdf.recovered)뿐인 자료. 선 그린 표는 v6-05부터 pdf.layout도
+    # 표 계산으로 맞혀 두 읽기가 같아지므로, '하나뿐인 더 나은 후보'라는 전제를 지키려고 이 자료를 쓴다.
+    got = reader_compare.compare(targets(*["borderless"] * 5), ChunkConfig(), [], {}, run)
     rows = {r["id"]: r["measured"] for r in got["rows"]}
     assert auto_design.pick(got["rows"], got["current"])[0] == "pdf.recovered"
     rows["pdf.recovered"]["unsupported"] += 1
     assert auto_design.pick(got["rows"], got["current"]) == ("pdf.pypdf", "RECOMMENDED_HELD")
+
+
+def test_ruled_tables_read_by_the_layout_reader_are_calculated_like_spreadsheet_tables():
+    """v6-05: 표·좌표 보존 읽기의 선 그린 표 행이 엑셀 표와 같은 행 글이라 표 계산이 맞힌다(합성 자료, 성능 근거 아님)."""
+    got = reader_compare.compare(targets(*["ruled"] * 5), ChunkConfig(), [], {}, run)
+    rows = {r["id"]: r["measured"] for r in got["rows"]}
+    assert rows["pdf.layout"]["right"] == rows["pdf.recovered"]["right"] == rows["pdf.layout"]["answerable"]
+    assert rows["pdf.layout"]["wrong"] == rows["pdf.layout"]["unsupported"] == 0
+    assert rows["pdf.pypdf"]["right"] == 0  # 기본 읽기는 칸을 몰라 계산하지 않는다
 
 
 def test_plain_text_documents_are_not_said_to_be_better_either_way():

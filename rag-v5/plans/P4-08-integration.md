@@ -1,6 +1,6 @@
 # P4-08 통합 계약
 
-P4-04~06(PR #39)과 P4-07이 고치는 공통 파일은 이 PR에서 고치지 않았다. 아래를 두 PR이 병합된 뒤 통합 브랜치에서 적용한다. 실제 변경은 `P4-08-integration.patch`에 있다. PR #39의 `65d7f9d`와 이 브랜치를 합친 상태에서 적용하고 시험했다. P4-07은 원격 브랜치가 없어 함께 시험하지 못했다.
+P4-04~06(PR #39), P4-07(PR #40), P4-01~03 보완(PR #41)이 고치는 공통 파일은 이 PR에서 고치지 않았다. 아래를 그 PR들이 병합된 뒤 통합 브랜치에서 적용한다. 실제 변경은 `P4-08-integration.patch`에 있다. PR #39(`65d7f9d`)·#40(`58d3e98`)·#41(`f3590ca`)과 이 브랜치를 모두 합친 상태에서 충돌 없이 적용하고 시험했다. #40과 #41에는 마이그레이션이 없다. 패치는 #39의 코드를 전제로 하므로 main에 바로는 적용되지 않는다.
 
 ```
 git apply --check rag-v5/plans/P4-08-integration.patch
@@ -27,7 +27,7 @@ git apply rag-v5/plans/P4-08-integration.patch
 | `JobsPage.tsx` | 전송 이력 | 화면 25 |
 | `ProjectsPage.tsx` | 휴지통 | 완전 삭제로 들어가는 길 |
 | `server-en.ts` | 새 오류의 영어 문구 | 영어 화면 |
-| `e2e_server.py`, `step115-transfer.spec.ts` | 시험용 제공자(MOCK)와 화면 시험 | 실제 외부 전송 없이 호출 수를 센다 |
+| `e2e_server.py`, `step116-transfer.spec.ts` | 시험용 제공자(MOCK)와 화면 시험 | 실제 외부 전송 없이 호출 수를 센다 |
 | `test_generation.py`, `test_audit_reader_and_tags.py` | 비용 확인만으로 보내던 기대값을 내용 승인으로 | 계약 변경 |
 
 **API 계약 변경**: `/query`에서 유료 모델은 `confirm_cost: true`만으로 더는 보내지 않는다. 409 `TRANSFER_APPROVAL_REQUIRED`를 받고 승인한 뒤 `transfer_id`를 넣어 다시 부른다. 기존 API 사용자에게 영향이 있으므로 소유자 확인이 필요하다.

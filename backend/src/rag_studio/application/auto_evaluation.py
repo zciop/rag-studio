@@ -265,6 +265,11 @@ def readiness(s: Session, pid: str, did: str) -> dict[str, Any]:
             blockers.append({"code": "FEW_DOCUMENTS", "count": total, "need": MIN_GROUPS})
         if count["test"] < SMALL_SAMPLE:
             blockers.append({"code": "TEST_SMALL", "count": count["test"], "need": SMALL_SAMPLE})
+        test = [c for c in reviewed if split[c.id] == "test"]
+        if seen := len(datasets.designed_cases(s, d, test)):
+            blockers.append({"code": "SEEN_IN_DESIGN", "count": seen})
+        if bulk := len({c.id for c in test} & datasets.bulk_reviewed(d)):
+            blockers.append({"code": "BULK_APPROVED", "count": bulk})
     if leaks:
         blockers.append({"code": "LEAK", "count": leaks})
     return {

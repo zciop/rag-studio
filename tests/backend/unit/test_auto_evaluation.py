@@ -11,6 +11,7 @@ from rag_studio.app import create_app
 from rag_studio.application import auto_evaluation, datasets, jobs
 from rag_studio.runtime import question_design as qd
 from rag_studio.settings import Settings
+from rag_studio.storage.db import Project
 from rag_studio.storage.models_data import Dataset
 
 
@@ -253,3 +254,47 @@ def test_unanswerable_share_is_capped():
 
 def test_default_count_is_within_bounds():
     assert 1 <= auto_evaluation.DEFAULT_COUNT <= auto_evaluation.MAX_COUNT
+
+
+def readiness(client: TestClient, pid: str, did: str) -> dict[str, int]:
+    data = client.get(f"/api/v1/projects/{pid}/datasets/{did}/readiness").json()["data"]
+    assert data["can_confirm"] is (not data["blockers"])
+    return {b["code"]: b["count"] for b in data["blockers"]}
+
+
+def test_bulk_approval_alone_does_not_confirm_the_score(client: TestClient, app):
+    pid = project(client, app)
+    did = generate(client, app, pid)["id"]
+    review_all(client, app, pid, did)
+    assert client.post(f"/api/v1/projects/{pid}/datasets/{did}:freeze").is_success
+    test = [c for c in cases_of(client, pid, did) if c["split"] == "test"]
+    assert test and readiness(client, pid, did)["BULK_APPROVED"] == len(test)
+    # 다음 버전도 어떤 문항을 한꺼번에 승인했는지 기억한다. 하나씩 확인하면 빠진다
+    nxt = next(d["id"] for d in client.get(f"/api/v1/projects/{pid}/datasets").json()["data"] if d["parent_id"] == did)
+    copied = [c for c in cases_of(client, pid, nxt) if c["split"] == "test"]
+    assert readiness(client, pid, nxt)["BULK_APPROVED"] == len(copied) == len(test)
+    for left, c in zip(range(len(copied) - 1, -1, -1), copied, strict=True):
+        r = client.patch(f"/api/v1/projects/{pid}/cases/{c['id']}", json={"review_status": "reviewed"})
+        assert r.is_success, r.text
+        assert readiness(client, pid, nxt).get("BULK_APPROVED", 0) == left
+
+
+def test_human_dataset_with_design_documents_in_the_final_test_is_not_confirmed(client: TestClient, app):
+    """사람이 만든 평가셋도 자동 구성이 이미 본 자료로 최종 시험을 치면 확정하지 않는다."""
+    pid = project(client, app)
+    docs = {d["name"]: d for d in client.get(f"/api/v1/projects/{pid}/sources").json()["data"]}
+    did = client.post(f"/api/v1/projects/{pid}/datasets", json={"name": "직접"}).json()["data"]["id"]
+    asked = ["대여 절차", "분실 신고", "냉방 온도", "취소 수수료", "강사 소개", "안전 교육", "우천 대비", "보험 가입"]
+    for i, topic in enumerate(asked):
+        doc = docs[f"{TOPICS[i % len(TOPICS)][0]} 안내.md"]
+        gold = {"document_id": doc["id"], "revision_id": doc["current_revision"]["id"], "page": None}
+        body = {"question": f"{topic}은 어떻게 되나요?", "gold_locators": [{**gold, "char_start": 0, "char_end": 5}]}
+        cid = client.post(f"/api/v1/projects/{pid}/datasets/{did}/cases", json=body).json()["data"]["id"]
+        assert client.patch(f"/api/v1/projects/{pid}/cases/{cid}", json={"review_status": "reviewed"}).is_success
+    assert client.post(f"/api/v1/projects/{pid}/datasets/{did}:freeze").is_success
+    assert "SEEN_IN_DESIGN" not in readiness(client, pid, did)
+    test = [c for c in cases_of(client, pid, did) if c["split"] == "test"]
+    with app.state.db.session() as s:
+        row = s.get(Project, pid)
+        row.settings = {**(row.settings or {}), datasets.DESIGNED: [test[0]["gold_locators"][0]["document_id"]]}
+    assert readiness(client, pid, did)["SEEN_IN_DESIGN"] >= 1

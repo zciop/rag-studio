@@ -42,6 +42,8 @@ ADDED_TABLES = (
     "adoption_events",
     "purpose_sessions",
     "tool_runs",
+    "human_studies",
+    "human_responses",
 )
 SAFE_FILE = re.compile(
     r"^(?:project\.json|sources/[\w-]+/[\w-]+\.(?:pdf|docx|txt|md|csv|json|xlsx|png|jpg|jpeg)"

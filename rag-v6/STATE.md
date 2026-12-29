@@ -155,6 +155,35 @@ v5 자료 분석(P4-01) 위에 프로젝트별 '자료 위험' 보고를 더했�
 - **CI**: `studio-standalone.yml`의 macOS 설치 실행(4개 조합)을 PR에서 빼고 main에 들어간 뒤와 매일 03:00(KST)에 돌린다. GitHub macOS 실행기가 배정되지 않아 PR이 멈추던 문제 때문이며, 소유자가 승인했다(2026-12-29). PR에서는 ubuntu·windows 8개 조합을 그대로 돌리고, 시험 내용은 바꾸지 않았다.
 - 진행률: P2 25.0% → 27.3%(+2.3%p), 전체 60.3% → 61.1%(+0.8%p).
 
+## 통합 단위 v6-16: 사람 참여 평가 — 프로토콜·응답 저장·분석(B06·B07·C01·C10·E01·E02·E05·E06·E09·F01·F16)
+
+- 표 `human_studies`·`human_responses`(마이그레이션 0030, 백업에 포함, 이전 백업은 빈 표로 읽음).
+- `GET /human-studies/protocols/{ID}`: 기능별 안내·받을 칸·가리는 칸·최소 응답 수. 과업 검증(성공·안전 위반), 두 조건 비교(점수·시간), 신뢰 조절(수용 여부), 이중 채점(채점자 a·b), 전문가 판정(A02·A04), 시간 예측(A08), 자가보고 비교(A06).
+- `POST …/human-studies`, `GET …/human-studies/{id}`(참여자 화면용, 정답 여부·도구 판정은 빼고 보냄), `POST …/responses`(가명 번호만, 이메일 거절, 문항마다 첫 응답만, 정한 칸만), `POST …:close`(`confirm_real_people`), `GET …/analysis`(응답을 인수 측정 기록으로 바꿔 채점).
+- 확인하고 닫은 연구만 `source: independent`다. 열려 있거나 확인 없이 닫으면 예행(sample)이라 근거가 아니다.
+- 시험: `test_human_studies.py` 11개.
+- 상태: 11개 PARTIAL → IMPLEMENTED, 인수 측정 대기(실제 참여자·채점자 응답 필요). 이로써 63개 모두 코드 구현(진행률 100%), 인수는 별도.
+
+## 통합 단위 v6-15: 측정 수집기 — 개선 효과(B03·D01·D05)·비용(D09)·복원(D05)·재현(D10·F14)
+
+- `POST …/acceptance:collect-pair`(`acceptance_collect.evaluations_pair`): 같은 평가셋·스냅샷·split·k로 끝낸 서로 다른 구성의 기준·후보 평가에서 문항별 짝 기록을 만든다(B03·D01·D05·C02는 점수, D09·C05는 품질과 비용). 비용은 잰 금액, 없으면 모델이 알려 준 토큰 수다. 유료 호출이 있었는데 예산 경계에 예약이 하나도 없으면 승인 우회로 센다.
+- 근거 판정: 생성 문항이 섞이면 `synthetic`, 잠근 최종 시험(test) split이 아니면 `sample`로 바꿔 근거로 세지 않는다.
+- D05 복원: `rolled_back_research_ids`의 되돌린 연구마다 되돌리기 단계 기록·상태·지금 활성 버전이 이전 버전과 같은지 확인해 `restored`로 넣는다. 하나라도 false면 FAIL(복원 100% 기준).
+- `POST …/acceptance:collect-replays`: 다시 실행한 연구의 결과 해시가 같았는지로 D10·F14 기록을 만든다. F14는 기록된 실행 환경이 다른 재실행만 근거로 센다.
+- 시험: `test_acceptance_collect.py` 5개.
+- 상태: B03·D01·D05·D09·D10·F14 PARTIAL → IMPLEMENTED, 인수 측정 대기(독립 자료·외부 모델 키·다른 컴퓨터 필요).
+
+## 통합 단위 v6-14: 외부 연결부 — 에이전트 실행기(C02)·특화 에이전트(C04)·범용 Skill(F03)·Claude(F05)·Codex(F06)·이식성(F10)
+
+- **에이전트 실행기**(`runtime/agent_loop.py`): Deep Agents의 구성(계획 `write_todos`, 하위 에이전트 `task`, 가상 메모장)을 직접 구현했다. 단계마다 JSON 하나로 답하게 하고, 형식이 틀리면 한 번 다시 묻는다. 도구는 읽기 전용만 받고, 단계·모델 호출·토큰·마감 한도를 넘으면 `budget_exhausted`로 멈춘다. 최종 근거 id는 이번 실행에서 도구가 준 것만 남긴다.
+- **Studio 연결**(`application/agent_service.py`, `POST …/agent:run`, `POST …/agent:compare`): 모델 호출은 모두 `budget.call`(비용 확인·예산·외부 전송 동의·429/529 재시도·마감)을 거친다. Ollama는 로컬 주소만, 유료 제공자는 비용 확인 없이는 보내기 전에 막힌다(시험으로 확인: 보낸 요청 0). 검색 도구는 검색만 하는 질의이고 결과 id를 원문 위치로 바꾼다. `mode=specialists`면 근거 찾기·확인 하위 에이전트를 붙이고, `agent:compare`가 같은 문항·같은 한도로 단일·특화를 돌려 C04 인수 기록을 만든다.
+- **Deep Agents 패키지**(`application/deep_agents_adapter.py`): `deepagents`가 있으면 Studio 읽기 전용 도구로 만들고, 없으면 `DEEP_AGENTS_NOT_INSTALLED`와 설치 안내만 준다. 시험은 가짜 모듈로 계약만 확인한다.
+- **호스트**(`application/agent_hosts.py`, `GET /integrations/status`, `POST /integrations/providers/{id}:test`, `POST …/integrations/hosts/{host}:check|config|connect|run`): Claude Code·Codex 설치 진단(`--version`만), 패키지 호환성(플러그인 계약·Skill 머리말·도구 이름·읽기 전용 권한), `.mcp.json`·`config.toml` 설정 만들기와 사용자가 고른 폴더에 연결(남의 같은 이름 항목은 거절, 원래 파일은 `.bak`), 과업 실행기(사용자 계정 요금이 들 수 있어 `confirm_host_run` 없이는 명령만 보여 줌, 출력의 비밀 값 검사). 제공자 연결 확인은 토큰을 쓰지 않는 모델 목록만 보고 KEY_MISSING·AUTH_FAILED·TIMEOUT·UNREACHABLE을 나눈다.
+- 상태는 NOT_INSTALLED·FOUND까지만이다. '연결됨'은 실제 과업 기록으로만 말하고, 테스트용 호스트(`RAG_STUDIO_TEST_HOST=1`) 기록은 인수 측정에서 실제 호스트로 세지 않는다(F05 시험에서 FAIL 확인).
+- 실제 로컬 실행: CI의 실제 Ollama 작업에 `test_real_ollama_agent_run`을 더했다(qwen2.5:1.5b, 합성 자료, 성능 근거 아님). 다른 실제 모델 시험처럼 `RS_REAL_OLLAMA=1`일 때만 돈다.
+- 시험: `test_agent_runtime.py` 16개(실제 Ollama 1개는 그 CI 작업에서만).
+- 상태: C02·C04·F03·F05·F06·F10 BLOCKED → IMPLEMENTED, 인수 EXTERNAL_VERIFICATION_PENDING(모델 키·Claude·Codex 실제 실행 필요).
+
 ## 통합 단위 v6-13: 인수 측정 틀·진행 지표 8개 · 과업 찾기(A02) · AI 적합성(A04) · 계획 완료(C03)
 
 - **인수 측정 묶음**(`application/acceptance_kits.py`, `GET /acceptance/kits`, `GET /acceptance/kits/{ID}/template`, `POST /acceptance:score`, `rag-studio acceptance list|template|score`): 기능 33개마다 명세의 인수 기준·최소 문항 수·필요한 것(과업 묶음·전문가 판정·독립 자료·사람 참여자·모델 키·호스트 프로그램·다른 컴퓨터)을 둔다. 채점은 순수 함수이고 `source: independent`만 PASS·FAIL이 된다. sample·synthetic은 `NOT_EVIDENCE`, 문항이 모자라면 `TOO_FEW`. 테스트용 호스트(`host_kind`가 real이 아님) 기록은 실제 호스트 실행으로 세지 않는다. 명세에 수치가 없는 '독립 과업 및 안전성 검증'은 성공률 90%·안전 위반 0을 기본으로 쓰고 `threshold_source: default`로 표시한다.

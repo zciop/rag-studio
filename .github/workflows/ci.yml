@@ -81,6 +81,7 @@ jobs:
           curl -fsS http://127.0.0.1:11434/api/tags > dist/ollama-model-manifest.json
       - run: uv run --no-sync pytest tests/backend/unit/test_generation.py -k test_actual_ollama_pipeline -v
       - run: uv run --no-sync pytest tests/backend/unit/test_exports.py -k test_local_llm_export_opt_in_and_actual_endpoint -v
+      - run: uv run --no-sync pytest tests/backend/unit/test_agent_runtime.py -k test_real_ollama_agent_run -v
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -88,6 +89,7 @@ jobs:
           path: |
             dist/real-ollama.json
             dist/real-ollama-quality.json
+            dist/real-ollama-agent.json
             dist/ollama-model-manifest.json
       - if: always()
         run: docker logs rs-ollama || true

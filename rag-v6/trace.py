@@ -157,21 +157,23 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "B06",
         "Capability validation",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/capabilities.py", "capabilities.json"],
-        ["test_product_contract.py"],
-        "기능 계약 있음. 독립 과업 검증 없음",
+        ["application/capabilities.py", "capabilities.json", "application/human_studies.py"],
+        ["test_product_contract.py", "test_human_studies.py"],
+        "기존 기능 + v6-16 사람 참여 과업 검증(프로토콜·가명 응답·성공·안전 위반·분석)."
+        " 실제 참여자 응답이 없어 인수 측정 대기",
     ),
     (
         "B07",
         "Build verification",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/export_verify.py", "application/final_test.py"],
-        ["test_export_release.py", "test_auto_evaluation.py"],
-        "Export 검증·최종 시험. 독립 과업 검증 없음",
+        ["application/export_verify.py", "application/final_test.py", "application/human_studies.py"],
+        ["test_export_release.py", "test_auto_evaluation.py", "test_human_studies.py"],
+        "기존 기능 + v6-16 사람 참여 과업 검증(프로토콜·가명 응답·성공·안전 위반·분석)."
+        " 실제 참여자 응답이 없어 인수 측정 대기",
     ),
     (
         "C09",
@@ -187,21 +189,23 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "E01",
         "Learning by building",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/learning.py"],
-        ["test_learning.py"],
-        "학습 안내 있음. 독립 과업 검증 없음",
+        ["application/learning.py", "application/human_studies.py"],
+        ["test_learning.py", "test_human_studies.py"],
+        "기존 기능 + v6-16 사람 참여 과업 검증(프로토콜·가명 응답·성공·안전 위반·분석)."
+        " 실제 참여자 응답이 없어 인수 측정 대기",
     ),
     (
         "E02",
         "Contextual explanation",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/learning.py", "runtime/design_advisor.py"],
-        ["test_learning.py"],
-        "규칙 기반 설명",
+        ["application/learning.py", "runtime/design_advisor.py", "application/human_studies.py"],
+        ["test_learning.py", "test_human_studies.py"],
+        "기존 기능 + v6-16 사람 참여 과업 검증(프로토콜·가명 응답·성공·안전 위반·분석)."
+        " 실제 참여자 응답이 없어 인수 측정 대기",
     ),
     (
         "E04",
@@ -217,11 +221,12 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "F01",
         "License audit",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["../../../scripts/studio_sbom.py"],
-        ["test_release_checklist.py"],
-        "SBOM 스크립트. 라이선스 판정 독립 검증 없음",
+        ["../../../scripts/studio_sbom.py", "application/human_studies.py"],
+        ["test_release_checklist.py", "test_human_studies.py"],
+        "기존 기능 + v6-16 사람 참여 과업 검증(프로토콜·가명 응답·성공·안전 위반·분석)."
+        " 실제 참여자 응답이 없어 인수 측정 대기",
     ),
     (
         "F02",
@@ -268,31 +273,38 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "F14",
         "Reproducibility package",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/replay.py", "application/reproduction.py", "application/project_archive.py"],
-        ["test_replay.py", "test_archive_completeness.py"],
-        "재현 정보·백업·복원. 독립 재현 검증 없음",
+        [
+            "application/replay.py",
+            "application/reproduction.py",
+            "application/project_archive.py",
+            "application/acceptance_collect.py",
+        ],
+        ["test_replay.py", "test_archive_completeness.py", "test_acceptance_collect.py"],
+        "재현 정보·백업·복원 + v6-15 다시 실행 수집기(다른 실행 환경 기록만 근거). 다른 컴퓨터 측정 대기",
     ),
     (
         "F16",
         "Supply chain security",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["../../../scripts/check_secrets.py", "../../../scripts/studio_sbom.py"],
-        ["test_repo_checks.py"],
-        "비밀 검사·SBOM",
+        ["../../../scripts/check_secrets.py", "../../../scripts/studio_sbom.py", "application/human_studies.py"],
+        ["test_repo_checks.py", "test_human_studies.py"],
+        "기존 기능 + v6-16 사람 참여 과업 검증(프로토콜·가명 응답·성공·안전 위반·분석)."
+        " 실제 참여자 응답이 없어 인수 측정 대기",
     ),
     (
         "B03",
         "Adaptive architecture",
         "P1",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/auto_optimize.py", "application/improvement_cycle.py"],
-        ["test_optimize.py", "test_learning.py"],
-        "후보 탐색 있음. 독립 +5pp 측정 없음",
+        ["application/auto_optimize.py", "application/improvement_cycle.py", "application/acceptance_collect.py"],
+        ["test_optimize.py", "test_learning.py", "test_acceptance_collect.py", "test_acceptance_kits.py"],
+        "후보 탐색 + v6-15 같은 조건 기준·후보 평가 짝 수집기(잠근 test 문항만 근거, 생성 문항은 합성)."
+        " 독립 자료 +5pp 측정 대기",
     ),
     (
         "B08",
@@ -357,21 +369,27 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "C10",
         "Verified execution",
         "P1",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["runtime/answer_policy.py", "runtime/improvement_guard.py"],
-        ["test_answer_policy.py", "test_improvement_guard.py"],
-        "적용 전 검증. 독립 과업 검증 없음",
+        ["runtime/answer_policy.py", "runtime/improvement_guard.py", "application/human_studies.py"],
+        ["test_answer_policy.py", "test_improvement_guard.py", "test_human_studies.py"],
+        "기존 기능 + v6-16 사람 참여 과업 검증(프로토콜·가명 응답·성공·안전 위반·분석)."
+        " 실제 참여자 응답이 없어 인수 측정 대기",
     ),
     (
         "D01",
         "Evidence-causal RAG",
         "P1",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["runtime/failure_diagnose.py", "application/failure_fix.py"],
-        ["test_failure_diagnose.py", "test_failure_fix_wiring.py"],
-        "실패 원인 가설·수정 후 재평가. 독립 +5pp 없음",
+        ["runtime/failure_diagnose.py", "application/failure_fix.py", "application/acceptance_collect.py"],
+        [
+            "test_failure_diagnose.py",
+            "test_failure_fix_wiring.py",
+            "test_acceptance_collect.py",
+            "test_acceptance_kits.py",
+        ],
+        "실패 원인 가설·수정 후 재평가 + v6-15 단일 변수 개입 평가 짝 수집기. 독립 자료 +5pp 측정 대기",
     ),
     (
         "D02",
@@ -409,11 +427,11 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "D05",
         "Architecture evolution",
         "P1",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/auto_optimize.py", "application/optimization.py"],
-        ["test_optimize.py", "test_step09.py"],
-        "자동 최적화+되돌리기. 독립 개선 없음",
+        ["application/auto_optimize.py", "application/optimization.py", "application/acceptance_collect.py"],
+        ["test_optimize.py", "test_step09.py", "test_acceptance_collect.py", "test_acceptance_kits.py"],
+        "자동 최적화+되돌리기 + v6-15 평가 짝·되돌리기 확인(단계 기록과 활성 버전) 수집기. 독립 개선 측정 대기",
     ),
     (
         "D06",
@@ -451,11 +469,11 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "D10",
         "Research replay",
         "P1",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/replay.py"],
-        ["test_replay.py"],
-        "P5-06 재현. 독립 검증 없음",
+        ["application/replay.py", "application/acceptance_collect.py"],
+        ["test_replay.py", "test_acceptance_collect.py"],
+        "P5-06 재현 + v6-15 다시 실행 결과 비교 수집기. 독립 과업 측정 대기",
     ),
     (
         "D11",
@@ -481,23 +499,40 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "C01",
         "Intent router",
         "P2",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["runtime/route.py", "application/routing.py"],
-        ["test_routing.py"],
-        "질문 경로 선택",
+        ["runtime/route.py", "application/routing.py", "application/human_studies.py"],
+        ["test_routing.py", "test_human_studies.py"],
+        "기존 기능 + v6-16 사람 참여 과업 검증(프로토콜·가명 응답·성공·안전 위반·분석)."
+        " 실제 참여자 응답이 없어 인수 측정 대기",
     ),
-    ("C02", "Deep Agents integration", "P2", "BLOCKED", False, [], [], "Deep Agents 런타임·모델 키 없음"),
+    (
+        "C02",
+        "Deep Agents integration",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        [
+            "runtime/agent_loop.py",
+            "application/agent_service.py",
+            "application/deep_agents_adapter.py",
+            "api/integrations.py",
+        ],
+        ["test_agent_runtime.py", "test_acceptance_kits.py"],
+        "v6-14 내장 에이전트 실행기(계획·하위 에이전트·메모·예산) + Deep Agents 패키지 연결부(없으면 미설치 안내)."
+        " 모델은 예산 경계(budget.call)로만, 로컬 Ollama는 CI 실제 실행. 외부 모델·같은 예산 +5pp는 키가 있어야 측정",
+    ),
     (
         "C04",
         "Specialized subagents",
         "P2",
-        "BLOCKED",
+        "IMPLEMENTED",
         False,
-        [],
-        [],
-        "모델 런타임·키 없음(외부 모델 미연결). 인수는 단일 에이전트와 같은 예산 비교라 모델 실행이 필요하다."
-        " 로컬 함수 묶음을 '특화 에이전트'로 표시하지 않는다",
+        ["runtime/agent_loop.py", "application/agent_service.py"],
+        ["test_agent_runtime.py", "test_acceptance_kits.py"],
+        "v6-14 근거 찾기·확인 하위 에이전트(mode=specialists)와"
+        " 같은 한도 단일 대비 비교 수집기(agent:compare → C04 기록)."
+        " 실제 모델로 잰 비교가 없어 인수 측정 대기",
     ),
     (
         "C05",
@@ -514,15 +549,47 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "D09",
         "Adaptive model routing",
         "P2",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/routing.py", "application/budget.py"],
-        ["test_routing.py", "test_budget_reservations.py"],
-        "비용 한도 안 라우팅. 외부 모델 미연결이라 비용 20% 측정 BLOCKED",
+        ["application/routing.py", "application/budget.py", "application/acceptance_collect.py"],
+        ["test_routing.py", "test_budget_reservations.py", "test_acceptance_collect.py", "test_acceptance_kits.py"],
+        "비용 한도 안 라우팅 + v6-15 고정 모델 대비 비용·품질 짝 수집기(예산 경계 밖 유료 호출을 승인 우회로 셈)."
+        " 외부 모델 키가 있어야 측정",
     ),
-    ("F03", "Universal Skills", "P2", "BLOCKED", False, [], [], "실제 호스트 실행 필요"),
-    ("F05", "Claude integration", "P2", "BLOCKED", False, [], [], "Claude 클라이언트 설치·실행 필요(소유자)"),
-    ("F06", "Codex integration", "P2", "BLOCKED", False, [], [], "Codex 클라이언트 설치·실행 필요(소유자)"),
+    (
+        "F03",
+        "Universal Skills",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/agent_hosts.py", "application/export_plugin.py", "api/integrations.py"],
+        ["test_agent_runtime.py", "test_export_plugin.py", "test_acceptance_kits.py"],
+        "v6-14 Skill 표준 머리말·도구 이름·읽기 전용 권한 호환성 검사와 호스트별 배치."
+        " 실제 호스트 실행은 F05·F06 기록으로 측정",
+    ),
+    (
+        "F05",
+        "Claude integration",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/agent_hosts.py", "api/integrations.py"],
+        ["test_agent_runtime.py", "test_acceptance_kits.py"],
+        "v6-14 Claude Code 설치 진단·.mcp.json·Skill 배치(고른 폴더, 충돌 거절·백업)"
+        "·과업 실행기(허락 필요, 비밀 노출 검사)."
+        " 테스트용 호스트로 계약만 확인. 실제 Claude 10개 과업은 사용자 설치 뒤 측정",
+    ),
+    (
+        "F06",
+        "Codex integration",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/agent_hosts.py", "api/integrations.py"],
+        ["test_agent_runtime.py", "test_acceptance_kits.py"],
+        "v6-14 Codex 설치 진단·config.toml MCP 항목·Skill 배치·과업 실행기(허락 필요, 비밀 노출 검사)."
+        " 테스트용 호스트로 계약만 확인. 실제 Codex 10개 과업은 사용자 설치 뒤 측정",
+    ),
     (
         "F07",
         "Skill generator",
@@ -556,7 +623,17 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "v6-06 rag-studio plugin install·remove·list: 계약 검사 통과분만, 같은 이름 사용자 폴더·더한 파일 보존,"
         " 갱신 실패 시 이전 설치 유지. 시험 17개(이름 10·충돌·변조·링크). 명세 20사례 목록과 대조 못 해 인수 NOT_MET",
     ),
-    ("F10", "Cross-agent portability", "P2", "BLOCKED", False, [], [], "Claude·Codex 실행 필요"),
+    (
+        "F10",
+        "Cross-agent portability",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/agent_hosts.py", "application/acceptance_kits.py"],
+        ["test_agent_runtime.py", "test_acceptance_kits.py"],
+        "v6-14 CLI(패키지 rag.py)·Claude·Codex에 같은 과업을 돌려 근거 ID·판정 일치를 재는 기록·채점."
+        " CLI는 실제 실행 확인, Claude·Codex 실제 기록이 없어 인수 측정 대기",
+    ),
     (
         "F13",
         "Plugin contract",
@@ -618,21 +695,23 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "E05",
         "Failure education",
         "P2",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/learning.py", "application/failure_case.py"],
-        ["test_learning.py"],
-        "실패 설명. 학습 효과 측정 없음",
+        ["application/learning.py", "application/failure_case.py", "application/human_studies.py"],
+        ["test_learning.py", "test_human_studies.py"],
+        "기존 기능 + v6-16 사람 참여 과업 검증(프로토콜·가명 응답·성공·안전 위반·분석)."
+        " 실제 참여자 응답이 없어 인수 측정 대기",
     ),
     (
         "E06",
         "Trust calibration",
         "P2",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/eval_result.py"],
-        ["test_eval_result.py"],
-        "확정·참고용 점수 표시. 수용률 측정 없음",
+        ["application/eval_result.py", "application/human_studies.py"],
+        ["test_eval_result.py", "test_human_studies.py"],
+        "확정·참고용 점수 표시 + v6-16 신뢰 조절 연구(정답 여부를 가리고 표시 유무 조건별 수용·거부)."
+        " 틀린 답 수용률·맞는 답 거부율을 따로 냄. 실제 참여자 응답이 없어 인수 측정 대기",
     ),
     (
         "E07",
@@ -660,11 +739,12 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "E09",
         "Learning assessment",
         "P2",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/tools.py"],
-        ["test_workspace.py"],
-        "복습 문제. 사람 이중 채점 없음",
+        ["application/tools.py", "application/human_studies.py"],
+        ["test_workspace.py", "test_human_studies.py"],
+        "복습 문제 + v6-16 이중 채점 연구(채점자 a·b가 서로 판정을 못 봄, kappa·불일치 문항)."
+        " 실제 채점자 응답이 없어 인수 측정 대기",
     ),
 ]
 
@@ -715,8 +795,8 @@ RESEARCH = [
 ]  # fmt: skip
 RESEARCH_BLOCKED = {
     "R04": "Nemotron VL·유료 호출 승인 필요",
-    "R10": "Deep Agents 미연결",
-    "R11": "Claude·Codex 실행 필요",
+    "R10": "외부 모델 키 필요(내장 실행기·로컬 Ollama는 준비됨)",
+    "R11": "Claude·Codex 실제 실행 필요(연결부·실행기는 준비됨)",
 }
 
 NOT_RUN_REASON = "실험 기록 없음(합성 자료는 근거로 세지 않음)"
@@ -816,8 +896,9 @@ def reachable() -> set[Path]:
 def _connected(modules: list[str], seen: set[Path]) -> bool:
     for m in modules:
         path = (ROOT / APP / m).resolve()
-        if not path.is_relative_to((ROOT / APP).resolve()) or path.suffix != ".py":
-            return True  # 저장소 스크립트·패키지 파일은 그 자체가 진입점이다
+        outside = not path.is_relative_to((ROOT / APP).resolve())
+        if outside or path.suffix != ".py" or "export_template" in path.parts:
+            return True  # 저장소 스크립트·내보내기 패키지 파일은 그 자체가 진입점이다
         if path in seen:
             return True
     return False

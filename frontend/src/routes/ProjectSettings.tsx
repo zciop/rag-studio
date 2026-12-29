@@ -32,6 +32,8 @@ function ProjectSettingsForm({ pid, initial }: { pid: string; initial: Project }
   const [modes, setModes] = useState<string[]>(initial.modes);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmId, setConfirmId] = useState("");
+  // 저장에 성공하면 바로 그 값을 기준으로 삼는다. 다시 불러오기 전에 나가도 '저장하지 않은 변경'으로 묻지 않는다.
+  const [base, setBase] = useState(initial);
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["project", pid] });
@@ -40,7 +42,8 @@ function ProjectSettingsForm({ pid, initial }: { pid: string; initial: Project }
   };
   const save = useMutation({
     mutationFn: () => api.patch<Project>(`/projects/${pid}`, { name, language, budget_limit: Number(budget), modes }),
-    onSuccess: () => {
+    onSuccess: (p) => {
+      setBase(p);
       invalidate();
       toast({ tone: "ok", message: tx("설정을 저장했어요 — 이 프로젝트에만 적용돼요.") });
     },
@@ -73,7 +76,7 @@ function ProjectSettingsForm({ pid, initial }: { pid: string; initial: Project }
   const budgetError = Number.isNaN(budgetNum) || budgetNum < 0 ? tx("0 이상의 숫자를 입력하세요") : budgetNum > appLimit ? tx("앱 한도({0}원)보다 클 수 없어요", appLimit.toLocaleString("ko-KR")) : null;
   const toggleMode = (m: string) => setModes((xs) => (xs.includes(m) ? xs.filter((x) => x !== m) : [...xs, m]));
 
-  const dirty = name !== initial.name || language !== initial.language || budget !== String(initial.budget_limit) || [...modes].sort().join() !== [...initial.modes].sort().join();
+  const dirty = name !== base.name || language !== base.language || budget !== String(base.budget_limit) || [...modes].sort().join() !== [...base.modes].sort().join();
 
   return (
     <div className="page">

@@ -586,3 +586,38 @@ class ToolRun(Base):
     job_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class HumanStudyRow(Base):
+    """v6 사람 참여 평가(인수 측정). 프로토콜은 시작할 때 정하고 바꾸지 않는다.
+
+    real_people은 닫을 때 소유자가 확인한다.
+    """
+
+    __tablename__ = "human_studies"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id"), index=True)
+    kit: Mapped[str] = mapped_column(String(8))
+    title: Mapped[str] = mapped_column(String(200))
+    protocol: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(16))  # open | closed
+    real_people: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class HumanResponseRow(Base):
+    """참여자 응답 하나. 참여자는 가명 번호만 쓴다(이름·연락처를 받지 않음)."""
+
+    __tablename__ = "human_responses"
+    __table_args__ = (UniqueConstraint("study_id", "participant", "item_id", "rater", name="uq_human_response"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(40), ForeignKey("projects.id"), index=True)
+    study_id: Mapped[str] = mapped_column(String(40), ForeignKey("human_studies.id"), index=True)
+    participant: Mapped[str] = mapped_column(String(64))
+    item_id: Mapped[str] = mapped_column(String(80))
+    rater: Mapped[str] = mapped_column(String(8), default="")
+    answer: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -308,6 +308,9 @@ def _paired_gain(kit: Kit, rows: list[dict[str, Any]]) -> tuple[dict[str, Any], 
     diffs, costs_b, costs_c, regress, restore = [], [], [], 0, []
     for r in rows:
         _str(r, "case_id")
+        if r.get("restore_check"):  # 되돌리기 확인 행(D05)은 점수 차이에 넣지 않는다
+            restore.append(_bool(r, "restored"))
+            continue
         diffs.append(_num(r, "candidate") - _num(r, "baseline"))
         if "baseline_cost" in r or "candidate_cost" in r:
             costs_b.append(_num(r, "baseline_cost"))

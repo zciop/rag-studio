@@ -83,7 +83,9 @@ function useSection<T>(key: string) {
   const q = useQuery({ queryKey: ["settings", key], queryFn: () => api.get<T>(`/settings/${key}`) });
   const m = useMutation({
     mutationFn: (patch: Partial<T>) => api.patch<T>(`/settings/${key}`, patch),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      // 저장한 값을 바로 반영해 다시 불러오기 전에 나가도 '저장하지 않은 변경'으로 묻지 않는다(보안 영역의 읽기 전용 칸은 남긴다).
+      qc.setQueryData<T>(["settings", key], (old) => (old ? { ...old, ...saved } : saved));
       qc.invalidateQueries({ queryKey: ["settings", key] });
       toast({ tone: "ok", message: tx("설정을 저장했어요.") });
     },

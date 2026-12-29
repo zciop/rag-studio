@@ -401,7 +401,7 @@ def events(s: Session, pid: str, limit: int = 100) -> list[dict[str, Any]]:
     return [
         {
             **event_out(e),
-            "version_seq": names.get(e.version_id or "") or same.get(e.config_hash),
+            "version_seq": names.get(e.version_id or "") or same.get(e.config_hash or ""),
             "previous_seq": names.get(e.previous_version_id or ""),
         }
         for e in rows

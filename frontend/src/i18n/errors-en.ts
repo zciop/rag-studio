@@ -699,4 +699,11 @@ export const MESSAGES: Readonly<Record<string, string>> = {
   "target에 연결할 폴더의 전체 경로를 적어 주세요": "Put the full path of the folder to connect in target.",
   "{}는 {}~{} 사이 정수예요": "{0} must be a whole number from {1} to {2}.",
   "모델 이름을 적어 주세요": "Enter the model name.",
+  "다시 실행 기록으로 잴 수 있는 기능이 아니에요": "This feature cannot be measured from rerun records.",
+  "평가 짝으로 잴 수 있는 기능이 아니에요": "This feature cannot be measured from a pair of evaluations.",
+  "같은 조건에서 끝낸 서로 다른 구성의 평가 두 개만 견줘요: {}": "Only two finished evaluations of different configurations under the same conditions can be compared: {0}",
+  "요청은 JSON 객체여야 해요": "The request must be a JSON object.",
+  "research_run_ids는 1~200개 목록이에요": "research_run_ids must be a list of 1 to 200 items.",
+  "rolled_back_research_ids는 200개 이하 목록이에요": "rolled_back_research_ids must be a list of at most 200 items.",
+  "이 프로젝트의 평가가 아니에요": "This evaluation is not from this project.",
 };

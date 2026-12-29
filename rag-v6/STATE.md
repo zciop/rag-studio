@@ -155,6 +155,15 @@ v5 자료 분석(P4-01) 위에 프로젝트별 '자료 위험' 보고를 더했�
 - **CI**: `studio-standalone.yml`의 macOS 설치 실행(4개 조합)을 PR에서 빼고 main에 들어간 뒤와 매일 03:00(KST)에 돌린다. GitHub macOS 실행기가 배정되지 않아 PR이 멈추던 문제 때문이며, 소유자가 승인했다(2026-12-29). PR에서는 ubuntu·windows 8개 조합을 그대로 돌리고, 시험 내용은 바꾸지 않았다.
 - 진행률: P2 25.0% → 27.3%(+2.3%p), 전체 60.3% → 61.1%(+0.8%p).
 
+## 통합 단위 v6-15: 측정 수집기 — 개선 효과(B03·D01·D05)·비용(D09)·복원(D05)·재현(D10·F14)
+
+- `POST …/acceptance:collect-pair`(`acceptance_collect.evaluations_pair`): 같은 평가셋·스냅샷·split·k로 끝낸 서로 다른 구성의 기준·후보 평가에서 문항별 짝 기록을 만든다(B03·D01·D05·C02는 점수, D09·C05는 품질과 비용). 비용은 잰 금액, 없으면 모델이 알려 준 토큰 수다. 유료 호출이 있었는데 예산 경계에 예약이 하나도 없으면 승인 우회로 센다.
+- 근거 판정: 생성 문항이 섞이면 `synthetic`, 잠근 최종 시험(test) split이 아니면 `sample`로 바꿔 근거로 세지 않는다.
+- D05 복원: `rolled_back_research_ids`의 되돌린 연구마다 되돌리기 단계 기록·상태·지금 활성 버전이 이전 버전과 같은지 확인해 `restored`로 넣는다. 하나라도 false면 FAIL(복원 100% 기준).
+- `POST …/acceptance:collect-replays`: 다시 실행한 연구의 결과 해시가 같았는지로 D10·F14 기록을 만든다. F14는 기록된 실행 환경이 다른 재실행만 근거로 센다.
+- 시험: `test_acceptance_collect.py` 5개.
+- 상태: B03·D01·D05·D09·D10·F14 PARTIAL → IMPLEMENTED, 인수 측정 대기(독립 자료·외부 모델 키·다른 컴퓨터 필요).
+
 ## 통합 단위 v6-14: 외부 연결부 — 에이전트 실행기(C02)·특화 에이전트(C04)·범용 Skill(F03)·Claude(F05)·Codex(F06)·이식성(F10)
 
 - **에이전트 실행기**(`runtime/agent_loop.py`): Deep Agents의 구성(계획 `write_todos`, 하위 에이전트 `task`, 가상 메모장)을 직접 구현했다. 단계마다 JSON 하나로 답하게 하고, 형식이 틀리면 한 번 다시 묻는다. 도구는 읽기 전용만 받고, 단계·모델 호출·토큰·마감 한도를 넘으면 `budget_exhausted`로 멈춘다. 최종 근거 id는 이번 실행에서 도구가 준 것만 남긴다.

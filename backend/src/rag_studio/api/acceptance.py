@@ -90,3 +90,21 @@ def classify(body: JsonBody) -> dict[str, Any]:
         return {"data": suitability.classify(str(body.get("text", "")))}
     except ValueError as exc:
         raise DomainError("VALIDATION_ERROR", "판정할 글을 4000자 안에서 적어 주세요", status_code=422) from exc
+
+
+@router.post("/projects/{pid}/acceptance:collect-pair")
+def collect_pair(pid: str, s: DB, body: JsonBody) -> dict[str, Any]:
+    """같은 조건의 기준·후보 평가로 B03·D01·D05·C02·D09·C05 기록을 만든다. 개발·생성 문항은 근거로 세지 않는다."""
+    try:
+        return {"data": collect.evaluations_pair(s, pid, body)}
+    except kits.KitError as exc:
+        raise _domain(exc) from exc
+
+
+@router.post("/projects/{pid}/acceptance:collect-replays")
+def collect_replays(pid: str, s: DB, body: JsonBody) -> dict[str, Any]:
+    """연구를 다시 실행한 결과가 같았는지로 D10·F14 기록을 만든다."""
+    try:
+        return {"data": collect.replays(s, pid, body)}
+    except kits.KitError as exc:
+        raise _domain(exc) from exc

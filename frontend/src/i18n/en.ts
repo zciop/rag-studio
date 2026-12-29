@@ -10,7 +10,7 @@ export const EN: Readonly<Record<string, string>> = {
   "일반": "General",
   "화면 언어": "Display language",
   "한국어": "Korean",
-  "English (준비 중)": "English (coming soon)",
+  "고르면 바로 바뀌어요. 자료와 답변의 언어는 바뀌지 않아요.": "Changes right away. The language of your files and answers stays the same.",
   "테마": "Theme",
   "저장하면 전체 작업 화면에 적용돼요. 시스템 따름은 OS의 설정을 반영해요.": "Applies to the whole workspace once saved. \"Match system\" follows your OS setting.",
   "라이트": "Light",

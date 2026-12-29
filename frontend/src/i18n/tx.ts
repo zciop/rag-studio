@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 import type { Lang } from "./messages";
 import { EN } from "./en";
+import { agree } from "./plural";
 import { MESSAGES } from "./errors-en";
 import { ERRORS, SERVER } from "./server-en";
 
@@ -39,7 +40,7 @@ export function useLang(): Lang {
 export function tx(ko: string, ...args: unknown[]): string {
   const template = current === "en" ? (EN[ko] ?? ko) : ko;
   if (args.length === 0) return template;
-  return template.replace(/\{(\d+)\}/g, (whole, digits: string) => {
+  return (current === "en" ? agree(template, args) : template).replace(/\{(\d+)\}/g, (whole, digits: string) => {
     const index = Number(digits);
     if (index >= args.length) return whole;
     const value = args[index];
@@ -81,7 +82,7 @@ function whole(text: string): string | undefined {
   for (const { re, en } of patterns) {
     const found = re.exec(text);
     if (found)
-      return en.replace(/\{(\d+)(!?)\}/g, (_, digits: string, name: string) => {
+      return agree(en, found.slice(1)).replace(/\{(\d+)(!?)\}/g, (_, digits: string, name: string) => {
         const value = found[Number(digits) + 1] ?? "";
         return name ? value : sx(value); // {0!}는 사용자가 붙인 이름이라 그대로 둔다
       });

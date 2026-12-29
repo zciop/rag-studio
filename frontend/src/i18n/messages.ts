@@ -1,6 +1,7 @@
 // UI 문구 카탈로그(ko 기본, en 준비). 새 키는 ko에 먼저 넣고 en에도 같은 키를 채운다.
 // en이 비면 translate()가 ko로 폴백한다. DESIGN: PLAN PART 07 "문구는 i18n 키로 관리(ko 기본, en 준비)".
 
+import { agree } from "./plural";
 import { builderEn, builderKo } from "./catalog.builder";
 import { excelEn, excelKo } from "./catalog.excel";
 import { nodeEn } from "./catalog.nodes";
@@ -371,5 +372,5 @@ export function translate(
 ): string {
   const raw = catalogs[lang]?.[key] ?? catalogs.ko?.[key] ?? key;
   if (!params) return raw;
-  return raw.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match));
+  return (lang === "en" ? agree(raw, params) : raw).replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match));
 }

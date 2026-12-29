@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { api, type Project } from "../api/client";
@@ -11,6 +11,7 @@ import { ThemeSync } from "./ThemeSync";
 import { ThemeToggle } from "./ThemeToggle";
 import { Icon, type IconName } from "./icons";
 import { PROJECT_NAV } from "./navigation";
+import { useDrawerFocus } from "./useDrawerFocus";
 
 const PROJECT_ICONS: Record<string, IconName> = {
   "nav.home": "home",
@@ -132,14 +133,8 @@ function DesktopShell({ children }: { children?: ReactNode }) {
   });
 
   // 좁은 화면의 메뉴 드로어는 Escape를 누르면 닫는다. 다른 화면으로 옮길 때는 메뉴 안의 링크를 누르면 닫힌다.
-  useEffect(() => {
-    if (!navOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setNavOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [navOpen]);
+  const drawer = useRef<HTMLElement>(null);
+  useDrawerFocus(navOpen, drawer, useCallback(() => setNavOpen(false), []));
 
   return (
     <div className="shell">
@@ -148,6 +143,7 @@ function DesktopShell({ children }: { children?: ReactNode }) {
       <div className={`shell__scrim ${navOpen ? "is-open" : ""}`} aria-hidden="true" onClick={() => setNavOpen(false)} />
       <aside
         id="app-sidebar"
+        ref={drawer}
         className={`shell__sidebar ${navOpen ? "is-open" : ""}`}
         aria-label={t("nav.ariaSidebar")}
         onClick={(e) => {

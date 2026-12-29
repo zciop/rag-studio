@@ -144,7 +144,7 @@ export function RecommendationWizard({ pid, open, onClose, onApply, dirty }: { p
   const [priority, setPriority] = useState("balanced");
   const [assessment, setAssessment] = useState<Assessment>(DEFAULT_ASSESSMENT);
   const [brief, setBrief] = useState({ purpose: "", task: "auto", priority: "balanced", assessment: DEFAULT_ASSESSMENT });
-  const [extractNote, setExtractNote] = useState("");
+  const [extracted, setExtracted] = useState<{ truncated: boolean; needs_ocr_pages: number[] } | null>(null);
   const saved = useQuery({ queryKey: ["rag-brief", pid], enabled: open, queryFn: () => api.get<typeof brief | null>(`/projects/${pid}/rag-brief`) });
   const persist = useMutation({ mutationFn: (value: typeof brief) => api.put<typeof brief>(`/projects/${pid}/rag-brief`, value), onSuccess: (value) => { setPurpose(value.purpose); setTask(value.task); setPriority(value.priority); setAssessment(value.assessment ?? DEFAULT_ASSESSMENT); setBrief({...value, assessment:value.assessment ?? DEFAULT_ASSESSMENT}); setChoice(null); setCompare(false); saved.refetch(); } });
   const extract = useMutation({
@@ -155,7 +155,7 @@ export function RecommendationWizard({ pid, open, onClose, onApply, dirty }: { p
     },
     onSuccess: (out) => {
       setAssessment((old) => ({ ...old, rules: out.text, source_name: out.name }));
-      setExtractNote(tx("추출 완료 · 원문 대조 필요{0}{1}", out.truncated ? tx(" · 24,000자 이후 생략") : "", out.needs_ocr_pages.length ? tx(" · OCR 필요 페이지 ") + out.needs_ocr_pages.join(", ") : ""));
+      setExtracted(out);
     },
   });
   const edited = purpose !== brief.purpose || task !== brief.task || priority !== brief.priority || JSON.stringify(assessment) !== JSON.stringify(brief.assessment);
@@ -235,10 +235,10 @@ export function RecommendationWizard({ pid, open, onClose, onApply, dirty }: { p
         <SelectField id="assessment-mode" label={tx("평가 방식")} value={assessment.mode} onChange={(e) => setAssessment({ ...assessment, mode: e.target.value })} options={[{value:"internal",label:tx("일반 프로젝트·자체 평가")}, {value:"benchmark",label:tx("정량 평가형 대회")}, {value:"product",label:tx("자유 주제·서비스 공모전")}, {value:"mixed",label:tx("정량 평가 + 서비스 심사")}]} />
         <SelectField id="assessment-questions" label={tx("주최 측 평가 문항")} value={assessment.question_source} onChange={(e) => setAssessment({ ...assessment, question_source: e.target.value })} options={[{value:"unknown",label:tx("아직 모름")}, {value:"provided",label:tx("공개 문항 제공")}, {value:"partial",label:tx("일부 문항 제공")}, {value:"none",label:tx("제공되지 않음")}]} />
         <label htmlFor="assessment-file">{tx("공고문·평가 규격 파일 (선택, 5MB)")}</label>
-        <input id="assessment-file" type="file" accept=".pdf,.docx,.txt,.md,.csv,.json" disabled={extract.isPending || create.isPending} onChange={(e) => { const file = e.target.files?.[0]; if (file) { setExtractNote(""); extract.mutate(file); } e.target.value = ""; }} />
+        <input id="assessment-file" type="file" accept=".pdf,.docx,.txt,.md,.csv,.json" disabled={extract.isPending || create.isPending} onChange={(e) => { const file = e.target.files?.[0]; if (file) { setExtracted(null); extract.mutate(file); } e.target.value = ""; }} />
         {extract.isPending && <Spinner label={tx("공고문 텍스트 추출 중")} />}
         {extract.isError && <Notice tone="err">{errorMessage(extract.error)}</Notice>}
-        {extractNote && <Notice tone="warn">{assessment.source_name} · {extractNote}</Notice>}
+        {extracted && <Notice tone="warn">{assessment.source_name} · {tx("추출 완료 · 원문 대조 필요{0}{1}", extracted.truncated ? tx(" · 24,000자 이후 생략") : "", extracted.needs_ocr_pages.length ? tx(" · OCR 필요 페이지 ") + extracted.needs_ocr_pages.join(", ") : "")}</Notice>}
         <label htmlFor="assessment-rules">{tx("공고문·제출 규격·제약 (검토 후 입력)")}</label>
         <textarea id="assessment-rules" className="input" rows={4} maxLength={24000} value={assessment.rules} onChange={(e) => setAssessment({ ...assessment, rules: e.target.value })} />
         <label htmlFor="assessment-criteria">{tx("공식 심사 기준·배점 (알려진 내용만)")}</label>

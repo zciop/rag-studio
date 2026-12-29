@@ -12,6 +12,7 @@ import { ModelsSettings } from "./ModelsSettings";
 import { OperationsSettings } from "./OperationsSettings";
 import { DefaultTemplatePanel } from "./TemplatesPage";
 import { useUsd } from "../components/useUsd";
+import { useI18n, type Lang } from "../i18n";
 import { localeTag, tx, useLang } from "../i18n/tx";
 
 const SECTIONS: { key: string; label: string; step?: string }[] = [
@@ -98,12 +99,13 @@ function General() {
 }
 
 function GeneralForm({ initial, m }: { initial: GeneralSettings; m: SectionMutation<GeneralSettings> }) {
-  useLang();
+  const { lang, setLang } = useI18n();
   const [v, setV] = useState<GeneralSettings>(initial);
   return (
     <Card title={tx("일반")}>
-      <SelectField id="g-lang" label={tx("화면 언어")} value={v.ui_language} onChange={(e) => setV({ ...v, ui_language: e.target.value as GeneralSettings["ui_language"] })}
-        options={[{ value: "ko", label: tx("한국어") }, { value: "en", label: tx("English (준비 중)") }]} />
+      <SelectField id="g-lang" label={tx("화면 언어")} value={lang} onChange={(e) => setLang(e.target.value as Lang)}
+        hint={tx("고르면 바로 바뀌어요. 자료와 답변의 언어는 바뀌지 않아요.")}
+        options={[{ value: "ko", label: tx("한국어") }, { value: "en", label: "English" }]} />
       <SelectField id="g-theme" label={tx("테마")} value={v.theme} onChange={(e) => setV({ ...v, theme: e.target.value as GeneralSettings["theme"] })}
         hint={tx("저장하면 전체 작업 화면에 적용돼요. 시스템 따름은 OS의 설정을 반영해요.")}
         options={[{ value: "light", label: tx("라이트") }, { value: "dark", label: tx("다크") }, { value: "system", label: tx("시스템 따름") }]} />
@@ -114,7 +116,7 @@ function GeneralForm({ initial, m }: { initial: GeneralSettings; m: SectionMutat
       <SelectField id="g-start" label={tx("시작 화면")} value={v.start_page} onChange={(e) => setV({ ...v, start_page: e.target.value as GeneralSettings["start_page"] })}
         options={[{ value: "continue", label: tx("이어서 작업") }, { value: "projects", label: tx("모든 프로젝트") }]} />
       {m.isError && <Notice tone="err">{errorMessage(m.error)}</Notice>}
-      <Button variant="primary" onClick={() => m.mutate(v)} disabled={m.isPending}>
+      <Button variant="primary" onClick={() => m.mutate({ ...v, ui_language: lang })} disabled={m.isPending}>
         {tx("저장")}
       </Button>
     </Card>

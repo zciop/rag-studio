@@ -5,17 +5,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type Feed, type FeedDetail, type FeedItemState, type FeedOutcome, type FeedProvider } from "../api/client";
 import { Badge, Button, Card, Checkbox, EmptyState, Notice, SelectField, Spinner, TextField, type Tone } from "../components/ui";
 import { useI18n } from "../i18n";
+import { formatDateTime } from "../i18n/format";
 import { errorText } from "../i18n/tx";
 
 const PROVIDERS: FeedProvider[] = ["folder", "web", "tavily", "composio"];
 const STATUS_TONE: Record<Feed["status"], Tone> = { active: "ok", disconnected: "neutral", permission: "warn" };
 const STATE_TONE: Record<FeedItemState, Tone> = { pending: "neutral", current: "ok", missing: "warn", removed: "neutral", error: "err" };
 const OUTCOMES: FeedOutcome[] = ["new", "changed", "returned", "reverted", "duplicate", "unchanged", "missing", "removed", "error"];
-
-function useTime() {
-  const { lang } = useI18n();
-  return (iso: string | null) => (iso ? new Date(iso).toLocaleString(lang === "ko" ? "ko-KR" : "en-US", { dateStyle: "short", timeStyle: "short" }) : "—");
-}
 
 export function FeedsPage() {
   const { t } = useI18n();
@@ -104,7 +100,7 @@ function NewFeed({ pid, onCreated }: { pid: string; onCreated: (id: string) => v
 
 function FeedRow({ pid, feed, open, onOpen }: { pid: string; feed: Feed; open: boolean; onOpen: () => void }) {
   const { t } = useI18n();
-  const time = useTime();
+  const time = formatDateTime;
   const qc = useQueryClient();
   const [external, setExternal] = useState(false);
   const [credits, setCredits] = useState(false);
@@ -149,7 +145,7 @@ function FeedRow({ pid, feed, open, onOpen }: { pid: string; feed: Feed; open: b
 
 function FeedEntries({ pid, feed }: { pid: string; feed: Feed }) {
   const { t } = useI18n();
-  const time = useTime();
+  const time = formatDateTime;
   // 동기화가 끝난 시각이 바뀌면 다시 읽는다.
   const q = useQuery({
     queryKey: ["feeds", pid, feed.id, feed.last_sync?.ended_at ?? null],

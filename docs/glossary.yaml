@@ -1844,6 +1844,39 @@
       "when_to_change": "Before comparing numbers, check that the modes match"
     }
   },
+  "domain_estimate": {
+    "term": "분야(추정)",
+    "short": "자료에 나온 낱말로 재무·의료·규정 같은 분야를 짐작한 값이에요. 단서가 부족하면 알 수 없음으로 두고, 구성을 고르는 데는 쓰지 않아요.",
+    "analogy": "책 제목 대신 자주 나오는 낱말로 서가를 짐작하기",
+    "when_to_change": "짐작이 틀려도 결과는 바뀌지 않아요. 근거 낱말을 보고 참고만 하세요",
+    "related": [
+      "document_group"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Field (estimated)",
+      "short": "A guess at the field, such as finance or medicine, from words in the files. Without enough clues it stays unknown, and it is not used to choose a setup.",
+      "analogy": "Guessing the bookshelf from words that keep appearing",
+      "when_to_change": "A wrong guess does not change results. Check the clue words and treat it as a hint"
+    }
+  },
+  "reader_compare": {
+    "term": "읽기 방법 비교",
+    "short": "같은 PDF와 문항으로 기본 읽기, 표·좌표 보존 읽기, 표·단 복구 읽기를 견줘요. 제안만 하고 자료는 바꾸지 않아요.",
+    "analogy": "같은 책을 안경만 바꿔 가며 읽어 보기",
+    "when_to_change": "표가 있는 PDF에서 보류나 틀림이 많을 때",
+    "related": [
+      "region_recovery",
+      "score_readiness"
+    ],
+    "aliases": [],
+    "en": {
+      "term": "Reading method comparison",
+      "short": "Compares default reading, reading that keeps positions, and reading that rebuilds tables on the same PDFs and questions. It only suggests and never changes your files.",
+      "analogy": "Reading the same book with different glasses",
+      "when_to_change": "When PDFs with tables give many held or wrong answers"
+    }
+  },
   "document_group": {
     "term": "자료 묶음",
     "short": "거의 같은 문서를 하나로 묶어 세는 단위예요. 한 묶음의 문항은 연습용과 최종 시험에 나눠 넣지 않아요.",

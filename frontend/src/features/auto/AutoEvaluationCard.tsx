@@ -9,6 +9,8 @@ const BLOCKER: Record<string, (n: number, need?: number) => string> = {
   NO_REVIEWED: (n) => tx("검수한 문항이 없어요. 초안 {0}개를 확인하세요.", n),
   FEW_DOCUMENTS: (n, need) => tx("서로 다른 자료 묶음이 {0}개예요. {1}개 이상이어야 시험 문항을 따로 둘 수 있어요.", n, need),
   TEST_SMALL: (n, need) => tx("최종 시험 문항이 {0}개예요. {1}개보다 적으면 점수가 크게 흔들려요.", n, need),
+  SEEN_IN_DESIGN: (n) => tx("최종 시험 문항 {0}개가 자동 구성을 고를 때 본 자료에서 나왔어요. 보지 않은 자료의 문항으로 바꾸세요.", n),
+  BULK_APPROVED: (n) => tx("최종 시험 문항 {0}개는 한꺼번에 승인한 자동 문항이에요. 원문과 하나씩 대조해 다시 확인하세요.", n),
   LEAK: (n) => tx("나눈 문항 사이에 겹치는 자료나 질문이 {0}건 있어요.", n),
 };
 export const FLAG: Record<string, () => string> = {
@@ -16,6 +18,7 @@ export const FLAG: Record<string, () => string> = {
   conflicting_sources: () => tx("다른 자료와 값이 달라요"),
   evaluator_held: () => tx("기준 답변기가 답하지 못했어요"),
   evaluator_disagrees: () => tx("기준 답변기의 답과 달라요"),
+  bulk_approved: () => tx("한꺼번에 승인했어요. 하나씩 확인해 주세요"),
   answer_found: () => tx("답이 없다고 만들었는데 자료에서 답을 찾았어요"),
 };
 
@@ -49,14 +52,15 @@ export function ReadinessCard({ pid, did, stamp, onShowFlagged }: { pid: string;
   if (q.isError) return <Notice tone="err">{errorMessage(q.error)}</Notice>;
   const r = q.data;
   if (!r || r.dataset_id !== did) return null;
+  const check = r.flagged + (r.blockers.find((b) => b.code === "BULK_APPROVED")?.count ?? 0);
   return (
     <Card title={tx("점수를 확정해도 되나요?")} actions={<Badge tone={r.can_confirm ? "ok" : "warn"}>{r.can_confirm ? tx("확정할 수 있어요") : tx("아직 참고용이에요")}</Badge>}>
       {r.can_confirm ? <p>{tx("검수한 문항과 자료 묶음이 충분하고, 나눈 문항 사이에 겹치는 것이 없어요.")}</p> : <ul>{r.blockers.map((b) => <li key={b.code}>{BLOCKER[b.code]?.(b.count, b.need) ?? b.code}</li>)}</ul>}
       <p className="muted">{tx("검수 {0} · 초안 {1} · 자료 묶음 {2} · 최종 시험 {3}문항", r.reviewed, r.drafts, r.document_groups.total, r.splits.test)}</p>
-      {r.flagged > 0 && (
+      {check > 0 && (
         <>
-          <p>{Object.entries(r.flags).map(([k, n]) => `${FLAG[k]?.() ?? k} ${n}`).join(" · ")}</p>
-          <Button variant="primary" onClick={onShowFlagged}>{tx("검수 항목 보기 {0}", r.flagged)}</Button>
+          {r.flagged > 0 && <p>{Object.entries(r.flags).map(([k, n]) => `${FLAG[k]?.() ?? k} ${n}`).join(" · ")}</p>}
+          <Button variant="primary" onClick={onShowFlagged}>{tx("검수 항목 보기 {0}", check)}</Button>
         </>
       )}
     </Card>

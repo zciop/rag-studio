@@ -544,7 +544,7 @@ export interface DatasetInfo {
   split_policy?: "internal" | "official" | "documents";
   active_ai_jobs?: string[];
   generation_totals?: {requested:Record<string,number>;generated:Record<string,number>;missing:Record<string,number>};
-  generation_history?: { audit_stale?: boolean; difficulty?: Record<string, "easy" | "medium" | "hard">; quality_flags?: Record<string,string[]>; quality_reviews?: Record<string,{support:string;context:string;reason:string}>; status?: string; error?: string; mode: string; model: string; sampled_chunks?: number; sample_ids: string[]; cost: number | null; created_at: string; by_type: Record<string, number> }[];
+  generation_history?: { audit_stale?: boolean; difficulty?: Record<string, "easy" | "medium" | "hard">; quality_flags?: Record<string,string[]>; bulk_reviewed?: string[]; quality_reviews?: Record<string,{support:string;context:string;reason:string}>; status?: string; error?: string; mode: string; model: string; sampled_chunks?: number; sample_ids: string[]; cost: number | null; created_at: string; by_type: Record<string, number> }[];
   created_at: string;
   frozen_at: string | null;
   case_count: number;
@@ -1342,8 +1342,8 @@ export interface TracePreview {
 export interface SourceAnalysis {
   inputs: { total: number; included: number; pending: number; excluded: number; by_state: Record<string, number> };
   excluded: { name: string; document_id: string | null; state: string; retry: boolean; error: { code: string; message: string } | null; same_as?: string }[];
-  documents: { document_id: string; name: string; quality: "good" | "check" | "poor"; newer: string | null }[];
-  summary: { documents: number; kinds: Record<string, number>; languages: Record<string, number>; with_tables: number; scanned_pages: number; image_regions: number; unchecked_pdfs: number; independent_groups: number };
+  documents: { document_id: string; name: string; quality: "good" | "check" | "poor"; newer: string | null; domain: string; domain_evidence: { term: string; quote: string }[] }[];
+  summary: { documents: number; kinds: Record<string, number>; languages: Record<string, number>; domains: Record<string, number>; with_tables: number; scanned_pages: number; image_regions: number; unchecked_pdfs: number; independent_groups: number };
   conflicts: { documents: string[]; names: string[]; count: number; examples: { a: { quote: string }; b: { quote: string } }[] }[];
   next: "upload" | "wait" | "recover" | "goal";
 }
@@ -1353,10 +1353,17 @@ export interface AutoMeasure {
   unsupported: number; gold_found: number; other_document: number; p50_ms: number | null; p95_ms: number | null;
 }
 
+/** 읽기 방법 비교. 비교하지 못했으면 reason만 있고, 자동 구성이 예전에 끝났으면 통째로 없다. */
+export interface AutoReading {
+  reason?: string; current?: string; picked?: string; decision?: string; documents?: number;
+  rows?: { id: string; table_rows?: number; measured?: AutoMeasure; error?: string }[];
+}
+
 export interface AutoResult {
   active: boolean; version_id: string; picked: string; decision: string; reasons: string[]; chunk_chars: number; measured: AutoMeasure;
   alternatives: { id: string; measured: AutoMeasure }[];
-  dimensions: { name: string; compared: boolean; reason: string; count?: number }[];
+  dimensions: { name: string; compared: boolean; reason: string; count?: number | null; scanned?: number }[];
+  reading?: AutoReading;
 }
 
 export interface AutoRun {

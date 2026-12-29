@@ -519,6 +519,8 @@ def _run(ctx: jobs.JobContext) -> None:
                     "reason": "LARGE_CORPUS" if len(corpus) > LARGE_CHUNKS else "SAME_QUESTIONS",
                 },
             ]
+            if reason == "TOO_FEW_QUESTIONS":  # 후보를 실행했어도 문항이 모자라 우열을 보지 않았다
+                dims = [d | {"compared": False, "reason": reason} if d["compared"] else d for d in dims]
             said(
                 stage,
                 "후보 비교",

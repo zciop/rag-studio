@@ -16,6 +16,10 @@ const STATE: Record<string, { tone: Tone; label: () => string }> = {
 const LANGUAGE: Record<string, () => string> = {
   ko: () => tx("한국어"), en: () => tx("영어"), mixed: () => tx("한국어·영어 섞임"), unknown: () => tx("언어를 알 수 없음"),
 };
+const DOMAIN: Record<string, () => string> = {
+  policy: () => tx("규정·계약"), finance: () => tx("재무"), technical: () => tx("기술 문서"), medical: () => tx("의료"),
+  education: () => tx("교육"), research: () => tx("연구 논문"), unknown: () => tx("알 수 없음"),
+};
 
 export function SourceAnalysisCard({ pid, stamp, onRetry, onUpload, busy }: { pid: string; stamp: string; onRetry: (doc: string) => void; onUpload: () => void; busy: boolean }) {
   useLang();
@@ -26,6 +30,7 @@ export function SourceAnalysisCard({ pid, stamp, onRetry, onUpload, busy }: { pi
   if (n.total === 0) return null;
   const older = documents.filter((d) => d.newer);
   const poor = documents.filter((d) => d.quality !== "good");
+  const guessed = documents.filter((d) => d.domain_evidence?.length > 0);
   return (
     <Card emphasis title={tx("자료 분석")}>
       <div className="stack">
@@ -63,11 +68,21 @@ export function SourceAnalysisCard({ pid, stamp, onRetry, onUpload, busy }: { pi
         <dl className="kv">
           <dt>{tx("파일 형식")}</dt><dd>{Object.entries(s.kinds).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(" · ")}</dd>
           <dt>{tx("언어")}</dt><dd>{Object.entries(s.languages).map(([k, v]) => `${LANGUAGE[k]?.() ?? k} ${v}`).join(" · ")}</dd>
+          {s.domains && <><dt>{tx("분야(추정)")}</dt><dd>{Object.entries(s.domains).map(([k, v]) => `${DOMAIN[k]?.() ?? k} ${v}`).join(" · ")}</dd></>}
           <dt>{tx("표가 있는 자료")}</dt><dd>{s.with_tables}</dd>
           <dt>{tx("글자가 없는 쪽")}</dt><dd>{s.scanned_pages}{s.scanned_pages > 0 && ` · ${tx("OCR이 필요해요")}`}</dd>
           <dt>{tx("읽지 않은 그림")}</dt><dd>{s.unchecked_pdfs > 0 ? tx("— · PDF {0}개는 읽기 점검 전이에요", s.unchecked_pdfs) : s.image_regions}</dd>
           <dt>{tx("서로 다른 자료 묶음")}</dt><dd>{tx("{0}개 · 거의 같은 문서는 하나로 세요", s.independent_groups)}</dd>
         </dl>
+      )}
+      {guessed.length > 0 && (
+        <details>
+          <summary>{tx("분야를 추정한 근거 {0}개 자료", guessed.length)}</summary>
+          <ul className="stack">
+            {guessed.slice(0, 10).map((d) => <li key={d.document_id}>{d.name} · {DOMAIN[d.domain]?.() ?? d.domain} · {d.domain_evidence.map((e) => `“${e.term}”`).join(", ")}</li>)}
+          </ul>
+          <p className="muted">{tx("자료에 나온 낱말로만 짐작했어요. 단서가 부족하면 알 수 없음으로 두고, 구성을 고르는 데는 쓰지 않아요.")}</p>
+        </details>
       )}
       {conflicts.length > 0 && (
         <details open>

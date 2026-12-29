@@ -186,6 +186,9 @@ def test_without_a_pdf_there_is_nothing_to_compare(client: TestClient, app):
     data = design(client, app, pid)
     dim = next(d for d in data["result"]["dimensions"] if d["name"] == "parsing")
     assert (dim["compared"], dim["reason"]) == (False, "ONE_READER")
+    # 문항이 모자라 점수로 고르지 않았으면 검색도 '비교함'이라고 하지 않는다
+    assert data["result"]["decision"] == "TOO_FEW_QUESTIONS"
+    assert not any(d["compared"] for d in data["result"]["dimensions"])
 
 
 def test_a_reader_chosen_by_a_person_is_kept(client: TestClient, app):

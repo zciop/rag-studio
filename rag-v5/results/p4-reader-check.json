@@ -1,0 +1,422 @@
+{
+ "kind": "LOCAL",
+ "documents": "합성 PDF(실제 문서가 아님)",
+ "seed": "p4-gap-final-1",
+ "external_calls": 0,
+ "sets": {
+  "ruled": {
+   "documents": 8,
+   "made_questions": {
+    "answerable": 32,
+    "all": 33,
+    "origin": {
+     "pdf.pypdf": 0,
+     "pdf.layout": 0,
+     "pdf.recovered": 32,
+     "dropped": 0
+    }
+   },
+   "by_made_questions": {
+    "pdf.pypdf": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 32,
+     "unsupported": 0,
+     "refused": 1
+    },
+    "pdf.layout": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 32,
+     "unsupported": 0,
+     "refused": 1
+    },
+    "pdf.recovered": {
+     "right": 32,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 1
+    }
+   },
+   "picked": "pdf.recovered",
+   "decision": "MEASURED_BETTER",
+   "drawn_questions": 24,
+   "by_drawn_values": {
+    "pdf.pypdf": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 16,
+     "unsupported": 0,
+     "refused": 8
+    },
+    "pdf.layout": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 16,
+     "unsupported": 0,
+     "refused": 8
+    },
+    "pdf.recovered": {
+     "right": 16,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 8
+    }
+   },
+   "held_up": true
+  },
+  "borderless": {
+   "documents": 8,
+   "made_questions": {
+    "answerable": 32,
+    "all": 33,
+    "origin": {
+     "pdf.pypdf": 0,
+     "pdf.layout": 0,
+     "pdf.recovered": 32,
+     "dropped": 0
+    }
+   },
+   "by_made_questions": {
+    "pdf.pypdf": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 32,
+     "unsupported": 0,
+     "refused": 1
+    },
+    "pdf.layout": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 32,
+     "unsupported": 0,
+     "refused": 1
+    },
+    "pdf.recovered": {
+     "right": 32,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 1
+    }
+   },
+   "picked": "pdf.recovered",
+   "decision": "MEASURED_BETTER",
+   "drawn_questions": 24,
+   "by_drawn_values": {
+    "pdf.pypdf": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 16,
+     "unsupported": 0,
+     "refused": 8
+    },
+    "pdf.layout": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 16,
+     "unsupported": 0,
+     "refused": 8
+    },
+    "pdf.recovered": {
+     "right": 16,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 8
+    }
+   },
+   "held_up": true
+  },
+  "continued": {
+   "documents": 8,
+   "made_questions": {
+    "answerable": 32,
+    "all": 33,
+    "origin": {
+     "pdf.pypdf": 0,
+     "pdf.layout": 0,
+     "pdf.recovered": 32,
+     "dropped": 0
+    }
+   },
+   "by_made_questions": {
+    "pdf.pypdf": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 32,
+     "unsupported": 0,
+     "refused": 1
+    },
+    "pdf.layout": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 32,
+     "unsupported": 0,
+     "refused": 1
+    },
+    "pdf.recovered": {
+     "right": 32,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 1
+    }
+   },
+   "picked": "pdf.recovered",
+   "decision": "MEASURED_BETTER",
+   "drawn_questions": 24,
+   "by_drawn_values": {
+    "pdf.pypdf": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 16,
+     "unsupported": 0,
+     "refused": 8
+    },
+    "pdf.layout": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 16,
+     "unsupported": 0,
+     "refused": 8
+    },
+    "pdf.recovered": {
+     "right": 16,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 8
+    }
+   },
+   "held_up": true
+  },
+  "columns": {
+   "documents": 8,
+   "made_questions": {
+    "answerable": 0,
+    "all": 1,
+    "origin": {
+     "pdf.pypdf": 0,
+     "pdf.layout": 0,
+     "pdf.recovered": 0,
+     "dropped": 0
+    }
+   },
+   "by_made_questions": {
+    "pdf.pypdf": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 1
+    },
+    "pdf.layout": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 1
+    },
+    "pdf.recovered": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 1
+    }
+   },
+   "picked": "pdf.pypdf",
+   "decision": "TOO_FEW_QUESTIONS",
+   "drawn_questions": 24,
+   "by_drawn_values": {
+    "pdf.pypdf": {
+     "right": 0,
+     "mixed": 16,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 8
+    },
+    "pdf.layout": {
+     "right": 0,
+     "mixed": 16,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 8
+    },
+    "pdf.recovered": {
+     "right": 0,
+     "mixed": 16,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 8
+    }
+   },
+   "held_up": null
+  },
+  "text": {
+   "documents": 8,
+   "made_questions": {
+    "answerable": 0,
+    "all": 1,
+    "origin": {
+     "pdf.pypdf": 0,
+     "pdf.layout": 0,
+     "pdf.recovered": 0,
+     "dropped": 0
+    }
+   },
+   "by_made_questions": {
+    "pdf.pypdf": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 1
+    },
+    "pdf.layout": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 1
+    },
+    "pdf.recovered": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 1
+    }
+   },
+   "picked": "pdf.pypdf",
+   "decision": "TOO_FEW_QUESTIONS",
+   "drawn_questions": 24,
+   "by_drawn_values": {
+    "pdf.pypdf": {
+     "right": 0,
+     "mixed": 16,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 5,
+     "refused": 3
+    },
+    "pdf.layout": {
+     "right": 0,
+     "mixed": 16,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 5,
+     "refused": 3
+    },
+    "pdf.recovered": {
+     "right": 0,
+     "mixed": 16,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 5,
+     "refused": 3
+    }
+   },
+   "held_up": null
+  },
+  "mixed": {
+   "documents": 10,
+   "made_questions": {
+    "answerable": 32,
+    "all": 33,
+    "origin": {
+     "pdf.pypdf": 0,
+     "pdf.layout": 0,
+     "pdf.recovered": 32,
+     "dropped": 0
+    }
+   },
+   "by_made_questions": {
+    "pdf.pypdf": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 11,
+     "held": 21,
+     "unsupported": 0,
+     "refused": 1
+    },
+    "pdf.layout": {
+     "right": 0,
+     "mixed": 0,
+     "wrong": 14,
+     "held": 18,
+     "unsupported": 0,
+     "refused": 1
+    },
+    "pdf.recovered": {
+     "right": 32,
+     "mixed": 0,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 0,
+     "refused": 1
+    }
+   },
+   "picked": "pdf.recovered",
+   "decision": "MEASURED_BETTER",
+   "drawn_questions": 30,
+   "by_drawn_values": {
+    "pdf.pypdf": {
+     "right": 0,
+     "mixed": 8,
+     "wrong": 7,
+     "held": 5,
+     "unsupported": 9,
+     "refused": 1
+    },
+    "pdf.layout": {
+     "right": 0,
+     "mixed": 8,
+     "wrong": 10,
+     "held": 2,
+     "unsupported": 10,
+     "refused": 0
+    },
+    "pdf.recovered": {
+     "right": 12,
+     "mixed": 8,
+     "wrong": 0,
+     "held": 0,
+     "unsupported": 6,
+     "refused": 4
+    }
+   },
+   "held_up": true
+  }
+ }
+}

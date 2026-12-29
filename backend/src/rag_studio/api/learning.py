@@ -16,6 +16,7 @@ from ..application import (
     budget,
     final_test,
     learning,
+    learning_progress,
     pipelines,
     routing,
     semantic_graphs,
@@ -57,9 +58,27 @@ class ParameterInput(CompareInput):
     etag: int
 
 
+@router.get("/glossary/{term}:explain")
+def glossary_explain(term: str, level: str | None = None) -> dict[str, Any]:
+    """수준(beginner·intermediate·expert)에 맞춘 개념 도움말. 수준이 없으면 모두 보인다."""
+    return {"data": learning_progress.explain(term, level)}
+
+
 @router.get("/glossary/{term}")
 def glossary(term: str) -> dict[str, Any]:
     return {"data": learning.concept(term)}
+
+
+@router.get("/projects/{pid}/glossary/{term}:explain")
+def project_glossary_explain(pid: str, term: str, s: DB, level: str | None = None) -> dict[str, Any]:
+    """복습 문제 결과로 본 수준에 맞춘 개념 도움말. 역할로 수준을 짐작하지 않는다."""
+    return {"data": learning_progress.explain_for_project(s, pid, term, level)}
+
+
+@router.get("/projects/{pid}/learning-progress")
+def learning_progress_report(pid: str, s: DB, self_report: str | None = None) -> dict[str, Any]:
+    """개념별 진도·숙련(분리), 새 문서 전이, 스스로 말한 수준과 본 수준 비교."""
+    return {"data": learning_progress.report(s, pid, self_report)}
 
 
 @router.get("/projects/{pid}/insights")

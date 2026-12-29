@@ -1,5 +1,6 @@
 """`rag-studio` 명령: DB 마이그레이션 후 127.0.0.1:8765에서 앱을 띄우고 브라우저를 연다.
 
+`rag-studio core …`는 서버 없이 이 PC 데이터로 바로 실행하고(v6 F02), `rag-studio api …`는 켜 둔 앱을 부른다.
 `rag-studio table-check <pdf>` 서브커맨드는 앱을 띄우지 않고 오프라인 표 안전 검사 리포트만 낸다(runtime.table_check).
 """
 
@@ -9,6 +10,7 @@ import argparse
 import sys
 import threading
 import webbrowser
+from pathlib import Path
 
 from .settings import Mode, Settings
 from .storage.migrate import upgrade
@@ -18,6 +20,11 @@ def main(argv: list[str] | None = None) -> None:
     args_list = list(sys.argv[1:] if argv is None else argv)
     if args_list and args_list[0] == "plugin":
         code = plugin_cli(args_list[1:])
+        if code:
+            raise SystemExit(code)
+        return
+    if args_list and args_list[0] == "core":
+        code = core_cli(args_list[1:])
         if code:
             raise SystemExit(code)
         return
@@ -122,14 +129,7 @@ def plugin_cli(argv: list[str]) -> int:
     return 0
 
 
-def api_cli(argv: list[str], client: object | None = None) -> int:
-    """켜 둔 RAG Studio를 SDK로 부른다. 결과는 JSON으로 출력한다. 비용 확인·외부 전송 승인은 보내지 않는다."""
-    import json
-
-    from .sdk import StudioClient, StudioError
-
-    ap = argparse.ArgumentParser(prog="rag-studio api", description="실행 중인 RAG Studio(이 PC)를 명령줄에서 부른다")
-    ap.add_argument("--url", default="http://127.0.0.1:8765", help="이 PC의 Studio 주소")
+def _commands(ap: argparse.ArgumentParser) -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("projects", help="프로젝트 목록")
     ev = sub.add_parser("evaluations", help="프로젝트의 평가 목록")
@@ -142,14 +142,13 @@ def api_cli(argv: list[str], client: object | None = None) -> int:
     ask.add_argument("project")
     ask.add_argument("question")
     ask.add_argument("--mode", choices=["answer", "retrieve"], default="answer")
-    args = ap.parse_args(argv)
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
-    try:
-        c = client if client is not None else StudioClient(args.url)
-    except ValueError as exc:
-        ap.error(str(exc))
+
+
+def _run_commands(c: object, args: argparse.Namespace) -> int:
+    import json
+
+    from .sdk import StudioClient, StudioError
+
     assert isinstance(c, StudioClient)
     try:
         if args.cmd == "projects":
@@ -163,11 +162,78 @@ def api_cli(argv: list[str], client: object | None = None) -> int:
     except (StudioError, ValueError) as exc:
         print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 1
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _utf8() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+
+
+def core_cli(argv: list[str], settings: Settings | None = None) -> int:
+    """서버·화면 없이 이 PC의 Studio 데이터로 바로 실행한다(v6 F02). 결과는 `rag-studio api`와 같은 JSON이다.
+
+    이미 있는 데이터 폴더만 연다. 새로 만들거나 마이그레이션하지 않고, 작업 실행기(worker)를 띄우지 않는다.
+    비용 확인·외부 전송 승인은 보내지 않는다.
+    """
+    import json
+
+    from fastapi.testclient import TestClient
+
+    from .app import create_app
+    from .sdk import StudioClient
+    from .storage.migrate import is_current
+
+    ap = argparse.ArgumentParser(prog="rag-studio core", description="서버 없이 이 PC의 Studio 데이터로 바로 실행한다")
+    ap.add_argument("--data-dir", type=Path, default=None, help="Studio 데이터 폴더(기본: 앱과 같은 곳)")
+    _commands(ap)
+    args = ap.parse_args(argv)
+    _utf8()
+    if settings is None:
+        overrides: dict[str, object] = {"mode": Mode.LOCAL, "database_url": "", "run_worker": False}
+        if args.data_dir is not None:
+            overrides["data_dir"] = args.data_dir
+        settings = Settings.from_env(**overrides)
+
+    def fail(message: str) -> int:
+        print(json.dumps({"error": message}, ensure_ascii=False), file=sys.stderr)
+        return 2
+
+    if settings.mode != Mode.LOCAL or settings.run_worker:
+        return fail("core는 이 PC 데이터에서 작업 실행기 없이만 실행해요")
+    if settings.is_sqlite and not (settings.data_dir / "app.db").is_file():
+        return fail(f"Studio 데이터가 없어요: {settings.data_dir}")
+    if not is_current(settings.database_url):
+        return fail("데이터가 이 버전보다 오래됐어요. 먼저 rag-studio --migrate-only로 맞추세요")
+    app = create_app(settings)
+    try:
+        with TestClient(app, base_url="http://127.0.0.1/api/v1", follow_redirects=False) as http:
+            return _run_commands(StudioClient.over(http), args)
+    finally:
+        app.state.db.engine.dispose()
+
+
+def api_cli(argv: list[str], client: object | None = None) -> int:
+    """켜 둔 RAG Studio를 SDK로 부른다. 결과는 JSON으로 출력한다. 비용 확인·외부 전송 승인은 보내지 않는다."""
+    from .sdk import StudioClient
+
+    ap = argparse.ArgumentParser(prog="rag-studio api", description="실행 중인 RAG Studio(이 PC)를 명령줄에서 부른다")
+    ap.add_argument("--url", default="http://127.0.0.1:8765", help="이 PC의 Studio 주소")
+    _commands(ap)
+    args = ap.parse_args(argv)
+    _utf8()
+    try:
+        c = client if client is not None else StudioClient(args.url)
+    except ValueError as exc:
+        ap.error(str(exc))
+    assert isinstance(c, StudioClient)
+    try:
+        return _run_commands(c, args)
     finally:
         if client is None:
             c.close()
-    print(json.dumps(out, ensure_ascii=False, indent=2))
-    return 0
 
 
 if __name__ == "__main__":

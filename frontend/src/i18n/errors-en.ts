@@ -649,4 +649,9 @@ export const MESSAGES: Readonly<Record<string, string>> = {
   "이 연구에서 만든 양식의 응답만 읽을 수 있어요": "Only responses to forms made in this study can be read.",
   "실제 사람이 직접 채운 응답인지 확인하세요. 지어낸 응답은 예행으로만 받아요": "Confirm that real people filled in these responses. Made-up responses are accepted only as a rehearsal.",
   "이 평가에서 내보낸 파일의 결과만 읽을 수 있어요": "Only results from a file exported from this evaluation can be read.",
+  "끝난 평가에서만 문맥 줄이기를 잴 수 있어요": "Context trimming can only be measured on a finished evaluation.",
+  "keep은 0.3에서 1.0 사이 숫자예요": "keep must be a number from 0.3 to 1.0.",
+  "끝난 평가에서만 효과를 잴 수 있어요": "Impact can only be measured on a finished evaluation.",
+  "손으로 할 때 걸리는 시간은 0분보다 크고 600분 이하로 적어 주세요": "Enter the manual time as more than 0 and at most 600 minutes.",
+  "수준은 beginner, intermediate, expert 중 하나예요": "The level must be beginner, intermediate or expert.",
 };

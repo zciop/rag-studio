@@ -212,11 +212,12 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "F02",
         "Independent core",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["export_template/rag.py", "application/export_verify.py"],
-        ["test_export_standalone.py"],
-        "Export 독립 실행. UI 없는 Studio CLI는 rag-studio api(서버 필요)",
+        ["export_template/rag.py", "application/export_verify.py", "cli.py", "sdk.py"],
+        ["test_export_standalone.py", "test_core_cli.py"],
+        "Export 독립 실행 + v6-10 서버 없는 rag-studio core(있는 데이터만 열고 API와 같은 JSON)."
+        " 깨끗한 다른 컴퓨터에서 실행은 확인 안 해 인수 NOT_MET",
     ),
     (
         "F04",
@@ -471,8 +472,28 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "질문 경로 선택",
     ),
     ("C02", "Deep Agents integration", "P2", "BLOCKED", False, [], [], "Deep Agents 런타임·모델 키 없음"),
-    ("C04", "Specialized subagents", "P2", "NOT_STARTED", False, [], [], ""),
-    ("C05", "Context engineering", "P2", "NOT_STARTED", False, [], [], ""),
+    (
+        "C04",
+        "Specialized subagents",
+        "P2",
+        "BLOCKED",
+        False,
+        [],
+        [],
+        "모델 런타임·키 없음(외부 모델 미연결). 인수는 단일 에이전트와 같은 예산 비교라 모델 실행이 필요하다."
+        " 로컬 함수 묶음을 '특화 에이전트'로 표시하지 않는다",
+    ),
+    (
+        "C05",
+        "Context engineering",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/context_budget.py"],
+        ["test_context_impact.py"],
+        "v6-08 끝난 평가의 후보로 겹침 제거·글자 예산 문맥을 만들고 정답 근거 재현율 하락을 잰다(글자 기준)."
+        " 답변 품질은 생성기 재실행이 필요해 NOT_MEASURED, 30문항 미만이면 판정 없음. 인수 NOT_MET",
+    ),
     (
         "D09",
         "Adaptive model routing",
@@ -532,10 +553,51 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "(해시·버전 불일치·경로 탈출·심볼릭 링크·넘친 권한·악성 진입점 거부, 코드 실행 없음)를 독립 실행 검증의 "
         "무결성 단계에 연결. 실제 호스트 설치·적대적 벤치마크 없음 → 인수 NOT_MET",
     ),
-    ("F15", "Contribution system", "P2", "PARTIAL", False, ["../../../CONTRIBUTING.md"], [], "기여 안내 문서만"),
-    ("A06", "Expertise profiling", "P2", "NOT_STARTED", False, [], [], "역할만으로 숙련도 추정 금지"),
-    ("A08", "Impact estimation", "P2", "NOT_STARTED", False, [], [], ""),
-    ("E03", "Adaptive explanation", "P2", "NOT_STARTED", False, [], [], ""),
+    (
+        "F15",
+        "Contribution system",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["../../../CONTRIBUTING.md", "../../../rag-v6/contribution.py"],
+        ["test_v6_contribution.py"],
+        "기여 안내 + v6-11 기능 기여 기록 검사(추적표 ID·저장소 안 파일·근거 해시)를 거쳐 '검토 대기'로만 둠."
+        " 자동 승인·시험 실행 없음. 외부 기여자 실사용은 없어 인수 NOT_MET",
+    ),
+    (
+        "A06",
+        "Expertise profiling",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/learning_progress.py"],
+        ["test_learning_progress.py"],
+        "v6-09 스스로 말한 수준과 복습 처음 정답률로 본 수준 비교(10문항 미만은 판단 안 함), 역할 미사용."
+        " 실제 과업 결과 비교가 없어 인수 NOT_MET",
+    ),
+    (
+        "A08",
+        "Impact estimation",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/impact.py"],
+        ["test_context_impact.py"],
+        "v6-08 평가의 실측 실행 시간과 사용자가 적은 수작업 시간을 나란히 보이고 아낀 시간은 추정으로만 표시."
+        " 사람 과업 시간 실측이 없어 인수 NOT_MET",
+    ),
+    (
+        "E03",
+        "Adaptive explanation",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/learning_progress.py", "application/learning.py"],
+        ["test_learning_progress.py"],
+        "v6-09 개념 도움말을 수준(처음·중간·숙련)에 맞게 고름."
+        " 수준은 사용자가 고르거나 복습 결과로 봄(역할로 짐작 안 함)."
+        " 이해도 +10pp는 사람 실험이 필요해 인수 NOT_MET",
+    ),
     (
         "E05",
         "Failure education",
@@ -556,8 +618,28 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         ["test_eval_result.py"],
         "확정·참고용 점수 표시. 수용률 측정 없음",
     ),
-    ("E07", "Concept progress", "P2", "NOT_STARTED", False, [], [], ""),
-    ("E08", "Knowledge transfer", "P2", "NOT_STARTED", False, [], [], ""),
+    (
+        "E07",
+        "Concept progress",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/learning_progress.py"],
+        ["test_learning_progress.py"],
+        "v6-09 복습 문제 처음 푼 결과로 개념별 진도와 숙련을 따로, 사전(첫 묶음)·사후(새 묶음) 비교."
+        " 실제 학습자 자료가 없어 인수 NOT_MET",
+    ),
+    (
+        "E08",
+        "Knowledge transfer",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/learning_progress.py"],
+        ["test_learning_progress.py"],
+        "v6-09 앞서 보지 않은 문서 근거 문항과 본 문서 문항의 처음 정답률 비교."
+        " +10pp는 실제 학습자 자료가 필요해 인수 NOT_MET",
+    ),
     (
         "E09",
         "Learning assessment",

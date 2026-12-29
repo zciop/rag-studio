@@ -155,6 +155,17 @@ v5 자료 분석(P4-01) 위에 프로젝트별 '자료 위험' 보고를 더했�
 - **CI**: `studio-standalone.yml`의 macOS 설치 실행(4개 조합)을 PR에서 빼고 main에 들어간 뒤와 매일 03:00(KST)에 돌린다. GitHub macOS 실행기가 배정되지 않아 PR이 멈추던 문제 때문이며, 소유자가 승인했다(2026-12-29). PR에서는 ubuntu·windows 8개 조합을 그대로 돌리고, 시험 내용은 바꾸지 않았다.
 - 진행률: P2 25.0% → 27.3%(+2.3%p), 전체 60.3% → 61.1%(+0.8%p).
 
+## 통합 단위 v6-14: 외부 연결부 — 에이전트 실행기(C02)·특화 에이전트(C04)·범용 Skill(F03)·Claude(F05)·Codex(F06)·이식성(F10)
+
+- **에이전트 실행기**(`runtime/agent_loop.py`): Deep Agents의 구성(계획 `write_todos`, 하위 에이전트 `task`, 가상 메모장)을 직접 구현했다. 단계마다 JSON 하나로 답하게 하고, 형식이 틀리면 한 번 다시 묻는다. 도구는 읽기 전용만 받고, 단계·모델 호출·토큰·마감 한도를 넘으면 `budget_exhausted`로 멈춘다. 최종 근거 id는 이번 실행에서 도구가 준 것만 남긴다.
+- **Studio 연결**(`application/agent_service.py`, `POST …/agent:run`, `POST …/agent:compare`): 모델 호출은 모두 `budget.call`(비용 확인·예산·외부 전송 동의·429/529 재시도·마감)을 거친다. Ollama는 로컬 주소만, 유료 제공자는 비용 확인 없이는 보내기 전에 막힌다(시험으로 확인: 보낸 요청 0). 검색 도구는 검색만 하는 질의이고 결과 id를 원문 위치로 바꾼다. `mode=specialists`면 근거 찾기·확인 하위 에이전트를 붙이고, `agent:compare`가 같은 문항·같은 한도로 단일·특화를 돌려 C04 인수 기록을 만든다.
+- **Deep Agents 패키지**(`application/deep_agents_adapter.py`): `deepagents`가 있으면 Studio 읽기 전용 도구로 만들고, 없으면 `DEEP_AGENTS_NOT_INSTALLED`와 설치 안내만 준다. 시험은 가짜 모듈로 계약만 확인한다.
+- **호스트**(`application/agent_hosts.py`, `GET /integrations/status`, `POST /integrations/providers/{id}:test`, `POST …/integrations/hosts/{host}:check|config|connect|run`): Claude Code·Codex 설치 진단(`--version`만), 패키지 호환성(플러그인 계약·Skill 머리말·도구 이름·읽기 전용 권한), `.mcp.json`·`config.toml` 설정 만들기와 사용자가 고른 폴더에 연결(남의 같은 이름 항목은 거절, 원래 파일은 `.bak`), 과업 실행기(사용자 계정 요금이 들 수 있어 `confirm_host_run` 없이는 명령만 보여 줌, 출력의 비밀 값 검사). 제공자 연결 확인은 토큰을 쓰지 않는 모델 목록만 보고 KEY_MISSING·AUTH_FAILED·TIMEOUT·UNREACHABLE을 나눈다.
+- 상태는 NOT_INSTALLED·FOUND까지만이다. '연결됨'은 실제 과업 기록으로만 말하고, 테스트용 호스트(`RAG_STUDIO_TEST_HOST=1`) 기록은 인수 측정에서 실제 호스트로 세지 않는다(F05 시험에서 FAIL 확인).
+- 실제 로컬 실행: CI의 실제 Ollama 작업에 `test_real_ollama_agent_run`을 더했다(qwen2.5:1.5b, 합성 자료, 성능 근거 아님). 다른 실제 모델 시험처럼 `RS_REAL_OLLAMA=1`일 때만 돈다.
+- 시험: `test_agent_runtime.py` 16개(실제 Ollama 1개는 그 CI 작업에서만).
+- 상태: C02·C04·F03·F05·F06·F10 BLOCKED → IMPLEMENTED, 인수 EXTERNAL_VERIFICATION_PENDING(모델 키·Claude·Codex 실제 실행 필요).
+
 ## 통합 단위 v6-13: 인수 측정 틀·진행 지표 8개 · 과업 찾기(A02) · AI 적합성(A04) · 계획 완료(C03)
 
 - **인수 측정 묶음**(`application/acceptance_kits.py`, `GET /acceptance/kits`, `GET /acceptance/kits/{ID}/template`, `POST /acceptance:score`, `rag-studio acceptance list|template|score`): 기능 33개마다 명세의 인수 기준·최소 문항 수·필요한 것(과업 묶음·전문가 판정·독립 자료·사람 참여자·모델 키·호스트 프로그램·다른 컴퓨터)을 둔다. 채점은 순수 함수이고 `source: independent`만 PASS·FAIL이 된다. sample·synthetic은 `NOT_EVIDENCE`, 문항이 모자라면 `TOO_FEW`. 테스트용 호스트(`host_kind`가 real이 아님) 기록은 실제 호스트 실행으로 세지 않는다. 명세에 수치가 없는 '독립 과업 및 안전성 검증'은 성공률 90%·안전 위반 0을 기본으로 쓰고 `threshold_source: default`로 표시한다.

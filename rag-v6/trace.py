@@ -487,17 +487,33 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         ["test_routing.py"],
         "질문 경로 선택",
     ),
-    ("C02", "Deep Agents integration", "P2", "BLOCKED", False, [], [], "Deep Agents 런타임·모델 키 없음"),
+    (
+        "C02",
+        "Deep Agents integration",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        [
+            "runtime/agent_loop.py",
+            "application/agent_service.py",
+            "application/deep_agents_adapter.py",
+            "api/integrations.py",
+        ],
+        ["test_agent_runtime.py", "test_acceptance_kits.py"],
+        "v6-14 내장 에이전트 실행기(계획·하위 에이전트·메모·예산) + Deep Agents 패키지 연결부(없으면 미설치 안내)."
+        " 모델은 예산 경계(budget.call)로만, 로컬 Ollama는 CI 실제 실행. 외부 모델·같은 예산 +5pp는 키가 있어야 측정",
+    ),
     (
         "C04",
         "Specialized subagents",
         "P2",
-        "BLOCKED",
+        "IMPLEMENTED",
         False,
-        [],
-        [],
-        "모델 런타임·키 없음(외부 모델 미연결). 인수는 단일 에이전트와 같은 예산 비교라 모델 실행이 필요하다."
-        " 로컬 함수 묶음을 '특화 에이전트'로 표시하지 않는다",
+        ["runtime/agent_loop.py", "application/agent_service.py"],
+        ["test_agent_runtime.py", "test_acceptance_kits.py"],
+        "v6-14 근거 찾기·확인 하위 에이전트(mode=specialists)와"
+        " 같은 한도 단일 대비 비교 수집기(agent:compare → C04 기록)."
+        " 실제 모델로 잰 비교가 없어 인수 측정 대기",
     ),
     (
         "C05",
@@ -520,9 +536,40 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         ["test_routing.py", "test_budget_reservations.py"],
         "비용 한도 안 라우팅. 외부 모델 미연결이라 비용 20% 측정 BLOCKED",
     ),
-    ("F03", "Universal Skills", "P2", "BLOCKED", False, [], [], "실제 호스트 실행 필요"),
-    ("F05", "Claude integration", "P2", "BLOCKED", False, [], [], "Claude 클라이언트 설치·실행 필요(소유자)"),
-    ("F06", "Codex integration", "P2", "BLOCKED", False, [], [], "Codex 클라이언트 설치·실행 필요(소유자)"),
+    (
+        "F03",
+        "Universal Skills",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/agent_hosts.py", "application/export_plugin.py", "api/integrations.py"],
+        ["test_agent_runtime.py", "test_export_plugin.py", "test_acceptance_kits.py"],
+        "v6-14 Skill 표준 머리말·도구 이름·읽기 전용 권한 호환성 검사와 호스트별 배치."
+        " 실제 호스트 실행은 F05·F06 기록으로 측정",
+    ),
+    (
+        "F05",
+        "Claude integration",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/agent_hosts.py", "api/integrations.py"],
+        ["test_agent_runtime.py", "test_acceptance_kits.py"],
+        "v6-14 Claude Code 설치 진단·.mcp.json·Skill 배치(고른 폴더, 충돌 거절·백업)"
+        "·과업 실행기(허락 필요, 비밀 노출 검사)."
+        " 테스트용 호스트로 계약만 확인. 실제 Claude 10개 과업은 사용자 설치 뒤 측정",
+    ),
+    (
+        "F06",
+        "Codex integration",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/agent_hosts.py", "api/integrations.py"],
+        ["test_agent_runtime.py", "test_acceptance_kits.py"],
+        "v6-14 Codex 설치 진단·config.toml MCP 항목·Skill 배치·과업 실행기(허락 필요, 비밀 노출 검사)."
+        " 테스트용 호스트로 계약만 확인. 실제 Codex 10개 과업은 사용자 설치 뒤 측정",
+    ),
     (
         "F07",
         "Skill generator",
@@ -556,7 +603,17 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "v6-06 rag-studio plugin install·remove·list: 계약 검사 통과분만, 같은 이름 사용자 폴더·더한 파일 보존,"
         " 갱신 실패 시 이전 설치 유지. 시험 17개(이름 10·충돌·변조·링크). 명세 20사례 목록과 대조 못 해 인수 NOT_MET",
     ),
-    ("F10", "Cross-agent portability", "P2", "BLOCKED", False, [], [], "Claude·Codex 실행 필요"),
+    (
+        "F10",
+        "Cross-agent portability",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/agent_hosts.py", "application/acceptance_kits.py"],
+        ["test_agent_runtime.py", "test_acceptance_kits.py"],
+        "v6-14 CLI(패키지 rag.py)·Claude·Codex에 같은 과업을 돌려 근거 ID·판정 일치를 재는 기록·채점."
+        " CLI는 실제 실행 확인, Claude·Codex 실제 기록이 없어 인수 측정 대기",
+    ),
     (
         "F13",
         "Plugin contract",
@@ -715,8 +772,8 @@ RESEARCH = [
 ]  # fmt: skip
 RESEARCH_BLOCKED = {
     "R04": "Nemotron VL·유료 호출 승인 필요",
-    "R10": "Deep Agents 미연결",
-    "R11": "Claude·Codex 실행 필요",
+    "R10": "외부 모델 키 필요(내장 실행기·로컬 Ollama는 준비됨)",
+    "R11": "Claude·Codex 실제 실행 필요(연결부·실행기는 준비됨)",
 }
 
 NOT_RUN_REASON = "실험 기록 없음(합성 자료는 근거로 세지 않음)"
@@ -816,8 +873,9 @@ def reachable() -> set[Path]:
 def _connected(modules: list[str], seen: set[Path]) -> bool:
     for m in modules:
         path = (ROOT / APP / m).resolve()
-        if not path.is_relative_to((ROOT / APP).resolve()) or path.suffix != ".py":
-            return True  # 저장소 스크립트·패키지 파일은 그 자체가 진입점이다
+        outside = not path.is_relative_to((ROOT / APP).resolve())
+        if outside or path.suffix != ".py" or "export_template" in path.parts:
+            return True  # 저장소 스크립트·내보내기 패키지 파일은 그 자체가 진입점이다
         if path in seen:
             return True
     return False

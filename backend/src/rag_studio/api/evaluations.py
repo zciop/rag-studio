@@ -10,8 +10,10 @@ from sqlalchemy.orm import Session
 
 from ..application import (
     eval_result,
+    evaluator_reliability,
     failure_case,
     failure_fix,
+    generalization,
     improvement_cycle,
     language_breakdown,
     learning,
@@ -140,6 +142,20 @@ def failure_breakdown(pid: str, eid: str, s: DB, fs: FS) -> dict[str, Any]:
 @router.post("/projects/{pid}/evaluations/{eid}/cases/{crid}/diagnosis")
 def diagnosis(pid: str, eid: str, crid: str, s: DB, body: JsonBody) -> dict[str, Any]:
     return {"data": svc.case_result_out(svc.set_diagnosis(s, pid, eid, crid, body))}
+
+
+@router.get("/projects/{pid}/evaluations:generalization")
+def generalization_report(pid: str, s: DB, dev: str, test: str) -> dict[str, Any]:
+    """같은 구성의 dev 평가와 잠근 test 평가의 지표 차이(과적합 의심 경고). 적용 관문은 바꾸지 않는다."""
+    return {"data": generalization.report(s, pid, dev, test)}
+
+
+@router.get("/projects/{pid}/evaluations/{eid}/evaluator-reliability")
+def evaluator_reliability_report(pid: str, eid: str, s: DB, source: str = "human") -> dict[str, Any]:
+    """자동 채점과 사람 판정의 일치도(일치율·Cohen kappa·잘못 받아들임·잘못 거절). 짝이 없으면 미측정."""
+    if source not in ("human", "crowd"):
+        raise DomainError("VALIDATION_ERROR", "source는 human 또는 crowd예요", status_code=422)
+    return {"data": evaluator_reliability.evaluate(s, pid, eid, source)}
 
 
 @router.put("/projects/{pid}/evaluations/{eid}/cases/{crid}/human-score")

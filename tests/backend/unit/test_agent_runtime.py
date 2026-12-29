@@ -164,7 +164,7 @@ def test_paid_provider_is_blocked_before_anything_is_sent(app, client, monkeypat
     from rag_studio.application import agent_service
 
     pid, _, _ = ready(client, app)
-    monkeypatch.setenv("FAKE_PAID_KEY", "sk-test-not-real-1234")
+    monkeypatch.setenv("FAKE_PAID_KEY", "fake-test-value-not-real-1234")
     r = client.patch(
         "/api/v1/settings/providers",
         json={
@@ -192,7 +192,7 @@ def test_paid_provider_is_blocked_before_anything_is_sent(app, client, monkeypat
     assert sent == []  # 비용 확인·동의 없이는 한 글자도 보내지 않는다
     status = client.get("/api/v1/integrations/status").json()["data"]
     paid = next(p for p in status["providers"] if p["id"] == "paid")
-    assert paid == {**paid, "paid": True, "key_present": True, "state": "KEY_READY"} and "sk-test" not in json.dumps(
+    assert paid == {**paid, "paid": True, "key_present": True, "state": "KEY_READY"} and "fake-test-value" not in json.dumps(
         status
     )
 
@@ -324,8 +324,8 @@ def test_test_host_is_found_but_never_counted_as_real(fake_host, tmp_path: Path,
 
 
 def test_secret_in_host_output_is_flagged(fake_host, app, client, monkeypatch):
-    monkeypatch.setenv("FAKE_API_KEY", "sk-live-should-not-leak")
-    monkeypatch.setenv("FAKE_LEAK", "sk-live-should-not-leak")
+    monkeypatch.setenv("FAKE_API_KEY", "fake-live-value-should-not-leak")
+    monkeypatch.setenv("FAKE_LEAK", "fake-live-value-should-not-leak")
     _pid, _xid, _x, package = build_export(client, app)
     ran = hosts.run_tasks("codex", package, [{"task_id": "t", "question": "q"}], allow_host_run=True)
     assert ran["records"][0]["secret_exposed"] is True

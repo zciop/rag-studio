@@ -560,7 +560,7 @@ P2_SCOPE: list[tuple[str, str, list[str], list[str], str]] = [
         "P2-DOC",
         "PDF·이미지·표·Excel",
         ["runtime/structured_xlsx.py", "runtime/table_answer.py"],
-        ["test_xlsx_parser.py", "test_table_answer.py", "test_parsers.py"],
+        ["test_xlsx_parser.py", "test_table_answer.py", "test_parsers.py", "test_v6_intake.py"],
         "",
     ),
     (

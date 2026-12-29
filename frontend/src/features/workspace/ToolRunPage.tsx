@@ -46,7 +46,7 @@ export function ToolRunPage() {
   const r = q.data!;
   const finished = r.status === "succeeded" || r.status === "partial";
   return (
-    <div className="page">
+    <div className="page workspace">
       <p className="muted"><Link to={`/projects/${pid}/tools`}>{tx("작업 도구")}</Link></p>
       <header className="page__head">
         <div><h1 className="page__title">{TOOL[r.tool_id]?.name() ?? r.tool_id}</h1>
@@ -80,13 +80,19 @@ function Practice({ pid, run, onChange }: { pid: string; run: ToolRunView; onCha
     <p aria-live="polite">{tx("{0}문제 중 {1}문제 풂 · 맞음 {2} · 다시 볼 문제 {3}", items.length, Object.keys(solved).length, Object.keys(solved).length - wrong.length, wrong.length)}</p>
     {(wrong.length > 0 || onlyWrong) && <div className="row"><Button size="sm" aria-pressed={onlyWrong} onClick={() => setOnlyWrong(!onlyWrong)}>{onlyWrong ? tx("모든 문제 보기") : tx("틀린 문제만 다시 풀기")}</Button></div>}
     {onlyWrong && shown.length === 0 && <Notice tone="ok">{tx("틀린 문제를 모두 다시 풀었어요.")}</Notice>}
-    {shown.map((x) => <PracticeItem key={x.id} pid={pid} run={run} number={items.indexOf(x) + 1} id={x.id} question={x.question ?? ""} onChange={onChange} />)}
+    {shown.map((x) => <PracticeItem key={`${x.id}-${onlyWrong}`} retry={onlyWrong} pid={pid} run={run} number={items.indexOf(x) + 1} id={x.id} question={x.question ?? ""} onChange={onChange} />)}
   </>;
 }
 
-function PracticeItem({ pid, run, number, id, question, onChange }: { pid: string; run: ToolRunView; number: number; id: string; question: string; onChange: (v: ToolRunView) => void }) {
+function PracticeItem({ retry, pid, run, number, id, question, onChange }: { retry: boolean; pid: string; run: ToolRunView; number: number; id: string; question: string; onChange: (v: ToolRunView) => void }) {
   const [text, setText] = useState("");
   const last = run.solved?.[id];
+  const [before] = useState(retry ? last?.tries ?? 0 : 0); // 다시 풀 때는 지난 정답을 접어 둔다
+  const result = last && <div className="stack">
+    <p>{last.grade === "right" ? <Badge tone="ok">{tx("맞음")}</Badge> : last.grade === "NEEDS_REVIEW" ? <State id="NEEDS_REVIEW" /> : <Badge tone="err">{last.grade === "mixed" ? tx("값 섞임") : tx("틀림")}</Badge>} {last.response && tx("내 답: {0}", last.response)}</p>
+    <p>{tx("정답")}: <strong>{last.answer}</strong></p>
+    <Evidence pid={pid} rows={last.evidence} />
+  </div>;
   const submit = useMutation({ mutationFn: (response: string) => api.post<ToolRunView>(`/projects/${pid}/tool-runs/${run.id}/attempts`, { item: id, response }), onSuccess: (v) => { setText(""); onChange(v); } });
   return (
     <Card title={`${number}. ${question}`}>
@@ -96,11 +102,7 @@ function PracticeItem({ pid, run, number, id, question, onChange }: { pid: strin
           {!last && <Button variant="ghost" disabled={submit.isPending} onClick={() => submit.mutate("")}>{tx("모르겠어요 · 정답 보기")}</Button>}</div>
         {submit.isError && <Notice tone="err">{errorMessage(submit.error)}</Notice>}
       </form>
-      {last && <div className="stack" role="status">
-        <p>{last.grade === "right" ? <Badge tone="ok">{tx("맞음")}</Badge> : last.grade === "NEEDS_REVIEW" ? <State id="NEEDS_REVIEW" /> : <Badge tone="err">{last.grade === "mixed" ? tx("값 섞임") : tx("틀림")}</Badge>} {last.response && tx("내 답: {0}", last.response)}</p>
-        <p>{tx("정답")}: <strong>{last.answer}</strong></p>
-        <Evidence pid={pid} rows={last.evidence} />
-      </div>}
+      {last && (last.tries > before ? <div role="status">{result}</div> : <details><summary>{tx("지난 답과 정답 보기")}</summary>{result}</details>)}
     </Card>
   );
 }

@@ -106,6 +106,7 @@ STOP_CODES = frozenset(
         "BUDGET_ZERO",
         "BUDGET_RECONCILIATION_REQUIRED",
         "BUDGET_STORAGE",
+        *consent.CODES,
         "EXTERNAL_BLOCKED",
         "PRICE_UNKNOWN",
         "PRICE_INVALID",

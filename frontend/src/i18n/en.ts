@@ -2577,4 +2577,6 @@ export const EN: Readonly<Record<string, string>> = {
   "{0}(v{1})를 거절할까요?": "Reject {0} (v{1})?",
   "이 구성은 다시 평가하기 전까지 적용하거나 내보낼 수 없어요. 지금 구성은 그대로예요.": "This setup cannot be applied or exported until it is evaluated again. The current setup does not change.",
   "거절한 이유 (선택)": "Reason for rejecting (optional)",
+  "지난 답과 정답 보기": "Show last answer and the correct one",
+  "평가셋을 잠가 개발용과 최종 시험용 문항을 먼저 나누세요.": "Lock a dataset first so practice and final test questions are separated.",
 };

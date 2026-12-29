@@ -66,7 +66,7 @@ export function PurposePage() {
   const show = (id: string, x: string | string[]) => x === "UNKNOWN" ? tx("모름") : Array.isArray(x) ? x.map((g) => GOAL[g]?.() ?? g).join(", ") : STEP[id]!.options?.[x]?.() ?? x;
 
   return (
-    <div className="page">
+    <div className="page workspace">
       <header className="page__head">
         <div>
           <h1 className="page__title">{tx("목적 정하기")}</h1>
@@ -163,7 +163,7 @@ function Advice({ pid, view, detailed }: { pid: string; view: PurposeView; detai
           <p>{a.reasons.map(routeReason).join(" ")}</p></>
           : <p>{tx("아직 추천할 수 없어요. 자료를 넣고 준비가 끝나면 알려 드려요.")} <Link to={`/projects/${pid}/sources`}>{tx("자료로 가기")}</Link></p>}
         {a.before.map((r) => <Notice key={r.code} tone="warn">{routeReason(r)}</Notice>)}
-        <p className="muted">{BASIS[a.basis.kind]?.(a.basis.cases)}</p>
+        {known && <p className="muted">{BASIS[a.basis.kind]?.(a.basis.cases)}</p>}
         {asked.map((x) => <Notice key={x.id} tone="warn">{CANNOT[x.id]?.() ?? x.id}</Notice>)}
         {a.tools.length > 0 && <div><h3 className="section-title">{tx("맞는 도구")}</h3><ul className="stack">{a.tools.map((t) => (
           <li key={t.id}><Link to={`/projects/${pid}/tools#${t.id}`}>{TOOL[t.id]!.name()}</Link> {t.missing.map((m) => MISSING[m]?.text()).join(" ")}</li>))}</ul></div>}

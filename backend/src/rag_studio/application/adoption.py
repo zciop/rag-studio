@@ -393,11 +393,15 @@ def events(s: Session, pid: str, limit: int = 100) -> list[dict[str, Any]]:
         .order_by(AdoptionEvent.created_at.desc(), AdoptionEvent.id.desc())
         .limit(limit)
     )
-    names = {v.id: v.seq for v in s.scalars(select(PipelineVersion).where(PipelineVersion.project_id == pid))}
+    versions = list(
+        s.scalars(select(PipelineVersion).where(PipelineVersion.project_id == pid).order_by(PipelineVersion.seq))
+    )
+    names = {v.id: v.seq for v in versions}
+    same = {v.config_hash: v.seq for v in versions}  # 막혀서 저장하지 않은 되돌리기는 같은 설정의 버전으로 보인다
     return [
         {
             **event_out(e),
-            "version_seq": names.get(e.version_id or ""),
+            "version_seq": names.get(e.version_id or "") or same.get(e.config_hash),
             "previous_seq": names.get(e.previous_version_id or ""),
         }
         for e in rows

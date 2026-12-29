@@ -33,6 +33,7 @@ from . import consent, datasets, evaluations, final_test, jobs, settings_service
 from .projects import get_project
 
 POLICY = {
+    *consent.CODES,
     "EXTERNAL_BLOCKED",
     "EXTERNAL_CONFIRM",
     "EXTERNAL_URL",

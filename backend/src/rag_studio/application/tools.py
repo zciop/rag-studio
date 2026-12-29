@@ -28,6 +28,7 @@ from ..storage.models_data import (
     Dataset,
     Document,
     DocumentRevision,
+    EvalCaseRow,
     EvaluationRow,
     Job,
     PipelineVersion,
@@ -334,13 +335,15 @@ def _base_evaluation(s: Session, pid: str, wanted: str | None) -> EvaluationRow 
     return next((ev for ev in rows if ev.split != "test" and adoption.measured(s, ev)), None)
 
 
-def _dataset(s: Session, pid: str) -> tuple[str, str | None] | None:
-    """검수한 문항이 있는 가장 최근 평가셋과, 개발용 split."""
-    for d in s.scalars(select(Dataset).where(Dataset.project_id == pid).order_by(Dataset.created_at.desc())):
+def _dataset(s: Session, pid: str) -> tuple[str, str] | None:
+    """잠근 평가셋 가운데 검수한 문항이 있는 가장 최근 것과, 개발용 split.
+
+    잠그지 않은 평가셋은 쓰지 않는다. 여기서 재면 나중에 최종 시험이 될 문항이 미리 노출된다.
+    """
+    locked = select(Dataset).where(Dataset.project_id == pid, Dataset.frozen.is_(True))
+    for d in s.scalars(locked.order_by(Dataset.created_at.desc())):
         rows = [c for c in datasets.cases_of(s, d.id) if c.review_status == "reviewed"]
         have = {c.split for c in rows}
-        if rows and have == {None}:  # 아직 나누지 않은 평가셋에는 최종 시험 문항이 없다
-            return d.id, None
         if found := next((x for x in ("dev", "train") if x in have), None):
             return d.id, found
     return None
@@ -352,7 +355,7 @@ def _submit_pipeline(s: Session, pid: str, body: dict[str, Any]) -> tuple[dict[s
     if base is None:
         found = _dataset(s, pid)
         if found is None:
-            raise _not_ready("pipeline", ["REVIEWED_QUESTIONS"])
+            raise _not_ready("pipeline", ["LOCKED_QUESTIONS"])
         request = {"dataset_id": found[0], "split": found[1], "mode": "answer", "k": 5}
         base, job_id = evaluations.create(s, pid, request)
         waits.append(job_id)
@@ -461,7 +464,14 @@ def _missing(s: Session, pid: str, tool: str, readable: int) -> list[str]:
     if tool == "pipeline":
         if pipelines.get_pipeline(s, pid).active_version_id is None:
             return ["ACTIVE_VERSION"]
-        return [] if _base_evaluation(s, pid, None) or _dataset(s, pid) else ["REVIEWED_QUESTIONS"]
+        if _base_evaluation(s, pid, None) or _dataset(s, pid):
+            return []
+        reviewed = s.scalar(
+            select(EvalCaseRow.id)
+            .where(EvalCaseRow.project_id == pid, EvalCaseRow.review_status == "reviewed")
+            .limit(1)
+        )
+        return ["LOCKED_QUESTIONS" if reviewed else "REVIEWED_QUESTIONS"]
     return []
 
 

@@ -18,7 +18,7 @@ export function ToolsPage() {
   const picked = purpose.data?.advice.tools.map((t) => t.id) ?? [];
   const rank = (id: string) => (picked.includes(id) ? picked.indexOf(id) : picked.length);
   return (
-    <div className="page">
+    <div className="page workspace">
       <header className="page__head">
         <div>
           <h1 className="page__title">{tx("작업 도구")}</h1>

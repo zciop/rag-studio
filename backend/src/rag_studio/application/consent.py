@@ -10,11 +10,15 @@ from sqlalchemy.orm import Session
 from ..errors import DomainError
 from ..storage.models_data import PurposeSession
 
+# 이 오류가 나면 남은 문항을 실패(0점)로 세지 않고 작업을 멈춘다
+CODES = ("PROJECT_LOCAL_ONLY", "PROJECT_FREE_ONLY")
+
 
 def answers(s: Session, pid: str) -> dict[str, Any]:
+    # 대화를 멈춰도 이미 한 답은 지키므로 상태를 가리지 않는다
     row = s.scalars(
         select(PurposeSession)
-        .where(PurposeSession.project_id == pid, PurposeSession.status != "cancelled")
+        .where(PurposeSession.project_id == pid)
         .order_by(PurposeSession.created_at.desc(), PurposeSession.id.desc())
         .limit(1)
     ).first()

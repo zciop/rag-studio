@@ -29,7 +29,7 @@ EXTERNAL = ("web", "tavily", "composio")  # 내 PC 밖으로 요청이 나가는
 CREDITS = ("tavily", "composio")  # 크레딧이나 사용량을 쓸 수 있는 것
 PERMISSION = ("CONNECTOR_PERMISSION", "CONNECTOR_DISCONNECTED", "EXTERNAL_AUTH", "FOLDER_BLOCKED", "FOLDER_PERMISSION")
 # 이 항목만의 문제가 아니라 더 해도 같은 결과라 동기화를 멈춘다.
-STOP = (*PERMISSION, "EXTERNAL_RATE_LIMIT", "EXTERNAL_CREDITS", "EXTERNAL_KEY", "EXTERNAL_BLOCKED")
+STOP = (*PERMISSION, "EXTERNAL_RATE_LIMIT", "EXTERNAL_CREDITS", "EXTERNAL_KEY", "EXTERNAL_BLOCKED", *consent.CODES)
 
 
 def _error(code: str, message: str, status: int = 422) -> DomainError:

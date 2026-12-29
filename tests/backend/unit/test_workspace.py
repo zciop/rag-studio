@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from rag_studio.app import create_app
-from rag_studio.application import budget, consent, jobs, tools
+from rag_studio.application import budget, consent, external_evaluation, feeds, jobs, tools
 from rag_studio.domain.providers import nebius_preset
 from rag_studio.errors import DomainError
 from rag_studio.settings import Settings
@@ -178,11 +178,17 @@ def test_answers_only_tighten_sending_and_role_never_changes_it(client: TestClie
         assert gate() == default, (role, depth)  # '물어보기'라고 답해도 아무것도 켜지지 않는다
     say(client, pid, {"external": "never"})
     assert gate() == "PROJECT_LOCAL_ONLY"
+    url = f"/api/v1/projects/{pid}/purpose"
+    ok(client.post(f"{url}:cancel", json={"revision": ok(client.get(url))["revision"]}))
+    assert gate() == "PROJECT_LOCAL_ONLY"  # 대화를 멈춰도 한 답은 지킨다
     say(client, pid, {"external": "ask", "budget": "free"})
     assert gate() == "PROJECT_FREE_ONLY"
     other = project(client, app, {})
     with app.state.db.session() as s:
         assert consent.answers(s, other) == {}
+    # 실행 중에 답을 바꾸면 남은 문항을 0점으로 세지 않고 멈춘다
+    for stops in (budget.STOP_CODES, feeds.STOP, external_evaluation.POLICY):
+        assert {"PROJECT_LOCAL_ONLY", "PROJECT_FREE_ONLY"} <= set(stops)
 
 
 def test_secrets_are_not_stored(client: TestClient, app):
@@ -286,7 +292,14 @@ def test_developer_evaluates_reproduces_compares_and_exports_settings(client: Te
     ok(client.post(f"{api}/datasets/{did}:import-sample"))
     for c in ok(client.get(f"{api}/datasets/{did}/cases")):
         ok(client.patch(f"{api}/cases/{c['id']}", json={"review_status": "reviewed"}))
+    # 나누기 전에 재면 나중의 최종 시험 문항이 노출되므로 시작하지 않는다
+    lacking = client.post(f"{api}/tools/pipeline:run", json={})
+    assert lacking.json()["error"]["details"]["missing"] == ["LOCKED_QUESTIONS"]
+    frozen = ok(client.post(f"{api}/datasets/{did}:freeze"))["frozen"]["id"]
     got = run(client, app, pid, "pipeline")
+    split = {c["id"]: c["split"] for c in ok(client.get(f"{api}/datasets/{frozen}/cases"))}
+    used = [e for e in ok(client.get(f"{api}/evaluations")) if e["dataset_id"] == frozen]
+    assert {e["split"] for e in used} == {"dev"} and "test" in split.values()
     r = got["result"]["reproduction"]
     assert r["same"] is True and r["cases"] > 0 and r["original"] != r["again"] and len(set(r["result_sha256"])) == 1
     assert sum(got["result"]["measured"].values()) == r["cases"]

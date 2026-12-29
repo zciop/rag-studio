@@ -16,6 +16,7 @@ export const MISSING: Record<string, { text: () => string; to: string; link: () 
   SOURCES: { text: () => tx("읽을 수 있는 자료가 없어요."), to: "sources", link: () => tx("자료로 가기") },
   SNAPSHOT: { text: () => tx("검색용 자료 묶음이 아직 없어요."), to: "auto", link: () => tx("자동 구성으로 가기") },
   ACTIVE_VERSION: { text: () => tx("쓰고 있는 구성이 없어요."), to: "auto", link: () => tx("자동 구성으로 가기") },
+  LOCKED_QUESTIONS: { text: () => tx("평가셋을 잠가 개발용과 최종 시험용 문항을 먼저 나누세요."), to: "datasets", link: () => tx("평가셋으로 가기") },
   REVIEWED_QUESTIONS: { text: () => tx("사람이 검수한 문항이 없어요."), to: "datasets", link: () => tx("평가셋으로 가기") },
 };
 export const STATE: Record<string, { tone: Tone; label: () => string }> = {

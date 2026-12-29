@@ -361,3 +361,86 @@ def test_personal_data_near_the_region_is_never_sent(studio: Studio, monkeypatch
     assert seen["blocker"]["code"] == "PERSONAL_DATA" and seen["personal"] == {"이메일": 1}
     assert studio.recover(did, **body).json()["error"]["code"] == "PERSONAL_DATA"
     assert calls.requests == []
+
+
+def _paid_reader(studio: Studio, monkeypatch: pytest.MonkeyPatch, calls: Recorder) -> tuple[str, dict[str, Any]]:
+    monkeypatch.setenv(NEBIUS_API_KEY_ENV, TEST_KEY)
+    monkeypatch.setattr(region_recovery, "TRANSPORT", httpx.MockTransport(calls))
+    c = studio.client
+    c.patch("/api/v1/settings/budget", json={"app_limit": 50000})
+    c.patch(studio.base, json={"budget_limit": 30000})
+    c.patch("/api/v1/settings/providers", json={"items": [enabled_provider()]})
+    c.patch("/api/v1/settings/pricing", json={"items": [PRICE]})
+    c.patch("/api/v1/settings/security", json={"external_transfer": "ask"})
+    did = studio.add(docs.document("chart", "t0"))
+    return did, {"reader": "nebius", "regions": ["p1-chart-1"], "confirm_cost": True}
+
+
+def test_spent_budget_sends_nothing_and_local_recovery_still_works(
+    studio: Studio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = Recorder({"blocks": [], "tables": []})
+    did, body = _paid_reader(studio, monkeypatch, calls)
+    studio.client.patch(studio.base, json={"budget_limit": 0.0001})
+    seen = studio.client.post(f"{studio.base}/sources/{did}:recover-preview", json=body).json()["data"]
+    assert seen["blocker"]["code"] == "BUDGET_EXCEEDED"
+    assert studio.recover(did, **body).json()["error"]["code"] == "BUDGET_EXCEEDED"
+    table = studio.add(docs.document("ruled", "t0"))
+    assert studio.recover(table, reader="layout").status_code == 202
+    assert studio.regions(table)["pages"][0]["regions"][0]["recovered"]["mode"] == "LOCAL"
+    assert calls.requests == []
+
+
+@pytest.mark.parametrize("change", ["cancel", "block", "spent"])
+def test_change_after_approval_and_before_the_job_runs_sends_nothing(
+    studio: Studio, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    """승인한 뒤 작업이 시작되기 전에 취소하거나 전송을 막거나 한도를 줄이면 보내지 않고, 앞 개정본은 그대로 남는다."""
+    calls = Recorder({"blocks": [], "tables": []})
+    did, body = _paid_reader(studio, monkeypatch, calls)
+    before = studio.rev(did)["id"]
+    c = studio.client
+    r = c.post(f"{studio.base}/sources/{did}:recover", json=body)
+    assert r.status_code == 202
+    job = r.json()["data"]["job_id"]
+    if change == "cancel":
+        assert c.post(f"/api/v1/jobs/{job}:cancel").is_success
+    elif change == "block":
+        c.patch("/api/v1/settings/security", json={"external_transfer": "block"})
+    else:
+        c.patch(studio.base, json={"budget_limit": 0.0001})
+    studio.work()
+    assert calls.requests == []
+    assert studio.rev(did)["parse_status"] != "parsed"  # 읽지 못한 개정본을 성공으로 적지 않는다
+    kept = c.get(f"{studio.base}/sources/{did}/revisions/{before}/regions")
+    assert kept.status_code == 200 and not kept.json()["data"]["pages"][0]["regions"][0].get("recovered")
+    with studio.app.state.db.session() as s:
+        assert budget.unresolved_count(s) == 0
+
+
+@pytest.mark.parametrize("ruled", [True, False])
+@pytest.mark.parametrize(
+    ("lines", "title", "unit"),
+    [
+        (["Sales by region", "(in millions)"], "Sales by region", "in millions"),
+        (["Sales by region", "(Unit: thousand dollars)"], "Sales by region", "thousand dollars"),
+        (["Sales by region (in thousands)"], "Sales by region (in thousands)", "in thousands"),
+        (["Sales by region"], "Sales by region", None),
+        (["Sales by region (audited)"], "Sales by region (audited)", None),
+    ],
+)
+def test_unit_line_above_a_table_is_kept_as_the_unit(
+    ruled: bool, lines: list[str], title: str, unit: str | None
+) -> None:
+    """표 위의 단위 줄을 표 제목으로 쓰면 제목도 단위도 잃는다."""
+    page = docs.Page()
+    for i, line in enumerate(lines):
+        page.text(60, 85 + 15 * i, line)
+    docs._grid(page, 60, 115, ["Item", "2024", "2025"], [["Sales", "200", "300"], ["Cost", "180", "270"]], ruled)
+    rows = [b for b in page_regions.recover(docs.pdf([page])).blocks if b.text.startswith("시트 ")]
+    assert all(b.text.startswith(f"시트 1쪽 표1 {title} / 행 ") for b in rows)
+    assert [b.text.partition(" | ")[2] for b in rows if "/ 행 1 |" in b.text] == (
+        [f"A1 (단위): (단위: {unit})"] if unit else []
+    )
+    cells = [c for b in rows for c in b.meta.get("cells", [])]
+    assert len(cells) == 4 and {c["evidence_state"] for c in cells} == {"VERIFIED"}

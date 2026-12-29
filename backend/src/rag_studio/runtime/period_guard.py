@@ -2,7 +2,7 @@
 
 - wrong_period: '2022년 값은?'에 2023년 칸의 숫자로 답하는 실패를 막는다. 인용한 문장이 원문에 있어도 걸린다.
 - wrong_number: 생성한 답이 표의 다른 칸·단위·부호를 말하거나, 확인하지 못한 칸의 값을 말하면 걸린다.
-검색된 문서의 표만 본다. 표에 없는 숫자와 표로 답을 정할 수 없는 질문은 그대로 통과시킨다.
+검색된 문서의 표만 본다. 표로 답을 정할 수 없는 질문은 그대로 통과시킨다.
 모델·네트워크를 부르지 않는다.
 """
 
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from .number_meaning import Unit, parse_unit
+from .number_meaning import _CURRENCY, Unit, parse_unit
 from .table_answer import _RELATIVE, Cell, _years, asked_name, asked_years, cell_number, read_tables
 from .table_answer import answer as table_lookup
 
@@ -192,14 +192,80 @@ def _other_unit(said: Unit | None, table: Unit | None) -> bool:
     return said.scale is not None and table.scale is not None and said.scale != table.scale
 
 
+_BIG = {"조": 10**12, "억": 10**8, "만": 10**4, "": 1}
+_AMOUNT = re.compile(
+    r"(?P<n>\d[\d,]*(?:\.\d+)?)\s?(?:(?P<small>천|백|십)?(?P<big>조|억|만)?"
+    r"|(?P<en>trillions?|billions?|millions?|thousands?|bn|mn)(?![a-z]))",
+    re.I,
+)
+_SMALL = {"천": 1000, "백": 100, "십": 10, "": 1}
+_EN = {"tr": 10**12, "bi": 10**9, "bn": 10**9, "mi": 10**6, "mn": 10**6, "th": 10**3}
+_ROUGHLY = re.compile(r"(?:약|대략|about|approximately|around|nearly|roughly)\s*[$€£¥₩]?$", re.I)
+
+
+def _amounts(answer: str) -> list[tuple[Decimal, Decimal, bool]]:
+    """답이 말한 크기: (배수까지 푼 값, 반올림 폭, 배수를 썼는지). '1조 2,345억'은 하나로 합친다."""
+    text = _CITED.sub(" ", unicodedata.normalize("NFKC", answer))
+    out: list[tuple[Decimal, Decimal, bool]] = []
+    end, last = -1, 0  # 바로 앞 수가 끝난 자리와 그 배수
+    for m in _AMOUNT.finditer(text):
+        if m.start() and re.match(r"[\w.]", text[m.start() - 1]) and m.start() != end:
+            continue
+        scale = _EN[m["en"][:2].lower()] if m["en"] else _SMALL[m["small"] or ""] * _BIG[m["big"] or ""]
+        digits = m["n"].rstrip(",").replace(",", "")
+        step = Decimal(1).scaleb(-len(digits.partition(".")[2]))
+        if _ROUGHLY.search(text[max(0, m.start() - 16) : m.start()]) and "." not in digits:
+            step = Decimal(1).scaleb(len(digits) - len(digits.rstrip("0")))
+        value, slack = Decimal(digits) * scale, step * scale / 2
+        if out and last > scale and not text[end : m.start()].strip() and end >= 0:
+            value, slack = out.pop()[0] + value, slack
+        out.append((value, slack, scale != 1))
+        end, last = m.end(), scale
+    return out
+
+
+_ROW_PLACE = re.compile(r"^시트 .*? / 행 \d+(?= \|)", re.M)  # 표 행 글의 자리 표시. 문서에 적힌 수가 아니다
+
+
+def _cell_unit(cell: Cell, table_unit: str | None) -> Unit | None:
+    """칸에 '%'가 적혀 있으면 그것이 단위다. 표 전체의 단위는 그 칸에 쓰지 않는다."""
+    text = unicodedata.normalize("NFKC", cell.text)
+    if "%" in text:
+        return Unit("%p" if re.search(r"%\s?(?:p(?![a-z])|포인트)", text, re.I) else "%")
+    return _table_unit(table_unit)
+
+
+def _same_size(cell: Cell, unit: Unit | None, answer: str, said: Sequence[_Said]) -> tuple[bool, bool]:
+    """답이 칸의 값을 다른 배수나 반올림으로 말했는지: (배수를 바꿔 말함, 같은 배수에서 반올림함)."""
+    dims = {x.unit.dim for x in said if x.unit and x.unit.dim}
+    if dims and unit is not None and unit.dim and unit.dim not in dims:
+        return False, False
+    # 표가 단위를 말하지 않으면 배수를 모르므로 열 배씩 옮겨 가며 견준다
+    scales = [unit.scale or 1] if unit is not None else [10**k for k in range(13)]
+    scaled = rounded = False
+    for value, slack, moved in _amounts(answer):
+        for scale in scales:
+            off = abs(value - abs(cell.value) * scale)
+            if value and off <= min(slack, value / 20):  # '1조'는 1조 2천억의 반올림으로 보지 않는다
+                scaled |= moved
+                rounded |= not moved
+    return scaled, rounded
+
+
 def _against_table(
-    said: Sequence[_Said], question: str, answer: str, chunk_ids: Sequence[str], corpus: Mapping[str, Any]
+    said: Sequence[_Said],
+    question: str,
+    answer: str,
+    chunk_ids: Sequence[str],
+    corpus: Mapping[str, Any],
+    evidence: Sequence[str],
 ) -> dict[str, Any] | None:
     """표가 답을 한 칸으로 정해 주는 질문이면, 생성한 답이 그 칸과 같은지 본다."""
     got = table_lookup(question, chunk_ids, corpus)
     if got is None or got.op != "lookup" or len(got.cells) != 1 or got.others:
         return None
     cell = got.cells[0]
+    unit = _cell_unit(cell, got.unit)
 
     def stop(kind: str, token: str, cells: Sequence[Cell]) -> dict[str, Any]:
         found = [_view(c) for c in cells[:5]]
@@ -208,12 +274,15 @@ def _against_table(
 
     same = [x for x in said if abs(x.value) == abs(cell.value)]
     if same:
-        if all(_other_unit(x.unit, _table_unit(got.unit)) for x in same):
+        if all(_other_unit(x.unit, unit) for x in same):
             return stop("unit", same[0].token, [cell])
         negative = cell.value < 0
         if negative != (same[0].value < 0) and not (negative and _MINUS_WORD.search(answer)):
             return stop("sign", same[0].token, [cell])
         return None
+    scaled, rounded = _same_size(cell, unit, answer, said)
+    if scaled and unit is not None:
+        return None  # 표가 단위를 말하지 않으면 배수가 맞는지 알 수 없으므로 다른 칸의 값인지 먼저 본다
     table = next((t for t in read_tables(chunk_ids, corpus) if t.cells[0].table == cell.table), None)
     if table is None:
         return None
@@ -222,7 +291,17 @@ def _against_table(
         if others:
             period = all(c.series == cell.series and c.period != cell.period for c in others)
             return stop("period" if period else "cell", x.token, others)
-    return None  # 표에 없는 수다. 단위를 바꿔 말했거나 다른 글에서 온 값일 수 있어 판단하지 않는다
+    if scaled or rounded:
+        return None
+    # 표에도 근거 글에도 없는 수다. 표가 값을 정해 주는데 그 값을 말하지 않았으므로 확정하지 않는다
+    seen = {abs(x.value) for text in evidence for x in _said_numbers("", _ROW_PLACE.sub("", text))}
+    for x in said:
+        dim = x.unit.dim if x.unit else None
+        if dim and unit and unit.dim and dim != unit.dim and dim not in _CURRENCY:
+            continue  # '3개월', '50% 늘어' 처럼 물은 값이 아닌 다른 양이다
+        if abs(x.value) not in seen:
+            return stop("absent", x.token, [cell])
+    return None
 
 
 def _unverified_cell(
@@ -260,6 +339,8 @@ def wrong_number(
     said = _said_numbers(question, answer)
     if not said or not chunk_ids:
         return None
-    return _against_table(said, question, answer, chunk_ids, corpus) or _unverified_cell(
-        said, chunk_ids, corpus, evidence
-    )
+    found = _against_table(said, question, answer, chunk_ids, corpus, evidence)
+    if found is not None and found["kind"] != "absent":
+        return found
+    # 확인하지 못한 칸에서 온 수라면 그 칸을 보여 주는 편이 낫다
+    return _unverified_cell(said, chunk_ids, corpus, evidence) or found

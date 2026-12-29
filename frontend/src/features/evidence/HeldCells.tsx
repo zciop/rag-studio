@@ -8,6 +8,7 @@ import type { GuardCell, NumberGuard } from "./numberGuard";
 export function HeldCells({ guard, href, compare }: { guard: NumberGuard; href: (loc: Locator, cell?: string | null) => string; compare?: (loc: Locator, cell?: string | null) => string }) {
   useLang();
   const conflict = guard.state === "CONFLICT";
+  const absent = guard.kind === "absent"; // 표에 없는 수라 견줄 칸은 물은 칸뿐이다
   const row = (cell: GuardCell, label: string, i: number) => {
     const name = [cell.row, cell.column ?? cell.field].filter(Boolean).join(" · ");
     return (
@@ -44,8 +45,9 @@ export function HeldCells({ guard, href, compare }: { guard: NumberGuard; href: 
         <Badge tone={conflict ? "err" : "warn"}>{conflict ? tx("값 충돌") : tx("확인 필요")}</Badge>{" "}
         {tx("표의 숫자를 확정할 수 없어 답을 보류했어요. 아래 칸을 원본과 비교해 보세요.")}
       </p>
+      {absent && <p>{tx("답에 나온 값 {0}: 표와 근거 글 어디에도 없어요.", guard.token ?? "—")}</p>}
       <ul className="quote-list" aria-label={tx("보류한 칸")} style={{ listStyle: "none", padding: 0 }}>
-        {guard.cells.map((c, i) => row(c, guard.token ? tx("답에 나온 값") : tx("읽은 값"), i))}
+        {!absent && guard.cells.map((c, i) => row(c, guard.token ? tx("답에 나온 값") : tx("읽은 값"), i))}
         {guard.expected.map((c, i) => row(c, tx("물은 칸의 값"), i))}
       </ul>
     </div>

@@ -6,6 +6,7 @@ import { api, errorMessage, type BudgetSettings, type Project, type ProjectLangu
 import { Button, Card, Checkbox, Notice, SelectField, Spinner, TextField } from "../components/ui";
 import { LoadProblems } from "../components/LoadProblems";
 import { Modal } from "../components/Modal";
+import { LEAVE, UnsavedGuard } from "../components/UnsavedGuard";
 import { ProjectArchiveActions } from "./OperationsSettings";
 import { useToast } from "../components/Toast";
 import { tx, useLang } from "../i18n/tx";
@@ -49,7 +50,7 @@ function ProjectSettingsForm({ pid, initial }: { pid: string; initial: Project }
     onSuccess: (p) => {
       invalidate();
       toast({ tone: "neutral", message: tx("‘{0}’을 보관했어요.", p.name) });
-      nav("/");
+      nav("/", { state: LEAVE });
     },
     onError: (e) => toast({ tone: "err", message: errorMessage(e) }),
   });
@@ -63,7 +64,7 @@ function ProjectSettingsForm({ pid, initial }: { pid: string; initial: Project }
         message: tx("‘{0}’을 휴지통으로 옮겼어요 — {1}일 안에 되돌릴 수 있어요.", p.name, p.restorable_days),
         action: { label: tx("되돌리기"), onClick: () => api.post(`/projects/${p.id}:restore`).then(invalidate) },
       });
-      nav("/");
+      nav("/", { state: LEAVE });
     },
   });
 
@@ -72,8 +73,11 @@ function ProjectSettingsForm({ pid, initial }: { pid: string; initial: Project }
   const budgetError = Number.isNaN(budgetNum) || budgetNum < 0 ? tx("0 이상의 숫자를 입력하세요") : budgetNum > appLimit ? tx("앱 한도({0}원)보다 클 수 없어요", appLimit.toLocaleString("ko-KR")) : null;
   const toggleMode = (m: string) => setModes((xs) => (xs.includes(m) ? xs.filter((x) => x !== m) : [...xs, m]));
 
+  const dirty = name !== initial.name || language !== initial.language || budget !== String(initial.budget_limit) || [...modes].sort().join() !== [...initial.modes].sort().join();
+
   return (
     <div className="page">
+      <UnsavedGuard dirty={dirty} />
       <header className="page__head">
         <div>
           <h1 className="page__title">{tx("프로젝트 설정")}</h1>

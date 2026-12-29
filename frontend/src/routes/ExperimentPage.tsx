@@ -320,6 +320,13 @@ export function ExperimentPage() {
 
         <aside className="report__side">
           <Card title={tx("품질-지연 Pareto ({0} · p50)", METRIC_LABEL[e.primary_metric] ?? e.primary_metric)}>
+            {e.mixed_answer_rules && (
+              <Notice tone="warn">
+                <p><strong>{tx("답변 규칙이 달라 우수 후보를 표시하지 않아요.")}</strong></p>
+                <p>{e.mixed_answer_rules.map((r) => (r.version ? tx("{0}: 규칙 {1}", r.label, r.version) : tx("{0}: 규칙 기록 없음", r.label))).join(" · ")}</p>
+                <p>{tx("같은 규칙으로 비교하려면 새 실험에서 후보를 다시 평가하세요.")}</p>
+              </Notice>
+            )}
             {points.length === 0 ? (
               <p className="muted">{tx("끝난 후보가 없어요.")}</p>
             ) : (
@@ -339,7 +346,9 @@ export function ExperimentPage() {
                   </ScatterChart>
                 </ResponsiveContainer>
                 <figcaption className="field__hint">
-                  {tx("{0}. 다른 후보보다 품질과 속도 모두 뒤지지 않는 후보가 Pareto예요.", points.map((p) => `${p.label}: ${p.y.toFixed(2)} · ${p.x}ms${p.pareto ? " (Pareto)" : ""}`).join(" / "))}
+                  {e.mixed_answer_rules
+                    ? points.map((p) => `${p.label}: ${p.y.toFixed(2)} · ${p.x}ms`).join(" / ")
+                    : tx("{0}. 다른 후보보다 품질과 속도 모두 뒤지지 않는 후보가 Pareto예요.", points.map((p) => `${p.label}: ${p.y.toFixed(2)} · ${p.x}ms${p.pareto ? " (Pareto)" : ""}`).join(" / "))}
                 </figcaption>
               </figure>
             )}

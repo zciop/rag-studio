@@ -143,6 +143,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from .api import experiments as experiments_api
     from .api import exports as exports_api
     from .api import feeds as feeds_api
+    from .api import human_studies as human_studies_api
     from .api import integrations as integrations_api
     from .api import learning as learning_api
     from .api import operations as operations_api
@@ -163,6 +164,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(deployment_api.router)
     app.include_router(acceptance_api.router)
     app.include_router(integrations_api.router)
+    app.include_router(human_studies_api.router)
     app.include_router(projects_api.router)
     app.include_router(settings_api.router)
     app.include_router(sources_api.router)

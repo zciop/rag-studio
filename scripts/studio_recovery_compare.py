@@ -215,18 +215,10 @@ def ratio(a: int, b: int) -> float | None:
     return round(a / b, 4) if b else None  # 분모가 0이면 미측정이다
 
 
-def run(name: str, book: list[dict[str, Any]], rate: float, folder: Path, repeat: int) -> dict[str, Any]:
-    mode, read = CONDITIONS[name]
-    lab = Lab(book, rate)
-    ready: dict[str, parsers.ParseResult] = {}
-    usage, parse_ms, by_kind_calls = Counter(), [], Counter()
-    for i, d in enumerate(book):
-        started = time.perf_counter()
-        result, used = read(lab, i)
-        parse_ms.append((time.perf_counter() - started) * 1000)
-        ready[hashlib.sha256(d["data"]).hexdigest()] = result
-        usage += Counter({k: v for k, v in used.items() if isinstance(v, int)})
-        by_kind_calls[d["kind"]] += int(used.get("calls", 0))
+def ask(
+    name: str, book: list[dict[str, Any]], ready: dict[str, parsers.ParseResult], folder: Path, repeat: int
+) -> tuple[list[dict[str, Any]], list[float]]:
+    """미리 읽은 문서(원본 해시 → 결과)를 앱에 넣고 같은 질문을 던져 채점한다. 모든 비교가 이 채점 하나를 쓴다."""
     original = parsers.parse
     url = f"sqlite:///{(folder / 'a.db').as_posix()}"
     upgrade(url)
@@ -254,7 +246,7 @@ def run(name: str, book: list[dict[str, Any]], rate: float, folder: Path, repeat
                 place = {x.id: {"document_id": x.document_id, "page": x.page} for x in s.scalars(select(Chunk))}
             for turn in range(repeat):
                 for d in book:
-                    for q in d["questions"]:
+                    for number, q in enumerate(d["questions"]):
                         started = time.perf_counter()
                         r = c.post(f"{base}/query", json={"question": q["question"]})
                         times.append((time.perf_counter() - started) * 1000)
@@ -274,16 +266,36 @@ def run(name: str, book: list[dict[str, Any]], rate: float, folder: Path, repeat
                             {
                                 "kind": d["kind"],
                                 "doc": d["name"],
+                                "q": number,
                                 "answerable": q["answer"] is not None,
                                 "state": (state := judge(q, said, run_["answer_status"])),
                                 "alone": state == "correct" and only_answer(q, said),
                                 "cited": any(at(x["locator"]) for x in run_["citations"]),
                                 "found": any(at(place[x["chunk_id"]]) for x in ranked[:5]),
+                                "said": said,
                             }
                         )
     finally:
         parsers.parse = original
         app.state.db.engine.dispose()
+    return rows, times
+
+
+def run(name: str, book: list[dict[str, Any]], rate: float, folder: Path, repeat: int) -> dict[str, Any]:
+    mode, read = CONDITIONS[name]
+    lab = Lab(book, rate)
+    ready: dict[str, parsers.ParseResult] = {}
+    usage, parse_ms, by_kind_calls = Counter(), [], Counter()
+    for i, d in enumerate(book):
+        started = time.perf_counter()
+        result, used = read(lab, i)
+        parse_ms.append((time.perf_counter() - started) * 1000)
+        ready[hashlib.sha256(d["data"]).hexdigest()] = result
+        usage += Counter({k: v for k, v in used.items() if isinstance(v, int)})
+        by_kind_calls[d["kind"]] += int(used.get("calls", 0))
+    rows, times = ask(name, book, ready, folder, repeat)
+    for r in rows:
+        del r["said"], r["q"]  # 예전 결과 파일과 같은 모양으로 둔다
     return {
         "mode": mode,
         **summary(rows),

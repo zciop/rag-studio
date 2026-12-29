@@ -153,6 +153,23 @@
       "from": "pilot 1",
       "change": "Allganize PDF는 사전등록한 받기 규칙으로 64개 중 21개만 받았다(게시판 첨부를 찾지 못함 21, 없는 주소 8, 접속 실패·시간 초과 10, 쪽수 다름 2, 기타 2). 규칙은 바꾸지 않고 받은 문서로만 평가한다. test 문항이 30개보다 적으면 해당 기능은 TOO_FEW로 적는다",
       "effect_on_results": "표본이 줄어 판정력이 낮아진다"
+    },
+    {
+      "date": "2026-12-30",
+      "from": "pilot 2",
+      "change": "단계를 자료마다 따로 정한다(run-phase.txt: allganize=…, multihop=…). MultiHop은 예행 2차에서 C05·C04·C02 모두 끝까지 돌아 full로 넘어가고, Allganize는 제품 결함(아래) 때문에 예행을 다시 한다",
+      "effect_on_results": "없음"
+    },
+    {
+      "date": "2026-12-30",
+      "from": "pilot 2",
+      "change": "Allganize PDF 하나(KSCpc-EUC-H 글꼴)에서 짝 없는 대리 문자가 나와 수집 작업이 멈추고 자료가 '처리 중'으로 남아 스냅샷을 막았다. 제품 결함으로 보고 고쳤다(parsers.assemble이 그 글자를 U+FFFD로 바꾸고 경고를 남김). 평가 조건은 바꾸지 않는다",
+      "effect_on_results": "없음"
+    },
+    {
+      "date": "2026-12-30",
+      "from": "pilot 2",
+      "note": "생성 모델 qwen2.5:1.5b는 예행에서 인용 형식을 자주 지키지 않아(C05 기준 8문항 중 7개 실패) 답변 품질이 0에 가깝게 나온다. 사전등록대로 모델은 바꾸지 않고, 보고에서 실패 수와 함께 '품질 판정이 약함'으로 적는다"
     }
   ]
 }

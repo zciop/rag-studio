@@ -361,7 +361,12 @@ def multihop_rows(cache: Path, seed: str, n: int) -> tuple[list[dict[str, Any]],
 
 def repo_text_files() -> list[Path]:
     out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-    skip = ("rag-v6/preregistration/", "rag-v6/results/independent/", "scripts/studio_v6_independent_eval.py")
+    skip = (
+        "rag-v6/preregistration/",
+        "rag-v6/results/independent/",
+        "scripts/studio_v6_independent_eval.py",
+        ".github/workflows/studio-v6-independent.yml",
+    )
     keep = (".json", ".jsonl", ".md", ".txt", ".csv", ".tsv", ".yaml", ".yml", ".html")
     return [ROOT / f for f in out if f.endswith(keep) and not f.startswith(skip) and "node_modules" not in f]
 

@@ -146,3 +146,19 @@ def test_pdf_corrupt_and_encrypted():
     with pytest.raises(ParseError) as e2:
         parse("pdf", fx.pdf_encrypted())
     assert e2.value.code == "PDF_ENCRYPTED"
+
+
+def test_lone_surrogates_become_replacement_chars_and_text_stays_storable():
+    """일부 PDF 글꼴이 내는 짝 없는 대리 문자는 U+FFFD로 바꾼다. 글자 수가 같아 오프셋이 그대로이고 UTF-8로 저장된다."""
+    blocks = [
+        parsers.ParsedBlock(text="가\ud92e나", kind="paragraph", page=1),
+        parsers.ParsedBlock(text="다", kind="paragraph", page=2),
+    ]
+    res = parsers.assemble(blocks, "pdf.text", page_count=2)
+    assert res.text == "가\ufffd나\n\n다"
+    res.text.encode("utf-8")  # 예외 없이 저장할 수 있어야 한다
+    first = res.blocks[0]
+    assert res.text[first.char_start : first.char_end] == "가\ufffd나"
+    assert {"code": "TEXT_INVALID_CHARS", "replaced": 1} in res.warnings
+    clean = parsers.assemble([parsers.ParsedBlock(text="정상", kind="paragraph", page=1)], "pdf.text")
+    assert clean.warnings == []

@@ -69,7 +69,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: uv sync --locked
       - name: 단계
-        run: echo "PHASE=$(tr -d '[:space:]' < rag-v6/preregistration/run-phase.txt)" >> "$GITHUB_ENV"
+        run: echo "PHASE=$(grep '^${{ matrix.set }}=' rag-v6/preregistration/run-phase.txt | cut -d= -f2 | tr -d '[:space:]')" >> "$GITHUB_ENV"
       - run: uv run --no-sync python scripts/studio_v6_independent_eval.py fetch --cache "$RUNNER_TEMP/v6" --set "${{ matrix.set }}"
       - name: 검색용 로컬 모델(고정 revision)
         if: matrix.models

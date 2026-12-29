@@ -16,7 +16,9 @@ v6.0은 v5 저장소에 **하나의 RAG Studio로** 합친다. v6 시제품을 �
 - 파일 220개, 폴더 없음. 파이썬 모듈 63개, 시험 파일 76개, 상태 문서 57개, 실행 기록 16개, 표·보고서 7개, `index.html` 1개.
 - 표준 라이브러리 HTTP 서버와 자체 SQLite를 쓰는 **별도 시제품**이다. 지식은 `개체 | 관계 | 값` 줄로 다루며, v5의 원문 locator·검색·답변 규칙·평가와 다르다.
 - ZIP 자체의 `INTEGRATION.md`도 v5를 기준(수집·검색·답변 규칙 9·평가·저장)으로 삼고 v6 SQLite를 옮기지 말라고 적었다.
-- v6 시험 재실행(복사본, 외부 호출 0): 410개 중 **403 통과, 7 차단**(`test_i01`이 `reportlab`을 요구, 설치하지 않음). 실패 0.
+- v6 시험 재실행(복사본, 외부 호출 0): 처음에는 410개 중 403 통과, 7 차단(`test_i01`이 `reportlab`을 요구). 소유자 요청으로 `reportlab`을 개발 의존성에 넣은 뒤 **410개 모두 통과, 건너뜀 0, 실패 0**.
+  - `reportlab`은 시험용 PDF를 만드는 데만 쓴다(`pyproject.toml`의 `dev` 그룹, `uv.lock` 4.5.1). 제품의 PDF 읽기는 pypdf·pdfplumber이며 배포본에 들어가지 않는다. CI는 `uv sync --locked`로 같은 버전을 설치한다.
+  - `test_i01`의 7개 경우를 v5 제품 수집 경로에서 다시 확인하는 `tests/backend/unit/test_v6_intake.py` 7개를 더했다(CI에서 실행). 글자 없는 PDF는 v6 시제품처럼 거절하지 않고 v5 계약대로 `needs_ocr`로 둔다.
 - 명세표: 기능 63개 모두 `NOT_VERIFIED`, 연구 14개 모두 `DRAFT_NOT_RUN`. 원본 명세는 비공개 계획이라 올리지 않는다(sha256 `175d7b40…`, `c9697929…`).
 - 기존 `feat/v6-integration` 브랜치의 `v6_staging/whole_diagnostics.py`는 ZIP 원본과 같은 파일이다. 시제품의 `builder.rank`(겹침 점수)로만 동작해 v5 검색과 무관하다. 이번 PR은 이 파일을 가져오지 않고, 같은 진단을 v5 평가 결과 위에 새로 구현했다(`application/language_breakdown.py`). 그 브랜치는 병합하지 않는다.
 

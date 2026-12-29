@@ -55,6 +55,8 @@ dev = [
     "httpx>=0.27",
     "fpdf2>=2.9.0",
     "pyyaml>=6.0.4",
+    # 시험 자료용 PDF 생성(v6 I-01 시험). 제품의 PDF 읽기는 pypdf·pdfplumber이고 reportlab을 쓰지 않는다.
+    "reportlab>=4.2,<5",
 ]
 
 [build-system]

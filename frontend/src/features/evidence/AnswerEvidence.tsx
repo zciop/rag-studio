@@ -57,6 +57,7 @@ function reason(x: ExcludedNumber): string {
   const where = cell?.column ?? cell?.row ?? "—";
   if (x.kind === "period") return tx("물은 연도({0})가 아니라 ‘{1}’의 값이에요.", (x.asked_years ?? []).join(", "), where);
   if (x.kind === "unverified") return tx("원본과 아직 맞춰 보지 못한 칸의 값이에요.");
+  if (x.kind === "absent") return tx("표와 근거 글 어디에도 없는 값이에요.");
   return tx("표에서 확인한 값과 달라요.");
 }
 

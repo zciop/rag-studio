@@ -1,5 +1,6 @@
 // STEP12: 실제 모델·DB·컴퓨팅·백업·진단·회귀 API 연결
 import { useState } from "react";
+import { UnsavedGuard } from "../components/UnsavedGuard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError, csrfHeaders, errorMessage, type EvaluationListItem, type Project, type SystemInfo } from "../api/client";
@@ -117,7 +118,7 @@ function ComputePanel() {
   if (!q.data || !cfg.data) return <Spinner />;
   const r = q.data, batch = edit ?? String(cfg.data.embedding_batch), n = Number(batch);
   const valid = Number.isInteger(n) && n >= 1 && n <= 128;
-  return <><Card title={tx("이 PC의 컴퓨팅 자원")}><dl className="kv"><dt>{tx("논리 CPU")}</dt><dd>{r.cpu_threads ?? "—"}</dd><dt>{tx("설치 RAM")}</dt><dd>{bytes(r.ram_bytes)}</dd><dt>GPU</dt><dd>{tx("— 미측정")}</dd><dt>{tx("디스크 여유")}</dt><dd>{bytes(r.disk_free)}</dd></dl></Card>
+  return <><UnsavedGuard dirty={batch !== String(cfg.data.embedding_batch)} /><Card title={tx("이 PC의 컴퓨팅 자원")}><dl className="kv"><dt>{tx("논리 CPU")}</dt><dd>{r.cpu_threads ?? "—"}</dd><dt>{tx("설치 RAM")}</dt><dd>{bytes(r.ram_bytes)}</dd><dt>GPU</dt><dd>{tx("— 미측정")}</dd><dt>{tx("디스크 여유")}</dt><dd>{bytes(r.disk_free)}</dd></dl></Card>
   <Card title={tx("실행 설정")}><TextField id="compute-batch" label={tx("ONNX 임베딩 배치 크기")} type="number" min={1} max={128} value={batch} onChange={(e) => setEdit(e.target.value)}
     hint={tx("작업이 없을 때 변경할 수 있어요. 다음 임베딩 실행에 적용돼요.")} error={!valid ? tx("1~128 사이 정수를 입력하세요.") : null} />
     <p>{tx("동시 작업 1개(로컬 worker 고정) · 메모리 상한 — 미지원")}</p><Button variant="primary" disabled={!valid || save.isPending} onClick={() => save.mutate(n)}>{tx("저장")}</Button>

@@ -1011,6 +1011,8 @@ export interface ExperimentSummary {
   primary_metric: string;
   candidates: ExperimentCandidate[];
   pareto: string[];
+  /** 답변 규칙이 섞여 우수 후보를 표시하지 않을 때 후보별 규칙. 섞이지 않았으면 null. */
+  mixed_answer_rules?: { label: string; version: string | null }[] | null;
   active_version_id: string | null;
   created_at: string;
 }

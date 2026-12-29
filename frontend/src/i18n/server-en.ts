@@ -3,6 +3,7 @@
 // ERRORS는 오류 코드마다 하나씩이다. 표에 없는 글은 한국어 원문 그대로 보여 준다.
 import { exportServerEn } from "./catalog.export";
 import { transferEn } from "./catalog.transfer";
+import { counterfactualServerEn } from "./catalog.counterfactual";
 
 const TRANSFER_ERRORS = Object.fromEntries(
   Object.entries(transferEn).filter(([key]) => key.startsWith("error.")).map(([key, text]) => [key.slice(6), text]),
@@ -343,6 +344,7 @@ export const ERRORS: Readonly<Record<string, string>> = {
 
 export const SERVER: Readonly<Record<string, string>> = {
   ...exportServerEn,
+  ...counterfactualServerEn,
   "마지막 평가({})의 Recall@{}는 이전 평가({})보다 {} · 같은 평가셋 v{}·split {}·스냅샷·지표 정의 v{} · {}": "Recall@{1} of the last evaluation ({0}) compared with the previous one ({2}): {3} · same dataset v{4}, split {5}, snapshot and metric definition v{6} · {7}",
   "{}으로 같아요": "unchanged at {0}",
   "{} → {}({})로 {}": "{0} → {1} ({2}), {3}",

@@ -136,6 +136,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         message = "찾을 수 없어요" if exc.status_code == 404 else str(exc.detail)
         return _error(request, exc.status_code, code, message)
 
+    from .api import acceptance as acceptance_api
     from .api import datasets as datasets_api
     from .api import deployment as deployment_api
     from .api import evaluations as evaluations_api
@@ -159,6 +160,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from .api import workspace as workspace_api
 
     app.include_router(deployment_api.router)
+    app.include_router(acceptance_api.router)
     app.include_router(projects_api.router)
     app.include_router(settings_api.router)
     app.include_router(sources_api.router)

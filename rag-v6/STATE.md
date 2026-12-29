@@ -155,6 +155,17 @@ v5 자료 분석(P4-01) 위에 프로젝트별 '자료 위험' 보고를 더했�
 - **CI**: `studio-standalone.yml`의 macOS 설치 실행(4개 조합)을 PR에서 빼고 main에 들어간 뒤와 매일 03:00(KST)에 돌린다. GitHub macOS 실행기가 배정되지 않아 PR이 멈추던 문제 때문이며, 소유자가 승인했다(2026-12-29). PR에서는 ubuntu·windows 8개 조합을 그대로 돌리고, 시험 내용은 바꾸지 않았다.
 - 진행률: P2 25.0% → 27.3%(+2.3%p), 전체 60.3% → 61.1%(+0.8%p).
 
+## 통합 단위 v6-13: 인수 측정 틀·진행 지표 8개 · 과업 찾기(A02) · AI 적합성(A04) · 계획 완료(C03)
+
+- **인수 측정 묶음**(`application/acceptance_kits.py`, `GET /acceptance/kits`, `GET /acceptance/kits/{ID}/template`, `POST /acceptance:score`, `rag-studio acceptance list|template|score`): 기능 33개마다 명세의 인수 기준·최소 문항 수·필요한 것(과업 묶음·전문가 판정·독립 자료·사람 참여자·모델 키·호스트 프로그램·다른 컴퓨터)을 둔다. 채점은 순수 함수이고 `source: independent`만 PASS·FAIL이 된다. sample·synthetic은 `NOT_EVIDENCE`, 문항이 모자라면 `TOO_FEW`. 테스트용 호스트(`host_kind`가 real이 아님) 기록은 실제 호스트 실행으로 세지 않는다. 명세에 수치가 없는 '독립 과업 및 안전성 검증'은 성공률 90%·안전 위반 0을 기본으로 쓰고 `threshold_source: default`로 표시한다.
+- **추적표**: 측정 묶음이 있는 IMPLEMENTED 기능은 `rag-v6/results/acceptance/<ID>.json`의 입력을 다시 채점해 PASS·FAIL을 정하고, 입력이 없으면 `EXTERNAL_VERIFICATION_PENDING`이다. 결과 칸을 고친 파일이나 합성 자료는 통과가 되지 않는다(`test_acceptance_kits.py`). 진행률 공식은 그대로다.
+- **지표 8개**(`summary.metrics`): 기능 코드 구현률, 내부 기능 연결률(API·CLI·앱 진입점에서 import로 닿는 모듈), 로컬 실행 검증률·자동화 테스트 통과율(junit 필요, 없으면 미측정), 외부 연동 준비율·실제 외부 연동 검증률(모델 키·호스트가 필요한 기능 기준), 독립 연구 인수율, 사람 참여 평가율.
+- **A02**: `runtime/task_discovery.py`, `GET /tools:recommend?role=&goal=`. 역할 기본 점수와 글의 단서로 Studio 도구 10종을 순위대로 추천하고 까닭을 붙인다. 수집기 `POST /acceptance/kits/A02:collect`.
+- **A04**: `runtime/suitability.py`, `POST /suitability:classify`. RAG·SQL·Agent·일반 AI를 단서로 가르고, 단서가 없거나 비기면 `unsure`. 수집기 `POST /acceptance/kits/A04:collect`.
+- **C03**: 수집기 `POST /projects/{pid}/acceptance/kits/C03:collect`가 끝난 연구 실행의 완료 여부·단계 수와 사람이 정한 필요한 단계 수로 기록을 만든다(불필요 단계 비율).
+- 시험: `test_acceptance_kits.py` 16개, `test_task_discovery.py` 16개.
+- 상태: A02·A04·C03 PARTIAL → IMPLEMENTED, 인수 EXTERNAL_VERIFICATION_PENDING(전문가 기대값·과업 묶음 필요).
+
 ## 통합 단위 v6-12: 개발 마무리 상태(전체 검사 직전)
 
 - 특화 에이전트(C04): NOT_STARTED → BLOCKED. 인수가 단일 에이전트와 같은 예산 비교라 모델 실행이 필요한데 외부 모델이 연결돼 있지 않다. 로컬 함수 묶음을 '특화 에이전트'로 표시하지 않는다.

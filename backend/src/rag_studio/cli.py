@@ -23,6 +23,11 @@ def main(argv: list[str] | None = None) -> None:
         if code:
             raise SystemExit(code)
         return
+    if args_list and args_list[0] == "acceptance":
+        code = acceptance_cli(args_list[1:])
+        if code:
+            raise SystemExit(code)
+        return
     if args_list and args_list[0] == "core":
         code = core_cli(args_list[1:])
         if code:
@@ -170,6 +175,54 @@ def _utf8() -> None:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+
+
+def acceptance_cli(argv: list[str]) -> int:
+    """v6 인수 측정: 목록·양식·채점. 채점한 입력을 --save 폴더에 두면 추적표가 다시 채점해 인수를 정한다."""
+    import json
+
+    from .application import acceptance_kits as kits
+
+    ap = argparse.ArgumentParser(prog="rag-studio acceptance", description="v6 기능별 인수 측정")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("list", help="기능별 인수 기준과 필요한 것")
+    tp = sub.add_parser("template", help="채울 양식(JSON)")
+    tp.add_argument("feature")
+    sc = sub.add_parser("score", help="측정 자료 채점")
+    sc.add_argument("file", type=Path)
+    sc.add_argument("--save", type=Path, default=None, help="입력을 <폴더>/<기능>.json으로 둔다(근거일 때만)")
+    args = ap.parse_args(argv)
+    _utf8()
+    try:
+        if args.cmd == "list":
+            out: object = kits.catalog()
+        elif args.cmd == "template":
+            out = kits.template(args.feature)
+        else:
+            payload = json.loads(args.file.read_text(encoding="utf-8"))
+            out = kits.score(payload)
+            if args.save is not None:
+                if not out["evidence"]:  # type: ignore[index]
+                    print(
+                        json.dumps(
+                            {"error": "근거가 아닌 자료(sample·synthetic·문항 부족)는 저장하지 않아요"},
+                            ensure_ascii=False,
+                        ),
+                        file=sys.stderr,
+                    )
+                    return 1
+                args.save.mkdir(parents=True, exist_ok=True)
+                (args.save / f"{payload['kit']}.json").write_text(
+                    json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                )
+    except kits.KitError as exc:
+        print(json.dumps({"error": exc.code, "message": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        return 1
+    except (OSError, json.JSONDecodeError) as exc:
+        print(json.dumps({"error": "READ_FAILED", "message": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        return 1
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0
 
 
 def core_cli(argv: list[str], settings: Settings | None = None) -> int:

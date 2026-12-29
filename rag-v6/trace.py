@@ -6,6 +6,10 @@
 - 구현 상태: IMPLEMENTED(동작 코드+시험), PARTIAL(일부), NOT_STARTED, BLOCKED(외부 계정·키·호스트가 필요).
 - 인수: 명세의 인수 기준이 '기존 계약 및 회귀 테스트 통과'(REUSE)인 기능만, 연결한 시험 파일이 junit에서 전부 통과하면
   PASS다. 전문가 판정·독립 자료·사람 실험·실제 호스트가 필요한 기준은 이 저장소 안에서 확인할 수 없어 NOT_MET이다.
+- 인수 측정 묶음(application/acceptance_kits.py)이 있는 기능은 rag-v6/results/acceptance/<ID>.json에 둔
+  독립 측정 입력을 여기서 다시 채점해 PASS·FAIL을 정한다. 입력이 없으면 EXTERNAL_VERIFICATION_PENDING
+  (구현은 됐고 외부 자료·사람·키·호스트 측정만 남음)이다. 결과 파일만 고쳐서는 통과가 되지 않는다.
+- 진행률(progress_pct)은 그대로 두고, 지표 8개(metrics)를 따로 낸다.
 - 연구 14개는 실험을 돌린 기록이 없으면 NOT_RUN이다. 합성 자료 결과는 독립 성능 근거로 세지 않는다.
 - 원본 명세(v6 ZIP의 feature_integration.csv·research_trace.csv)는 비공개 계획이라 저장소에 올리지 않는다.
   여기에는 ID·기능 이름과 v5 대응만 둔다.
@@ -14,6 +18,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import csv
 import json
 import xml.etree.ElementTree as ET
@@ -22,6 +27,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = "backend/src/rag_studio/"
+ACCEPT_DIR = ROOT / "rag-v6" / "results" / "acceptance"
+EXTERNAL_NEEDS = {"model_key", "host_program"}
+HUMAN_NEEDS = {"human_raters"}
 T = "tests/backend/unit/"
 
 # 사용자가 정한 범위: P0 자동 구축·평가·작업 공간·SDK·CLI·MCP·백업·복원·Export·UX /
@@ -44,11 +52,12 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "A02",
         "Task discovery",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/tools.py"],
-        ["test_workspace.py"],
-        "역할별 작업 도구 4종. top3 도구 추천 측정 없음",
+        ["application/tools.py", "runtime/task_discovery.py", "application/acceptance_collect.py"],
+        ["test_workspace.py", "test_task_discovery.py", "test_acceptance_kits.py"],
+        "역할별 작업 도구 + v6-13 역할·하려는 일로 도구 순위 추천(까닭 포함, GET /tools:recommend)과 A02 수집기·채점."
+        " 대표 과업 20개 전문가 기대 도구가 없어 인수는 측정 대기",
     ),
     (
         "A03",
@@ -64,11 +73,17 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "A04",
         "AI suitability",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["runtime/design_advisor.py", "runtime/domain_profile.py"],
-        ["test_learning.py", "test_domain_profile.py"],
-        "RAG/SQL/Agent 적합성 판정 40사례 측정 없음",
+        [
+            "runtime/design_advisor.py",
+            "runtime/domain_profile.py",
+            "runtime/suitability.py",
+            "application/acceptance_collect.py",
+        ],
+        ["test_learning.py", "test_domain_profile.py", "test_task_discovery.py", "test_acceptance_kits.py"],
+        "v6-13 RAG·SQL·Agent·일반 AI 적합성 판정(단서 표시, 애매하면 unsure, POST /suitability:classify)과 A04 수집기."
+        " 40개 사례 전문가 판정이 없어 인수는 측정 대기",
     ),
     (
         "A05",
@@ -293,11 +308,12 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "C03",
         "Planning engine",
         "P1",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/research_plan.py", "runtime/diagnostic_planner.py"],
-        ["test_research.py", "test_diagnostic_planner.py"],
-        "규칙 기반 연구 계획. 20개 복합 과업 측정 없음",
+        ["application/research_plan.py", "runtime/diagnostic_planner.py", "application/acceptance_collect.py"],
+        ["test_research.py", "test_diagnostic_planner.py", "test_task_discovery.py", "test_acceptance_kits.py"],
+        "규칙 기반 연구 계획 + v6-13 끝난 연구 실행에서 계획 완료·단계 수를 모으는 C03 수집기·채점(불필요 단계 비율)."
+        " 복합 과업 20개와 필요한 단계 판정이 없어 인수는 측정 대기",
     ),
     (
         "C06",
@@ -734,8 +750,83 @@ def check(paths: list[str], base: str) -> None:
         raise SystemExit(f"근거 파일이 없어요: {missing}")
 
 
-def build(junit: dict[str, Counter[str]]) -> dict:
+def _kits() -> dict:
+    from rag_studio.application import acceptance_kits
+
+    return acceptance_kits.KITS
+
+
+def kit_result(fid: str, accept_dir: Path) -> dict | None:
+    """저장된 측정 입력을 다시 채점한다. 없거나 읽을 수 없으면 None."""
+    from rag_studio.application import acceptance_kits
+
+    path = accept_dir / f"{fid}.json"
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if payload.get("kit") != fid:
+            return None
+        return acceptance_kits.score(payload)
+    except (OSError, ValueError):
+        return None
+
+
+def _imports(path: Path, package: Path) -> set[Path]:
+    """한 모듈이 가져오는 rag_studio 안 모듈 파일."""
+    out: set[Path] = set()
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return out
+    here = path.parent
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            base = here
+            for _ in range(max(0, node.level - 1)):
+                base = base.parent
+            if node.level == 0:
+                if not (node.module or "").startswith("rag_studio"):
+                    continue
+                base = package.parent
+            parts = (node.module or "").split(".") if node.module else []
+            target = base.joinpath(*parts) if parts else base
+            names = [a.name for a in node.names]
+            for cand in [target.with_suffix(".py"), *(target / f"{n}.py" for n in names)]:
+                if cand.is_file():
+                    out.add(cand.resolve())
+    return out
+
+
+def reachable() -> set[Path]:
+    """API·CLI·앱 진입점에서 import로 닿는 모듈(내부 기능 연결 판정)."""
+    package = ROOT / APP.rstrip("/")
+    roots = [package / "app.py", package / "cli.py", *(package / "api").glob("*.py")]
+    seen: set[Path] = set()
+    todo = [r.resolve() for r in roots if r.is_file()]
+    while todo:
+        cur = todo.pop()
+        if cur in seen:
+            continue
+        seen.add(cur)
+        todo.extend(_imports(cur, package) - seen)
+    return seen
+
+
+def _connected(modules: list[str], seen: set[Path]) -> bool:
+    for m in modules:
+        path = (ROOT / APP / m).resolve()
+        if not path.is_relative_to((ROOT / APP).resolve()) or path.suffix != ".py":
+            return True  # 저장소 스크립트·패키지 파일은 그 자체가 진입점이다
+        if path in seen:
+            return True
+    return False
+
+
+def build(junit: dict[str, Counter[str]], accept_dir: Path = ACCEPT_DIR) -> dict:
     assert len(FEATURES) == 63 and len({f[0] for f in FEATURES}) == 63
+    kits = _kits()
+    seen = reachable()
     rows = []
     for fid, name, scope, status, reuse, modules, tests, note in FEATURES:
         check(modules, APP)
@@ -744,8 +835,12 @@ def build(junit: dict[str, Counter[str]]) -> dict:
             raise SystemExit(f"{fid}: 모듈 없이 {status}로 둘 수 없어요")
         ran = [junit.get(t, Counter()) for t in tests]
         tests_ok = bool(tests) and all(c["passed"] > 0 and c["failed"] == 0 for c in ran)
+        kit = kits.get(fid)
+        measured = kit_result(fid, accept_dir) if kit is not None else None
         if status == "BLOCKED":
             acceptance = "BLOCKED"
+        elif kit is not None and status == "IMPLEMENTED":
+            acceptance = measured["verdict"] if measured and measured["evidence"] else "EXTERNAL_VERIFICATION_PENDING"
         elif not (reuse and status == "IMPLEMENTED"):
             acceptance = "NOT_MET"  # 독립 자료·사람·실제 호스트가 필요한 기준
         elif not junit:
@@ -763,6 +858,11 @@ def build(junit: dict[str, Counter[str]]) -> dict:
                 tests=";".join(tests),
                 tests_passed=sum(c["passed"] for c in ran),
                 tests_failed=sum(c["failed"] for c in ran),
+                connected=_connected(modules, seen) if modules else False,
+                needs=";".join(kit.needs) if kit else "",
+                external=bool(kit and set(kit.needs) & EXTERNAL_NEEDS),
+                human=bool(kit and set(kit.needs) & HUMAN_NEEDS),
+                measured=measured["verdict"] if measured else "",
                 note=note,
             )
         )
@@ -794,6 +894,7 @@ def build(junit: dict[str, Counter[str]]) -> dict:
         "progress_pct": {"P0": pct("P0"), "P1": pct("P1"), "P2": pct("P2"), "all": pct(None)},
         "scope_counts": dict(Counter(r["scope"] for r in rows)),
         "weights": WEIGHT,
+        "metrics": metrics(rows, research, bool(junit)),
     }
     return {
         "summary": summary,
@@ -801,6 +902,33 @@ def build(junit: dict[str, Counter[str]]) -> dict:
         "research": research,
         "p2_scope": [dict(id=s[0], scope=s[1], note=s[4]) for s in P2_SCOPE],
     }
+
+
+def _rate(num: int, den: int) -> dict:
+    return {"value": round(100 * num / den, 1) if den else None, "num": num, "den": den}
+
+
+def metrics(rows: list[dict], research: list[dict], has_junit: bool) -> dict:
+    """진행률과 따로 보는 지표 8개(%). 분모가 0이거나 junit이 없으면 value는 None(미측정)."""
+    impl = [r for r in rows if r["status"] == "IMPLEMENTED"]
+    ext = [r for r in rows if r["external"]]
+    human = [r for r in rows if r["human"]]
+    ran = [r for r in rows if r["tests"]]
+    passed = sum(r["tests_passed"] for r in rows)
+    failed = sum(r["tests_failed"] for r in rows)
+    local_ok = sum(bool(r["tests"]) and r["tests_passed"] > 0 and r["tests_failed"] == 0 for r in rows)
+    out = {
+        "code_implemented": _rate(len(impl), len(rows)),
+        "internally_connected": _rate(sum(r["connected"] for r in rows), len(rows)),
+        "local_run_verified": _rate(local_ok, len(rows)) if has_junit else _rate(0, 0),
+        "external_ready": _rate(sum(r["status"] == "IMPLEMENTED" for r in ext), len(ext)),
+        "automated_tests_passed": _rate(passed, passed + failed) if has_junit else _rate(0, 0),
+        "external_verified": _rate(sum(r["acceptance"] == "PASS" for r in ext), len(ext)),
+        "independent_research_accepted": _rate(sum(r["status"] == "PASS" for r in research), len(research)),
+        "human_evaluated": _rate(sum(r["measured"] in ("PASS", "FAIL") for r in human), len(human)),
+    }
+    out["_note"] = {"ran_features": len(ran)}
+    return out
 
 
 def main() -> None:

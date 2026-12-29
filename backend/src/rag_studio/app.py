@@ -46,11 +46,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):  # type: ignore[no-untyped-def]
-        from .application import jobs, research
+        from .application import jobs, purge, research, transfers
 
         if settings.mode == Mode.LOCAL:
             research.recover(db)
             jobs.mark_interrupted(db)
+            transfers.recover(db)
+            purge.resume(db, files)
         worker = jobs.LocalWorker(db, files) if settings.run_worker and settings.mode == Mode.LOCAL else None
         if worker:
             worker.start()
@@ -152,6 +154,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from .api import sources as sources_api
     from .api import step09 as step09_api
     from .api import templates as templates_api
+    from .api import transfers as transfers_api
     from .api import workspace as workspace_api
 
     app.include_router(deployment_api.router)
@@ -174,6 +177,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(feeds_api.router)
     app.include_router(review_api.router)
     app.include_router(workspace_api.router)
+    app.include_router(transfers_api.router)
 
     @app.get(f"{API}/health")
     def health() -> dict[str, Any]:

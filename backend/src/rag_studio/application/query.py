@@ -48,7 +48,7 @@ from ..runtime.execution_cache import ExecutionCache
 from ..runtime.nodes import SpecError, params_of, validate_spec
 from ..storage.files import FileStore
 from ..storage.models_data import Chunk, Pipeline, PipelineVersion, RunRow
-from . import budget, jobs, pipelines, semantic_graphs
+from . import budget, jobs, pipelines, semantic_graphs, transfers
 from .pipelines import find_index, get_pipeline, load_artifacts, parse_spec, resolve_snapshot
 
 TRANSPORT: httpx.BaseTransport | None = None  # 테스트에서 제공자 HTTP 응답을 재현할 때만 바꾼다
@@ -127,6 +127,15 @@ def _precise_evidence(
     return [gen.EvidenceItem(cid, art.corpus[cid].text) for cid in ids]
 
 
+def _sources_of(s: Session, pid: str, evidence: list[gen.EvidenceItem]) -> list[dict[str, Any]]:
+    """전송 확인 창에 보일 문서와 쪽. 실제로 보내는 근거에서만 만든다."""
+    ids = {cid for e in evidence for cid in e.member_ids()}
+    pages: dict[str, set[int]] = {}
+    for doc, page in s.execute(select(Chunk.document_id, Chunk.page).where(Chunk.project_id == pid, Chunk.id.in_(ids))):
+        pages.setdefault(doc, set()).update([page] if page is not None else [])
+    return [{"document_id": doc, "pages": sorted(found)} for doc, found in sorted(pages.items())]
+
+
 def run_query(
     s: Session,
     files: FileStore,
@@ -136,6 +145,7 @@ def run_query(
     version_id: str | None = None,
     mode: str = "answer",
     confirm_cost: bool = False,
+    transfer_id: str | None = None,
     group_id: str | None = None,
     snapshot_id: str | None = None,
     kind: str = "query",
@@ -370,21 +380,39 @@ def run_query(
             msgs = gen.build_messages(rewritten, evidence, p.prompt_profile)
             gen_notes["prompt_profile"] = p.prompt_profile
             try:
-                reply, cost, info = budget.call(
-                    s,
-                    pid,
-                    prov,
-                    p.model,
-                    msgs,
-                    p.max_tokens,
-                    confirm_cost,
-                    temperature=p.temperature,
-                    transport=TRANSPORT,
-                    evaluation_id=group_id if kind == "eval_case" else None,
-                    deadline=deadline,
-                    retries=2 if prov.paid else 0,
-                    stage="answer",
-                )
+                if prov.paid and kind == "query" and group_id is None:
+                    # 화면에서 한 질문은 내용을 확인한 승인 번호가 있어야 밖으로 나간다
+                    reply, cost, info = transfers.call(
+                        s,
+                        pid,
+                        prov,
+                        p.model,
+                        msgs,
+                        p.max_tokens,
+                        transfer_id=transfer_id,
+                        purpose="answer",
+                        documents=_sources_of(s, pid, evidence),
+                        temperature=p.temperature,
+                        transport=TRANSPORT,
+                        deadline=deadline,
+                        retries=2,
+                    )
+                else:
+                    reply, cost, info = budget.call(
+                        s,
+                        pid,
+                        prov,
+                        p.model,
+                        msgs,
+                        p.max_tokens,
+                        confirm_cost,
+                        temperature=p.temperature,
+                        transport=TRANSPORT,
+                        evaluation_id=group_id if kind == "eval_case" else None,
+                        deadline=deadline,
+                        retries=2 if prov.paid else 0,
+                        stage="answer",
+                    )
                 gen_notes["budget"] = info
                 if reply.finish == "length":
                     gen_notes["truncated"] = True  # 출력 한도에서 멈춘 답. 끝까지 쓴 답으로 보이지 않게 남긴다

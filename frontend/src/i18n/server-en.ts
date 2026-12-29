@@ -1,7 +1,14 @@
 // 서버가 한국어로 보내는 글의 영어 표. {}는 값 자리이고 영어에서는 {0}, {1} 순서로 쓴다.
 // {0!}는 사용자가 붙인 이름이 들어가는 자리라 표에 같은 말이 있어도 번역하지 않는다.
 // ERRORS는 오류 코드마다 하나씩이다. 표에 없는 글은 한국어 원문 그대로 보여 준다.
+import { transferEn } from "./catalog.transfer";
+
+const TRANSFER_ERRORS = Object.fromEntries(
+  Object.entries(transferEn).filter(([key]) => key.startsWith("error.")).map(([key, text]) => [key.slice(6), text]),
+);
+
 export const ERRORS: Readonly<Record<string, string>> = {
+  ...TRANSFER_ERRORS,
   ACCEPTANCE_BLOCKED: "The improvement criteria you set were not met.",
   ACCEPTANCE_INVALID: "Set all three: quality, share of worse questions and p95 latency.",
   ACTIVE_VERSION_REQUIRED: "Apply an active setup first to use as the baseline.",

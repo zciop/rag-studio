@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, type JobEventItem, type JobInfo, type JobStatus } from "../api/client";
 import { Badge, Button, Card, EmptyState, Notice, Segmented, Spinner } from "../components/ui";
+import { TransferHistory } from "../features/transfer/TransferHistory";
 import { LoadProblems } from "../components/LoadProblems";
 import { useToast } from "../components/Toast";
 import { JOB_KIND, JOB_STATUS, formatTime } from "../components/status";
@@ -60,6 +61,7 @@ export function JobsPage() {
         </div>
       </header>
       <LoadProblems queries={[events]} />
+      <TransferHistory pid={pid} />
       <div className="grid-2">
         <Card
           title={tx("작업")}

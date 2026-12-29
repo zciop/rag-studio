@@ -279,10 +279,21 @@ def test_paid_provider_gate_zero_calls(client: TestClient, app, monkeypatch: pyt
             ]
         },
     )
-    r = q(client, pid, "연차는 며칠?")
-    assert r.status_code == 409 and code(r) == "COST_CONFIRM_REQUIRED" and r.json()["error"]["details"]["estimate"] > 0
+    # 비용 확인만으로는 보내지 않는다. 보낼 내용을 승인한 번호가 있어야 한다.
+    r = q(client, pid, "연차는 며칠?", confirm_cost=True)
+    assert r.status_code == 409 and code(r) == "TRANSFER_APPROVAL_REQUIRED"
+    shown = r.json()["error"]["details"]["transfer"]
+    assert shown["cost_max"] > 0 and shown["manifest"]["documents"] and rec.calls == []
+    link = f"/api/v1/projects/{pid}/transfers/{shown['id']}"
+    body = {"agree": True, "payload_sha256": shown["payload_sha256"], "budget_cap": shown["cost_max"]}
+    assert client.post(f"{link}:cancel").status_code == 200
+    assert code(q(client, pid, "연차는 며칠?", transfer_id=shown["id"])) == "TRANSFER_CANCELLED"
     assert rec.calls == []
-    ok = q(client, pid, "연차는 며칠?", confirm_cost=True).json()["data"]["run"]
+    shown = q(client, pid, "연차는 며칠?").json()["error"]["details"]["transfer"]
+    body["payload_sha256"] = shown["payload_sha256"]
+    assert client.post(f"/api/v1/projects/{pid}/transfers/{shown['id']}:approve", json=body).status_code == 200
+    assert code(q(client, pid, "경조휴가는?", transfer_id=shown["id"])) == "TRANSFER_CHANGED" and rec.calls == []
+    ok = q(client, pid, "연차는 며칠?", transfer_id=shown["id"]).json()["data"]["run"]
     assert len(rec.calls) == 1 and ok["answer_status"] == "answered"
     assert ok["cost"] == pytest.approx(1000 / 1000 * 1.0 + 200 / 1000 * 4.0) and ok["cost_is_estimate"] is True
     usage = client.get("/api/v1/usage").json()["data"]

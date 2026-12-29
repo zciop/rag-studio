@@ -1,0 +1,64 @@
+id,feature,scope,status,acceptance,v5_modules,tests,tests_passed,tests_failed,note
+A01,AI opportunity discovery,P0,PARTIAL,NOT_MET,application/purpose.py;application/purpose_rules.py,test_workspace.py,17,0,목적 대화는 있음. 자료 묶음에서 활용 목적을 찾아 제안하는 기능과 전문가 recall 측정은 없음
+A02,Task discovery,P0,PARTIAL,NOT_MET,application/tools.py,test_workspace.py,17,0,역할별 작업 도구 4종. top3 도구 추천 측정 없음
+A03,Knowledge profiler,P0,IMPLEMENTED,PASS,application/source_analysis.py;runtime/material_profile.py,test_source_analysis.py,8,0,P4-01 자료 분석
+A04,AI suitability,P0,PARTIAL,NOT_MET,runtime/design_advisor.py;runtime/domain_profile.py,test_learning.py;test_domain_profile.py,65,0,RAG/SQL/Agent 적합성 판정 40사례 측정 없음
+A05,Purpose recommendation,P0,IMPLEMENTED,PASS,application/purpose.py;application/auto_design.py,test_workspace.py;test_auto_design.py,25,0,P4-05 목적 대화 → 자동 구성
+A07,Risk discovery,P0,PARTIAL,NOT_MET,application/source_analysis.py;application/transfers.py,test_source_analysis.py;test_transfers.py,59,0,상충·외부 전송 위험만. PII 탐지 recall 측정 없음
+B01,Purpose-to-architecture,P0,IMPLEMENTED,PASS,application/auto_design.py,test_auto_design.py,8,0,P4-02
+B02,Zero-config creation,P0,IMPLEMENTED,PASS,application/auto_design.py;application/templates.py,test_auto_design.py;test_templates.py,13,0,P4-02 자동 구성 작업
+B04,Automatic evaluation,P0,IMPLEMENTED,PASS,application/auto_evaluation.py;runtime/question_design.py,test_auto_evaluation.py,13,0,P4-03
+B05,Model recommendation,P0,IMPLEMENTED,PASS,application/model_library.py;application/optional_models.py,test_language_and_models.py,6,0,로컬 모델 목록·추천
+B06,Capability validation,P0,PARTIAL,NOT_MET,application/capabilities.py;capabilities.json,test_product_contract.py,11,0,기능 계약 있음. 독립 과업 검증 없음
+B07,Build verification,P0,PARTIAL,NOT_MET,application/export_verify.py;application/final_test.py,test_export_release.py;test_auto_evaluation.py,30,0,Export 검증·최종 시험. 독립 과업 검증 없음
+C09,Work artifact generator,P0,IMPLEMENTED,PASS,application/tools.py,test_workspace.py,17,0,P4-06 작업 도구(규칙 기반)
+E01,Learning by building,P0,PARTIAL,NOT_MET,application/learning.py,test_learning.py,50,0,학습 안내 있음. 독립 과업 검증 없음
+E02,Contextual explanation,P0,PARTIAL,NOT_MET,application/learning.py;runtime/design_advisor.py,test_learning.py,50,0,규칙 기반 설명
+E04,Interactive evidence,P0,IMPLEMENTED,PASS,runtime/evidence_receipt.py;application/evidence_chain.py,test_evidence_receipt.py;test_failure_case.py,44,0,근거 영수증·근거 사슬
+F01,License audit,P0,PARTIAL,NOT_MET,../../../scripts/studio_sbom.py,test_release_checklist.py,13,0,SBOM 스크립트. 라이선스 판정 독립 검증 없음
+F02,Independent core,P0,PARTIAL,NOT_MET,export_template/rag.py;application/export_verify.py,test_export_standalone.py,9,0,Export 독립 실행. UI 없는 Studio CLI는 rag-studio api(서버 필요)
+F04,MCP server,P0,IMPLEMENTED,PASS,export_template/mcp_server.py,test_export_mcp.py,4,0,Export에 포함한 읽기 전용 MCP 서버
+F11,Python SDK,P0,IMPLEMENTED,PASS,sdk.py,test_sdk.py,10,0,"v6 통합 1차(이번 PR): 이 PC 주소 전용, 비용 승인 안 보냄"
+F12,CLI and API,P0,IMPLEMENTED,PASS,cli.py;sdk.py;api/evaluations.py,test_sdk.py;test_table_check_cli.py,16,0,rag-studio api projects·evaluations·breakdown·ask(이번 PR)
+F14,Reproducibility package,P0,PARTIAL,NOT_MET,application/replay.py;application/reproduction.py;application/project_archive.py,test_replay.py;test_archive_completeness.py,24,0,재현 정보·백업·복원. 독립 재현 검증 없음
+F16,Supply chain security,P0,PARTIAL,NOT_MET,../../../scripts/check_secrets.py;../../../scripts/studio_sbom.py,test_repo_checks.py,9,0,비밀 검사·SBOM
+B03,Adaptive architecture,P1,PARTIAL,NOT_MET,application/auto_optimize.py;application/improvement_cycle.py,test_optimize.py;test_learning.py,95,0,후보 탐색 있음. 독립 +5pp 측정 없음
+B08,AI version management,P1,IMPLEMENTED,PASS,application/versions.py;runtime/adoption.py;application/adoption.py,test_overview_versions.py;test_adoption.py,32,0,승인·적용·되돌리기 관문
+C03,Planning engine,P1,PARTIAL,NOT_MET,application/research_plan.py;runtime/diagnostic_planner.py,test_research.py;test_diagnostic_planner.py,75,0,규칙 기반 연구 계획. 20개 복합 과업 측정 없음
+C06,Persistent execution,P1,PARTIAL,NOT_MET,application/jobs.py;application/research.py,test_research.py;test_sources_jobs.py,86,0,작업 체크포인트·이어 실행. 20개 중단·재개 시나리오 없음
+C07,Research memory,P1,IMPLEMENTED,PASS,application/research.py;application/research_models.py,test_research.py,68,0,연구 기록 저장·재사용
+C08,Human approval,P1,IMPLEMENTED,PASS,application/adoption.py;application/consent.py;application/transfers.py,test_adoption.py;test_transfers.py,79,0,적용 관문·전송 승인
+C10,Verified execution,P1,PARTIAL,NOT_MET,runtime/answer_policy.py;runtime/improvement_guard.py,test_answer_policy.py;test_improvement_guard.py,9,0,적용 전 검증. 독립 과업 검증 없음
+D01,Evidence-causal RAG,P1,PARTIAL,NOT_MET,runtime/failure_diagnose.py;application/failure_fix.py,test_failure_diagnose.py;test_failure_fix_wiring.py,35,0,실패 원인 가설·수정 후 재평가. 독립 +5pp 없음
+D02,Failure Graph,P1,IMPLEMENTED,PASS,application/failure_case.py;runtime/improvement_graph.py,test_failure_case.py;test_failure_diagnose.py,48,0,실패 분류·원인 그래프
+D03,Evidence DNA,P1,IMPLEMENTED,PASS,runtime/answer_evidence.py;runtime/evidence_receipt.py,test_evidence_receipt.py;test_answer_integrity.py,83,0,평가 문항마다 evidence_dna 저장(docs/V6_1_EVIDENCE_DNA.md)
+D04,Counterfactual experiment,P1,IMPLEMENTED,NOT_MET,application/experiments.py;application/failure_fix.py;application/counterfactual.py,test_experiments.py;test_failure_fix_wiring.py;test_counterfactual.py,19,0,"실험 반사실 보고(GET …/experiments/{eid}/counterfactual): 같은 문항 전후 통과 전이·짝 차이, 음성 대조군(A 재실행·같은 구성 버전), 교란 변수 기록(기록 없으면 unknown). 인수는 독립 자료가 필요해 NOT_MET"
+D05,Architecture evolution,P1,PARTIAL,NOT_MET,application/auto_optimize.py;application/optimization.py,test_optimize.py;test_step09.py,75,0,자동 최적화+되돌리기. 독립 개선 없음
+D06,Generalization gate,P1,PARTIAL,NOT_MET,application/final_test.py;runtime/adoption.py,test_auto_evaluation.py;test_adoption.py,41,0,잠근 최종 시험(holdout)·문서 묶음 분리
+D07,Evaluator reliability,P1,PARTIAL,NOT_MET,application/human_review.py;application/blind_review.py,test_human_review.py,13,0,사람 검수 도구. 참여자 0명
+D08,Selective evidence recovery,P1,IMPLEMENTED,PASS,application/recovery.py;application/region_recovery.py;runtime/generation_recovery.py,test_region_recovery.py;test_generation_recovery.py,48,0,선택 복구(로컬). VL 실측은 BLOCKED
+D10,Research replay,P1,PARTIAL,NOT_MET,application/replay.py,test_replay.py,20,0,P5-06 재현. 독립 검증 없음
+D11,Research memory,P1,IMPLEMENTED,PASS,application/research.py,test_research.py,68,0,C07과 통합
+D12,Research report,P1,IMPLEMENTED,PASS,application/research.py;application/trace_export.py,test_research.py,68,0,연구 보고
+C01,Intent router,P2,PARTIAL,NOT_MET,runtime/route.py;application/routing.py,test_routing.py,33,0,질문 경로 선택
+C02,Deep Agents integration,P2,BLOCKED,BLOCKED,,,0,0,Deep Agents 런타임·모델 키 없음
+C04,Specialized subagents,P2,NOT_STARTED,NOT_MET,,,0,0,
+C05,Context engineering,P2,NOT_STARTED,NOT_MET,,,0,0,
+D09,Adaptive model routing,P2,PARTIAL,NOT_MET,application/routing.py;application/budget.py,test_routing.py;test_budget_reservations.py,40,0,비용 한도 안 라우팅. 외부 모델 미연결이라 비용 20% 측정 BLOCKED
+F03,Universal Skills,P2,BLOCKED,BLOCKED,,,0,0,실제 호스트 실행 필요
+F05,Claude integration,P2,BLOCKED,BLOCKED,,,0,0,Claude 클라이언트 설치·실행 필요(소유자)
+F06,Codex integration,P2,BLOCKED,BLOCKED,,,0,0,Codex 클라이언트 설치·실행 필요(소유자)
+F07,Skill generator,P2,NOT_STARTED,NOT_MET,,,0,0,
+F08,Skill packaging,P2,IMPLEMENTED,NOT_MET,application/export_plugin.py;application/exports.py,test_export_plugin.py;test_export_mcp.py,35,0,v5 내보내기에 skills/<이름>/SKILL.md(머리말 name·description) 생성. manifest 사실(이름·구성 버전·MCP 도구·rag.py 명령·답변 능력)로만 씀. 실제 Claude·Codex 호스트에서 불러 본 기록 없음 → 인수 NOT_MET
+F09,Installation manager,P2,PARTIAL,NOT_MET,../../../scripts/build_local_release.py,test_export_release.py,17,0,로컬 설치본 빌드. 설치·업데이트·제거 20사례 없음
+F10,Cross-agent portability,P2,BLOCKED,BLOCKED,,,0,0,Claude·Codex 실행 필요
+F13,Plugin contract,P2,IMPLEMENTED,NOT_MET,application/export_plugin.py;application/export_verify.py,test_export_plugin.py;test_exports.py,39,0,"plugin.json(rag-studio-plugin/1): 계약 버전·내보내기 ID·버전·진입점·선언 권한·모든 파일 SHA256. 엄격 검사기(해시·버전 불일치·경로 탈출·심볼릭 링크·넘친 권한·악성 진입점 거부, 코드 실행 없음)를 독립 실행 검증의 무결성 단계에 연결. 실제 호스트 설치·적대적 벤치마크 없음 → 인수 NOT_MET"
+F15,Contribution system,P2,PARTIAL,NOT_MET,../../../CONTRIBUTING.md,,0,0,기여 안내 문서만
+A06,Expertise profiling,P2,NOT_STARTED,NOT_MET,,,0,0,역할만으로 숙련도 추정 금지
+A08,Impact estimation,P2,NOT_STARTED,NOT_MET,,,0,0,
+E03,Adaptive explanation,P2,NOT_STARTED,NOT_MET,,,0,0,
+E05,Failure education,P2,PARTIAL,NOT_MET,application/learning.py;application/failure_case.py,test_learning.py,50,0,실패 설명. 학습 효과 측정 없음
+E06,Trust calibration,P2,PARTIAL,NOT_MET,application/eval_result.py,test_eval_result.py,12,0,확정·참고용 점수 표시. 수용률 측정 없음
+E07,Concept progress,P2,NOT_STARTED,NOT_MET,,,0,0,
+E08,Knowledge transfer,P2,NOT_STARTED,NOT_MET,,,0,0,
+E09,Learning assessment,P2,PARTIAL,NOT_MET,application/tools.py,test_workspace.py,17,0,복습 문제. 사람 이중 채점 없음

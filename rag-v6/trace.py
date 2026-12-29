@@ -363,11 +363,13 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "D04",
         "Counterfactual experiment",
         "P1",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/experiments.py", "application/failure_fix.py"],
-        ["test_experiments.py", "test_failure_fix_wiring.py"],
-        "문항 단위 실험. 음성 대조군·교란 변수 기록 없음",
+        ["application/experiments.py", "application/failure_fix.py", "application/counterfactual.py"],
+        ["test_experiments.py", "test_failure_fix_wiring.py", "test_counterfactual.py"],
+        "실험 반사실 보고(GET …/experiments/{eid}/counterfactual): 같은 문항 전후 통과 전이·짝 차이, "
+        "음성 대조군(A 재실행·같은 구성 버전), 교란 변수 기록(기록 없으면 unknown). "
+        "인수는 독립 자료가 필요해 NOT_MET",
     ),
     (
         "D05",
@@ -466,7 +468,17 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
     ("F05", "Claude integration", "P2", "BLOCKED", False, [], [], "Claude 클라이언트 설치·실행 필요(소유자)"),
     ("F06", "Codex integration", "P2", "BLOCKED", False, [], [], "Codex 클라이언트 설치·실행 필요(소유자)"),
     ("F07", "Skill generator", "P2", "NOT_STARTED", False, [], [], ""),
-    ("F08", "Skill packaging", "P2", "NOT_STARTED", False, [], [], "v6 ZIP skill_export.py는 별도 시제품 엔진 기준"),
+    (
+        "F08",
+        "Skill packaging",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/export_plugin.py", "application/exports.py"],
+        ["test_export_plugin.py", "test_export_mcp.py"],
+        "v5 내보내기에 skills/<이름>/SKILL.md(머리말 name·description) 생성. manifest 사실(이름·구성 버전·MCP 도구·"
+        "rag.py 명령·답변 능력)로만 씀. 실제 Claude·Codex 호스트에서 불러 본 기록 없음 → 인수 NOT_MET",
+    ),
     (
         "F09",
         "Installation manager",
@@ -478,7 +490,18 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "로컬 설치본 빌드. 설치·업데이트·제거 20사례 없음",
     ),
     ("F10", "Cross-agent portability", "P2", "BLOCKED", False, [], [], "Claude·Codex 실행 필요"),
-    ("F13", "Plugin contract", "P2", "NOT_STARTED", False, [], [], "v6 ZIP distribution.py는 별도 시제품 엔진 기준"),
+    (
+        "F13",
+        "Plugin contract",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/export_plugin.py", "application/export_verify.py"],
+        ["test_export_plugin.py", "test_exports.py"],
+        "plugin.json(rag-studio-plugin/1): 계약 버전·내보내기 ID·버전·진입점·선언 권한·모든 파일 SHA256. 엄격 검사기"
+        "(해시·버전 불일치·경로 탈출·심볼릭 링크·넘친 권한·악성 진입점 거부, 코드 실행 없음)를 독립 실행 검증의 "
+        "무결성 단계에 연결. 실제 호스트 설치·적대적 벤치마크 없음 → 인수 NOT_MET",
+    ),
     ("F15", "Contribution system", "P2", "PARTIAL", False, ["../../../CONTRIBUTING.md"], [], "기여 안내 문서만"),
     ("A06", "Expertise profiling", "P2", "NOT_STARTED", False, [], [], "역할만으로 숙련도 추정 금지"),
     ("A08", "Impact estimation", "P2", "NOT_STARTED", False, [], [], ""),

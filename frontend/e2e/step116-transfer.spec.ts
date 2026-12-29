@@ -115,7 +115,14 @@ test("승인하면 한 번만 보내고, 이력에 남는다", async ({ page }) 
 
 test("휴지통에서 ID를 적어야 완전히 지우고, 지운 뒤에는 열리지 않는다", async ({ page }) => {
   expect((await page.request.delete(`/api/v1/projects/${pid}?confirm=${pid}`)).ok()).toBe(true);
-  await page.goto("/");
+  // 휴지통은 비었으면 보이지 않아 다른 화면 시험에서 빠진다. 여기서 두 언어로 접근성과 폭을 본다
+  for (const [lang, restore] of [["en", "Restore 전송 확인"], ["ko", "전송 확인 되돌리기"]] as const) {
+    await page.goto("/");
+    await page.evaluate((l) => localStorage.setItem("rag-studio.lang", l), lang);
+    await page.reload();
+    await expect(page.getByRole("button", { name: restore })).toBeVisible();
+    await fits(page, `trash-${lang}`);
+  }
   await page.getByRole("button", { name: "전송 확인 완전히 지우기" }).click();
   const dialog = page.getByRole("dialog");
   const run = dialog.getByRole("button", { name: "완전히 지우기" });

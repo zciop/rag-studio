@@ -17,7 +17,8 @@ import { Badge, Button, Card, Checkbox, EmptyState, Notice, Segmented, SelectFie
 import { LoadProblems } from "../components/LoadProblems";
 
 import { HelpButton } from "../features/learning/Learning";
-import { tx, useLang, sx, localeTag } from "../i18n/tx";
+import { formatDateTime, formatNumber } from "../i18n/format";
+import { tx, useLang, sx } from "../i18n/tx";
 
 export const METRIC_LABEL: Record<string, string> = {
   recall: "Recall",
@@ -38,7 +39,7 @@ export const METRIC_LABEL: Record<string, string> = {
 };
 
 function fmtTime(iso: string) {
-  return new Date(iso).toLocaleString(localeTag(), { dateStyle: "short", timeStyle: "short" });
+  return formatDateTime(iso);
 }
 
 export function EvaluationsPage() {
@@ -313,7 +314,7 @@ function EvalDrawer({ open, onClose, pid, datasets, initialDs, initialSplit }: {
                     {c.gold_remap_needed > 0 && <li className="preflight__warn">{tx("! 근거 재매핑이 필요한 문항 {0}개 — 원문이 바뀌어 0점이 될 수 있어요", c.gold_remap_needed)}</li>}
                     <li>
                       {tx("✓ 예상 시간 약 {0}초(추정) · 예상 비용", Math.max(1, Math.round(pf.data!.est_time_s)))}{" "}
-                      {pf.data!.est_cost === null ? "—" : tx("{0}원(추정)", pf.data!.est_cost.toLocaleString("ko-KR"))}
+                      {pf.data!.est_cost === null ? "—" : tx("{0}원(추정)", formatNumber(pf.data!.est_cost))}
                     </li>
                     {blockers.map((b) => (
                       <li key={b.code} className="preflight__block" role="alert">

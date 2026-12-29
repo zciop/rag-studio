@@ -6,6 +6,7 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "../../design/tokens.css";
 import "./styles/base.css";
 import "./styles/ui.css";
+import "./styles/foundation.css";
 import { App } from "./App";
 import { installSelectEscapeBoundary } from "./components/selectEscape";
 import { initTheme } from "./app/theme";

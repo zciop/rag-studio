@@ -293,11 +293,19 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "C06",
         "Persistent execution",
         "P1",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["application/jobs.py", "application/research.py"],
-        ["test_research.py", "test_sources_jobs.py"],
-        "작업 체크포인트·이어 실행. 20개 중단·재개 시나리오 없음",
+        [
+            "application/jobs.py",
+            "application/research.py",
+            "application/evaluations.py",
+            "application/budget.py",
+            "application/transfers.py",
+        ],
+        ["test_research.py", "test_sources_jobs.py", "test_resume_scenarios.py"],
+        "중단·재개 20개 시나리오(LOCAL·가짜 제공자) 통과: 승인 항목당 외부 호출 1회 이하(중복 0), 기대 상태 복구 20/20."
+        " 강제 종료는 프로세스 안 BaseException으로 흉내 냈고(실제 OS 종료·실제 제공자 아님), 명세의 시나리오 목록과"
+        " 대조하지 못해 인수는 NOT_MET. 자동 구성은 단계 이어 하기가 없어 처음부터 다시 한다",
     ),
     (
         "C07",

@@ -1,0 +1,99 @@
+name: Studio v6 independent evaluation
+# v6 인수 기준을 개발에 쓰지 않은 공개 자료(Allganize RAG-Evaluation-Dataset-KO · MultiHop-RAG)로 실제 실행한다.
+# 사전등록: rag-v6/preregistration/independent-eval-v1.json. 단계(pilot·full)는 run-phase.txt 한 줄로 정한다.
+# 유료 API·외부 추론 호출 없음(로컬 Ollama만). 원문·PDF는 실행기 임시 폴더에만 두고 결과물에 넣지 않는다.
+on:
+  pull_request:
+    paths:
+      - 'scripts/studio_v6_independent_eval.py'
+      - 'rag-v6/preregistration/**'
+      - '.github/workflows/studio-v6-independent.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v6-independent-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONUTF8: "1"
+  HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+  HF_HUB_DISABLE_TELEMETRY: "1"
+  KORQUAD_SHA256: 25ffeb51e6c51ec02c071b60a10188e10005c144110f0d876b26079d80a35bdf
+  SQUAD_SHA256: 80a5225e94905956a6446d296ca1093975c4d3b3260f1d6c8f68bc2ab77182d8
+jobs:
+  audit:
+    name: 자료 검사(라이선스·겹침·누출)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - name: 개발에 쓴 자료(겹침 비교용, 저장소에 넣지 않음)
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/korquad.json" https://raw.githubusercontent.com/korquad/korquad.github.io/master/dataset/KorQuAD_v1.0_dev.json
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/squad.json" https://raw.githubusercontent.com/rajpurkar/SQuAD-explorer/master/dataset/dev-v2.0.json
+          printf '%s  %s\n%s  %s\n' "$KORQUAD_SHA256" "$RUNNER_TEMP/korquad.json" "$SQUAD_SHA256" "$RUNNER_TEMP/squad.json" | sha256sum -c
+      - run: uv run --no-sync python scripts/studio_v6_independent_eval.py fetch --cache "$RUNNER_TEMP/v6" --set multihop
+      - run: uv run --no-sync python scripts/studio_v6_independent_eval.py fetch --cache "$RUNNER_TEMP/v6" --set allganize
+      - run: |
+          mkdir -p dist
+          cp "$RUNNER_TEMP/v6/allganize/manifest.json" dist/allganize-manifest.json
+          uv run --no-sync python scripts/studio_v6_independent_eval.py audit --cache "$RUNNER_TEMP/v6" --dev-file "$RUNNER_TEMP/korquad.json" --dev-file "$RUNNER_TEMP/squad.json" --out dist/audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v6-independent-audit
+          path: dist/
+
+  run:
+    name: 평가 / ${{ matrix.set }} ${{ matrix.kits }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {set: allganize, kits: "B03,D05,D09", models: true}
+          - {set: allganize, kits: "D01", models: false}
+          - {set: multihop, kits: "C05", models: false}
+          - {set: multihop, kits: "C04,C02", models: false}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {python-version: "3.12"}
+      - run: uv sync --locked
+      - name: 단계
+        run: echo "PHASE=$(tr -d '[:space:]' < rag-v6/preregistration/run-phase.txt)" >> "$GITHUB_ENV"
+      - run: uv run --no-sync python scripts/studio_v6_independent_eval.py fetch --cache "$RUNNER_TEMP/v6" --set "${{ matrix.set }}"
+      - name: 검색용 로컬 모델(고정 revision)
+        if: matrix.models
+        run: |
+          uv run --no-sync python - <<'PY'
+          import os
+          from pathlib import Path
+          from rag_studio.application import model_library, optional_models
+          root = Path(os.environ["RUNNER_TEMP"]) / "models"
+          print(model_library.download(root))
+          for mid in optional_models.MODELS:
+              print(mid, optional_models.download(root, mid))
+          PY
+      - name: 로컬 Ollama(CPU)
+        run: |
+          docker run -d --name rs-ollama -p 127.0.0.1:11434:11434 ollama/ollama:0.40.17
+          for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 2; done
+          docker exec rs-ollama ollama pull qwen2.5:1.5b
+          curl -fsS http://127.0.0.1:11434/api/tags
+      - name: 실행
+        run: |
+          EXTRA=()
+          if [ "${{ matrix.models }}" = true ]; then EXTRA=(--models "$RUNNER_TEMP/models"); fi
+          uv run --no-sync python scripts/studio_v6_independent_eval.py run --cache "$RUNNER_TEMP/v6" --set "${{ matrix.set }}" --kits "${{ matrix.kits }}" --phase "$PHASE" "${EXTRA[@]}" --out dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v6-independent-${{ matrix.set }}-${{ strategy.job-index }}
+          path: dist/
+      - if: always()
+        run: docker logs rs-ollama 2>&1 | tail -50 || true

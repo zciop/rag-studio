@@ -148,6 +148,13 @@ class AnswerLLMP(ReaderP):
     temperature: float = Field(0.0, ge=0.0, le=1.0, title="온도")
     prompt_profile: Literal["legacy", "grounded"] = Field("legacy", title="근거 답변 프롬프트")
     recover_missing_citation: bool = Field(False, title="인용 누락 시 로컬 재시도 (실험)")
+    context_keep: float = Field(
+        1.0,
+        ge=0.3,
+        le=1.0,
+        title="문맥 예산",
+        description="1이면 그대로. 1보다 작으면 겹치는 근거를 빼고 근거 글자 수의 이 비율 안에서만 모델에 넘겨요",
+    )
 
 
 class ContextP(_P):

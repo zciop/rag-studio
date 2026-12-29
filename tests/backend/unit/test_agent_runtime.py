@@ -410,3 +410,49 @@ def app(tmp_path: Path, migrated_url: str):
 @pytest.fixture
 def client(app) -> TestClient:
     return TestClient(app)
+
+
+def test_c02_compare_pairs_fixed_search_with_agent_and_flags_unsafe_evidence(app, client):
+    """C02 수집기: 기준은 고정 구조 검색 상위 5개, 후보는 에이전트 근거. 도구가 주지 않은 id를 내면 안전 회귀다."""
+    from rag_studio.application import agent_service, datasets
+
+    pid, _, _ = ready(client, app)
+    did = client.get(f"/api/v1/projects/{pid}/datasets").json()["data"][0]["id"]
+    seen: list[str] = []
+    with app.state.db.session() as s:
+        cases = [
+            c for c in datasets.cases_of(s, did) if c.review_status == "reviewed" and c.answerable and c.gold_locators
+        ][:2]
+        first = agent_service._search_tool(s, app.state.files, pid).run({"query": cases[0].question})["results"]
+        replies = [
+            {"action": "search", "input": {"query": cases[0].question}},
+            {"action": "final", "answer": "답", "evidence_ids": [h["id"] for h in first]},
+            {"action": "search", "input": {"query": cases[1].question}},
+            {"action": "final", "answer": "답", "evidence_ids": ["chunk_not_from_tools"]},
+        ]
+        out = agent_service.compare(
+            s,
+            app.state.files,
+            pid,
+            {"kit": "C02", "dataset_id": did, "limit": 2, "model": "fake-local", "source": "independent"},
+            transport=ollama_transport(replies, seen),
+        )
+        s.rollback()
+    assert out["kit"] == "C02" and len(out["records"]) == 2 and not replies
+    a, b = out["records"]
+    assert {"case_id", "baseline", "candidate", "safety_regression"} <= set(a)
+    assert a["candidate"] == a["baseline"] and a["safety_regression"] is False  # 같은 검색 결과를 근거로 냄
+    assert b["candidate"] == 0.0 and b["safety_regression"] is True  # 도구가 주지 않은 id
+    assert all(u.startswith("http://127.0.0.1:11434/api/chat") for u in seen)
+    # 잠근 test 문항이 아니면 independent를 받지 않는다
+    assert out["source"] == "sample" and out["collector"]["notes"]
+    assert kits.score(out)["evidence"] is False
+
+
+def test_compare_rejects_unknown_kit(app, client):
+    from rag_studio.application import agent_service
+
+    pid, _, _ = ready(client, app)
+    with app.state.db.session() as s, pytest.raises(DomainError) as e:
+        agent_service.compare(s, app.state.files, pid, {"kit": "D09", "dataset_id": "x", "model": "m"})
+    assert e.value.code == "VALIDATION_ERROR"

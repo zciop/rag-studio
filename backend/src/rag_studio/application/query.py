@@ -35,6 +35,7 @@ from ..runtime import (
     answer_policy,
     answering,
     cell_evidence,
+    context_pack,
     document_scope,
     engine,
     evidence_receipt,
@@ -72,6 +73,36 @@ def _evidence(
     cands: list[Candidate], art: engine.Artifacts, notes: list[dict[str, Any]], k: int
 ) -> list[gen.EvidenceItem]:
     return answer_evidence.collect(cands, art, notes, k)
+
+
+def _pack_context(
+    s: Session, evidence: list[gen.EvidenceItem], keep: float
+) -> tuple[list[gen.EvidenceItem], dict[str, Any]]:
+    """v6 C05: 겹치는 근거를 빼고 글자 예산 안의 근거만 모델에 넘긴다(평가 보고 context_budget과 같은 규칙)."""
+    rows = {r.id: r for r in s.scalars(select(Chunk).where(Chunk.id.in_([e.chunk_id for e in evidence])))}
+    located = [e for e in evidence if e.chunk_id in rows]
+    if len(located) != len(evidence):
+        return evidence, {"keep": keep, "applied": False, "reason": "원문 위치를 모르는 근거가 있어 줄이지 않았어요"}
+    locs = {
+        e.chunk_id: Locator(
+            document_id=rows[e.chunk_id].document_id,
+            revision_id=rows[e.chunk_id].revision_id,
+            page=rows[e.chunk_id].page,
+            char_start=rows[e.chunk_id].char_start,
+            char_end=rows[e.chunk_id].char_end,
+        )
+        for e in evidence
+    }
+    chosen = context_pack.pack([locs[e.chunk_id] for e in evidence], keep)
+    kept = [e for e in evidence if locs[e.chunk_id] in chosen]
+    return kept, {
+        "keep": keep,
+        "applied": True,
+        "evidence_before": len(evidence),
+        "evidence_after": len(kept),
+        "chars_before": sum(len(e.text) for e in evidence),
+        "chars_after": sum(len(e.text) for e in kept),
+    }
 
 
 def _precise_evidence(
@@ -264,6 +295,8 @@ def run_query(
         llm.check_deadline(deadline)
         p: Any = params_of(spec, answer_node.id)
         evidence = _evidence(cands, art, notes, p.evidence_k)
+        if answer_node.type == "answer.llm" and p.context_keep < 1.0:
+            evidence, gen_notes["context_budget"] = _pack_context(s, evidence, p.context_keep)
         table_result: gen.GenResult | None = None
         asked = document_scope.Scope(rewritten)
         # 사용자가 근거마다 점수를 준 판정은 받은 근거 그대로 쓴다.

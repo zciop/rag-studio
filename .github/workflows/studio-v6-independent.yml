@@ -12,8 +12,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: v6-independent-${{ github.ref }}
-  cancel-in-progress: true
+  # 긴 실제 실행이 다음 커밋에 취소되지 않게 커밋마다 따로 둔다
+  group: v6-independent-${{ github.sha }}
+  cancel-in-progress: false
 env:
   PYTHONUTF8: "1"
   HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"

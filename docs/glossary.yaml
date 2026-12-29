@@ -1406,6 +1406,24 @@
       "when_to_change": "Experimental. Turn it on only while checking latency and citations"
     }
   },
+  "context_keep": {
+    "term": "문맥 예산",
+    "short": "LLM에 넘길 근거에서 서로 겹치는 조각을 빼고, 근거 글자 수의 이 비율 안에서만 넘겨요. 1이면 그대로예요.",
+    "analogy": "같은 내용의 복사본을 빼고 정해진 쪽수만큼만 챙겨 가기",
+    "when_to_change": "토큰 비용을 줄이고 싶을 때 낮춰요. 답 품질이 떨어지지 않는지 같은 문항으로 견줘 보세요.",
+    "related": [
+      "evidence_k"
+    ],
+    "aliases": [
+      "param.answer.llm.context_keep"
+    ],
+    "en": {
+      "term": "Context budget",
+      "short": "Drops overlapping evidence and sends the LLM only this share of the evidence characters. 1 keeps everything.",
+      "analogy": "Leaving duplicate copies behind and packing only a set number of pages",
+      "when_to_change": "Lower it to cut token cost, then compare answer quality on the same questions"
+    }
+  },
   "focus_codes": {
     "term": "오류 코드 추가 검색",
     "short": "명시적인 영문 오류 코드로 한 번 더 검색하는 실험 옵션이에요.",

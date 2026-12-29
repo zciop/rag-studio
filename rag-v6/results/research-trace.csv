@@ -1,0 +1,15 @@
+id,research,status,reason
+R01,Failure Atlas,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
+R02,Research Agent Benchmark,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
+R03,Evidence-Causal RAG,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
+R04,Nemotron Evidence Recovery,BLOCKED,Nemotron VL·유료 호출 승인 필요
+R05,Zero-Config Benchmark,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
+R06,RAG Arena,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
+R07,Blind RAG Challenge,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
+R08,Expertise Gap,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
+R09,AI Literacy Study,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
+R10,Deep Agent Efficiency,BLOCKED,Deep Agents 미연결
+R11,Cross-Agent Portability,BLOCKED,Claude·Codex 실행 필요
+R12,Skill Generation Benchmark,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
+R13,Open Source Accessibility,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
+R14,Agent Context Efficiency,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)

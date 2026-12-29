@@ -155,6 +155,15 @@ v5 자료 분석(P4-01) 위에 프로젝트별 '자료 위험' 보고를 더했�
 - **CI**: `studio-standalone.yml`의 macOS 설치 실행(4개 조합)을 PR에서 빼고 main에 들어간 뒤와 매일 03:00(KST)에 돌린다. GitHub macOS 실행기가 배정되지 않아 PR이 멈추던 문제 때문이며, 소유자가 승인했다(2026-12-29). PR에서는 ubuntu·windows 8개 조합을 그대로 돌리고, 시험 내용은 바꾸지 않았다.
 - 진행률: P2 25.0% → 27.3%(+2.3%p), 전체 60.3% → 61.1%(+0.8%p).
 
+## 통합 단위 v6-08: 문맥 줄이기(C05) · 효과 추정(A08)
+
+- C05: `GET …/evaluations/{eid}/context-budget?keep=0.8`(`application/context_budget.py`). 끝난 평가의 상위 k개 후보에서 이미 고른 후보와 절반 넘게 겹치는 후보를 빼고, 전체 글자 수의 `keep` 비율 안에서 순위대로 고른다(첫 후보는 항상 남김, 조각은 자르지 않음). 전체 문맥과 줄인 문맥의 정답 근거 재현율(recall@k)을 같은 방식으로 계산해 하락을 보인다. 비용은 글자 수(`unit: chars`)라 모델 토큰과 다를 수 있다. 답변 품질은 생성기를 다시 돌려야 알 수 있어 `answer_quality: NOT_MEASURED`. 목표(글자 20% 감소·하락 2%p 이내)는 30문항 이상일 때만 판정한다.
+- A08: `GET …/evaluations/{eid}/impact?manual_minutes=`(`application/impact.py`). 실측은 문항별 실행 시간(실패·시간 없는 문항 제외)이고, 손으로 할 때의 시간은 사용자가 적은 추정값이다. 아낀 시간은 `ESTIMATED`로만 표시하고, 적지 않으면 `NOT_GIVEN`, 실측이 없으면 `NOT_MEASURED`. 사람이 읽고 확인하는 시간은 들어 있지 않다.
+- 둘 다 저장·외부 호출 없음, 다른 프로젝트 평가는 404.
+- 시험: `test_context_impact.py` 7개(겹침·예산 규칙, 끝난 평가 보고, 잘못된 keep·끝나지 않은 평가·다른 프로젝트 거절, 실측만, 추정 표시·실패 제외, 실측 없음, 잘못된 수작업 시간).
+- 상태: C05·A08 NOT_STARTED → IMPLEMENTED. 인수(토큰 20% 감소·품질 2pp, 실측 시간 비교)는 생성기 재실행과 사람 과업 시간 실측이 필요해 NOT_MET.
+- 진행률(#54 병합 뒤 main 기준): P2 31.8% → 40.9%(+9.1%p), 전체 63.5% → 66.7%(+3.2%p).
+
 ## 통합 단위 v6-07: Skill 생성기(F07)
 
 - 내보내기 요청에 `skill: {use_when: [...], avoid_when: [...]}`(각 5문장, 160자까지)를 주면 SKILL.md의 '언제 쓰나요'에 그 문장을 더한다(`application/skill_generator.py`). 도구·진입점·권한·네트워크는 언제나 manifest에서 오고, 요청에 그런 항목이 있으면 422 `SKILL_REQUEST_INVALID`로 거절한다.

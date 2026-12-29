@@ -9,11 +9,13 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
 from ..application import (
+    context_budget,
     eval_result,
     evaluator_reliability,
     failure_case,
     failure_fix,
     generalization,
+    impact,
     improvement_cycle,
     language_breakdown,
     learning,
@@ -156,6 +158,18 @@ def evaluator_reliability_report(pid: str, eid: str, s: DB, source: str = "human
     if source not in ("human", "crowd"):
         raise DomainError("VALIDATION_ERROR", "source는 human 또는 crowd예요", status_code=422)
     return {"data": evaluator_reliability.evaluate(s, pid, eid, source)}
+
+
+@router.get("/projects/{pid}/evaluations/{eid}/context-budget")
+def context_budget_report(pid: str, eid: str, s: DB, keep: float | None = None) -> dict[str, Any]:
+    """줄인 문맥(겹침 제거·글자 예산)에서도 정답 근거가 남는지. 답변 품질은 재지 않는다(NOT_MEASURED)."""
+    return {"data": context_budget.report(s, pid, eid, keep)}
+
+
+@router.get("/projects/{pid}/evaluations/{eid}/impact")
+def impact_report(pid: str, eid: str, s: DB, manual_minutes: float | None = None) -> dict[str, Any]:
+    """실측 실행 시간과 사용자가 적은 수작업 시간 비교. 아낀 시간은 추정으로만 표시한다."""
+    return {"data": impact.report(s, pid, eid, manual_minutes)}
 
 
 @router.put("/projects/{pid}/evaluations/{eid}/cases/{crid}/human-score")

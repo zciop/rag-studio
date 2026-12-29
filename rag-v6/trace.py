@@ -472,7 +472,17 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
     ),
     ("C02", "Deep Agents integration", "P2", "BLOCKED", False, [], [], "Deep Agents 런타임·모델 키 없음"),
     ("C04", "Specialized subagents", "P2", "NOT_STARTED", False, [], [], ""),
-    ("C05", "Context engineering", "P2", "NOT_STARTED", False, [], [], ""),
+    (
+        "C05",
+        "Context engineering",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/context_budget.py"],
+        ["test_context_impact.py"],
+        "v6-08 끝난 평가의 후보로 겹침 제거·글자 예산 문맥을 만들고 정답 근거 재현율 하락을 잰다(글자 기준)."
+        " 답변 품질은 생성기 재실행이 필요해 NOT_MEASURED, 30문항 미만이면 판정 없음. 인수 NOT_MET",
+    ),
     (
         "D09",
         "Adaptive model routing",
@@ -534,7 +544,17 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
     ),
     ("F15", "Contribution system", "P2", "PARTIAL", False, ["../../../CONTRIBUTING.md"], [], "기여 안내 문서만"),
     ("A06", "Expertise profiling", "P2", "NOT_STARTED", False, [], [], "역할만으로 숙련도 추정 금지"),
-    ("A08", "Impact estimation", "P2", "NOT_STARTED", False, [], [], ""),
+    (
+        "A08",
+        "Impact estimation",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["application/impact.py"],
+        ["test_context_impact.py"],
+        "v6-08 평가의 실측 실행 시간과 사용자가 적은 수작업 시간을 나란히 보이고 아낀 시간은 추정으로만 표시."
+        " 사람 과업 시간 실측이 없어 인수 NOT_MET",
+    ),
     ("E03", "Adaptive explanation", "P2", "NOT_STARTED", False, [], [], ""),
     (
         "E05",

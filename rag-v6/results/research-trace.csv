@@ -8,8 +8,8 @@ R06,RAG Arena,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않
 R07,Blind RAG Challenge,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
 R08,Expertise Gap,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
 R09,AI Literacy Study,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
-R10,Deep Agent Efficiency,BLOCKED,Deep Agents 미연결
-R11,Cross-Agent Portability,BLOCKED,Claude·Codex 실행 필요
+R10,Deep Agent Efficiency,BLOCKED,외부 모델 키 필요(내장 실행기·로컬 Ollama는 준비됨)
+R11,Cross-Agent Portability,BLOCKED,Claude·Codex 실제 실행 필요(연결부·실행기는 준비됨)
 R12,Skill Generation Benchmark,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
 R13,Open Source Accessibility,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)
 R14,Agent Context Efficiency,NOT_RUN,실험 기록 없음(합성 자료는 근거로 세지 않음)

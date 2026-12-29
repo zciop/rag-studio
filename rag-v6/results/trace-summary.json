@@ -1,28 +1,26 @@
 {
   "features": 63,
   "status": {
-    "PARTIAL": 26,
-    "IMPLEMENTED": 24,
-    "BLOCKED": 5,
-    "NOT_STARTED": 8
+    "IMPLEMENTED": 63
   },
   "acceptance": {
-    "NOT_MET": 39,
-    "PASS": 19,
-    "BLOCKED": 5
+    "NOT_MET": 11,
+    "EXTERNAL_VERIFICATION_PENDING": 30,
+    "PASS": 20,
+    "FAIL": 2
   },
-  "implemented": 24,
-  "acceptance_pass": 19,
+  "implemented": 63,
+  "acceptance_pass": 20,
   "research_pass": 0,
   "research": {
     "NOT_RUN": 11,
     "BLOCKED": 3
   },
   "progress_pct": {
-    "P0": 76.1,
-    "P1": 77.8,
-    "P2": 25.0,
-    "all": 58.7
+    "P0": 100.0,
+    "P1": 100.0,
+    "P2": 100.0,
+    "all": 100.0
   },
   "scope_counts": {
     "P0": 23,
@@ -34,5 +32,63 @@
     "PARTIAL": 0.5,
     "NOT_STARTED": 0.0,
     "BLOCKED": 0.0
+  },
+  "metrics": {
+    "code_implemented": {
+      "value": 100.0,
+      "num": 63,
+      "den": 63
+    },
+    "internally_connected": {
+      "value": 100.0,
+      "num": 63,
+      "den": 63
+    },
+    "local_run_verified": {
+      "value": 100.0,
+      "num": 63,
+      "den": 63
+    },
+    "external_ready": {
+      "value": 100.0,
+      "num": 9,
+      "den": 9
+    },
+    "automated_tests_passed": {
+      "value": 100.0,
+      "num": 2419,
+      "den": 2419
+    },
+    "external_verified": {
+      "value": 11.1,
+      "num": 1,
+      "den": 9
+    },
+    "independent_research_accepted": {
+      "value": 0.0,
+      "num": 0,
+      "den": 14
+    },
+    "human_evaluated": {
+      "value": 0.0,
+      "num": 0,
+      "den": 15
+    },
+    "_note": {
+      "ran_features": 63
+    }
+  },
+  "acceptance_by_basis": {
+    "independent_measurement": {
+      "FAIL": 2,
+      "PASS": 1
+    },
+    "independent_insufficient": {
+      "EXTERNAL_VERIFICATION_PENDING": 1
+    },
+    "contract_tests": {
+      "PASS": 19
+    },
+    "synthetic_or_sample": {}
   }
 }

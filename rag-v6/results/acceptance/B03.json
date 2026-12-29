@@ -1,0 +1,197 @@
+{
+ "kit": "B03",
+ "source": "independent",
+ "collected_by": "scripts/studio_v6_independent_eval.py",
+ "collected_at": "2026-12-29",
+ "description": "recall · eval_0d5069854e3c 대 eval_ffd74e87bb05 · split test",
+ "records": [
+  {
+   "case_id": "case_25072017ec09",
+   "baseline": 0.0,
+   "candidate": 0.0,
+   "baseline_cost": 2848.0,
+   "candidate_cost": 2986.0
+  },
+  {
+   "case_id": "case_352f4336aa5b",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2911.0,
+   "candidate_cost": 2944.0
+  },
+  {
+   "case_id": "case_7999561203c2",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2761.0,
+   "candidate_cost": 3059.0
+  },
+  {
+   "case_id": "case_830c4e1d5ccc",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2515.0,
+   "candidate_cost": 2332.0
+  },
+  {
+   "case_id": "case_c75251d09764",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 3033.0,
+   "candidate_cost": 3033.0
+  },
+  {
+   "case_id": "case_eeb89c39d70c",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2745.0,
+   "candidate_cost": 2723.0
+  },
+  {
+   "case_id": "case_ef8c874fb9a7",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 3008.0,
+   "candidate_cost": 2936.0
+  },
+  {
+   "case_id": "case_be0a5de4293f",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2839.0,
+   "candidate_cost": 3156.0
+  },
+  {
+   "case_id": "case_1d77b66a361f",
+   "baseline": 0.0,
+   "candidate": 1.0,
+   "baseline_cost": 2890.0,
+   "candidate_cost": 3140.0
+  },
+  {
+   "case_id": "case_8dc8e6f7925d",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2603.0,
+   "candidate_cost": 2388.0
+  },
+  {
+   "case_id": "case_08c91de456f5",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 3063.0,
+   "candidate_cost": 3035.0
+  },
+  {
+   "case_id": "case_216ca389e3d0",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2793.0,
+   "candidate_cost": 2725.0
+  },
+  {
+   "case_id": "case_ea74272b718f",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 3082.0,
+   "candidate_cost": 3395.0
+  },
+  {
+   "case_id": "case_11bcc1cde770",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 3119.0,
+   "candidate_cost": 2499.0
+  },
+  {
+   "case_id": "case_2c0e85fd65ca",
+   "baseline": 0.0,
+   "candidate": 1.0,
+   "baseline_cost": 2752.0,
+   "candidate_cost": 2404.0
+  },
+  {
+   "case_id": "case_7e3d9b2bd5da",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2112.0,
+   "candidate_cost": 3052.0
+  },
+  {
+   "case_id": "case_e73d9e3bb6af",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2639.0,
+   "candidate_cost": 2799.0
+  },
+  {
+   "case_id": "case_b3431fcd2289",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 3041.0,
+   "candidate_cost": 3035.0
+  },
+  {
+   "case_id": "case_62d93eadb635",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2798.0,
+   "candidate_cost": 2850.0
+  },
+  {
+   "case_id": "case_32222be6dcfd",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 1605.0,
+   "candidate_cost": 2221.0
+  },
+  {
+   "case_id": "case_eb57bca91828",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2074.0,
+   "candidate_cost": 2848.0
+  },
+  {
+   "case_id": "case_5fdc913d17c2",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 3267.0,
+   "candidate_cost": 3211.0
+  },
+  {
+   "case_id": "case_9baf6b68af9b",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2892.0,
+   "candidate_cost": 2661.0
+  },
+  {
+   "case_id": "case_1f2c50d0438b",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2718.0,
+   "candidate_cost": 2931.0
+  },
+  {
+   "case_id": "case_9c00108000cc",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2637.0,
+   "candidate_cost": 3298.0
+  },
+  {
+   "case_id": "case_4854d358095a",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "baseline_cost": 2578.0,
+   "candidate_cost": 2733.0
+  }
+ ],
+ "collector": {
+  "name": "evaluations_pair",
+  "metric": "recall",
+  "notes": [],
+  "failed_as_zero": 0
+ }
+}

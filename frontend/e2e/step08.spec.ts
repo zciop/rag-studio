@@ -78,7 +78,7 @@ test("P19: 사전 점검 → 원문 포함 동의 모달 → 색인만으로 패
   await dialog.getByRole("button", { name: "취소" }).click();
   await expect(page.getByRole("radio", { name: "원문 제외 · 색인만" })).toHaveAttribute("aria-checked", "true");
 
-  await page.getByRole("button", { name: "패키지 만들고 검증" }).click();
+  await page.getByRole("button", { name: "패키지 만들기" }).click();
   await expect(page.getByText("검증됨", { exact: true }).first()).toBeVisible({ timeout: 240_000 });
   await expect(page.getByText(/문항 모두 Studio와 검색 순위 일치/)).toBeVisible();
   await expect(page.getByText(/패키지 안 코드/)).toBeVisible();

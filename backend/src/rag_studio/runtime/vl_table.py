@@ -35,11 +35,14 @@ UNIT_REACH = 6  # 표 바로 위로 볼 단위 줄의 거리
 _HELD_STATE: dict[str, EvidenceState] = {
     "row_width": "REJECTED",
     "header_unconfirmed": "REVIEW",
+    "owner_unconfirmed": "REVIEW",
     "unit_unconfirmed": "REVIEW",
 }
 
 _NUM = re.compile(r"(?P<sign>(?<![\w)])(?:[-−]|[△▲]\s?|\()[$€£¥₩]?\s?)?(?P<n>\d[\d,]*(?:\.\d+)?)(?P<close>\s?%?\s?\))?")
 _MONEY = re.compile(r"[$€£¥₩]")
+_PERCENT = re.compile(r"\s?(%\s?(?:p(?![a-z])|포인트)|%)", re.I)
+_SAYS_PERCENT = re.compile(r"%|percent|퍼센트|[률율](?![가-힣])|비중|\brates?\b|\bmargins?\b|\bshares?\b", re.I)
 
 
 def evidence_state(status: Status, why: str) -> EvidenceState:
@@ -79,11 +82,22 @@ def _loose(text: str) -> str:
     return r"\s*".join(re.escape(ch) for ch in "".join(text.split()))
 
 
+def _percents(text: str) -> list[str]:
+    """수마다 뒤에 붙은 퍼센트 표시: '', '%', '%p'. _numbers와 순서가 같다."""
+    t = unicodedata.normalize("NFKC", text)
+    out = []
+    for m in _NUM.finditer(t):
+        found = _PERCENT.match(t, m.end("n"))
+        out.append("" if found is None else "%" if found[1] == "%" else "%p")
+    return out
+
+
 @dataclass(frozen=True)
 class _Line:
     text: str
     numbers: list[str]
     words: set[str]
+    percents: list[str]
 
 
 def _label(row: Sequence[str]) -> str:
@@ -102,9 +116,15 @@ def _named(label: str, line: _Line) -> bool:
 
 
 def _line_checks(
-    row: Sequence[str], lines: Sequence[_Line], owned: Mapping[int, set[str]]
+    row: Sequence[str],
+    lines: Sequence[_Line],
+    owned: Mapping[int, set[str]],
+    heads: Sequence[str] = (),
+    turn: tuple[int, int] = (0, 1),
 ) -> tuple[dict[int, bool], int | None]:
-    """글자 층에서 이 줄을 찾아 칸마다 같은 순서로 있는지 본다. (칸별 결과, 줄 번호). 줄을 찾지 못하면 빈 dict."""
+    """글자 층에서 이 줄을 찾아 칸마다 같은 순서로 있는지 본다. (칸별 결과, 줄 번호). 줄을 찾지 못하면 빈 dict.
+
+    heads는 열 이름, turn은 이름이 같은 행 가운데 몇 번째인지와 모두 몇인지다."""
     cells = [(c, v) for c, cell in enumerate(row) if c and (v := _value(cell)) is not None]
     if not cells:
         return {}, None
@@ -112,15 +132,17 @@ def _line_checks(
     words = _words(label.split(" > ")[-1])  # 글자 층의 줄에는 상위 행 이름이 없을 수 있다
     want = [v for _, v in cells]
     near = [i for i, names in owned.items() if label in names]
+    if turn[1] > 1 and len(near) == turn[1]:
+        near = [near[turn[0]]]  # '소계'가 두 번 나오면 위에서부터 차례로 짝짓는다
     exact = bool(near)
     if not exact and label and not words:
         return {}, None  # '남'이나 '101'처럼 짧은 이름은 정확히 그 이름의 줄이 있어야 한다
     if not exact:  # 다른 행의 이름과 정확히 맞는 줄은 빌리지 않는다
         near = [i for i, x in enumerate(lines) if words <= x.words and i not in owned]
-    best: tuple[int, set[int], int] | None = None
+    best: tuple[int, dict[int, int], int] | None = None
     for i in near:
         blocks = SequenceMatcher(None, want, lines[i].numbers, autojunk=False).get_matching_blocks()
-        hit = {b.a + k for b in blocks for k in range(b.size)}
+        hit = {b.a + k: b.b + k for b in blocks for k in range(b.size)}
         if best is None or len(hit) > best[0]:
             best = (len(hit), hit, i)
     if best is None:
@@ -129,9 +151,22 @@ def _line_checks(
     # 다만 이름이 정확히 같은 줄이 하나뿐이고 칸 수도 같으면 값이 다른 것이다.
     if best[0] * 2 < len(want) and not (exact and len(near) == 1 and len(lines[best[2]].numbers) == len(want)):
         return {}, None
-    money = set(_MONEY.findall(lines[best[2]].text))
+    line = lines[best[2]]
+    money = set(_MONEY.findall(line.text))
+
+    def same_mark(c: int, at: int) -> bool:
+        """퍼센트 표시도 값의 일부다. 한쪽에만 있으면 행이나 열 이름이 비율이라고 말할 때만 같은 값으로 본다."""
+        own, real = _percents(row[c])[0], line.percents[at]
+        if not own and c + 1 < len(row) and row[c + 1].lstrip().startswith("%"):
+            own = "%"  # 표시만 옆 칸에 따로 있는 표
+        if own == real:
+            return True
+        return not (own and real) and bool(_SAYS_PERCENT.search(f"{row[0]} {heads[c] if c < len(heads) else ''}"))
+
     return {
-        c: i in best[1] and not (money and (own := set(_MONEY.findall(row[c]))) and not own & money)
+        c: i in best[1]
+        and not (money and (own := set(_MONEY.findall(row[c]))) and not own & money)
+        and same_mark(c, best[1][i])
         for i, (c, _) in enumerate(cells)
     }, best[2]
 
@@ -227,9 +262,69 @@ def _name_problems(header: Sequence[Sequence[str]], lines: Sequence[_Line]) -> d
     return out
 
 
+def _owner_problems(
+    rows: Sequence[tuple[int, Sequence[str]]], at_line: Mapping[int, int], lines: Sequence[_Line]
+) -> dict[int, Problem]:
+    """'영남 > 부산'처럼 합쳐진 칸에서 온 상위 이름이 원문과 맞는지. (행 → 어긋난 점)
+
+    원문의 묶음 이름은 대개 첫 줄에 한 번만 적힌다. 같은 줄이나 위로 가장 가까운 묶음 이름이 읽은 이름이면 맞다.
+    같은 줄에 다른 이름이 있으면 어긋난 것이고, 위쪽에만 있으면 어디까지 덮는지 알 수 없어 사람에게 넘긴다.
+    원문에 없는 이름은 판단하지 않는다."""
+    paths = {r: _label(row).split(" > ") for r, row in rows if r in at_line}
+    if not any(len(p) > 1 for p in paths.values()):
+        return {}
+    first, last = min(at_line.values()), max(at_line.values())
+    leaves = {p[-1] for p in paths.values()}
+    out: dict[int, Problem] = {}
+    for level in range(max(map(len, paths.values())) - 1):
+        names = {p[level] for p in paths.values() if len(p) > level + 1 and p[level]}
+        if names & leaves:
+            continue  # 묶음 이름과 행 이름이 같으면 글자만으로 가릴 수 없다
+        there: dict[int, set[str]] = {}
+        for i in range(max(0, first - 1), last + 1):
+            lead = re.split(r"(?<![^\W\d_])\d", lines[i].text, maxsplit=1)[0]
+            hit = {n for n in names if re.search(rf"(?<!\w){_loose(n)}(?!\w)", lead)}
+            if hit:
+                there[i] = hit
+        known = set().union(*there.values()) if there else set()
+        for r, path in paths.items():
+            if r in out or len(path) <= level + 1 or path[level] not in known:
+                continue
+            own = there.get(at_line[r])
+            above = next((there[i] for i in range(at_line[r], -1, -1) if len(there.get(i, ())) == 1), None)
+            if own and path[level] not in own:
+                out[r] = ("header_conflict", path[level], ", ".join(sorted(own)))
+            elif not own and (above is None or path[level] not in above):
+                out[r] = ("owner_unconfirmed", path[level], None)
+    return out
+
+
+def _repeated_columns(header: Sequence[Sequence[str]], width: int) -> dict[int, Problem]:
+    """여러 줄 머리글을 모두 읽은 이름이 같은 열. 합쳐진 위 칸의 너비를 잘못 읽었을 때 생긴다."""
+    if len(header) < 2:
+        return {}
+    names = {c: tuple(r[c] if c < len(r) else "" for r in header) for c in range(1, width)}
+    times = Counter(n for n in names.values() if all(n) and len(set(n)) > 1)
+    return {c: ("header_unconfirmed", " ".join(n), None) for c, n in names.items() if times[n] > 1}
+
+
 _UNIT_LINE = re.compile(
     r"단위\s*[:：]?\s*([^)\]\n]+)|[(\[]\s*((?:in\s+)?[^()\[\]]*(?:thousands?|millions?|billions?)[^()\[\]]*)[)\]]"
 )
+
+
+def unit_line(text: str) -> tuple[str, bool]:
+    """줄에 적힌 표 단위와, 그 줄에 단위만 있는지. 단위가 없으면 ('', False). '매출 (단위: 억원)'은 ('억원', False)."""
+    t = unicodedata.normalize("NFKC", text).strip()
+    low = t.lower()
+    found = _UNIT_LINE.search(low)
+    if found is None or len(low) != len(t):
+        return "", False
+    at = 1 if found[1] else 2
+    core = re.sub(r"^units?\s*:?\s*", "", t[found.start(at) : found.end(at)].strip(), flags=re.I)
+    if parse_unit(core) is None:
+        return "", False
+    return core, not re.sub(r"[\s()\[\]]", "", t[: found.start()] + t[found.end() :])
 
 
 def _same_unit(a: Unit, b: Unit) -> bool:
@@ -278,7 +373,7 @@ def examine(
     grid = [list(r) for r in (*header, *rows)]
     start, width = len(header), max((len(r) for r in header), default=0)
     lines = [
-        _Line(t, _numbers(t), _words(t))
+        _Line(t, _numbers(t), _words(t), _percents(t))
         for x in page_text.splitlines()
         if (t := unicodedata.normalize("NFKC", x).casefold().strip())
     ]
@@ -287,12 +382,17 @@ def examine(
     out: dict[tuple[int, int], tuple[Status, str]] = {}
     notes: dict[tuple[int, int], dict[str, Any]] = {}
     anchors: list[int] = []
-    printed: set[int] = set()  # 글자 층에서 줄을 찾은 행
+    printed: dict[int, int] = {}  # 글자 층에서 줄을 찾은 행과 그 줄
+    heads = [" ".join(r[c] for r in header if c < len(r)) for c in range(width)]
+    names = Counter(_label(r) for r in grid[start:] if r)
+    turns: Counter[str] = Counter()
     for r, row in enumerate(grid[start:], start):
-        found, at_line = _line_checks(row, lines, owned)
+        label = _label(row)
+        found, at_line = _line_checks(row, lines, owned, heads, (turns[label], names[label]))
+        turns[label] += 1
         if at_line is not None:
             anchors.append(at_line)
-            printed.add(r)
+            printed[r] = at_line
         for c, cell in enumerate(row):
             if c == 0 or not _numbers(cell):
                 continue
@@ -314,7 +414,7 @@ def examine(
                 key = at.get(address)
                 if key is None or (status == "confirmed" and out[key][0] == "held"):
                     continue
-                if status == "held" and out[key][1] == "text_layer":
+                if out[key][1] == "text_layer":
                     continue  # 원문 글자와 같은 값이다. 원문 표 자체가 안 맞는 것이라 모델 탓이 아니다
                 out[key] = (status, "arithmetic")  # type: ignore[assignment]
 
@@ -327,10 +427,12 @@ def examine(
     columns = _year_problems(header, width, seen, below=near is not None and near[0] >= first)
     if above:
         columns = _name_problems(header, lines[slice(*above[-1])]) | columns
+    columns = _repeated_columns(header, width) | columns
+    owners = _owner_problems(list(enumerate(grid[start:], start)), printed, lines)
     whole = _unit_problem(unit, header, lines, first) if anchors and unit is not None else None
     for key, (status, why) in out.items():
         r, c = key
-        found_problems = [x for x in (columns.get(c), whole) if x]
+        found_problems = [x for x in (columns.get(c), owners.get(r), whole) if x]
         if r not in printed and _years(unicodedata.normalize("NFKC", grid[r][0])):
             found_problems.append(("header_unconfirmed", grid[r][0], None))  # 행에 적힌 연도도 견줄 글자가 없다
         for kind, read, source in sorted(found_problems, key=lambda x: not x[0].endswith("_conflict")):
@@ -339,7 +441,8 @@ def examine(
             if kind.endswith("_conflict") or status == "confirmed":
                 status, why = "held", kind
                 out[key] = (status, why)
-                notes[key] = {"kind": kind, "read": read, "source": source}
+                if kind != "owner_unconfirmed":  # 원문과 다르다는 증거가 없으므로 사람이 원본을 보고 정할 수 있다
+                    notes[key] = {"kind": kind, "read": read, "source": source}
                 break
     return {key: (*got, notes.get(key)) for key, got in out.items()}
 

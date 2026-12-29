@@ -1,4 +1,8 @@
 // 연구 에이전트(P0-03): 한도 확인 → 실행 → 관찰·가설·실측을 나눠 보기 → 승인. 추천은 실측 결과로만 나온다.
+import { HistoryPanel } from "../features/research/HistoryPanel";
+import { HumanReviewPanel } from "../features/research/HumanReviewPanel";
+import { ReplayPanel } from "../features/research/ReplayPanel";
+import type { HistoryItem } from "../features/research/types";
 import { AdoptionProblem } from "../features/adoption/Adoption";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -57,7 +61,7 @@ export function ResearchPage() {
   const { t } = useI18n();
   const base = `/projects/${pid}`;
   const list = useQuery({
-    queryKey: ["research", pid], queryFn: () => api.get<ResearchListItem[]>(`${base}/research`),
+    queryKey: ["research", pid], queryFn: () => api.get<HistoryItem[]>(`${base}/research`),
     refetchInterval: (q) => (q.state.data?.some((r) => r.status === "running") ? 2000 : false),
   });
   const planners = useQuery({ queryKey: ["research-planners"], queryFn: () => api.get<ResearchPlanner[]>("/research-planners") });
@@ -71,6 +75,8 @@ export function ResearchPage() {
   useEffect(() => {
     if (!busy) void qc.invalidateQueries({ queryKey: ["evaluations", pid], exact: true }); // 연구가 만든 평가도 진단할 수 있게 한다
   }, [busy, pid, qc]);
+  // 기록 화면에서는 찾기를, 기록 하나를 열었을 때는 그 내용을 먼저 보인다.
+  const history = ready && <HistoryPanel pid={pid} all={list.data!} selected={selected} tone={STATUS_TONE} title={(r) => runTitle(r, t)} />;
   return (
     <div className="page page--wide">
       <header className="page__head">
@@ -89,8 +95,9 @@ export function ResearchPage() {
           evaluations={evaluations.data!.filter((e) => e.split === "dev" && e.ended_at && e.executed === e.total)}
         />
       )}
+      {!rid && history}
       {ready && selected && <RunDetail key={selected} pid={pid} rid={selected} />}
-      {ready && <History pid={pid} rows={list.data!} selected={selected} />}
+      {rid && history}
     </div>
   );
 }
@@ -216,25 +223,6 @@ function when(iso: string, lang: T["lang"]) {
   return new Date(iso).toLocaleString(lang === "ko" ? "ko-KR" : "en-US", { dateStyle: "short", timeStyle: "short" });
 }
 
-function History({ pid, rows, selected }: { pid: string; rows: ResearchListItem[]; selected?: string }) {
-  const { t, lang } = useI18n();
-  return (
-    <Card title={t("research.history")}>
-      {!rows.length ? <p className="muted">{t("research.empty")}</p> : (
-        <ul className="stack">
-          {rows.map((r) => (
-            <li key={r.id}>
-              <Link to={`/projects/${pid}/research/${r.id}`} aria-current={r.id === selected ? "true" : undefined}>{runTitle(r, t)}</Link>{" "}
-              <Badge tone={STATUS_TONE[r.status]}>{t(`research.status.${r.status}`)}</Badge>{" "}
-              <span className="muted">{when(r.created_at, lang)} · {t(`research.source.${r.source}`)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
-}
-
 function RunDetail({ pid, rid }: { pid: string; rid: string }) {
   const { t, lang } = useI18n();
   const qc = useQueryClient();
@@ -258,7 +246,8 @@ function RunDetail({ pid, rid }: { pid: string; rid: string }) {
         <h3 className="section-title">{t("research.steps")}</h3>
         <ol className="stack">{r.steps.map((s) => <Step key={s.seq} step={s} />)}</ol>
         {act.isError && <AdoptionProblem key={act.submittedAt} error={act.error} pending={act.isPending} onAccept={(accept) => act.mutate({ verb: act.variables!.verb, body: { ...(act.variables!.body as object), accept } })} />}
-        <div className="row">
+        <div className="row wrap">
+          {r.status === "awaiting_approval" && <Button variant="primary" onClick={() => { const at = document.getElementById("research-approval"); at?.scrollIntoView({ block: "start" }); at?.focus({ preventScroll: true }); }}>{t("replay.reviewCta")}</Button>}
           {(r.status === "running" || r.status === "interrupted") && <Button disabled={act.isPending} onClick={() => act.mutate({ verb: "cancel" })}>{t("research.cancel")}</Button>}
           {r.kind === "optimize" && r.status !== "running" && !!r.rounds?.length && (
             <>
@@ -269,11 +258,13 @@ function RunDetail({ pid, rid }: { pid: string; rid: string }) {
           {r.status === "interrupted" && <Button variant="primary" disabled={act.isPending} onClick={() => act.mutate({ verb: "resume" })}>{t("research.resume")}</Button>}
         </div>
       </Card>
-      {(r.status === "awaiting_approval" || r.status === "approved") && <Approval run={r} pending={act.isPending} act={(verb, body) => act.mutate({ verb, body })} />}
+      {(r.status === "awaiting_approval" || r.status === "approved") && <div id="research-approval" role="group" aria-label={t("research.approval")} tabIndex={-1}><Approval run={r} pending={act.isPending} act={(verb, body) => act.mutate({ verb, body })} /></div>}
       {!!r.rounds?.length && <Rounds pid={pid} rounds={r.rounds} pareto={r.pareto ?? []} />}
       {r.review && <Review review={r.review} />}
       {evidence && <Evidence evidence={evidence} />}
       {!!r.hypotheses?.length && <Hypotheses rows={r.hypotheses} />}
+      {r.status !== "running" && <ReplayPanel pid={pid} run={r} />}
+      {r.status !== "running" && <HumanReviewPanel pid={pid} rid={rid} status={r.status} />}
     </>
   );
 }

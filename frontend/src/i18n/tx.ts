@@ -21,6 +21,17 @@ export function txLang(): Lang {
   return current;
 }
 
+/** 화면 언어는 그대로 두고 한 번만 다른 언어로 글을 만든다(두 언어로 내려받는 보고서). fn은 바로 끝나야 한다. */
+export function inLang<T>(lang: Lang, fn: () => T): T {
+  const before = current;
+  current = lang;
+  try {
+    return fn();
+  } finally {
+    current = before;
+  }
+}
+
 function subscribe(notify: () => void): () => void {
   listeners.add(notify);
   return () => listeners.delete(notify);

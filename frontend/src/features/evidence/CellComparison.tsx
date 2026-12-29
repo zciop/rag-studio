@@ -23,6 +23,7 @@ const CHECK: Record<string, () => string> = {
   row_width: () => tx("행의 칸 수가 머리글과 다름"),
   header_conflict: () => tx("열 이름이 원본과 다름"),
   header_unconfirmed: () => tx("열 이름을 원본에서 확인하지 못함"),
+  owner_unconfirmed: () => tx("행이 속한 묶음 이름을 원본에서 확인하지 못함"),
   unit_conflict: () => tx("단위가 원본과 다름"),
   unit_unconfirmed: () => tx("단위를 원본에서 확인하지 못함"),
   human_approved: () => tx("사람이 원본과 비교해 승인"),

@@ -1,5 +1,10 @@
+import { experimentEn } from "./catalog.experiment";
 // 화면 문구의 영어 표. 키는 화면 코드의 tx("…")에 적힌 한국어와 글자까지 같아야 한다(tx.test.ts).
+import { exportEn } from "./catalog.export";
+
 export const EN: Readonly<Record<string, string>> = {
+  ...exportEn,
+  ...experimentEn,
   "앱 설정": "App settings",
   "이 PC 전체에 적용돼요. 프로젝트별 선택은 각 프로젝트 설정에서 바꿔요.": "These apply to this whole PC. Per-project choices are in each project's settings.",
   "설정 영역": "Settings sections",
@@ -124,7 +129,6 @@ export const EN: Readonly<Record<string, string>> = {
   "Run A (기준)": "Run A (baseline)",
   "Run B (후보)": "Run B (candidate)",
   "평가 결과 보기:": "Open evaluation:",
-  ". 조건(평가셋·split·k·스냅샷)이 다르면 카드에 경고가 붙어요. 결과는 참고용이며 공식 점수가 아니에요.": ". If conditions differ (dataset, split, k, snapshot), the card shows a warning. Results are for reference and are not official scores.",
   "Run A와 Run B에 서로 다른 평가를 고르세요.": "Choose different evaluations for Run A and Run B.",
   "외부 RAG": "External RAG",
   "검수된 dev 문항이 없어요.": "There are no reviewed dev questions.",
@@ -764,7 +768,6 @@ export const EN: Readonly<Record<string, string>> = {
   "내보내기 전 확인": "Before exporting",
   "○ 독립 실행 검증 · 만든 뒤 자동으로 실행해요": "○ Standalone verification · runs automatically after building",
   "구성 미리보기": "Setup preview",
-  "패키지 만들고 검증": "Build and verify",
   "의존성 · 라이선스": "Dependencies and licenses",
   "패키지": "Package",
   "라이선스": "License",
@@ -2605,4 +2608,15 @@ export const EN: Readonly<Record<string, string>> = {
   "거절한 이유 (선택)": "Reason for rejecting (optional)",
   "지난 답과 정답 보기": "Show last answer and the correct one",
   "평가셋을 잠가 개발용과 최종 시험용 문항을 먼저 나누세요.": "Lock a dataset first so practice and final test questions are separated.",
+  "답변 규칙이 달라 우수 후보를 표시하지 않아요.": "No best candidate is marked because the answer rules differ.",
+  "{0}: 규칙 {1}": "{0}: rules {1}",
+  "{0}: 규칙 기록 없음": "{0}: rules not recorded",
+  "같은 규칙으로 비교하려면 새 실험에서 후보를 다시 평가하세요.": "To compare under the same rules, evaluate the candidates again in a new experiment.",
+  "행이 속한 묶음 이름을 원본에서 확인하지 못함": "Row group name not confirmed in the source",
+  "표와 근거 글 어디에도 없는 값이에요.": "This value is not in the table or the evidence.",
+  "답에 나온 값 {0}: 표와 근거 글 어디에도 없어요.": "Value in the answer, {0}: not found in the table or the evidence.",
+  "저장하지 않은 변경이 있어요": "You have unsaved changes",
+  "계속 고치기": "Keep editing",
+  "저장하지 않고 나가기": "Leave without saving",
+  "지금 나가면 바꾼 설정이 사라져요. 저장된 설정은 그대로예요.": "If you leave now, your changes are lost. Saved settings stay as they are.",
 };

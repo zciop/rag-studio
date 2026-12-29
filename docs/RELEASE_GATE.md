@@ -11,6 +11,22 @@
 
 정식 릴리스 태그와 GH Release는 이 게이트를 검증한 뒤 만든다. CI 아티팩트는 후보 설치본이며 정식 배포를 의미하지 않는다. 실제 이전 후보의 측정값은 아래에 기록한다. 최신 변경은 재검증 전 미확정.
 
+## 출시 전 회귀 점검
+
+항목마다 통과·실패·미실행을 나눠 보인다. 미실행은 통과로 세지 않고 이유와 다시 실행할 명령을 남긴다. 유료 API와 외부 모델은 부르지 않는다.
+
+```powershell
+uv run python scripts/studio_release_regression.py --checklist --out <저장소 밖 폴더> --run static backend frontend e2e
+uv run python scripts/studio_release_regression.py --checklist --out <같은 폴더>
+uv run python scripts/studio_readme_check.py
+```
+
+- `--run`은 묶음을 하나씩 골라도 된다. 둘째 명령은 이미 있는 결과만 읽는다. 코드가 바뀐 뒤의 예전 결과는 쓰지 않는다.
+- `--require-all`을 붙이면 미실행이 하나라도 있을 때 실패로 끝난다. 유료 모델, GPU, 사람, 실제 기기 확인은 이 도구가 대신하지 못해 늘 미실행으로 남는다.
+- `App.tsx`의 경로와 경로 회귀 목록이 다르면 실패한다.
+- `studio_readme_check.py`는 README 두 언어와 영어 데모의 분수·백분율을 증거 파일과 대조한다. 근거를 등록하지 않은 수치를 적으면 실패한다. 측정을 다시 하지는 않는다.
+- 품질 목표의 달성·미달은 따로 보인다. 기능 회귀가 통과해도 품질 목표 미달은 그대로 남는다.
+
 ## CI #149 실측 증거 (2026-12-03, 1aae682)
 [전체 CI 7/7](https://github.com/zciop-nk/rag-studio/actions/runs/47057464499), [Windows 보고서](https://github.com/zciop-nk/rag-studio/actions/runs/47057464499/artifacts/15694319649), [Linux 보고서](https://github.com/zciop-nk/rag-studio/actions/runs/47057464499/artifacts/15695687348). 두 OS 모두 설치, 72문항 실행(36문항×2 구성), 독립 export 두 건 PASS. 사용자 완주율은 null.
 | 도메인 | 검색 Top-K | 실행 / 지표 적격 | Recall@5 | MRR@5 | nDCG@5 | 검색 누락 |

@@ -2832,3 +2832,23 @@ legend {
 .workspace ul.stack { list-style: none; padding: 0; }
 .workspace .quote-card { margin: 0; }
 .workspace > .row { margin-bottom: var(--space-4); }
+
+/* 연구 기록 찾기·되살리기(P5-06), 사람 검수(P5-05) */
+.replay-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-6) * 7)), 1fr)); gap: var(--space-3); align-items: start; }
+.replay-filters > * { min-width: 0; }
+.replay-list { list-style: none; margin: var(--space-3) 0; padding: 0; }
+.replay-list > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--color-line); overflow-wrap: anywhere; }
+.replay-list__main { flex: 1 1 calc(var(--space-6) * 10); min-width: 0; }
+.replay-list__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.replay-command, .replay-hash { overflow-wrap: anywhere; }
+.replay-facts > div { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding: var(--space-1) 0; }
+.replay-facts dt { flex: 0 0 calc(var(--space-6) * 4); }
+.replay-facts dd { margin: 0; min-width: 0; }
+.replay-panel .section-title { margin-top: var(--space-5); }
+.replay-panel .row > .section-title { margin-top: 0; }
+.replay-panel > .btn, .replay-panel > .checkbox { margin-block: var(--space-3); }
+.replay-panel > .checkbox { display: flex; }
+/* 좁은 화면에서 표 칸이 한 글자씩 꺾이지 않게 한다. 표는 옆으로 민다. */
+.table.replay-table td, .table.replay-table th { min-width: calc(var(--space-6) * 3); }
+.table.replay-table td:nth-child(n + 5) { white-space: nowrap; }
+.compare-table-wrap .table td > ul { min-width: calc(var(--space-6) * 8); }

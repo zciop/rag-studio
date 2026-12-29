@@ -281,7 +281,7 @@ def summary(s: Session, pid: str, eid: str) -> dict[str, Any]:
     e = get(s, pid, eid)
     rows = []
     points: dict[str, dict[str, float]] = {}
-    rules: set[str | None] = set()
+    rules: dict[str, str | None] = {}
     allowed = not _contains_final_cases(s, e.dataset_id, e.split)
     act = pipelines.get_pipeline(s, pid).active_version_id
     now = s.get(PipelineVersion, act) if act else None
@@ -297,7 +297,7 @@ def summary(s: Session, pid: str, eid: str) -> dict[str, Any]:
         p50 = sm["latency_ms"]["p50"]
         if allowed and _complete(s, ev, job) and prim.get("value") is not None:
             points[c.label] = {"quality": prim["value"], "latency": p50}  # type: ignore[dict-item]
-            rules.add(evaluations.answer_rules(ev))
+            rules[c.label] = evaluations.answer_rules(ev)
         v = s.get(PipelineVersion, c.version_id)
         complete = _complete(s, ev, job)
         rows.append(
@@ -331,7 +331,8 @@ def summary(s: Session, pid: str, eid: str) -> dict[str, Any]:
             row["acceptance"] = gate
             if not gate["passed"]:
                 points.pop(row["label"], None)
-    if len(rules) > 1:
+    mixed = len(set(rules.values())) > 1
+    if mixed:
         points.clear()  # 답변 규칙이 섞인 후보끼리는 우열을 가리지 않는다
     pareto = stats.pareto_front(points, maximize=["quality"], minimize=["latency"])
     approval = e.limits.get("auto_approval")
@@ -357,6 +358,8 @@ def summary(s: Session, pid: str, eid: str) -> dict[str, Any]:
         "acceptance": policy,
         "candidates": rows,
         "pareto": pareto,
+        # 우수 후보 표시를 비운 이유. 후보마다 어느 규칙으로 쟀는지(기록 없는 옛 평가는 null) 함께 준다.
+        "mixed_answer_rules": [{"label": k, "version": v} for k, v in sorted(rules.items())] if mixed else None,
         "active_version_id": act,
         "created_at": e.created_at,
     }

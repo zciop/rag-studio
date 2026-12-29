@@ -5,9 +5,9 @@
 RAG Studio is a local-first workbench that treats **abstention accuracy** — how often a RAG stops when the document does not hold the answer, and how often it keeps answering when it should — as a first-class metric. Bring your documents, wire a pipeline on a node canvas, check every answer against the cited span of the original text, score it on a fixed question set under identical conditions, and export a standalone package that runs without the Studio.
 
 - **Problem:** a RAG change that looks better in a demo can quietly answer more questions it should refuse. RAG Studio measures both sides on the same questions and shows the denominator.
-- **Result so far:** with the same retrieval, turning on a small local reading model (Reader Gate) cut answers to unanswerable English trap questions from 71/100 to 11/100, and raised answers that contain the correct fact from 74.3% to 87.7%, on questions set aside before the run. It still misses the goals we set. [Table and limits](#claim--evidence).
+- **Result so far:** with the same retrieval, turning on a small local reading model (Reader Gate) cut answers to unanswerable English trap questions from 71/100 to 11/100, and raised answers that contain the correct fact from 74.3% to 87.7%, on questions set aside before the run. It still misses the goals we set. The weakest results are on this page too: with the default settings, 6.0% of questions that need several documents were answered correctly, and 46.5% of unanswerable single-document questions got an answer anyway. [Table and limits](#claim--evidence).
 - **Open first (no install, no sign-in, $0):** [a wrong cell from our own app · 1-minute Replay · Silent Failure Museum · 30-second quiz](https://zciop.github.io/rag-studio/) — one static page ([source file](docs/replay/index.html)) · [public table-failure sample](benchmarks/public_tables/README.en.md) · [pre-registration for the Nebius live run](docs/en/P2_02_PREREGISTRATION.md)
-- **Role of Nebius and NVIDIA Nemotron:** `nvidia/Nemotron-3.5-Super-VL` on Nebius Token Factory is there to read only the scanned pages that have no text layer, and a cheaper Nemotron model to cross-check the gate. The connection, budget lock, receipts and screens are built and tested against a mock server. **Real calls so far: 0**, so there is no Nebius result on this page yet. Real calls are planned for January and February 2027 ([plan](docs/en/P2_02_REAL_CALL_PREP.md), [pre-registration](docs/en/P2_02_PREREGISTRATION.md)).
+- **Role of Nebius and NVIDIA Nemotron:** `nvidia/Nemotron-3.5-Super-VL` on Nebius Token Factory is there to read only the page regions that local parsing cannot (scans, charts, formulas and pictures), and a cheaper Nemotron model to cross-check the gate. The connection, budget lock, receipts and screens are built and tested against a mock server. **Real calls so far: 0**, so there is no Nebius result on this page yet. Real calls are planned for January and February 2027 ([plan](docs/en/P2_02_REAL_CALL_PREP.md), [pre-registration](docs/en/P2_02_PREREGISTRATION.md)).
 - **Try it:** [Quick start](#quick-start-local). It runs on your own machine (SQLite and local folders on `127.0.0.1`) and needs no paid API.
 
 ![Playground: an answer with its cited source, English UI](docs/screenshots/en/playground.png)
@@ -24,6 +24,15 @@ RAG Studio existed before the hackathon: first commit December 1, 2026, and 692 
 4. **Nebius Token Factory + `nvidia/Nemotron-3.5-Super-VL` slot.** Per-page scan reading with budget reservation, receipts, retry rules and a confirmation screen — mock-tested, **0 real calls so far** (#2, #17, #26).
 5. **Public proof and packaging.** Full English UI, responsive light/dark themes, localhost-only server, export to Python/CLI/HTTP/MCP — plus the public table-failure sample, the Silent Failure Museum with a 30-second quiz, and the pre-registered VL experiment plan (#3, #5, #6, #8, #15, #24, #32).
 6. **Offline checkers for any RAG or PDF.** An answer scorer with a pull-request gate, a table safety check for PDFs, and three smaller tools (#30, #31). They are separate commands, not part of the app's answers: [Offline tools](#offline-tools-run-from-source).
+
+**Added on December 28 and 29 (PR #36 to #41).** All of it runs locally, with 0 external calls and $0:
+
+- **Numbers from tables** are checked against their row, column, year and unit. Two values that conflict are both shown, and a value that cannot be confirmed is held back (#36).
+- **Damaged regions** on PDF pages are found one by one. Tables and columns are rebuilt locally; scans, charts, formulas and pictures wait for a picture reader, which has only been tested with **mock** answers (#37).
+- **Source analysis, automatic setup and automatic question drafts** from your own documents. The drafts count toward a score only after you review them (#38, #41).
+- **One approval gate** for every way of applying a setup: a change that loses correct answers or adds wrong or unsupported ones is not applied (#39).
+- **A purpose interview and four work tools** (review questions, evidence for each claim, setup check, problems and requirements). They work by rules and call no model (#39).
+- **Language switching on every screen** without losing input, running jobs or answers (#40).
 
 ## Claim → Evidence
 
@@ -53,14 +62,29 @@ The new questions, the thresholds and the goals were committed before the run ([
 - **Trade-off, stated plainly:** lowering the unsupported-answer threshold to the 2% goal drops correct facts to about 80%. With the free local models the two goals cannot be met together.
 - The first-run 87.7% and 7% were measured on different new questions, so the effect is the same-new-questions column. Table calculation and the English evidence check are new settings, **off by default**. **Paid API calls: $0.** [Details](docs/en/P2_01_BENCHMARK.md)
 
+### December 28–29 update (v5) — new rules, no gain on public questions
+
+Default settings, extractive answers, measured once after the rules were fixed. Local only, 0 external calls.
+
+| Questions | Correct | Wrong | Stopped | Answered without evidence |
+|---|---|---|---|---|
+| One document (KLUE-MRC, TyDi QA) | 436/800 (54.5%) | 245/800 | 119/800 | **279/600 (46.5%)** |
+| Several documents (MuSiQue) | **48/800 (6.0%)** | 484/800 | 268/800 | 21/286 (7.3%) |
+| Look-alike documents we made up, before → after | 4/240 → 76/240 | 112/240 → 48/240 | 124/240 → 116/240 | 36/196 → 16/196 |
+
+- **Public questions: no improvement.** All 2,486 of them got the same verdict before and after. The gain appears only when documents look alike and the question names one of them, and we wrote that set ourselves.
+- **Tables, 400 questions set aside, table calculation on:** correct 171/400 → 169/400, wrong 210/400 → 179/400, stopped 19/400 → 52/400. Fewer wrong numbers, bought with more stops and 2 correct answers lost.
+- **Damaged PDFs, 36 files we made:** local rebuilding took correct answers from 16/68 to 39/68. It still answered 25/36 of the unanswerable questions (30/36 before). Results with a picture reader exist only with mock answers and are not model performance.
+- Raw results: [rule comparison](rag-v5/results/p4-rule-isolation.json) · [tables](rag-v5/results/p3-final-holdout.json) · [damaged PDFs](rag-v5/results/p3-06-recovery-sealed.json). Notes (Korean): [rag-v5/STATE.md](rag-v5/STATE.md)
+
 ### Honest limits (read before quoting the table)
 
 - **Goals.** The goals written before measuring were a correct fact in at least 90% of answers and unsupported answers in at most 2%. **On new questions neither language meets both.** Korean meets the first (93.3%) and misses the second (4%). English misses both (87.7%, and 14/200 = 7%).
 - **After the update on December 26** (table above) the English gate also checks its best passage with the Korean gate's reranker; table calculation and the English evidence check are off by default, and the 2% goal is still missed (5.5%).
 - **New questions, partly familiar text.** The new questions were never used before, but many of them come from the same Wikipedia paragraphs as earlier ones, because the public sets are small.
 - **Against the plain keyword (BM25) default** several things change at once, so that comparison does not show the effect of the gate. The default answers 86/100 trap questions with 80.3% correct facts in English, and 17/100 not-in-corpus questions with 85.3% in Korean.
-- **Wrong cells still get through on tables.** In a small check (one Census table, 35 questions, 30 of them with an answer in it), turning the gate on gave 4 correct answers and 6 from the wrong cell (4 wrong column, 2 wrong row); 18 stopped and 2 held no table value. With the gate off there were 0 correct and 0 wrong cells. Asked for a 2022 value, the app answered with 2023. Nothing in the app catches this yet. [Questions, raw answers and scorer](benchmarks/public_tables/census_columns/README.md)
-- **Off by default.** The gate needs models of 1.7 to 2.3 GB per language, installed from Settings, and adds about 1 to 4 seconds per question on a 4-core CPU. The three model cards state no license, so the models are never bundled.
+- **Wrong cells still get through on tables.** In a small check (one Census table, 35 questions, 30 of them with an answer in it), turning the gate on gave 4 correct answers and 6 from the wrong cell (4 wrong column, 2 wrong row); 18 stopped and 2 held no table value. With the gate off there were 0 correct and 0 wrong cells. Asked for a 2022 value, the app answered with 2023. This was measured on December 26; the table rules added since then have not been run on these questions. [Questions, raw answers and scorer](benchmarks/public_tables/census_columns/README.md)
+- **Off by default.** The gate needs models of 1.7 to 2.3 GB per language, installed from Settings, and adds about 1.7 seconds (English) to 2.2 seconds (Korean) per question on a 4-core CPU, computed from the per-passage time. The three model cards state no license, so the models are never bundled.
 - **Extractive answers only.** Answers written by a 7B local model mostly exceed the 60-second limit on a 4-core CPU, so they could not be measured fully.
 - **Quotes.** "Quote found in source" means the characters match. It does not mean the answer is right, and paraphrased answers are shown as "not a literal quote".
 
@@ -70,7 +94,7 @@ The new questions, the thresholds and the goals were committed before the run ([
 |---|---|---|---|---|---|
 | `Ragas` / `DeepEval` | Scoring libraries | △ assemble it yourself | ✕ | ✕ | ✕ |
 | `LangSmith` | Tracing and observability | △ tied to a hosted platform | △ custom metric | ✕ | ✕ |
-| **RAG Studio** | **Improvement-verification workbench** | **○ same conditions, automatic** | **○ built in** | **△ mock-tested, 0 real calls: pages without a text layer only** | **△ MCP export built in; receipt checker is a separate script** |
+| **RAG Studio** | **Improvement-verification workbench** | **○ same conditions, automatic** | **○ built in** | **△ mock-tested, 0 real calls: only the regions local parsing cannot read** | **△ MCP export built in; receipt checker is a separate script** |
 
 ## Why this is not another single-use RAG app
 
@@ -78,7 +102,7 @@ The new questions, the thresholds and the goals were committed before the run ([
 - **Abstention is a first-class metric.** Abstention accuracy, error vs. abstention, and "answered a question with no evidence" are separate columns, not an afterthought.
 - **A recorded replay anyone can open.** [The Replay](https://zciop.github.io/rag-studio/) opens with a wrong answer from our own app, then shows the same questions before and after, the Silent Failure Museum (four tables a local parser broke or missed: three from U.S. federal documents, one synthetic set) and a 30-second quiz — one static HTML file, no install, no sign-in, no network call, $0.
 - **A public table-failure sample.** [benchmarks/public_tables](benchmarks/public_tables/README.en.md) lists two U.S. federal public-domain documents (Census P60-282, Federal Reserve Bulletin Oct 1995), 72 verified gold cells, 9 gold and trap questions — including the `684,29 lr` OCR misread that `needs_ocr = 0` lets through — and the synthetic 20-page scan-table set (240 cells, 40 questions).
-- **Cell-level confidence with a human-review path (planned).** Spreadsheet answers already return source row/cell addresses and the revision hash. The planned scan-table experiment ([docs/en/P2_02_REAL_CALL_PREP.md](docs/en/P2_02_REAL_CALL_PREP.md)) will store a 0–1 confidence and page/coordinate evidence per cell, mark only deterministically verified cells as verified, and send low-confidence cells to a human review list instead of the answer. This is a design with a checklist, not a result.
+- **Values read from pictures wait for a person.** Spreadsheet answers return the source row, cell address and revision hash. A value read from a scan or picture is confirmed automatically only when it matches the page's own text; everything else stays out of answers until you approve it. The path is built and tested with mock answers. How well a real model reads scanned tables is planned, not measured ([docs/en/P2_02_REAL_CALL_PREP.md](docs/en/P2_02_REAL_CALL_PREP.md)).
 - **Korean and English, tables and scanned tables included.** Korean (KorQuAD 1.0, Kiwi tokenizer) and English (SQuAD 2.0) are both benchmarked with the same rules; read-only Decimal aggregation covers CSV/XLSX merged headers, formulas and currency; the synthetic 20-page Korean scan-table set (240 gold cells, 40 questions) is frozen by hash and the A/B/C/D experiment is pre-registered ([docs/en/P2_02_PREREGISTRATION.md](docs/en/P2_02_PREREGISTRATION.md)) — planned, not measured.
 
 ## Visual preview
@@ -119,9 +143,10 @@ These work on your own files, with no model, no network and no paid call. **They
 ## What it does
 
 - **Build:** a node canvas with 26 node types for indexing and query steps. The canvas, the engine and exported packages share one pipeline definition.
+- **Start from your purpose:** answer up to eight questions, and the app analyzes your sources, compares candidate setups on drafted questions and saves one. An existing setup is never replaced without your approval.
 - **Bring sources:** PDF, DOCX, Markdown, CSV, JSON, XLSX and images. Spreadsheet answers keep the sheet and cell address, and formulas are recalculated or labeled as saved results.
 - **Evaluate:** question sets with evidence marked in the original text, retrieval and answer metrics with denominators, and per-question reports.
-- **Improve:** A/B experiments under fixed conditions with 95% intervals, failed questions grouped by cause, and automatic search within a budget. Nothing is activated without your approval.
+- **Improve:** A/B experiments under fixed conditions with 95% intervals, failed questions grouped by cause, and automatic search within a budget. Once a setup is active, a change is never applied without your approval.
 - **Export:** a package that runs without the Studio from Python, the command line, HTTP or MCP. Source text, keys and models are left out by default.
 - **Stay safe:** local only (`127.0.0.1`), other hosts and origins rejected, and paid or external calls blocked until you set a budget and confirm.
 
@@ -134,7 +159,7 @@ Full list and architecture: [docs/en/FEATURES.md](docs/en/FEATURES.md).
 - [uv](https://docs.astral.sh/uv/) — installs and manages Python 3.12 and backend dependencies
 - [Node.js](https://nodejs.org/) LTS and pnpm 9 (`npm install -g pnpm@9`) — needed to build the UI from source
 
-A packaged release wheel includes the built UI and does not require Node.js on the target PC (see [docs/LOCAL_RELEASE.md](docs/LOCAL_RELEASE.md)); the commands below run from source.
+A packaged release wheel includes the built UI and does not require Node.js on the target PC. It is a release candidate, not a published release (see [docs/LOCAL_RELEASE.md](docs/LOCAL_RELEASE.md)); the commands below run from source.
 
 ### Windows (PowerShell)
 
@@ -192,9 +217,10 @@ pnpm install --frozen-lockfile
 pnpm lint && pnpm typecheck && pnpm test
 pnpm e2e
 
-# Secret scan
+# Secret scan, README numbers against their evidence files
 cd ..
 uv run python scripts/check_secrets.py
+uv run python scripts/studio_readme_check.py
 ```
 
 CI (`.github/workflows/ci.yml`) runs backend tests on Windows and Linux with SQLite and on Ubuntu with PostgreSQL + pgvector, frontend checks, Playwright E2E with axe accessibility checks, token and secret checks, and smoke tests with a real local E5 embedding model and Ollama. Additional audit workflows cover individual quality experiments and run only when their relevant files change. Development conventions are in [CLAUDE.md](CLAUDE.md).
@@ -216,7 +242,8 @@ Most documents are written in Korean; the Korean README is [README.ko.md](README
 - [docs/TASKS.md](docs/TASKS.md) · [docs/progress.md](docs/progress.md) — step checklist and development log
 - [docs/ADR/](docs/ADR) — architecture decision records
 - [docs/glossary.yaml](docs/glossary.yaml) — glossary of product terms (also shown in the app)
-- [docs/LOCAL_RELEASE.md](docs/LOCAL_RELEASE.md) — local release candidate guide and limits
+- [docs/LOCAL_RELEASE.md](docs/LOCAL_RELEASE.md) — local release candidate guide and limits (short English section)
+- [docs/RELEASE_GATE.md](docs/RELEASE_GATE.md) — release checklist, how to run it, and what is still open (Korean)
 - [docs/PRODUCT_UPGRADE.md](docs/PRODUCT_UPGRADE.md) — product goals and readiness gates
 - [deploy/vercel/README.md](deploy/vercel/README.md) — optional Vercel deployment notes
 - [CLAUDE.md](CLAUDE.md) — development conventions and verification commands
@@ -228,8 +255,9 @@ Most documents are written in Korean; the Korean README is [README.ko.md](README
 - Several retrieval and reasoning features are experimental and labeled as such in the app.
 - Dense embeddings, reranking models, OCR, and LLM answers depend on optional models or providers; results depend on what is installed.
 - The app is available in Korean and English. Documentation is Korean-first; English documentation is being added incrementally.
-- Exported packages run without RAG Studio from Python, the command line, HTTP and MCP. See [docs/P1_03_PRODUCT_STANDALONE.md](docs/P1_03_PRODUCT_STANDALONE.md).
+- Exported packages run without RAG Studio from Python, the command line, HTTP and MCP, with guides in both languages. The messages their commands print are in Korean. See [docs/P1_03_PRODUCT_STANDALONE.md](docs/P1_03_PRODUCT_STANDALONE.md).
 - Benchmark results are published with their denominators and limits. Nebius has not been called yet. See Honest limits above.
+- Not tried yet: real users' documents, answers written by a paid model, a clean physical PC, and usability tests with people.
 - Remote and paid API calls are blocked by default and must pass budget and confirmation gates.
 
 ## License

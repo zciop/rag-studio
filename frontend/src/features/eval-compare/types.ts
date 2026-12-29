@@ -1,5 +1,8 @@
 // A/B 비교 카드(eval-ab-compare-card-v1) 응답 타입 — backend rag_studio.runtime.eval_compare와 같은 모양.
 
+import type { Condition } from "./PairedCard";
+import type { PairedResult } from "./result";
+
 export type Winner = "A" | "B" | "tie" | null;
 
 export interface CompareRow {
@@ -51,4 +54,12 @@ export interface CompareCardData {
 export interface ComparePayload {
   card: CompareCardData;
   markdown: string;
+}
+
+/** 비교 API의 전체 응답. */
+export interface CompareResult extends ComparePayload {
+  comparable: boolean;
+  conditions: Condition[];
+  /** 조건이 다르거나 외부 대상이면 null */
+  paired: PairedResult | null;
 }

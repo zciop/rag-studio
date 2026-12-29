@@ -8,6 +8,7 @@ from types import ModuleType
 from rag_studio.runtime import focused_answer, generate
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "scripts"))  # 스크립트끼리 가져오는 studio_hub
 
 
 def load(name: str) -> ModuleType:

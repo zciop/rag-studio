@@ -12,6 +12,7 @@ import { RegressionPanel } from "./OperationsSettings";
 import { SharePanel } from "./SharePanel";
 import { EvaluationReceiptCard, HumanReviewBadge, TrapBadge } from "../features/evidence/EvidenceReceipt";
 import { ScoreStatus } from "../features/auto/AutoEvaluationCard";
+import { EasyResultCard } from "../features/eval-compare/EasyResultCard";
 import { FailureBreakdown } from "../features/evidence/FailureAnalysis";
 import { CAUSE_LABEL } from "./FailureCasePage";
 import { tx, useLang, sx, errorText } from "../i18n/tx";
@@ -122,6 +123,7 @@ export function EvalReportPage() {
         </Notice>
       )}
 
+      {!running && <EasyResultCard key={eid} pid={pid} eid={eid} stamp={s.executed} />}
       <ScoreStatus pid={pid} summary={s} running={running} />
 
       {s.cost && (s.cost.tracked_calls > 0 || s.cost.max_cost !== null) && (
@@ -410,6 +412,14 @@ type CompositeResult = {
   notes: string[];
 };
 
+/** 보고서의 목록 줄은 앞에 "- "가 붙은 서버 문장이다. 줄째로 맞는 번역이 없으면 문장만 번역한다. */
+export function reportText(markdown: string): string {
+  return markdown.split("\n").map((line) => {
+    const whole = sx(line);
+    return line.startsWith("- ") && /[\uAC00-\uD7A3]/.test(whole) ? `- ${sx(line.slice(2))}` : whole;
+  }).join("\n");
+}
+
 /** 보고서 내려받기. 서버는 한국어로 쓰므로 영어 화면에서는 줄마다 번역한 파일을 만들어 준다. */
 export function ReportDownload({ href, name }: { href: string; name: string }) {
   const english = useLang() === "en";
@@ -417,7 +427,7 @@ export function ReportDownload({ href, name }: { href: string; name: string }) {
     mutationFn: async () => {
       const res = await fetch(href);
       if (!res.ok) throw new Error(String(res.status));
-      const url = URL.createObjectURL(new Blob([sx(await res.text())], { type: "text/markdown" }));
+      const url = URL.createObjectURL(new Blob([reportText(await res.text())], { type: "text/markdown" }));
       const link = Object.assign(document.createElement("a"), { href: url, download: name });
       link.click();
       URL.revokeObjectURL(url);
@@ -441,7 +451,7 @@ function CompositePanel({pid,eid,metrics}:{pid:string;eid:string;metrics:Record<
       <div className="grid-cols-2">{options.map(o=><TextField key={o.value} id={`composite-${o.value}`} label={`${o.label} (%)`} type="number" min={0} max={100} step={1} value={weights[o.value]??0} onChange={e=>{setWeights({...weights,[o.value]:Number(e.target.value)});run.reset();}}/>)}</div>
       <div className="row wrap"><span>{tx("합계 {0}%", total.toFixed(1))}</span><Button disabled={!valid||run.isPending} onClick={()=>run.mutate()}>{tx("종합 점수 계산")}</Button></div>
       {run.isError&&<Notice tone="warn">{errorMessage(run.error)}</Notice>}
-      {run.data&&<><p>{tx("자체 점수:")}{" "}{run.data.weighted_proxy===null?"N/A":run.data.weighted_proxy.toFixed(2)} / 100{run.data.is_estimate?tx(" · 추정 지표 포함"):""}{" "}{tx("· 공식 점수 아님")}</p>{run.data.components.map(c=><p key={c.metric} className="field__hint">{METRIC_LABEL[c.metric]??c.metric} {c.value===null?"N/A":c.value.toFixed(3)}{" "}{tx("· 비중 {0}% · 평가 {1}건 · 실패 {2}건 · 제외 {3}건 · N/A {4}건", c.weight, c.eligible, c.failed, c.excluded, c.unsupported)}</p>)}{run.data.notes.map(n=><p key={n} className="field__hint">{n}</p>)}</>}
+      {run.data&&<><p>{tx("자체 점수:")}{" "}{run.data.weighted_proxy===null?"N/A":run.data.weighted_proxy.toFixed(2)} / 100{run.data.is_estimate?tx(" · 추정 지표 포함"):""}{" "}{tx("· 공식 점수 아님")}</p>{run.data.components.map(c=><p key={c.metric} className="field__hint">{METRIC_LABEL[c.metric]??c.metric} {c.value===null?"N/A":c.value.toFixed(3)}{" "}{tx("· 비중 {0}% · 평가 {1}건 · 실패 {2}건 · 제외 {3}건 · N/A {4}건", c.weight, c.eligible, c.failed, c.excluded, c.unsupported)}</p>)}{run.data.notes.map(n=><p key={n} className="field__hint">{sx(n)}</p>)}</>}
     </>}
   </Card>;
 }
@@ -456,7 +466,7 @@ function RubricPanel({pid,eid}:{pid:string;eid:string}) {
     {open && <><p className="muted">{tx("공식 문항 원본에 제공된 key_facts와 gold_pages만 사용해요. 예시 가중치는 공식 규칙이 아니에요. 핵심 사실 문자열 포함률과 검색 후보 페이지 일치율을 계산하며 주최 측 점수는 계산하지 않아요.")}</p>
       <div className="row"><TextField id="rubric-answer" label={tx("핵심 사실 비중 (%)")} type="number" min={0} max={100} value={answer} onChange={(e)=>{setAnswer(Number(e.target.value));run.reset();}}/><TextField id="rubric-evidence" label={tx("검색 페이지 비중 (%)")} type="number" min={0} max={100} value={evidence} onChange={(e)=>{setEvidence(Number(e.target.value));run.reset();}}/><Button disabled={run.isPending || answer<0 || evidence<0 || answer+evidence!==100} onClick={()=>run.mutate()}>{tx("대조 점수 계산")}</Button></div>
       {run.isError && <Notice tone="warn">{errorMessage(run.error)}</Notice>}
-      {run.data && <><p>{tx("자체 가중 점수:")}{" "}{run.data.weighted_proxy===null?"N/A":run.data.weighted_proxy.toFixed(2)}{" "}{tx("/ 100 · 공식 점수 미측정")}</p><p>{tx("핵심 사실")}{" "}{run.data.answer.value===null?"N/A":(run.data.answer.value*100).toFixed(1)+"%"}{" "}{tx("({0}/{1}) · 페이지", run.data.answer.scored, run.data.answer.eligible)}{" "}{run.data.evidence.value===null?"N/A":(run.data.evidence.value*100).toFixed(1)+"%"} ({run.data.evidence.scored}/{run.data.evidence.eligible})</p>{run.data.notes.map((n)=><p key={n} className="field__hint">{n}</p>)}</>}
+      {run.data && <><p>{tx("자체 가중 점수:")}{" "}{run.data.weighted_proxy===null?"N/A":run.data.weighted_proxy.toFixed(2)}{" "}{tx("/ 100 · 공식 점수 미측정")}</p><p>{tx("핵심 사실")}{" "}{run.data.answer.value===null?"N/A":(run.data.answer.value*100).toFixed(1)+"%"}{" "}{tx("({0}/{1}) · 페이지", run.data.answer.scored, run.data.answer.eligible)}{" "}{run.data.evidence.value===null?"N/A":(run.data.evidence.value*100).toFixed(1)+"%"} ({run.data.evidence.scored}/{run.data.evidence.eligible})</p>{run.data.notes.map((n)=><p key={n} className="field__hint">{sx(n)}</p>)}</>}
     </>}
   </Card>;
 }

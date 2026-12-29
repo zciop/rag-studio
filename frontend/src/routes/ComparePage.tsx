@@ -5,7 +5,8 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, errorMessage, type EvaluationListItem } from "../api/client";
 import { Card, EmptyState, Notice, SelectField, Spinner } from "../components/ui";
 import { CompareCard } from "../features/eval-compare/CompareCard";
-import type { ComparePayload } from "../features/eval-compare/types";
+import { ConditionCheck, PairedCard } from "../features/eval-compare/PairedCard";
+import type { CompareResult } from "../features/eval-compare/types";
 import { formatDateTime } from "../i18n/format";
 import { tx, useLang } from "../i18n/tx";
 
@@ -42,7 +43,7 @@ export function ComparePage() {
     queryKey: ["eval-compare", pid, a, b],
     enabled: !!a && !!b && a !== b,
     queryFn: () =>
-      api.get<ComparePayload>(
+      api.get<CompareResult>(
         `/projects/${pid}/evaluations:compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`,
       ),
   });
@@ -104,7 +105,7 @@ export function ComparePage() {
               <Link to={`/projects/${pid}/evaluations/${b}`} className="mono">
                 {b}
               </Link>
-              {tx(". 조건(평가셋·split·k·스냅샷)이 다르면 카드에 경고가 붙어요. 결과는 참고용이며 공식 점수가 아니에요.")}
+              {tx(". 조건(평가셋·split·k·스냅샷)이 다르면 우세를 판정하지 않아요. 결과는 참고용이며 공식 점수가 아니에요.")}
             </p>
           </Card>
           {a === b ? (
@@ -114,7 +115,11 @@ export function ComparePage() {
           ) : compare.isError ? (
             <Notice tone="err">{errorMessage(compare.error)}</Notice>
           ) : compare.data ? (
-            <CompareCard payload={compare.data} filename={`eval-compare-${a}-vs-${b}.md`} />
+            <>
+              <ConditionCheck comparable={compare.data.comparable} conditions={compare.data.conditions} />
+              {compare.data.paired && <PairedCard key={`${a}-${b}`} pid={pid} a={a} b={b} paired={compare.data.paired} />}
+              <CompareCard payload={compare.data} filename={`eval-compare-${a}-vs-${b}.md`} />
+            </>
           ) : null}
         </>
       )}

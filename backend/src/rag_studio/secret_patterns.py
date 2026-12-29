@@ -40,6 +40,7 @@ SERVICES = {
         r"(?i)\b(?:api[_-]?key|secret|token|passwd|password)\s?[=:]\s?[\"']?(?=[\w./+-]*\d)[\w./+-]{6,}"
     ),
 }
+LOOSE = ("인증 토큰", "Composio 키")  # 보통 글과도 맞는 넓은 규칙
 FORBIDDEN = re.compile(
     r"(^|/)\.env(\..+)?$|\.db$|\.db-wal$|\.sqlite3?$|\.(onnx|safetensors|pt|pth|ckpt|gguf)$|(^|/)models/"
     r"|\.(pem|p12|pfx|jks|keystore)$|(^|/)(credentials|service[-_]account[^/]*|client_secret[^/]*)\.json$"
@@ -54,6 +55,21 @@ def scan_line(line: str) -> list[str]:
     if ALLOW_LINE in line:
         return []
     return [name for name, pat in PATTERNS.items() if pat.search(line)]
+
+
+def find(text: str) -> list[str]:
+    """내보내는 글에서 찾은 비밀값 이름들. 저장소용 '허용' 표시는 사용자 자료에도 적을 수 있으므로 따르지 않는다."""
+    return [
+        name
+        for name, pat in {**SERVICES, **PATTERNS}.items()
+        if name != "비밀 설정값" and any(name not in LOOSE or _random(m.group()) for m in pat.finditer(text))
+    ]
+
+
+def _random(value: str) -> bool:
+    """'Bearer authentication', 'comp_total_2024' 같은 보통 글을 키로 보지 않는다. 키는 대소문자와 숫자가 섞여 있다."""
+    value = value.split(None, 1)[-1].split("_", 1)[-1]
+    return any(c.isdigit() for c in value) and value.lower() != value != value.upper()
 
 
 def forbidden_path(path: str) -> bool:

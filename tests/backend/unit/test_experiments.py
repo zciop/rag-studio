@@ -15,6 +15,8 @@ from rag_studio.application.experiments import paired_acceptance
 from rag_studio.settings import Settings
 from rag_studio.storage.models_data import EvaluationRow
 
+pytestmark = pytest.mark.usefixtures("steady_clock")
+
 
 @pytest.fixture
 def app(tmp_path: Path, migrated_url: str):
@@ -188,14 +190,19 @@ def test_candidates_scored_under_different_answer_rules_are_not_compared(client:
     params = {"a": a["candidate_id"], "b": b["candidate_id"]}
     assert client.get(f"{base}/compare", params=params).is_success
     rows = client.get(base).json()["data"]
-    assert rows["pareto"]
+    assert rows["pareto"] and rows["mixed_answer_rules"] is None
     with app.state.db.session() as s:
         ev = s.get(EvaluationRow, rows["candidates"][0]["evaluation_id"])
         conditions = {**ev.preflight["conditions"], "answer_rules_version": "1"}
         ev.preflight = {**ev.preflight, "conditions": conditions}
     r = client.get(f"{base}/compare", params=params)
     assert r.status_code == 409 and r.json()["error"]["code"] == "CONDITION_MISMATCH"
-    assert client.get(base).json()["data"]["pareto"] == []
+    mixed = client.get(base).json()["data"]
+    assert mixed["pareto"] == []
+    assert mixed["mixed_answer_rules"] == [
+        {"label": "A", "version": "1"},
+        {"label": "B", "version": None},
+    ]  # 검색만 잰 평가는 기록이 없다
 
 
 def test_final_split_is_reserved_for_evaluation(client: TestClient, app):

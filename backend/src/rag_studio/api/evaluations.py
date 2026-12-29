@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
+from ..application import eval_result, failure_case, failure_fix, improvement_cycle, learning, rubric_scoring
 from ..application import evaluations as svc
-from ..application import failure_case, failure_fix, improvement_cycle, learning, rubric_scoring
 from ..application.projects import get_project
 from ..errors import DomainError
 from ..storage.files import FileStore
@@ -60,12 +60,19 @@ def get_evaluation(pid: str, eid: str, s: DB) -> dict[str, Any]:
 def compare_evaluations(pid: str, s: DB, a: str, b: str, format: str = "json") -> Any:
     """A/B 비교 카드(Shareable Eval Card). format=md는 GitHub PR 코멘트용 Markdown."""
     get_project(s, pid)
-    result = svc.compare_evaluations(s, pid, a, b)
+    result = eval_result.compare(s, pid, a, b)
     if format == "md":
         return PlainTextResponse(result["markdown"], media_type="text/markdown; charset=utf-8")
     if format != "json":
         raise DomainError("VALIDATION_ERROR", "format은 json 또는 md만 지원해요", status_code=422)
     return {"data": result}
+
+
+@router.get("/projects/{pid}/evaluations/{eid}/easy-result")
+def easy_result(pid: str, eid: str, s: DB) -> dict[str, Any]:
+    """19 쉬운 결과: 맞힌 수, 틀린 답, 바로 앞 평가와의 차이와 불확실성."""
+    get_project(s, pid)
+    return {"data": eval_result.easy_result(s, pid, eid)}
 
 
 @router.get("/projects/{pid}/evaluations/{eid}/breakdown")

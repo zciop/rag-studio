@@ -1,4 +1,4 @@
-# Windows 로컬 설치·실행. 외부 계정 없이 SQLite + 로컬 저장소 사용.
+﻿# Windows 로컬 설치·실행. 외부 계정 없이 SQLite + 로컬 저장소 사용.
 param([switch]$NoBrowser, [int]$Port = 8765)
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)

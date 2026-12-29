@@ -9,7 +9,10 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
+from collections.abc import Iterable
 from pathlib import Path
+
+from rag_studio import secret_patterns
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,6 +20,22 @@ ROOT = Path(__file__).resolve().parents[1]
 def digest(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def private_findings(files: Iterable[tuple[str, bytes]]) -> list[str]:
+    """설치본에 들어가면 안 되는 것: 금지 파일, 비밀값, 이 컴퓨터의 폴더 경로. 값은 적지 않고 위치만 돌려준다."""
+    own = {
+        form for path in (Path.home(), ROOT) for form in (str(path), path.as_posix(), str(path).replace("\\", "\\\\"))
+    }
+    found: list[str] = []
+    for name, data in files:
+        if secret_patterns.forbidden_path(name):
+            found.append(f"{name}: 넣을 수 없는 파일")
+        text = data.decode("utf-8", errors="ignore")
+        found += [f"{name}: {kind}" for kind in secret_patterns.find(text)]
+        if any(path in text for path in own):
+            found.append(f"{name}: 이 컴퓨터의 폴더 경로")
+    return found
 
 
 def build(out: Path) -> None:
@@ -70,6 +89,11 @@ def build(out: Path) -> None:
         expected = {wheel.name, "requirements.txt", "install.ps1", "run.ps1", "README.md", "DATA_MODEL_CARDS.md"}
         if {p.name for p in out.iterdir()} != expected:
             raise ValueError("릴리스 출력 파일 집합 불일치")
+        with zipfile.ZipFile(wheel) as archive:
+            inside = [(n, archive.read(n)) for n in archive.namelist() if not n.endswith("/")]
+        outside = [(p.name, p.read_bytes()) for p in out.iterdir() if p != wheel]
+        if found := private_findings(inside + outside):
+            raise ValueError("설치본에 넣을 수 없는 내용: " + ", ".join(found[:10]))
         manifest = {p.name: {"sha256": digest(p), "bytes": p.stat().st_size} for p in sorted(out.iterdir())}
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         print(f"LOCAL_RELEASE_BUILD: {wheel.name} / {wheel.stat().st_size} bytes")

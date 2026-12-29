@@ -499,11 +499,12 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "F09",
         "Installation manager",
         "P2",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["../../../scripts/build_local_release.py"],
-        ["test_export_release.py"],
-        "로컬 설치본 빌드. 설치·업데이트·제거 20사례 없음",
+        ["../../../scripts/build_local_release.py", "application/plugin_install.py", "cli.py"],
+        ["test_export_release.py", "test_plugin_install.py"],
+        "v6-06 rag-studio plugin install·remove·list: 계약 검사 통과분만, 같은 이름 사용자 폴더·더한 파일 보존,"
+        " 갱신 실패 시 이전 설치 유지. 시험 17개(이름 10·충돌·변조·링크). 명세 20사례 목록과 대조 못 해 인수 NOT_MET",
     ),
     ("F10", "Cross-agent portability", "P2", "BLOCKED", False, [], [], "Claude·Codex 실행 필요"),
     (

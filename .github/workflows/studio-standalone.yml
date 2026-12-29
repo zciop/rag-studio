@@ -1,8 +1,14 @@
 name: Studio standalone package
 # 내보낸 패키지를 새 가상환경에서 Studio 없이 실행한다. 세 운영체제의 실제 컴퓨터를 쓰고 외부 모델은 부르지 않는다.
+# PR에서는 ubuntu·windows만 돌린다. macOS는 실행기 배정이 느려 main에 들어간 뒤와 매일 한 번 돌린다(시험 내용은 같다).
 on:
   pull_request:
     paths: ['scripts/studio_standalone.py','backend/src/rag_studio/export_template/**','backend/src/rag_studio/application/export*.py','backend/src/rag_studio/runtime/**','backend/src/rag_studio/domain/**','uv.lock','.github/workflows/studio-standalone.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/studio_standalone.py','backend/src/rag_studio/export_template/**','backend/src/rag_studio/application/export*.py','backend/src/rag_studio/runtime/**','backend/src/rag_studio/domain/**','uv.lock','.github/workflows/studio-standalone.yml']
+  schedule:
+    - cron: '0 18 * * *'  # 매일 03:00 KST
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
         language: [ko, en]
         embedder: [hash, e5]
     env:

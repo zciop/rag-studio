@@ -25,3 +25,18 @@ def downgrade(url: str, revision: str = "base") -> None:
     cfg = alembic_config(url)
     cfg.attributes["drop_all_tables"] = revision == "base"
     command.downgrade(cfg, revision)
+
+
+def is_current(url: str) -> bool:
+    """DB가 최신 마이그레이션까지 올라가 있는지. 바꾸지 않고 읽기만 한다."""
+    from alembic.runtime.migration import MigrationContext
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import create_engine
+
+    heads = set(ScriptDirectory.from_config(alembic_config(url)).get_heads())
+    engine = create_engine(url)
+    try:
+        with engine.connect() as conn:
+            return set(MigrationContext.configure(conn).get_current_heads()) == heads
+    finally:
+        engine.dispose()

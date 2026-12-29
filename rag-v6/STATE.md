@@ -155,6 +155,15 @@ v5 자료 분석(P4-01) 위에 프로젝트별 '자료 위험' 보고를 더했�
 - **CI**: `studio-standalone.yml`의 macOS 설치 실행(4개 조합)을 PR에서 빼고 main에 들어간 뒤와 매일 03:00(KST)에 돌린다. GitHub macOS 실행기가 배정되지 않아 PR이 멈추던 문제 때문이며, 소유자가 승인했다(2026-12-29). PR에서는 ubuntu·windows 8개 조합을 그대로 돌리고, 시험 내용은 바꾸지 않았다.
 - 진행률: P2 25.0% → 27.3%(+2.3%p), 전체 60.3% → 61.1%(+0.8%p).
 
+## 통합 단위 v6-10: 서버 없는 Studio 명령(F02)
+
+- `rag-studio core [--data-dir D] projects|evaluations|breakdown|ask …`: 서버·화면 없이 같은 프로세스 안에서 앱을 열어 `rag-studio api`와 같은 명령을 실행하고 같은 JSON을 낸다(같은 API 경로를 거치므로 결과 계약이 같다).
+- 이미 있는 데이터 폴더만 연다. `app.db`가 없으면 만들지 않고, 마이그레이션이 덜 된 DB는 바꾸지 않고 거절한다(`storage/migrate.py`의 `is_current`). 작업 실행기는 띄우지 않고, 비용 확인·외부 전송 승인은 보내지 않는다.
+- `rag-studio api`와 명령 정의를 나눠 쓴다(동작 같음, `test_sdk.py` 통과).
+- 시험: `test_core_cli.py` 6개(API와 같은 JSON, 데이터 폴더 지정, 프로젝트 격리, 없는 데이터·마이그레이션 안 된 데이터 거절하고 그대로 둠, 작업 실행기 거절).
+- 상태: F02 PARTIAL → IMPLEMENTED. 인수(깨끗한 환경에서 실행)는 다른 컴퓨터에서 확인하지 않아 NOT_MET.
+- 진행률: P0 78.3% → 80.4%(+2.1%p), 전체 73.0% → 73.8%(+0.8%p).
+
 ## 통합 단위 v6-09: 수준별 설명(E03) · 개념별 진도(E07) · 새 문서 전이(E08) · 숙련도 비교(A06)
 
 - `application/learning_progress.py`. 근거는 복습 문제(작업 도구 `practice`)를 **처음 푼 결과**뿐이다. 고쳐 푼 결과는 숙련으로 세지 않고, 채점 못 한 답(NEEDS_REVIEW)은 따로 센다. 역할이나 목적 대화 답으로 수준을 짐작하지 않는다(`role_used: false`).

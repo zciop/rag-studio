@@ -49,6 +49,13 @@ class StudioClient:
             transport=transport,
         )
 
+    @classmethod
+    def over(cls, http: Any) -> StudioClient:
+        """이미 만든 같은 프로세스 안의 연결(서버 없는 `rag-studio core`)을 쓴다. 주소 검사는 만든 쪽 책임이다."""
+        c = cls.__new__(cls)
+        c._http = http
+        return c
+
     def close(self) -> None:
         self._http.close()
 

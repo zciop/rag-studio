@@ -212,11 +212,12 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "F02",
         "Independent core",
         "P0",
-        "PARTIAL",
+        "IMPLEMENTED",
         False,
-        ["export_template/rag.py", "application/export_verify.py"],
-        ["test_export_standalone.py"],
-        "Export 독립 실행. UI 없는 Studio CLI는 rag-studio api(서버 필요)",
+        ["export_template/rag.py", "application/export_verify.py", "cli.py", "sdk.py"],
+        ["test_export_standalone.py", "test_core_cli.py"],
+        "Export 독립 실행 + v6-10 서버 없는 rag-studio core(있는 데이터만 열고 API와 같은 JSON)."
+        " 깨끗한 다른 컴퓨터에서 실행은 확인 안 해 인수 NOT_MET",
     ),
     (
         "F04",

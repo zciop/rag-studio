@@ -543,7 +543,17 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "(해시·버전 불일치·경로 탈출·심볼릭 링크·넘친 권한·악성 진입점 거부, 코드 실행 없음)를 독립 실행 검증의 "
         "무결성 단계에 연결. 실제 호스트 설치·적대적 벤치마크 없음 → 인수 NOT_MET",
     ),
-    ("F15", "Contribution system", "P2", "PARTIAL", False, ["../../../CONTRIBUTING.md"], [], "기여 안내 문서만"),
+    (
+        "F15",
+        "Contribution system",
+        "P2",
+        "IMPLEMENTED",
+        False,
+        ["../../../CONTRIBUTING.md", "../../../rag-v6/contribution.py"],
+        ["test_v6_contribution.py"],
+        "기여 안내 + v6-11 기능 기여 기록 검사(추적표 ID·저장소 안 파일·근거 해시)를 거쳐 '검토 대기'로만 둠."
+        " 자동 승인·시험 실행 없음. 외부 기여자 실사용은 없어 인수 NOT_MET",
+    ),
     (
         "A06",
         "Expertise profiling",

@@ -155,6 +155,14 @@ v5 자료 분석(P4-01) 위에 프로젝트별 '자료 위험' 보고를 더했�
 - **CI**: `studio-standalone.yml`의 macOS 설치 실행(4개 조합)을 PR에서 빼고 main에 들어간 뒤와 매일 03:00(KST)에 돌린다. GitHub macOS 실행기가 배정되지 않아 PR이 멈추던 문제 때문이며, 소유자가 승인했다(2026-12-29). PR에서는 ubuntu·windows 8개 조합을 그대로 돌리고, 시험 내용은 바꾸지 않았다.
 - 진행률: P2 25.0% → 27.3%(+2.3%p), 전체 60.3% → 61.1%(+0.8%p).
 
+## 통합 단위 v6-11: 기여 기록 검사(F15)
+
+- `uv run python rag-v6/contribution.py 기록.json`(`rag-v6/contribution.py`): 기능 기여 기록(제목·기능 ID·근거 파일·근거 SHA-256·시험 파일)을 검사한다. 기능 ID는 추적표 63개 중 하나, 파일은 저장소 안의 실제 파일(절대 경로·`..`·역슬래시·저장소 밖 링크 거절), 시험은 `tests/` 아래 `test_` 파일, 근거 해시는 파일 내용과 같아야 한다.
+- 통과해도 `PENDING_REVIEW`일 뿐이다(`accepted: false`, `executed: false`). 시험 통과와 채택은 CI와 사람 검토가 정한다.
+- 시험: `test_v6_contribution.py` 16개(정상 기록, 잘못된 기록 12종, 키 더하기·빼기, 저장소 밖 링크, 명령줄).
+- 상태: F15 PARTIAL → IMPLEMENTED. 인수(독립 과업·안전성)는 외부 기여자가 실제로 쓴 기록이 없어 NOT_MET.
+- 진행률: P2 59.1% → 61.4%(+2.3%p), 전체 73.8% → 74.6%(+0.8%p).
+
 ## 통합 단위 v6-10: 서버 없는 Studio 명령(F02)
 
 - `rag-studio core [--data-dir D] projects|evaluations|breakdown|ask …`: 서버·화면 없이 같은 프로세스 안에서 앱을 열어 `rag-studio api`와 같은 명령을 실행하고 같은 JSON을 낸다(같은 API 경로를 거치므로 결과 계약이 같다).

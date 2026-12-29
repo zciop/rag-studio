@@ -472,7 +472,17 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         "질문 경로 선택",
     ),
     ("C02", "Deep Agents integration", "P2", "BLOCKED", False, [], [], "Deep Agents 런타임·모델 키 없음"),
-    ("C04", "Specialized subagents", "P2", "NOT_STARTED", False, [], [], ""),
+    (
+        "C04",
+        "Specialized subagents",
+        "P2",
+        "BLOCKED",
+        False,
+        [],
+        [],
+        "모델 런타임·키 없음(외부 모델 미연결). 인수는 단일 에이전트와 같은 예산 비교라 모델 실행이 필요하다."
+        " 로컬 함수 묶음을 '특화 에이전트'로 표시하지 않는다",
+    ),
     (
         "C05",
         "Context engineering",

@@ -1,0 +1,62 @@
+{
+ "manifest": {
+  "status": "DRAFT",
+  "digest": "7d38e42a02cc8bc6e99fa7b22451d2c8880dff396ae4fe5046ba8434bf4c586e"
+ },
+ "main_result": {
+  "documents": 0,
+  "page_reads": 0,
+  "region_reads": 0,
+  "calls_at_most": 0,
+  "tokens_in_estimate": 0,
+  "cost_usd_at_most": 0.0
+ },
+ "rehearsal_same_size": {
+  "documents": 75,
+  "page_reads": 80,
+  "region_reads": 30,
+  "calls_at_most": 110,
+  "tokens_in_estimate": 273214,
+  "cost_usd_at_most": 0.893
+ },
+ "shortfall": {
+  "pages_80": {
+   "pages": 80,
+   "normal": 50,
+   "damaged": 10,
+   "scanned": 20
+  },
+  "draft_100": {
+   "pages": 100,
+   "min_documents": 5,
+   "min_questions": 200,
+   "min_unanswerable": 50
+  }
+ },
+ "budget": {
+  "hard_cap_usd": 5.0,
+  "stage_cap_usd": 1.2,
+  "source": "docs/P2_02_REAL_CALL_PREP.md, section 3",
+  "model": "nvidia/Nemotron-3.5-Super-VL",
+  "price_usd_per_million_tokens": {
+   "input": 0.3,
+   "output": 0.9
+  },
+  "price_source": "docs/P2_02_REAL_CALL_PREP.md, section 2",
+  "price_checked_on": "2026-12-25",
+  "paid_calls_so_far": 0
+ },
+ "key_present": false,
+ "blockers": [
+  "OWNER_CONFIRMATION_MISSING",
+  "PROPOSAL_NOT_CHOSEN",
+  "MATERIAL_SHORT",
+  "STATUS_DRAFT",
+  "RUN_NOT_APPROVED",
+  "BUDGET_NOT_SET",
+  "NO_MATERIAL",
+  "RUN_MODE_NOT_LIVE",
+  "KEY_MISSING"
+ ],
+ "network_attempts": 0
+}

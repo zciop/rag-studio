@@ -86,7 +86,8 @@ test("P20 프로젝트 설정: 저장, 삭제 확인, 되돌리기", async ({ pa
   await dialog.getByLabel("프로젝트 ID").fill(p.id);
   await dialog.getByRole("button", { name: "휴지통으로 옮기기" }).click();
   await expect(page.getByText(/휴지통으로 옮겼어요 — 30일 안에/)).toBeVisible();
-  // 다른 시험이 휴지통에 둔 프로젝트의 "○○ 되돌리기"가 함께 보일 수 있다. 토스트의 버튼만 누른다.
+  // 휴지통 목록에도 되돌리기가 있다. 목록이 다 뜬 뒤 알림의 되돌리기를 누른다
+  await expect(page.getByRole("button", { name: "한국어 규정 문서 RAG 되돌리기" })).toBeVisible();
   await page.getByRole("button", { name: "되돌리기", exact: true }).click();
   await expect.poll(async () => (await page.request.get(`/api/v1/projects/${p.id}`)).status()).toBe(200);
 });

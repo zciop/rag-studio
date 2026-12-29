@@ -79,12 +79,22 @@ def install(bundle: Path, env: Path) -> Path:
         if not (bundle / name).is_file() or digest(bundle / name) != item["sha256"]:
             raise ValueError(f"설치 파일 해시 불일치: {name}")
     if os.name == "nt":
-        # 실제 배포용 PowerShell 설치 명령을 깨끗한 복사본에서 실행.
+        # 안내서와 같은 Windows PowerShell(5.1)로 깨끗한 복사본에서 실행한다.
+        # pwsh 안에서 부르면 모듈 경로가 섞여 Get-FileHash를 못 찾으므로 그 값만 뺀다.
         subprocess.run(
-            ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(bundle / "install.ps1"), "-NoLaunch"],
+            [
+                "powershell",
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                str(bundle / "install.ps1"),
+                "-NoLaunch",
+            ],
             cwd=bundle,
             check=True,
             timeout=300,
+            env={k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"},
         )
         return bundle / ".venv" / "Scripts" / "python.exe"
     subprocess.run(["uv", "venv", "--python", "3.12", str(env)], check=True, timeout=180)

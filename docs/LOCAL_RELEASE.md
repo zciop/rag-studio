@@ -12,6 +12,15 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 4. 브라우저 http://127.0.0.1:8765/ 에서 시작한다. 종료는 터미널 Ctrl+C.
 5. 다음 실행: `powershell -ExecutionPolicy Bypass -File run.ps1`. 포트 충돌 시 `-Port 8766`.
 
+설치 스크립트는 파일마다 SHA-256을 확인한 뒤 이 폴더 안에만 `.venv`를 만든다. 관리자 권한, 레지스트리, PATH 변경은 없다. 지우려면 폴더를 지운다. 프로젝트 자료는 아래 데이터 폴더에 남는다.
+
+## English (short)
+This is a release candidate for one user on one PC, not a published release. Install [uv](https://docs.astral.sh/uv/), put all files of the bundle in one new folder, then run in PowerShell:
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+The script checks the SHA-256 of every file, creates `.venv` inside this folder only, and opens http://127.0.0.1:8765/ . Node.js and administrator rights are not needed. The first install downloads packages. Later runs: `powershell -ExecutionPolicy Bypass -File run.ps1` (add `-Port 8766` if the port is taken). Your projects are kept in `%LOCALAPPDATA%\RAGStudio`, or in the folder set by `RAG_STUDIO_DATA_DIR`. To uninstall, delete the install folder; your projects stay. Installation on a clean physical PC and usability tests with people have not been done yet.
+
 ## 소스에서 설치
 저장소 README의 setup.ps1 사용(Node/pnpm 필요). 릴리스 빌드는 frontend pnpm build 후 `uv run python scripts/build_local_release.py --out dist/local-release`. 실행 검증은 `uv run python scripts/release_smoke.py --bundle dist/local-release --report dist/release-smoke.json`. 설치·실측 보고서는 CI 아티팩트이며 Git에 원문/DB/모델을 올리지 않는다.
 

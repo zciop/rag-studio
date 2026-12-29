@@ -1,5 +1,8 @@
 // 화면 문구의 영어 표. 키는 화면 코드의 tx("…")에 적힌 한국어와 글자까지 같아야 한다(tx.test.ts).
+import { exportEn } from "./catalog.export";
+
 export const EN: Readonly<Record<string, string>> = {
+  ...exportEn,
   "앱 설정": "App settings",
   "이 PC 전체에 적용돼요. 프로젝트별 선택은 각 프로젝트 설정에서 바꿔요.": "These apply to this whole PC. Per-project choices are in each project's settings.",
   "설정 영역": "Settings sections",
@@ -764,7 +767,6 @@ export const EN: Readonly<Record<string, string>> = {
   "내보내기 전 확인": "Before exporting",
   "○ 독립 실행 검증 · 만든 뒤 자동으로 실행해요": "○ Standalone verification · runs automatically after building",
   "구성 미리보기": "Setup preview",
-  "패키지 만들고 검증": "Build and verify",
   "의존성 · 라이선스": "Dependencies and licenses",
   "패키지": "Package",
   "라이선스": "License",

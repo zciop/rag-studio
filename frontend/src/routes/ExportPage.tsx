@@ -28,6 +28,75 @@ const STATUS: Record<ExportInfo["status"], { tone: Tone; label: string }> = {
   verify_failed: { tone: "err", get label() { return tx("검증 실패"); } },
 };
 
+/** 만들기 전에 보이는 실행 버전과 자료 포함 여부. 서버가 알려 주지 않은 값은 —로 둔다. */
+function PackageFacts({ p }: { p: ExportPreview }) {
+  const r = p.runtime;
+  const c = p.contents;
+  const inside = (value: boolean | undefined) => (value === undefined ? "—" : value ? tx("들어가요") : tx("안 들어가요"));
+  return (
+    <Card title={tx("실행 버전과 들어가는 자료")}>
+      <dl className="kv">
+        <dt>Python</dt>
+        <dd className="mono">{r?.python ?? "—"}</dd>
+        <dt>{tx("RAG Studio 버전")}</dt>
+        <dd className="mono">{r?.studio_version ?? "—"}</dd>
+        <dt>{tx("답변 규칙 버전")}</dt>
+        <dd className="mono">{r?.answer_rules_version ?? "—"}</dd>
+        <dt>{tx("패키지 형식")}</dt>
+        <dd className="mono">{r?.package_format ?? "—"}</dd>
+        <dt>{tx("설치할 의존성")}</dt>
+        <dd>{tx("{0}개", p.dependencies.length)}</dd>
+        <dt>{tx("자료 글(청크)")}</dt>
+        <dd>{inside(c?.chunk_text)}</dd>
+        <dt>{tx("원본 파일")}</dt>
+        <dd>{inside(c?.source_files)}</dd>
+        <dt>{tx("자료 파일 이름")}</dt>
+        <dd>{c ? tx("{0}개", c.document_names) : "—"}</dd>
+        <dt>{tx("확인용 질문")}</dt>
+        <dd>{c ? tx("{0}개", c.test_questions) : "—"}</dd>
+        <dt>{tx("API 키")}</dt>
+        <dd>{inside(c?.api_keys)}</dd>
+        <dt>{tx("모델 파일")}</dt>
+        <dd>{inside(c?.models)}</dd>
+      </dl>
+    </Card>
+  );
+}
+
+/** 만든 패키지의 검사 결과와, 새 가상환경에서 샘플 질문을 실제로 실행한 기록. */
+function PackageResult({ x }: { x: ExportInfo }) {
+  const steps = x.verification.steps;
+  const state = (key: string) => {
+    const found = steps.find((s) => s.key === key);
+    return found ? (STEP_TONE[found.status] ?? STEP_TONE.not_run).label : "—";
+  };
+  const sample = steps.find((s) => s.sample)?.sample;
+  const runtime = x.manifest?.runtime;
+  return (
+    <>
+      <dl className="kv">
+        <dt>{tx("비밀값 검사 결과")}</dt>
+        <dd>{state("secrets")}</dd>
+        <dt>{tx("개인 경로 검사 결과")}</dt>
+        <dd>{state("private")}</dd>
+        <dt>{tx("실행 버전")}</dt>
+        <dd>{runtime ? tx("Studio {0} · 답변 규칙 {1} · Python {2}", runtime.studio_version, runtime.answer_rules_version, runtime.python) : "—"}</dd>
+        <dt>{tx("별도 환경 샘플 실행")}</dt>
+        <dd>{sample ? tx("실행함") : "—"}</dd>
+      </dl>
+      {sample && (
+        <>
+          <pre className="json" tabIndex={0} role="region" aria-label={tx("샘플 실행 명령")}>{sample.command}</pre>
+          <p className="verify-steps__msg">
+            {sample.kind === "answer" ? sample.result : tx("검색 결과 {0}개를 받았어요.", sample.count)}
+            {sample.documents.length > 0 && <>{" "}{tx("근거 자료: {0}", sample.documents.join(", "))}</>}
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
 export function ExportPage() {
   const { pid = "" } = useParams();
   const qc = useQueryClient();
@@ -90,7 +159,7 @@ export function ExportPage() {
       ) : (
         <div className="report">
           <div className="report__main">
-            <Card>
+            <Card title={tx("만들 패키지")}>
               <SelectField
                 id="ex-version"
                 label={tx("구성")}
@@ -163,10 +232,13 @@ export function ExportPage() {
                   {tx("구성 미리보기")}
                 </Button>
                 <Button variant="primary" disabled={!p || blockers.length > 0 || create.isPending} onClick={() => create.mutate()}>
-                  {tx("패키지 만들고 검증")}
+                  {tx("패키지 만들기")}
                 </Button>
               </div>
+              <p className="field__hint">{tx("만들면 이어서 새 폴더와 새 가상환경에서 샘플 질문까지 실행해 확인해요.")}</p>
             </Card>
+
+            {p && <PackageFacts p={p} />}
 
             {p && (
               <Card title={tx("파이썬·명령줄에서 쓰기")}>
@@ -255,6 +327,7 @@ export function ExportPage() {
                       );
                     })}
                   </ol>
+                  <PackageResult x={cur} />
                   {cur.verification.status === "failed" && <Notice tone="err">{tx("검증에 실패했어요. 패키지는 지우지 않았어요. 실패한 단계의 이유를 확인하고 다시 검증해 주세요. 오프라인이면 의존성 설치(새 venv) 단계에서 실패할 수 있어요.")}</Notice>}
                   <div className="row wrap">
                     {cur.status !== "queued" && cur.status !== "failed" && (

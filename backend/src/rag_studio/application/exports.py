@@ -15,6 +15,7 @@ import hashlib
 import importlib.metadata as md
 import io
 import json
+import platform
 import re
 import zipfile
 from pathlib import Path
@@ -23,15 +24,25 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from .. import secret_patterns
+from .. import __version__, secret_patterns
 from ..domain.schemas import PipelineSpec
 from ..errors import DomainError, NotFoundError
 from ..runtime import answer_evidence, answering, artifacts, engine, portable_external, portable_llm
 from ..runtime.cross_encoder import cross_model_of, cross_models_of
+from ..runtime.generate import ANSWER_RULES_VERSION
 from ..runtime.nodes import params_of
 from ..storage.files import FileStore, LocalFileStore
-from ..storage.models_data import Chunk, EvalCaseRow, ExportRow, IndexRow, PipelineVersion, Snapshot
-from . import adoption, budget, final_test, jobs, pipelines, snapshots
+from ..storage.models_data import (
+    Chunk,
+    Document,
+    DocumentRevision,
+    EvalCaseRow,
+    ExportRow,
+    IndexRow,
+    PipelineVersion,
+    Snapshot,
+)
+from . import adoption, budget, export_readme, final_test, jobs, pipelines, snapshots
 from .projects import get_project
 
 PKG_ROOT = Path(__file__).resolve().parents[1]  # backend/src/rag_studio
@@ -53,6 +64,11 @@ POLICIES = ("index_only", "include_text")
 INDEX_ONLY_META = frozenset(
     {"document_id", "document", "page", "revision_id", "seq", "char_start", "char_end", "machine_read"}
 )
+FORMAT = "rag-studio-export/1"
+PYTHON = ">=3.12"
+# 이 PC 사용자의 폴더 경로. 패키지를 받는 사람에게 이름이 드러난다.
+HOME_PATH = re.compile(r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s\"']+|(?<![\w.])/(?:home|Users)/[^/\s\"']+")
+CODE_FILES = ("server.py", "rag.py", "mcp_server.py", "prepare_models.py")
 MCP_DEPENDENCY = "mcp>=1.30,<3"
 MCP_TOOLS = ("search_knowledge", "answer_question", "package_info")
 
@@ -111,6 +127,29 @@ def _dep_versions(spec: PipelineSpec) -> list[tuple[str, str, str]]:
             )
         out.append((n, md.version(n), lic or "확인 필요"))
     return out
+
+
+def runtime_info() -> dict[str, str]:
+    """패키지를 실행할 버전들. 답변 규칙 버전이 같아야 Studio와 같은 답이 나온다."""
+    return {
+        "package_format": FORMAT,
+        "studio_version": __version__,
+        "answer_rules_version": ANSWER_RULES_VERSION,
+        "python": PYTHON,
+        "built_with_python": platform.python_version(),
+    }
+
+
+def contents(snap: Snapshot, include_text: bool, questions: int) -> dict[str, Any]:
+    """패키지에 들어가는 자료. 원본 파일·키·모델은 어떤 정책에서도 넣지 않는다."""
+    return {
+        "chunk_text": include_text,
+        "source_files": False,
+        "document_names": len(snap.revision_ids),
+        "test_questions": questions,
+        "api_keys": False,
+        "models": False,
+    }
 
 
 def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -210,6 +249,20 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
     checks.append(
         {"key": "secrets", "status": "ok", "message": "API 키는 넣지 않아요 — 생성 후 비밀값 패턴을 검사해요"}
     )
+    questions: list[str] = []
+    if snap is not None:
+        try:
+            questions = _fixture_questions(s, pid)
+        except DomainError as e:
+            blockers.append({"code": e.code, "message": e.message})
+        checks.append(
+            {
+                "key": "contents",
+                "status": "ok",
+                "message": f"파일 이름 {len(snap.revision_ids)}개와 확인용 질문 {len(questions)}개가 들어가요"
+                " (최종 시험 질문은 제외)",
+            }
+        )
     local_requested = body.get("enable_local_answer") is True
     local_node = next((n for n in online if n.type == "answer.llm"), None)
     if local_requested:
@@ -331,6 +384,7 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
     files = (
         [
             "README.md",
+            "README.en.md",
             "pyproject.toml",
             "requirements.txt",
             "requirements-mcp.txt",
@@ -371,6 +425,8 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
         "models": models,
         "dependencies": [{"name": n, "version": ver, "license": lic} for n, ver, lic in deps],
         "files": files,
+        "runtime": runtime_info(),
+        "contents": contents(snap, policy == "include_text", len(questions)) if snap else None,
     }
 
 
@@ -505,14 +561,14 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
         ]
     # 인용(문서·리비전·쪽·문자 위치)용 원문 범위. 글 내용이 아니라 숫자 좌표만 더한다.
     snap = s.get(Snapshot, x.snapshot_id)
+    assert snap is not None
     spans: dict[str, tuple[int, int]] = {}
-    if snap is not None:
-        for cid, char_start, char_end in s.execute(
-            select(Chunk.id, Chunk.char_start, Chunk.char_end).where(
-                Chunk.revision_id.in_(snap.revision_ids), Chunk.config_hash == snap.chunk_config_hash
-            )
-        ):
-            spans[str(cid)] = (int(char_start), int(char_end))
+    for cid, char_start, char_end in s.execute(
+        select(Chunk.id, Chunk.char_start, Chunk.char_end).where(
+            Chunk.revision_id.in_(snap.revision_ids), Chunk.config_hash == snap.chunk_config_hash
+        )
+    ):
+        spans[str(cid)] = (int(char_start), int(char_end))
     for c in corpus:
         span = spans.get(c["id"])
         if span is not None:
@@ -596,7 +652,7 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
         "[project]\n"
         f'name = "{re.sub(r"[^a-z0-9-]+", "-", x.name.lower()).strip("-") or "rag"}-export"\n'
         'version = "1.0.0"\n'
-        'requires-python = ">=3.12"\n'
+        f'requires-python = "{PYTHON}"\n'
         "dependencies = [\n" + "".join(f'    "{p}",\n' for p in pins) + "]\n\n"
         "[project.optional-dependencies]\n"
         f'mcp = ["{MCP_DEPENDENCY}"]\n\n'
@@ -604,10 +660,10 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
     )
     _write(root, "pyproject.toml", pyproject.encode("utf-8"))
     _write(root, "Dockerfile", _dockerfile(prepare).encode("utf-8"))
-    readme = _readme(
-        title, v.seq, v.config_hash, x, include_text, prepare, answer_enabled, local_enabled, external_enabled
-    )
-    _write(root, "README.md", readme.encode("utf-8"))
+    about = (v.seq, v.config_hash, x, include_text, prepare, answer_enabled, local_enabled, external_enabled)
+    _write(root, "README.md", export_readme.korean(title, *about).encode("utf-8"))
+    english = f"{x.name} (RAG Studio export, setup v{v.seq})"
+    _write(root, "README.en.md", export_readme.english(english, *about).encode("utf-8"))
 
     # 5) manifest(파일 해시·라이선스·모델)
     hashes = {
@@ -616,12 +672,14 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
         if p.is_file() and p.name != "manifest.json" and "__pycache__" not in p.parts
     }
     manifest = {
-        "format": "rag-studio-export/1",
+        "format": FORMAT,
+        "runtime": runtime_info(),
         "name": x.name,
         "spec": {"version_id": v.id, "version_seq": v.seq, "config_hash": v.config_hash},
         "snapshot_id": x.snapshot_id,
         "index": {"id": row.id, "offline_hash": row.offline_hash, "models": row.models, "chunk_count": row.chunk_count},
         "data_policy": x.options.get("data_policy"),
+        "contents": contents(snap, include_text, len(fixtures)),
         "dependencies": [{"name": n, "version": ver, "license": lic} for n, ver, lic in deps],
         "models": [
             {"node": n.id, "embedder": n.params.get("embedder"), **MODEL_INFO.get(str(n.params.get("embedder")), {})}
@@ -693,10 +751,46 @@ def _corpus_extras(raw: str) -> list[str]:
     return sorted(found)
 
 
+def _secret_sources(s: Session, snap: Snapshot) -> list[str]:
+    """비밀값이 적힌 자료. 원문을 빼도 색인의 낱말에 조각이 남으므로 정책과 관계없이 막는다."""
+    names = {
+        rid: name
+        for rid, name in s.execute(
+            select(DocumentRevision.id, Document.name)
+            .join(Document, Document.id == DocumentRevision.document_id)
+            .where(DocumentRevision.id.in_(snap.revision_ids))
+        )
+    }
+    found: dict[str, None] = {}
+    for rid, text in s.execute(
+        select(Chunk.revision_id, Chunk.text).where(
+            Chunk.revision_id.in_(snap.revision_ids), Chunk.config_hash == snap.chunk_config_hash
+        )
+    ):
+        name = names.get(rid, rid)
+        for kind in secret_patterns.find(text):
+            found[f"자료 {'(이름 가림)' if secret_patterns.find(name) else name}: {kind} 의심"] = None
+    return list(found)
+
+
+def _personal_paths(files: FileStore, texts: dict[str, str], include_text: bool) -> list[str]:
+    """이 PC의 폴더 경로가 든 파일. 동의하고 넣은 원문과 그 답은 자료 내용이라 보지 않는다."""
+    own = [str(Path.home())] + ([str(files.root)] if isinstance(files, LocalFileStore) else [])
+    allowed = ("index/", "fixtures/") if include_text else ()
+    return [
+        rel
+        for rel, text in texts.items()
+        if not rel.startswith(("rag_studio/", *allowed))
+        and (HOME_PATH.search(text) or any(_inside(path, text) or Path(path).as_posix() in text for path in own))
+    ]
+
+
 def scan_package(s: Session, files: FileStore, root: Path, x: ExportRow) -> list[dict[str, Any]]:
-    """비밀값 패턴·금지 파일 · (색인만 정책이면) 원문 문장과 표 셀 포함 여부."""
+    """비밀값 패턴·금지 파일 · 이 PC의 경로 · (색인만 정책이면) 원문 문장과 표 셀 포함 여부."""
     results: list[dict[str, Any]] = []
-    found: list[str] = []
+    snap = s.get(Snapshot, x.snapshot_id)
+    assert snap is not None
+    found = _secret_sources(s, snap)
     texts: dict[str, str] = {}
     for p in sorted(root.rglob("*")):
         if not p.is_file() or "__pycache__" in p.parts:
@@ -710,8 +804,9 @@ def scan_package(s: Session, files: FileStore, root: Path, x: ExportRow) -> list
             continue
         text = data.decode("utf-8", errors="replace")
         texts[rel] = text
+        code = rel.startswith("rag_studio/") or rel in CODE_FILES  # 이 저장소가 쓴 코드
         for i, line in enumerate(text.splitlines(), 1):
-            for name in secret_patterns.scan_line(line):
+            for name in secret_patterns.scan_line(line) if code else secret_patterns.find(line):
                 found.append(f"{rel}:{i}: {name} 의심")
     results.append(
         {
@@ -720,9 +815,15 @@ def scan_package(s: Session, files: FileStore, root: Path, x: ExportRow) -> list
             "message": "비밀값·금지 파일 없음" if not found else f"비밀값 의심 {len(found)}건: {'; '.join(found[:5])}",
         }
     )
+    paths = _personal_paths(files, texts, x.options.get("data_policy") == "include_text")
+    results.append(
+        {
+            "key": "private",
+            "status": "fail" if paths else "ok",
+            "message": "이 PC의 폴더 경로 없음" if not paths else f"이 PC의 폴더 경로가 있어요: {', '.join(paths[:5])}",
+        }
+    )
     if x.options.get("data_policy") == "index_only":
-        snap = s.get(Snapshot, x.snapshot_id)
-        assert snap is not None
         sentences: set[str] = set()
         for t in s.scalars(
             select(Chunk.text).where(
@@ -753,6 +854,9 @@ def scan_package(s: Session, files: FileStore, root: Path, x: ExportRow) -> list
     return results
 
 
+SCAN_LABELS = {"secrets": "비밀값 검사", "private": "개인 경로 검사", "raw_text": "원문 포함 검사"}
+
+
 @jobs.handler("export.build")
 def _build(ctx: jobs.JobContext) -> None:
     files = ctx.files
@@ -773,7 +877,7 @@ def _build(ctx: jobs.JobContext) -> None:
         )
         scans = scan_package(s, files, package_dir(files, x), x)
         for r in scans:
-            steps.append({"key": r["key"], "label": "비밀값 검사" if r["key"] == "secrets" else "원문 포함 검사", **r})
+            steps.append({"label": SCAN_LABELS[r["key"]], **r})
         failed = any(r["status"] == "fail" for r in scans)
         x.manifest = manifest
         x.status = "failed" if failed else "built"
@@ -798,7 +902,10 @@ def _build(ctx: jobs.JobContext) -> None:
             jobs.submit(s, ctx.project_id, "export.verify", {"export_id": ctx.params["export_id"]})
     if failed:
         raise DomainError(
-            "EXPORT_SCAN_FAILED", "패키지 검사에서 비밀값 또는 원문이 발견됐어요", stage="export", retryable=False
+            "EXPORT_SCAN_FAILED",
+            "패키지 검사에서 비밀값, 개인 경로 또는 원문이 발견됐어요",
+            stage="export",
+            retryable=False,
         )
 
 
@@ -874,178 +981,3 @@ def _dockerfile(cross: bool = False) -> str:
         "COPY . .\n" + ("RUN python prepare_models.py\n" if cross else "") + "EXPOSE 8000\n"
         'CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000"]\n'
     )
-
-
-def _readme(
-    title: str,
-    seq: int,
-    config_hash: str,
-    x: ExportRow,
-    include_text: bool,
-    cross: bool = False,
-    answer_enabled: bool = False,
-    local_enabled: bool = False,
-    external_enabled: bool = False,
-) -> str:
-    answer_note = (
-        "추출형 답변: POST /answer (question, history). 답변·기권·인용 청크 ID 검증. 외부 API 호출 없음. "
-        "include_citation_details=true를 보내면 답 안의 [번호]와 원문 위치를 citation_details로 함께 받아요."
-        if answer_enabled
-        else "이 패키지는 검색 전용이며 /answer는 지원하지 않아요."
-    )
-    if local_enabled:
-        answer_note = (
-            "로컬 LLM: POST /answer. 같은 컴퓨터의 127.0.0.1:11434에 모델을 설치해야 해요. "
-            "Docker 내부에서 호스트 Ollama 연결은 지원하지 않아요. 인용 계약 검증은 정답률 보장이 아니에요."
-        )
-    if external_enabled:
-        answer_note = (
-            "외부 LLM: POST /answer, confirm_paid=true 및 X-Export-Owner 헤더. "
-            "실행 전에 RS_EXPORT_ALLOW_PAID=1, RS_EXPORT_API_KEY, 32자 이상 RS_EXPORT_OWNER_TOKEN, "
-            "RS_EXPORT_MAX_CALLS(1~10000)를 직접 설정하세요. 자동 재시도·자동 유료 검증은 없어요. "
-            "호출 상한은 단일 프로세스에서만 유지되며 재시작 시 초기화돼요. "
-            "공급자 비용 한도는 별도로 설정하세요. 외부 전송 및 과금에 책임이 있어요. "
-            "로컬호스트 단일 worker로만 실행하고 공용 인터넷에 노출하지 마세요."
-        )
-    return f"""# {title}
-
-RAG Studio에서 평가한 구성(v{seq}, 구성 해시 `{config_hash[:16]}`)을 RAG Studio 없이 실행하는 검색 서버예요.
-같은 PipelineSpec(`spec.json`)·같은 실행 엔진(`rag_studio/`)·같은 색인(`index/`)을 써서 Studio와 같은 검색 순위를 내요.
-
-## 실행 (Python 3.12 필요)
-
-uv를 쓰면:
-
-```
-uv sync
-{"uv run python prepare_models.py" if cross else ""}
-uv run uvicorn server:app --port 8000
-```
-
-pip만 쓰면(Windows PowerShell):
-
-```
-python -m venv .venv
-.venv\\Scripts\\python -m pip install -r requirements.txt
-{".venv/Scripts/python.exe prepare_models.py" if cross else ""}
-.venv\\Scripts\\python -m uvicorn server:app --port 8000
-```
-
-macOS·Linux는 `.venv/bin/python`을 쓰세요.
-Docker: `docker build -t {x.name.lower()} .` 후 `docker run -p 127.0.0.1:8000:8000 {x.name.lower()}`.
-
-이 서버에는 로그인이 없어서 이 컴퓨터의 주소(127.0.0.1, localhost)로 온 요청만 받아요.
-다른 컴퓨터에 열려면 로그인을 확인하는 프록시를 앞에 두고, 그 이름을 `RS_EXPORT_ALLOWED_HOSTS`에 쉼표로 적으세요.
-
-## 사용
-
-- `GET /health` — 상태와 구성 해시
-- `POST /query` — `{{"question": "..."}}` → 검색 후보(순위·청크 ID·점수·메타{"·청크 글" if include_text else ""})
-- 선택형 프레임워크 연동: 별도 환경에 langchain-core==1.9.2, langgraph==1.2.25 설치 후
-  Python에서 `from server import langchain_retriever, langgraph_search`를 사용하세요.
-  `langchain_retriever().invoke("질문")`는 Document 목록,
-  `langgraph_search().invoke({{"question": "질문"}})`는 검색 결과와 근거 상태를 돌려줘요.
-  유료 생성은 자동 실행하지 않아요. 외부 추적과 콜백은 끄고 별도 환경에서 사용하세요.
-
-## 파이썬 코드와 명령줄에서 쓰기
-
-```python
-from rag import Rag
-
-rag = Rag()
-rag.search("질문", top_k=5)["results"]   # 순위·청크 ID·점수·근거 위치
-rag.answer("질문")                        # answer·citations·abstained
-```
-
-```
-python rag.py search "질문" --top-k 5
-python rag.py answer "질문" --json
-python rag.py info
-python rag.py verify
-```
-
-이 폴더에서 실행하세요(다른 폴더의 코드에서는 `sys.path`에 이 폴더를 더하세요). HTTP·MCP와 같은 색인과 코드를
-쓰고, `--history "앞선 질문"`으로 대화 맥락을 줄 수 있어요. 외부 LLM 답변은 HTTP 서버에서만 실행해요.
-임베딩 모델을 쓰는 구성은 첫 실행 때 모델 파일을 huggingface.co에서 받고, 그 뒤에는 인터넷 없이 돌아요.
-질문과 자료는 보내지 않아요. 빈 질문이나 깨진 패키지는 오류(종료 코드 1)로 끝나요.
-`verify`는 `fixtures/expected.json`과 순위·근거 위치·답변·인용을 비교하고, 하나라도 다르면 종료 코드 1을 내요.
-
-### EN — use without RAG Studio
-
-Python 3.12. Create a virtual environment, `pip install -r requirements.txt`, then from this folder:
-
-```
-python rag.py search "your question" --top-k 5
-python rag.py answer "your question" --json
-python rag.py verify
-uvicorn server:app --port 8000   # GET /health, POST /query, POST /answer
-```
-
-`from rag import Rag` gives the same results in Python. No RAG Studio install or database is needed, and your
-questions and sources stay on this computer. A setup that uses an embedding model downloads the model file from
-huggingface.co on the first run; after that it works offline. When the evidence is not enough, `answer` returns
-`abstained: true` and `answer: null`. The HTTP server has no sign-in, so it accepts only requests sent to this computer
-(127.0.0.1 or localhost). To open it to others, put a proxy with sign-in in front and list its name in
-`RS_EXPORT_ALLOWED_HOSTS`. An empty question or a broken package is an error (exit code 1). `verify`
-compares ranks, evidence locations, answers and citations with the results saved in Studio.
-
-## MCP 서버로 쓰기 (Claude Code · Cursor · Claude Desktop)
-
-이 패키지에는 로컬 stdio MCP 서버 `mcp_server.py`가 들어 있어요. AI 에이전트가 검색과 근거 기반 답변을
-도구로 바로 부를 수 있어요. 공식 Python `mcp` 패키지(MIT)는 선택 의존성이라 기본 설치에는 들어가지 않아요.
-
-uv를 쓰면(설치 없이 한 번에 실행):
-
-```
-uv run --with mcp python mcp_server.py
-```
-
-pip만 쓰면:
-
-```
-python -m pip install -r requirements-mcp.txt
-python mcp_server.py
-```
-
-`mcp.config.example.json`을 Claude Desktop · Claude Code(`.mcp.json`) · Cursor(`.cursor/mcp.json`)의 MCP 설정에
-붙여 넣고 `/ABSOLUTE/PATH/TO/{x.name}` 부분만 이 폴더의 절대 경로로 바꾸세요.
-
-Claude Code CLI:
-
-```
-claude mcp add {x.name} -- uv run --with mcp --directory /absolute/path/to/{x.name} python mcp_server.py
-```
-
-도구:
-- `search_knowledge(query, top_k=5)` — 검색 순위와 문서·리비전·쪽·문자 위치 인용
-- `answer_question(query)` — `answer`, `citations`, `abstained`를 돌려줘요. 근거가 부족하거나
-  색인만 있는 패키지면 기권해요.
-- `package_info()` — 구성 해시·매니페스트 해시·검색 모드·문서 수 (비밀값·API 키 없음)
-
-기본 실행은 표준 입출력(stdio)만 쓰고 외부로 전송하지 않으며, 색인은 읽기만 해요. 외부 LLM(유료) 답변은
-MCP 도구에서 호출하지 않아요 — 그 구성은 HTTP 서버의 `/answer`(소유자 인증)를 쓰세요.
-`mcp` 패키지가 없으면 설치 방법을 안내하는 메시지를 내고 끝나요.
-
-### EN — MCP server (optional, stdio)
-
-```
-uv run --with mcp python mcp_server.py
-# or: python -m pip install -r requirements-mcp.txt && python mcp_server.py
-```
-
-Paste `mcp.config.example.json` into your Claude Desktop / Claude Code / Cursor MCP config, replace the
-placeholder path with this folder's absolute path, and call the `search_knowledge`, `answer_question`,
-and `package_info` tools. The server speaks stdio only, is read-only, makes no network requests by default,
-and `answer_question` returns `answer`, `citations`, and `abstained` (true when grounded evidence is insufficient).
-
-## 들어 있는 것 / 없는 것
-
-- MCP 서버: `mcp_server.py`(stdio) · `mcp.config.example.json` · `requirements-mcp.txt`(선택 의존성 mcp, MIT)
-- 데이터 정책: {"원문 포함(청크 글 포함, 동의함)" if include_text else "색인만 — 청크 글과 원본 문서는 넣지 않았어요"}
-- API 키·비밀값은 넣지 않았어요. 파일 목록·해시·의존성 라이선스·모델은 `manifest.json`에 있어요.
-- `fixtures/expected.json`: Studio에서 같은 질문으로 낸 검색 순위·근거 위치·답변(독립 실행 검증의 기준)
-- Cross-Encoder 모델 파일은 배포하지 않아요. 필요한 구성은 prepare_models.py로
-  원본 고정 리비전을 내려받고 파일 해시를 확인하세요.
-- {answer_note}
-- 근거 위치(문서·리비전·쪽·문자 범위)는 검색과 답변 모두에서 돌려줘요. 외부 답변의 정답률과 과금은 검증하지 않아요.
-"""

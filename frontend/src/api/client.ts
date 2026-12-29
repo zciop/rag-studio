@@ -1075,6 +1075,35 @@ export interface ExportPreview {
   models: { node: string; embedder: string; license: string; download: boolean }[];
   dependencies: { name: string; version: string; license: string }[];
   files: string[];
+  runtime?: ExportRuntime;
+  contents?: ExportContents | null;
+}
+
+export interface ExportRuntime {
+  package_format: string;
+  studio_version: string;
+  answer_rules_version: string;
+  python: string;
+  built_with_python: string;
+}
+
+export interface ExportContents {
+  chunk_text: boolean;
+  source_files: boolean;
+  document_names: number;
+  test_questions: number;
+  api_keys: boolean;
+  models: boolean;
+}
+
+export interface ExportSample {
+  command: string;
+  question: string;
+  kind: "answer" | "search";
+  result: string | null;
+  count: number;
+  documents: string[];
+  python: string;
 }
 
 export interface ExportStep {
@@ -1084,6 +1113,7 @@ export interface ExportStep {
   message?: string;
   detail?: string;
   seconds?: number;
+  sample?: ExportSample;
   diffs?: { question: string; first_diff_rank: number; studio: string[]; export: string[] }[];
 }
 
@@ -1096,7 +1126,7 @@ export interface ExportInfo {
   options: { data_policy: "index_only" | "include_text"; consented: boolean };
   status: "queued" | "built" | "failed" | "verified" | "verify_failed";
   checks: ExportCheck[];
-  manifest: { files: Record<string, string>; dependencies: { name: string; version: string; license: string }[]; fixture_questions: number } | null;
+  manifest: { files: Record<string, string>; dependencies: { name: string; version: string; license: string }[]; fixture_questions: number; runtime?: ExportRuntime; contents?: ExportContents } | null;
   verification: { status: "not_run" | "running" | "passed" | "failed"; steps: ExportStep[]; failed_step?: string; verified_dir?: string };
   job_id: string | null;
   created_at: string;

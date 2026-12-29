@@ -1,10 +1,12 @@
 import { experimentEn } from "./catalog.experiment";
 // 화면 문구의 영어 표. 키는 화면 코드의 tx("…")에 적힌 한국어와 글자까지 같아야 한다(tx.test.ts).
 import { exportEn } from "./catalog.export";
+import { languageEn } from "./catalog.language";
 
 export const EN: Readonly<Record<string, string>> = {
   ...exportEn,
   ...experimentEn,
+  ...languageEn,
   "앱 설정": "App settings",
   "이 PC 전체에 적용돼요. 프로젝트별 선택은 각 프로젝트 설정에서 바꿔요.": "These apply to this whole PC. Per-project choices are in each project's settings.",
   "설정 영역": "Settings sections",

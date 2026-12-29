@@ -1,2 +1,2 @@
-allganize=full
+allganize=done
 multihop=done

@@ -84,7 +84,7 @@
       "PASS": 1
     },
     "independent_insufficient": {
-      "EXTERNAL_VERIFICATION_PENDING": 1
+      "EXTERNAL_VERIFICATION_PENDING": 3
     },
     "contract_tests": {
       "PASS": 19

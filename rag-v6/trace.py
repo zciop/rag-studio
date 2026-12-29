@@ -306,8 +306,9 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         False,
         ["application/auto_optimize.py", "application/improvement_cycle.py", "application/acceptance_collect.py"],
         ["test_optimize.py", "test_learning.py", "test_acceptance_collect.py", "test_acceptance_kits.py"],
-        "후보 탐색 + v6-15 같은 조건 기준·후보 평가 짝 수집기(잠근 test 문항만 근거, 생성 문항은 합성)."
-        " 독립 자료 +5pp 측정 대기",
+        "후보 탐색 + v6-15 평가 짝 수집기. 2026-12-30 독립 실측(Allganize KO, 로컬 검색·qwen2.5:1.5b 생성):"
+        " 잠근 test 26문항에서 recall@5 0.885→0.962(+7.7%p, 2승 0패)이나 30문항 미만이라 TOO_FEW."
+        " 최적화기 자체 확인(check 20문항 nDCG)은 개선을 확인하지 못해 기준 유지로 끝남",
     ),
     (
         "B08",
@@ -392,7 +393,9 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
             "test_acceptance_collect.py",
             "test_acceptance_kits.py",
         ],
-        "실패 원인 가설·수정 후 재평가 + v6-15 단일 변수 개입 평가 짝 수집기. 독립 자료 +5pp 측정 대기",
+        "실패 원인 가설·수정 후 재평가 + v6-15 단일 변수 개입 수집기. 2026-12-30 독립 실측(Allganize KO):"
+        " dev 47문항 진단은 검색 누락 10문항이었으나 검색기 하나라 후보 수 늘리기가 효과 없음(NO_EFFECT)이라"
+        " 적용할 단일 변수 수정이 없었고, test 24문항이라 TOO_FEW",
     ),
     (
         "D02",
@@ -434,7 +437,8 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         False,
         ["application/auto_optimize.py", "application/optimization.py", "application/acceptance_collect.py"],
         ["test_optimize.py", "test_step09.py", "test_acceptance_collect.py", "test_acceptance_kits.py"],
-        "자동 최적화+되돌리기 + v6-15 평가 짝·되돌리기 확인(단계 기록과 활성 버전) 수집기. 독립 개선 측정 대기",
+        "자동 최적화+되돌리기 + v6-15 평가 짝·되돌리기 확인 수집기. 2026-12-30 독립 실측(B03과 같은 연구 실행):"
+        " test 26문항 recall +7.7%p이나 TOO_FEW. 최적화기가 승인 대기로 끝나지 않아 승인·되돌리기(복원) 확인은 못 함",
     ),
     (
         "D06",
@@ -522,8 +526,10 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
             "api/integrations.py",
         ],
         ["test_agent_runtime.py", "test_acceptance_kits.py"],
-        "v6-14 내장 에이전트 실행기(계획·하위 에이전트·메모·예산) + Deep Agents 패키지 연결부(없으면 미설치 안내)."
-        " 모델은 예산 경계(budget.call)로만, 로컬 Ollama는 CI 실제 실행. 외부 모델·같은 예산 +5pp는 키가 있어야 측정",
+        "v6-14 내장 에이전트 실행기 + Deep Agents 연결부."
+        " 2026-12-30 독립 실측(MultiHop-RAG 40문항, 로컬 qwen2.5:1.5b):"
+        " 에이전트 근거 recall이 고정 검색 상위 5개보다 낮음(-0.42, 0승 33패, 안전 회귀 1) → FAIL."
+        " 대부분 단계 한도 소진. Deep Agents 패키지·외부 모델로는 재지 않음(키 필요)",
     ),
     (
         "C04",
@@ -533,9 +539,9 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         False,
         ["runtime/agent_loop.py", "application/agent_service.py"],
         ["test_agent_runtime.py", "test_acceptance_kits.py"],
-        "v6-14 근거 찾기·확인 하위 에이전트(mode=specialists)와"
-        " 같은 한도 단일 대비 비교 수집기(agent:compare → C04 기록)."
-        " 실제 모델로 잰 비교가 없어 인수 측정 대기",
+        "v6-14 근거 찾기·확인 하위 에이전트와 C04 비교 수집기. 2026-12-30 독립 실측(MultiHop-RAG 40문항, 로컬"
+        " qwen2.5:1.5b): 품질 같음(둘 다 0)·토큰 +26.6% → FAIL. 1.5b 에이전트가 거의 한도 소진."
+        " 외부 모델 비교는 키 필요",
     ),
     (
         "C05",
@@ -545,8 +551,9 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         False,
         ["application/context_budget.py"],
         ["test_context_impact.py"],
-        "v6-08 끝난 평가의 후보로 겹침 제거·글자 예산 문맥을 만들고 정답 근거 재현율 하락을 잰다(글자 기준)."
-        " 답변 품질은 생성기 재실행이 필요해 NOT_MEASURED, 30문항 미만이면 판정 없음. 인수 NOT_MET",
+        "v6-08 문맥 줄이기 보고 + answer.llm context_keep."
+        " 2026-12-30 독립 실측(MultiHop-RAG 60문항, 로컬 qwen2.5:1.5b):"
+        " 토큰 -30.6%·답 F1 하락 없음 → PASS. 다만 1.5b 답 60개 중 46~49개가 인용 실패(0점)라 품질 판정은 약함",
     ),
     (
         "D09",
@@ -556,8 +563,9 @@ FEATURES: list[tuple[str, str, str, str, bool, list[str], list[str], str]] = [
         False,
         ["application/routing.py", "application/budget.py", "application/acceptance_collect.py"],
         ["test_routing.py", "test_budget_reservations.py", "test_acceptance_collect.py", "test_acceptance_kits.py"],
-        "비용 한도 안 라우팅 + v6-15 고정 모델 대비 비용·품질 짝 수집기(예산 경계 밖 유료 호출을 승인 우회로 셈)."
-        " 외부 모델 키가 있어야 측정",
+        "비용 한도 안 라우팅 + v6-15 비용·품질 짝 수집기. 2026-12-30 무료 확인(Allganize, 로컬 Ollama 켬):"
+        " 라우팅 결과 tier none(모델 고르지 못함, 이유는 기록 안 됨), 외부 연결 0."
+        " '고정 고성능 모델 대비 비용 20%' 판정은 외부 모델 키가 있어야 잴 수 있음",
     ),
     (
         "F03",

@@ -12,7 +12,7 @@ import hmac
 import io
 import secrets
 from collections import Counter
-from typing import Any
+from typing import Any, NamedTuple
 
 from sqlalchemy.orm import Session
 
@@ -50,8 +50,15 @@ def _salted(s: Session, pid: str, eid: str) -> EvaluationRow:
     return ev
 
 
-def _rows(s: Session, pid: str, eid: str) -> tuple[list[list[str]], dict[str, int], int]:
-    ev = _salted(s, pid, eid)
+class Answer(NamedTuple):
+    case_id: str
+    question: str
+    answer: str
+    evidence: str
+
+
+def answers(s: Session, eid: str) -> tuple[list[Answer], dict[str, int], int]:
+    """사람이 읽을 답. 개인정보를 가리고 표에 넣을 수 있게 다듬는다. (답, 가린 개수, 읽을 답이 없는 문항 수)"""
     hidden: dict[str, int] = {}
 
     def clean(text: str) -> str:
@@ -77,9 +84,15 @@ def _rows(s: Session, pid: str, eid: str) -> tuple[list[list[str]], dict[str, in
         ]
         # 먼저 가리고 자른다. 거꾸로 하면 경계에 걸린 번호를 알아보지 못한다.
         evidence = clean(" ".join(texts.get(c, "") for c in dict.fromkeys(used)))[:EVIDENCE_CHARS]
-        rows.append([_token(ev, r.case_id), *map(_cell, (clean(run.question), clean(answer), evidence))])
+        rows.append(Answer(r.case_id, *map(_cell, (clean(run.question), clean(answer), evidence))))
+    return rows, hidden, skipped
+
+
+def _rows(s: Session, pid: str, eid: str) -> tuple[list[list[str]], dict[str, int], int]:
+    ev = _salted(s, pid, eid)
+    found, hidden, skipped = answers(s, eid)
     # 번호 순서로 섞어 원래 문항 순서를 드러내지 않는다.
-    return sorted(rows), hidden, skipped
+    return sorted([_token(ev, a.case_id), *a[1:]] for a in found), hidden, skipped
 
 
 def _cell(text: str) -> str:

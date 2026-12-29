@@ -120,7 +120,10 @@ test("개발자: 평가를 재현하고, 나빠진 후보는 막히고, 거절�
   await call(api, "post", `${base}/auto-evaluation`, { count: 20 });
   await settled(api, pid);
   const did = String(((await call(api, "get", `${base}/datasets`)) as Data[]).find((d) => Number(d.case_count) > 0)!.id);
-  for (const c of (await call(api, "get", `${base}/datasets/${did}/cases`)) as Data[]) await call(api, "patch", `${base}/cases/${c.id}`, { review_status: "reviewed" });
+  // 자료 ID가 매번 달라 나뉘는 결과도 달라진다. 답이 없는 질문만 개발용에 들어가면 잃을 정답이 없으므로, 근거가 있는 문항만 검수한다.
+  const answerable = ((await call(api, "get", `${base}/datasets/${did}/cases`)) as Data[]).filter((c) => (c.gold_locators as unknown[]).length);
+  expect(answerable.length).toBeGreaterThan(3);
+  for (const c of answerable) await call(api, "patch", `${base}/cases/${c.id}`, { review_status: "reviewed" });
   const frozen = String((await call(api, "post", `${base}/datasets/${did}:freeze`)).frozen.id);
   await page.goto(`${base}/tools`);
   await page.getByRole("button", { name: "구성 점검하기 시작" }).click();

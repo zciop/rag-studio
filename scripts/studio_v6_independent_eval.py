@@ -738,6 +738,7 @@ def run_allganize(
     revs = lab.revisions()
     by_name = {d["name"]: f"d{d['doc']:02d}.pdf" for d in ok}
     rows: dict[str, list[dict[str, Any]]] = {"dev": [], "check": [], "test": []}
+    no_text: Counter[str] = Counter()
     for q in sorted(sp["eligible"], key=lambda q: order_key(seed, q["id"])):
         doc_id, rev = revs[by_name[q["file"]]]
         gold = []
@@ -747,7 +748,11 @@ def run_allganize(
                 gold.append(
                     {"document_id": doc_id, "revision_id": rev, "page": page, "char_start": rng[0], "char_end": rng[1]}
                 )
-        rows[sp["split"][q["id"]]].append(q | {"gold": gold})
+        if gold:
+            rows[sp["split"][q["id"]]].append(q | {"gold": gold})
+        else:
+            no_text[sp["split"][q["id"]]] += 1  # 정답 쪽에 글자 층이 없다(사전등록: gold 없음으로 뺌)
+    out["page_text_missing"] = dict(no_text)
     if pilot:
         rows = {k: v[:pilot] for k, v in rows.items()}
     source = "sample" if pilot else "independent"

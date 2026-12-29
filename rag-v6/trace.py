@@ -10,6 +10,8 @@
   독립 측정 입력을 여기서 다시 채점해 PASS·FAIL을 정한다. 입력이 없으면 EXTERNAL_VERIFICATION_PENDING
   (구현은 됐고 외부 자료·사람·키·호스트 측정만 남음)이다. 결과 파일만 고쳐서는 통과가 되지 않는다.
 - 진행률(progress_pct)은 그대로 두고, 지표 8개(metrics)를 따로 낸다.
+- 인수 판정마다 근거 종류(evidence_basis)를 적는다: independent_measurement(독립 자료 실측), contract_tests(계약·회귀
+  시험 junit), synthetic_or_sample(합성·예행 기록, 근거 아님). summary.acceptance_by_basis에서 따로 센다.
 - 연구 14개는 실험을 돌린 기록이 없으면 NOT_RUN이다. 합성 자료 결과는 독립 성능 근거로 세지 않는다.
 - 원본 명세(v6 ZIP의 feature_integration.csv·research_trace.csv)는 비공개 계획이라 저장소에 올리지 않는다.
   여기에는 ID·기능 이름과 v5 대응만 둔다.
@@ -928,6 +930,14 @@ def build(junit: dict[str, Counter[str]], accept_dir: Path = ACCEPT_DIR) -> dict
             acceptance = "NOT_RUN"
         else:
             acceptance = "PASS" if tests_ok else "FAIL"
+        if measured and measured["evidence"] and acceptance in ("PASS", "FAIL"):
+            basis = "independent_measurement"  # 개발에 쓰지 않은 자료로 잠근 test 문항에서 잰 실제 실행
+        elif measured:
+            basis = "synthetic_or_sample"  # 기록은 있지만 합성·예행 자료라 근거가 아님
+        elif reuse and acceptance in ("PASS", "FAIL"):
+            basis = "contract_tests"  # 기준이 '기존 계약·회귀 시험 통과'인 기능: junit 결과
+        else:
+            basis = ""
         rows.append(
             dict(
                 id=fid,
@@ -944,6 +954,8 @@ def build(junit: dict[str, Counter[str]], accept_dir: Path = ACCEPT_DIR) -> dict
                 external=bool(kit and set(kit.needs) & EXTERNAL_NEEDS),
                 human=bool(kit and set(kit.needs) & HUMAN_NEEDS),
                 measured=measured["verdict"] if measured else "",
+                measured_source=measured["source"] if measured else "",
+                evidence_basis=basis,
                 note=note,
             )
         )
@@ -976,6 +988,10 @@ def build(junit: dict[str, Counter[str]], accept_dir: Path = ACCEPT_DIR) -> dict
         "scope_counts": dict(Counter(r["scope"] for r in rows)),
         "weights": WEIGHT,
         "metrics": metrics(rows, research, bool(junit)),
+        "acceptance_by_basis": {
+            b: dict(Counter(r["acceptance"] for r in rows if r["evidence_basis"] == b))
+            for b in ("independent_measurement", "contract_tests", "synthetic_or_sample")
+        },
     }
     return {
         "summary": summary,

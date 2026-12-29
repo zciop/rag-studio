@@ -197,8 +197,15 @@ def test_trace_rescores_saved_inputs(tmp_path: Path):
     passed = {r["id"]: r for r in trace.build({}, tmp_path)["features"]}
     assert passed["C05"]["acceptance"] == "PASS"
     (tmp_path / "C05.json").write_text(json.dumps({**payload("C05", rows), "source": "synthetic", "verdict": "PASS"}))
+    assert (
+        passed["C05"]["evidence_basis"] == "independent_measurement"
+        and passed["C05"]["measured_source"] == "independent"
+    )
     fake = {r["id"]: r for r in trace.build({}, tmp_path)["features"]}
     assert fake["C05"]["acceptance"] == "EXTERNAL_VERIFICATION_PENDING"  # 합성 자료·결과 칸 고치기는 통과가 아니다
+    assert fake["C05"]["evidence_basis"] == "synthetic_or_sample"  # 독립 실측과 따로 센다
+    basis = trace.build({}, tmp_path)["summary"]["acceptance_by_basis"]
+    assert basis["synthetic_or_sample"] == {"EXTERNAL_VERIFICATION_PENDING": 1} and basis["contract_tests"] == {}
     m = trace.build({}, tmp_path)["summary"]["metrics"]
     assert set(m) >= {
         "code_implemented",

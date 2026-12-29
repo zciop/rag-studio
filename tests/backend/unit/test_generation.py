@@ -252,8 +252,8 @@ def test_context_keep_outside_range_is_rejected():
     from rag_studio.runtime.nodes import AnswerLLMP
 
     with pytest.raises(ValueError):
-        AnswerLLMP(context_keep=0.2)
-    assert AnswerLLMP().context_keep == 1.0
+        AnswerLLMP.model_validate({"context_keep": 0.2})
+    assert AnswerLLMP.model_validate({}).context_keep == 1.0
 
 
 def test_paid_provider_gate_zero_calls(client: TestClient, app, monkeypatch: pytest.MonkeyPatch):

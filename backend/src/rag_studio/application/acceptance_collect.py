@@ -137,7 +137,10 @@ def _source(s: Session, ev: Any, asked: Any) -> tuple[str, list[str]]:
 
 
 def evaluations_pair(s: Session, pid: str, body: Any) -> dict[str, Any]:
-    """같은 평가셋·스냅샷·split·k·mode의 기준(baseline)·후보(candidate) 평가로 문항별 짝 기록을 만든다."""
+    """같은 평가셋·스냅샷·split·k·mode의 기준(baseline)·후보(candidate) 평가로 문항별 짝 기록을 만든다.
+
+    실행 실패로 채점된 문항은 지표 정책(실패 0점, 분모 포함)대로 0점으로 넣고 그 수를 collector.failed_as_zero에 적는다.
+    """
     from .evaluations import get_evaluation, results_of
 
     get_project(s, pid)
@@ -172,10 +175,16 @@ def evaluations_pair(s: Session, pid: str, body: Any) -> dict[str, Any]:
 
         tracked = evaluation_cost(s, cand.id)["tracked_calls"]
     records = []
+    failed_as_zero = 0
     for cid in [c for c in base.case_ids if c in a and c in b]:
         va, vb = (a[cid].values or {}).get(metric) or {}, (b[cid].values or {}).get(metric) or {}
-        if va.get("status") != "scored" or vb.get("status") != "scored":
+        # 지표 정책과 같게: 실행 실패(failed)는 0점으로 분모에 넣고, 정의상 제외·미지원은 짝에서 뺀다
+        if va.get("status") not in ("scored", "failed") or vb.get("status") not in ("scored", "failed"):
             continue
+        if "failed" in (va.get("status"), vb.get("status")):
+            failed_as_zero += 1
+        va = {"value": va["value"] if va.get("status") == "scored" else 0.0}
+        vb = {"value": vb["value"] if vb.get("status") == "scored" else 0.0}
         ca, cb = _cost(a[cid]), _cost(b[cid])
         if kit in COST_KITS:
             if ca is None or cb is None:
@@ -205,7 +214,7 @@ def evaluations_pair(s: Session, pid: str, body: Any) -> dict[str, Any]:
         "collected_at": body.get("collected_at"),
         "description": f"{metric} · {base.id} 대 {cand.id} · split {cand.split}",
         "records": records,
-        "collector": {"name": "evaluations_pair", "metric": metric, "notes": notes},
+        "collector": {"name": "evaluations_pair", "metric": metric, "notes": notes, "failed_as_zero": failed_as_zero},
     }
 
 

@@ -456,3 +456,32 @@ def test_compare_rejects_unknown_kit(app, client):
     with app.state.db.session() as s, pytest.raises(DomainError) as e:
         agent_service.compare(s, app.state.files, pid, {"kit": "D09", "dataset_id": "x", "model": "m"})
     assert e.value.code == "VALIDATION_ERROR"
+
+
+def test_compare_counts_a_format_failure_as_zero_and_keeps_going(app, client):
+    """모델이 정한 형식으로 끝내 답하지 못한 문항은 0점(실패)으로 적고, 다른 문항 측정은 계속한다."""
+    from rag_studio.application import agent_service
+
+    pid, _, _ = ready(client, app)
+    did = client.get(f"/api/v1/projects/{pid}/datasets").json()["data"][0]["id"]
+    seen: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        n = len(seen)
+        content = "형식 없는 글" if n <= 2 else json.dumps({"action": "final", "answer": "x", "evidence_ids": []})
+        return httpx.Response(200, json={"message": {"content": content}, "prompt_eval_count": 7, "eval_count": 3})
+
+    with app.state.db.session() as s:
+        out = agent_service.compare(
+            s,
+            app.state.files,
+            pid,
+            {"kit": "C04", "dataset_id": did, "limit": 1, "model": "fake-local"},
+            transport=httpx.MockTransport(handle),
+        )
+        s.rollback()
+    row = out["records"][0]
+    assert row["baseline_status"] == "output_invalid" and row["baseline_quality"] == 0.0
+    assert row["baseline_cost"] == 20.0  # 실패한 문항도 쓴 토큰은 센다
+    assert row["candidate_status"] == "completed"

@@ -41,6 +41,9 @@ jobs:
           mkdir -p dist
           cp "$RUNNER_TEMP/v6/allganize/manifest.json" dist/allganize-manifest.json
           uv run --no-sync python scripts/studio_v6_independent_eval.py audit --cache "$RUNNER_TEMP/v6" --dev-file "$RUNNER_TEMP/korquad.json" --dev-file "$RUNNER_TEMP/squad.json" --out dist/audit.json
+      - name: 결과 기록(원문 없음, 수치·해시만)
+        if: always()
+        run: for f in dist/*.json; do [ -f "$f" ] && { echo "=== BEGIN $f"; cat "$f"; echo "=== END $f"; }; done; true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -58,7 +61,8 @@ jobs:
           - {set: allganize, kits: "B03,D05,D09", models: true}
           - {set: allganize, kits: "D01", models: false}
           - {set: multihop, kits: "C05", models: false}
-          - {set: multihop, kits: "C04,C02", models: false}
+          - {set: multihop, kits: "C04", models: false}
+          - {set: multihop, kits: "C02", models: false}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -90,6 +94,9 @@ jobs:
           EXTRA=()
           if [ "${{ matrix.models }}" = true ]; then EXTRA=(--models "$RUNNER_TEMP/models"); fi
           uv run --no-sync python scripts/studio_v6_independent_eval.py run --cache "$RUNNER_TEMP/v6" --set "${{ matrix.set }}" --kits "${{ matrix.kits }}" --phase "$PHASE" "${EXTRA[@]}" --out dist
+      - name: 결과 기록(원문 없음, 수치·해시만)
+        if: always()
+        run: for f in dist/*.json dist/acceptance/*.json; do [ -f "$f" ] && { echo "=== BEGIN $f"; cat "$f"; echo "=== END $f"; }; done; true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

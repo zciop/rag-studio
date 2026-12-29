@@ -19,13 +19,14 @@ from sqlalchemy.orm import Session
 from ..domain.schemas import Locator
 from ..errors import DomainError
 from ..runtime import metrics as M
+from ..runtime.context_pack import OVERLAP_SKIP, pack, redundant, size
 from ..storage.models_data import EvalCaseRow
 from .evaluations import get_evaluation, results_of
 
 TARGET_REDUCTION = 0.20
 MAX_DROP = 0.02
 MIN_CASES = 30
-OVERLAP_SKIP = 0.5
+__all__ = ["OVERLAP_SKIP", "pack", "redundant", "report"]
 
 
 def _keep(value: Any) -> float:
@@ -38,27 +39,6 @@ def _keep(value: Any) -> float:
     if not 0.3 <= keep <= 1.0:
         raise DomainError("CONTEXT_KEEP_INVALID", "keep은 0.3에서 1.0 사이 숫자예요", status_code=422)
     return keep
-
-
-def _size(loc: Locator) -> int:
-    return loc.char_end - loc.char_start
-
-
-def _redundant(loc: Locator, chosen: list[Locator]) -> bool:
-    return any(c.revision_id == loc.revision_id and loc.overlap(c) > OVERLAP_SKIP * _size(loc) for c in chosen)
-
-
-def pack(cands: list[Locator], keep: float) -> list[Locator]:
-    """순위대로 겹치는 후보를 빼고 전체 글자 수의 keep 비율 안에서 멈춘다. 첫 후보는 항상 남긴다."""
-    budget = keep * sum(_size(c) for c in cands)
-    chosen: list[Locator] = []
-    used = 0
-    for loc in cands:
-        if chosen and (_redundant(loc, chosen) or used + _size(loc) > budget):
-            continue
-        chosen.append(loc)
-        used += _size(loc)
-    return chosen
 
 
 def _recall(case: EvalCaseRow, gold: list[Locator], cands: list[Locator], k: int) -> float | None:
@@ -91,8 +71,8 @@ def report(s: Session, pid: str, eid: str, keep: Any = None) -> dict[str, Any]:
             continue
         scored += 1
         full_sum, packed_sum = full_sum + a, packed_sum + b
-        full_chars += sum(_size(x) for x in top)
-        packed_chars += sum(_size(x) for x in short)
+        full_chars += sum(size(x) for x in top)
+        packed_chars += sum(size(x) for x in short)
     reduction = round(1 - packed_chars / full_chars, 4) if full_chars else None
     full_recall = round(full_sum / scored, 4) if scored else None
     packed_recall = round(packed_sum / scored, 4) if scored else None

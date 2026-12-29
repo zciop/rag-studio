@@ -90,7 +90,7 @@ def agent_run(pid: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
 
 @router.post("/projects/{pid}/agent:compare")
 def agent_compare(pid: str, s: DB, fs: FS, body: JsonBody) -> dict[str, Any]:
-    """같은 문항·같은 한도로 단일 에이전트와 특화 에이전트를 돌려 C04 인수 기록을 만든다."""
+    """같은 문항·같은 한도로 두 조건을 돌려 인수 기록을 만든다(C04: 단일 대 특화, C02: 고정 검색 대 에이전트)."""
     if fs is None:
         raise DomainError("LOCAL_ONLY", "파일 저장소가 필요해요", status_code=409)
     return {"data": agent_service.compare(s, fs, pid, body)}

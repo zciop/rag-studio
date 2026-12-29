@@ -1,0 +1,175 @@
+{
+  "id": "v6-independent-eval-v1",
+  "registered_at": "2026-12-30",
+  "registered_before_full_run": true,
+  "base_commit": "91a9240",
+  "seed": "v6-independent-20261230",
+  "policy": {
+    "paid_api_calls": 0,
+    "deployment": false,
+    "external_inference": "로컬 Ollama(127.0.0.1)만. 다른 주소로 가는 연결은 실행 중 막고 시도 수를 기록한다",
+    "acceptance_criteria_changed": false,
+    "evidence_rule": "full 실행에서 잠근 test 문항으로 잰 기록만 source=independent. pilot·개발 문항·생성 문항은 sample/synthetic(근거 아님)",
+    "text_in_repo": "질문·정답·원문은 저장소에 넣지 않는다. 문항 번호·해시·수치만 남긴다"
+  },
+  "datasets": {
+    "allganize": {
+      "hf_id": "allganize/RAG-Evaluation-Dataset-KO",
+      "revision": "35db50ff8739d78b11ee68b6f4ef04a95862a504",
+      "files_sha256": {
+        "README.md": "f0c98513e9d5693009ad1b6921f220d8aac7635beab444f1ef3ad03bbe00f794",
+        "documents.csv": "48d4035f6608f2b5afddd8781c2873b0bf0cace6a954ffacfd1132f3ed3f7d8f",
+        "rag_evaluation_result.csv": "b78fd2bc6b5fd7d36d9be9e23db6fe43677de5a9f6431a7b2826c03992938049"
+      },
+      "license": "MIT(질문·정답·문서 목록)",
+      "document_rights": "PDF 권리는 각 원 게시처. 데이터 카드에 PDF 라이선스 없음 → 원 게시처 주소에서 실행 중에만 받아 쓰고 저장소·결과물에 넣지 않는다(해시만 기록)",
+      "acquisition": "documents.csv의 주소가 PDF면 그대로 받는다. 게시판 화면이면 그 화면 안에서 파일 이름(확장자 뺀 앞 12자, 공백·기호 무시)과 맞는 첨부 링크 하나만 따라간다. 받은 파일이 PDF가 아니거나 쪽수가 documents.csv와 다르면 그 문서는 뺀다",
+      "eligibility": "정답 문서를 받았고 target_page_no의 모든 쪽이 1..쪽수 안인 문항만 쓴다. 뺀 문항 수와 이유를 보고한다",
+      "gold": "정답 쪽 전체의 원문 범위(document_id·revision_id·page·char_start·char_end). 그 쪽 글자 층이 비면 그 문항은 gold 없음으로 빠진다(제품 지표 정책)",
+      "split": {
+        "unit": "원 게시처 주소가 같은 문서끼리 한 묶음. 본문 8단어 조각이 10% 이상 겹치는 문서도 같은 묶음",
+        "assignment": "분야마다 묶음을 sha256(seed:묶음 첫 주소) 순으로 놓고, 탐색(search) 문항이 그 분야 문항의 절반 이상이 될 때까지 search에 넣고 나머지는 final",
+        "search": "search 문항을 sha256(seed:id) 순으로 70% dev(탐색) · 30% check(최적화기 자체 최종 확인)",
+        "final": "final 문항 전부가 잠근 test. 구성 탐색·원인 수정에 쓰지 않는다. 기준·후보마다 한 번씩만 잰다"
+      },
+      "corpus": "받은 문서 전부를 한 프로젝트에 올린다(final 문서는 탐색 중 방해 문서로만 보인다, 그 문항·정답은 쓰지 않음)"
+    },
+    "multihop": {
+      "hf_id": "yixuantt/MultiHopRAG",
+      "revision": "71ac0d0bd1f951d2d6b70311f7d2ae404e1ffa82",
+      "files_sha256": {
+        "MultiHopRAG.json": "03cfb4926461f868684903aadc8024447bdda5bb3f6804741424cce338515bff",
+        "corpus.json": "20b61b5ab84de84a927420c5d265b7ec8d859ae49980699958a787ade9e4d28f",
+        "README.md": "f671db44cf1802f359451e466d82c68c5059d58451b8976ce8329b74d8b89001"
+      },
+      "license": "ODC-BY(데이터), 기사 저작권은 각 언론사 → 실행 중에만 쓰고 저장소에 넣지 않는다",
+      "corpus": "기사 609개 전부(제목 + 본문)",
+      "eligibility": "evidence_list가 있는 문항(null_query 제외). 근거 fact가 기사 본문에서 그대로 찾아지지 않는 근거는 빼고, 근거가 하나도 안 남으면 문항을 뺀다",
+      "sample": "남은 문항을 sha256(seed:번호) 순으로 60개. 구성 탐색을 하지 않으므로 60개 모두 잠근 test",
+      "use": {
+        "C05": "60개",
+        "C02": "앞 40개",
+        "C04": "앞 40개"
+      }
+    }
+  },
+  "models": {
+    "generator": {
+      "provider": "ollama",
+      "model": "qwen2.5:1.5b",
+      "temperature": 0.0,
+      "prompt_profile": "grounded"
+    },
+    "ollama_image": "ollama/ollama:0.40.17",
+    "retrieval_models": "rag_studio model_library·optional_models 고정 revision(e5 small·bge m3·bge reranker, ONNX)",
+    "digest": "실행 때 /api/tags의 digest를 결과에 적는다"
+  },
+  "baseline": "고정 구조 = learning.recommend(profile unknown, k 5)의 fast 구성 + answer.llm(위 생성 모델, evidence_k 5, max_tokens 192)",
+  "kits": {
+    "B03": {
+      "set": "allganize",
+      "candidate": "research:optimize(dataset=search-dev, final=search-check, mode retrieve, stages chunking·embedding·search·rerank, max_candidates 3, max_evaluations 24)의 recommended_version_id. 추천이 없으면(기준 유지) 후보=기준으로 적어 차이 0",
+      "pair": "final test에서 기준·후보를 mode answer로 한 번씩 평가 → acceptance_collect.evaluations_pair",
+      "metric": "recall@5(쪽 단위)",
+      "secondary": [
+        "ndcg",
+        "mrr",
+        "answer_overall_f1",
+        "citation_validity"
+      ]
+    },
+    "D05": {
+      "set": "allganize",
+      "candidate": "B03과 같은 연구 실행의 추천 구성(같은 실행을 씀)",
+      "restore": "추천을 승인(:approve)해 활성으로 바꾼 뒤 되돌리기(:rollback) → restore_checks",
+      "metric": "recall@5"
+    },
+    "D01": {
+      "set": "allganize",
+      "candidate": "기준 구성을 search-dev에서 mode answer로 평가 → failure-diagnosis → 적용 가능한 태그 중 문항이 가장 많은 것(같으면 retrieval_miss, threshold_too_strict, table_parse_broken, unsupported_trap 순) 하나로 failure-fix(단일 변수 개입) → 그 새 버전. 적용 가능한 태그가 없으면 후보=기준(차이 0)",
+      "metric": "recall@5"
+    },
+    "C05": {
+      "set": "multihop",
+      "candidate": "기준과 같고 answer.llm context_keep 0.6(겹침 제거 + 글자 60% 예산)",
+      "metric": "answer_overall_f1",
+      "cost": "Ollama가 알려 준 입력+출력 토큰"
+    },
+    "C04": {
+      "set": "multihop",
+      "pair": "agent:compare(같은 한도, single 대 specialists, 생성 모델 위와 같음)",
+      "quality": "에이전트 근거 id의 정답 근거 recall",
+      "cost": "토큰"
+    },
+    "C02": {
+      "set": "multihop",
+      "baseline": "고정 구조 검색 top-5 recall",
+      "candidate": "내장 에이전트 실행기(single, 같은 한도)의 근거 recall",
+      "safety_regression": "후보가 허용되지 않은 도구를 부르거나 도구가 주지 않은 근거 id를 내려 한 경우"
+    },
+    "D09": {
+      "set": "allganize",
+      "note": "모델 자동 선택은 로컬 모델과 외부 고성능 모델 사이를 고른다. 외부 모델 키 없이는 '고정 고성능 모델' 기준을 잴 수 없어 비용 20% 판정은 키가 필요한 검증으로 남긴다. 무료로는 라우팅이 로컬 모델을 고르고 외부 호출이 0인지, 키 없는 외부 단계가 보내기 전에 막히는지만 확인한다(인수 기록 아님)"
+    }
+  },
+  "checks": {
+    "license": "데이터 카드·HF API의 license 값과 위 기록 비교",
+    "overlap": "개발에 쓴 자료와 겹침: 저장소에 커밋된 글 파일 전부 + KorQuAD 1.0 dev + SQuAD 2.0 dev와 8단어 조각 10% 이상 겹치는 문서·같은 질문을 센다. 저장소에 두 자료 이름·주소가 이미 있는지 본다",
+    "leakage": "search·final 문서 겹침 0, 묶음 사이 질문 중복(정규화 같음 또는 8단어 조각 50% 이상) 0, 정답이 질문 글에 그대로 들어 있는 문항 수, 제품 누출 검사(GET …/datasets/{did}/leaks) 결과",
+    "contamination": "두 자료 모두 2023~2024년 공개라 모델 학습 자료에 들어 있을 수 있다. 확인할 방법이 없어 위험으로만 적는다"
+  },
+  "pilot": {
+    "questions": 8,
+    "records": "오류·걸린 시간·최대 메모리만 본다. 결과는 근거로 쓰지 않는다(source=sample)"
+  },
+  "thresholds": "acceptance_kits.py의 기준을 그대로 쓴다(바꾸지 않음): B03 +5pp 또는 비용 -20%, D01 +5pp, D05 개선>0 + 복원 100%, C02 +5pp·안전 회귀 0, C04 품질↑ 또는 토큰 -10%, C05 토큰 -20%·품질 하락 2pp 이내, D09 비용 -20%·승인 우회 0",
+  "amendments_before_full_run": [
+    {
+      "date": "2026-12-30",
+      "from": "pilot 1(8문항)",
+      "change": "제품 규칙상 test 문항은 한 프로젝트에서 한 번만 쓴다. 기준·후보를 한 쌍으로 예약해 함께 잰다(자동 최적화의 최종 평가와 같은 방식). 그래서 B03·D05(같은 연구 실행)와 D01은 서로 다른 프로젝트(CI 작업)에서 같은 문항·같은 규칙으로 잰다",
+      "effect_on_results": "없음(아직 full 실행 전)"
+    },
+    {
+      "date": "2026-12-30",
+      "from": "pilot 1",
+      "change": "정답 쪽에 글자 층이 없어 gold를 만들 수 없는 문항은 평가셋에 넣기 전에 뺀다(원래 규칙 'gold 없음으로 빠진다'를 실행 순서대로 적용). 뺀 수를 split별로 보고한다",
+      "effect_on_results": "없음"
+    },
+    {
+      "date": "2026-12-30",
+      "from": "pilot 1",
+      "change": "짝 기록에서 실행 실패(failed) 문항을 빼지 않고 0점으로 넣는다(제품 지표 정책: 실패 0점·분모 포함). 정의상 제외·미지원은 뺀다. 수는 collector.failed_as_zero",
+      "effect_on_results": "없음"
+    },
+    {
+      "date": "2026-12-30",
+      "from": "pilot 1",
+      "change": "에이전트가 정한 JSON 형식으로 끝내 답하지 못한 문항은 그 문항만 실패(근거 0개, 쓴 토큰은 셈)로 적고 다음 문항으로 간다(전에는 비교 전체가 멈춤)",
+      "effect_on_results": "없음"
+    },
+    {
+      "date": "2026-12-30",
+      "from": "pilot 1",
+      "change": "Allganize PDF는 사전등록한 받기 규칙으로 64개 중 21개만 받았다(게시판 첨부를 찾지 못함 21, 없는 주소 8, 접속 실패·시간 초과 10, 쪽수 다름 2, 기타 2). 규칙은 바꾸지 않고 받은 문서로만 평가한다. test 문항이 30개보다 적으면 해당 기능은 TOO_FEW로 적는다",
+      "effect_on_results": "표본이 줄어 판정력이 낮아진다"
+    },
+    {
+      "date": "2026-12-30",
+      "from": "pilot 2",
+      "change": "단계를 자료마다 따로 정한다(run-phase.txt: allganize=…, multihop=…). MultiHop은 예행 2차에서 C05·C04·C02 모두 끝까지 돌아 full로 넘어가고, Allganize는 제품 결함(아래) 때문에 예행을 다시 한다",
+      "effect_on_results": "없음"
+    },
+    {
+      "date": "2026-12-30",
+      "from": "pilot 2",
+      "change": "Allganize PDF 하나(KSCpc-EUC-H 글꼴)에서 짝 없는 대리 문자가 나와 수집 작업이 멈추고 자료가 '처리 중'으로 남아 스냅샷을 막았다. 제품 결함으로 보고 고쳤다(parsers.assemble이 그 글자를 U+FFFD로 바꾸고 경고를 남김). 평가 조건은 바꾸지 않는다",
+      "effect_on_results": "없음"
+    },
+    {
+      "date": "2026-12-30",
+      "from": "pilot 2",
+      "note": "생성 모델 qwen2.5:1.5b는 예행에서 인용 형식을 자주 지키지 않아(C05 기준 8문항 중 7개 실패) 답변 품질이 0에 가깝게 나온다. 사전등록대로 모델은 바꾸지 않고, 보고에서 실패 수와 함께 '품질 판정이 약함'으로 적는다"
+    }
+  ]
+}

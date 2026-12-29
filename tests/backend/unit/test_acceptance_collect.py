@@ -213,3 +213,26 @@ def test_replays_collector_needs_other_environment_for_f14(app, monkeypatch):
     assert f14["source"] == "sample" and f14["collector"]["notes"]  # 같은 환경에서 다시 돌린 기록
     with app.state.db.session() as s, pytest.raises(kits.KitError):
         collect.replays(s, pid, {"kit": "B03", "research_run_ids": ["r1"]})
+
+
+def test_pair_counts_failed_cases_as_zero_like_the_metric_policy(app):
+    """실행 실패로 채점된 문항은 빼지 않고 0점으로 넣는다(지표 정책: 실패 0점·분모 포함). 제외 문항은 뺀다."""
+    from sqlalchemy import select
+
+    from rag_studio.storage.models_data import CaseResultRow
+
+    client = TestClient(app)
+    pid, a, b = two_evaluations(client, app)
+    with app.state.db.session() as s:
+        rows = list(s.scalars(select(CaseResultRow).where(CaseResultRow.evaluation_id == b)))
+        scored = [r for r in rows if (r.values or {}).get("recall", {}).get("status") == "scored"]
+        assert len(scored) >= 2
+        failed, excluded = scored[0], scored[1]
+        failed.values = {**failed.values, "recall": {"status": "failed", "value": 0.0, "reason": "시간 초과"}}
+        excluded.values = {**excluded.values, "recall": {"status": "excluded", "value": None, "reason": "gold 없음"}}
+        failed_id, excluded_id = failed.case_id, excluded.case_id
+    with app.state.db.session() as s:
+        out = collect.evaluations_pair(s, pid, body("D01", a, b))
+    got = {r["case_id"]: r for r in out["records"]}
+    assert got[failed_id]["candidate"] == 0.0 and excluded_id not in got
+    assert out["collector"]["failed_as_zero"] == 1

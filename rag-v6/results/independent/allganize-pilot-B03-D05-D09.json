@@ -1,0 +1,401 @@
+{
+ "preregistration": {
+  "id": "v6-independent-eval-v1",
+  "sha256": "af7e31c67d3a87ed71f8926d26df1cb322d7e00495a6235a957155ee9bc35625"
+ },
+ "phase": "pilot",
+ "mechanics_only": false,
+ "set": "allganize",
+ "kits": [
+  "B03",
+  "D05",
+  "D09"
+ ],
+ "environment": {
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "python": "3.12.16",
+  "cpu": "x86_64"
+ },
+ "git_commit": "0f13abd8357562e7315562c5cd628d7043b76c39",
+ "ollama_models": [
+  {
+   "name": "qwen2.5:1.5b",
+   "digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+   "size": 986061892
+  }
+ ],
+ "page_text_missing": {
+  "test": 3,
+  "dev": 1
+ },
+ "datasets": {
+  "dev": {
+   "questions": 8,
+   "unresolved_quotes": 0,
+   "no_gold": 0,
+   "leaks": {
+    "group_leaks": {},
+    "similar_across_splits": [],
+    "leaks": 0
+   }
+  },
+  "check": {
+   "questions": 8,
+   "unresolved_quotes": 0,
+   "no_gold": 0,
+   "leaks": {
+    "group_leaks": {},
+    "similar_across_splits": [],
+    "leaks": 0
+   }
+  },
+  "test": {
+   "questions": 8,
+   "unresolved_quotes": 0,
+   "no_gold": 0,
+   "leaks": {
+    "group_leaks": {},
+    "similar_across_splits": [],
+    "leaks": 0
+   }
+  }
+ },
+ "evaluations": {
+  "baseline_test": {
+   "evaluation_id": "eval_ffd5ee4063dd",
+   "status": null,
+   "total": 8,
+   "executed": 8,
+   "failed": 0,
+   "metrics": {
+    "recall": {
+     "value": 0.75,
+     "eligible": 8,
+     "failed": 0
+    },
+    "ndcg": {
+     "value": 0.75,
+     "eligible": 8,
+     "failed": 0
+    },
+    "mrr": {
+     "value": 0.75,
+     "eligible": 8,
+     "failed": 0
+    },
+    "answer_overall_f1": {
+     "value": 0.11914519906323184,
+     "eligible": 8,
+     "failed": 6
+    },
+    "citation_validity": {
+     "value": 1.0,
+     "eligible": 2,
+     "failed": 0
+    }
+   },
+   "answered": 2,
+   "latency_ms": {
+    "p50": 17114.237500000003,
+    "p95": 20616.7269
+   },
+   "resources": {
+    "peak_rss_mib": 2175.6,
+    "rss_samples": 8,
+    "tokens_in": 22086,
+    "tokens_out": 613,
+    "token_cases": 8,
+    "context_chars": 3306.2
+   },
+   "seconds": 140.3
+  }
+ },
+ "optimize": {
+  "research_id": "res_1bc3cd597e99",
+  "status": "completed",
+  "reason": "DEV에서 나아진 후보가 없어 기준 구성을 유지해요. 최종 문항은 쓰지 않았어요",
+  "recommended_version_id": null,
+  "used_evaluations": 16,
+  "rounds": [
+   {
+    "stage": "chunking",
+    "candidates": [
+     {
+      "label": "지금까지 가장 나은 구성",
+      "outcome": "baseline",
+      "value": 0.875
+     },
+     {
+      "label": "청크 최대 400자",
+      "outcome": "unchanged",
+      "value": 0.875
+     },
+     {
+      "label": "청크 최대 1200자",
+      "outcome": "unchanged",
+      "value": 0.875
+     },
+     {
+      "label": "청크 최대 1600자",
+      "outcome": "unchanged",
+      "value": 0.875
+     }
+    ]
+   },
+   {
+    "stage": "embedding",
+    "candidates": [
+     {
+      "label": "지금까지 가장 나은 구성",
+      "outcome": "baseline",
+      "value": 0.875
+     },
+     {
+      "label": "토크나이저 multilingual",
+      "outcome": "unchanged",
+      "value": 0.875
+     },
+     {
+      "label": "의미 검색 추가 onnx.e5_small_q8",
+      "outcome": "rejected",
+      "value": 0.8038345697591741
+     },
+     {
+      "label": "토크나이저 kiwi",
+      "outcome": "unchanged",
+      "value": 0.875
+     }
+    ]
+   },
+   {
+    "stage": "search",
+    "candidates": [
+     {
+      "label": "지금까지 가장 나은 구성",
+      "outcome": "baseline",
+      "value": 0.875
+     },
+     {
+      "label": "BM25 k1=0.9 b=0.4",
+      "outcome": "unchanged",
+      "value": 0.875
+     },
+     {
+      "label": "질의 확장 추가",
+      "outcome": "unchanged",
+      "value": 0.875
+     },
+     {
+      "label": "BM25 k1=1.6 b=0.75",
+      "outcome": "unchanged",
+      "value": 0.875
+     }
+    ]
+   },
+   {
+    "stage": "rerank",
+    "candidates": [
+     {
+      "label": "지금까지 가장 나은 구성",
+      "outcome": "baseline",
+      "value": 0.875
+     },
+     {
+      "label": "교차 인코더 재순위 onnx.bge_reranker_v2_m3_q8",
+      "outcome": "unchanged",
+      "value": 0.875
+     },
+     {
+      "label": "핵심어 재순위 추가",
+      "outcome": "unchanged",
+      "value": 0.875
+     },
+     {
+      "label": "인접 청크 문맥 확장 추가",
+      "outcome": "unchanged",
+      "value": 0.875
+     }
+    ]
+   }
+  ],
+  "review": null,
+  "seconds": 45.2
+ },
+ "routing_smoke": {
+  "tier": "none",
+  "model": null,
+  "high_model": null,
+  "blockers": null,
+  "note": "외부 고성능 모델 기준이 없어 D09 비용 판정은 키가 필요한 검증으로 남김(인수 기록 아님)"
+ },
+ "kit_seconds": 185.8,
+ "acceptance": {
+  "B03": {
+   "payload": {
+    "kit": "B03",
+    "source": "sample",
+    "collected_by": "scripts/studio_v6_independent_eval.py",
+    "collected_at": "2026-12-29",
+    "description": "recall · 후보 없음(자동 추천이 기준 구성 유지) · 기준 eval_ffd5ee4063dd",
+    "records": [
+     {
+      "case_id": "case_c4c61a567cc7",
+      "baseline": 0.0,
+      "candidate": 0.0
+     },
+     {
+      "case_id": "case_e02ab12fa30c",
+      "baseline": 1.0,
+      "candidate": 1.0
+     },
+     {
+      "case_id": "case_274de972c7aa",
+      "baseline": 1.0,
+      "candidate": 1.0
+     },
+     {
+      "case_id": "case_7c16bc4bf3eb",
+      "baseline": 1.0,
+      "candidate": 1.0
+     },
+     {
+      "case_id": "case_558c617bf372",
+      "baseline": 1.0,
+      "candidate": 1.0
+     },
+     {
+      "case_id": "case_8ddda2e14ac3",
+      "baseline": 1.0,
+      "candidate": 1.0
+     },
+     {
+      "case_id": "case_db6468bd9cbd",
+      "baseline": 1.0,
+      "candidate": 1.0
+     },
+     {
+      "case_id": "case_31dc584fd4f9",
+      "baseline": 0.0,
+      "candidate": 0.0
+     }
+    ],
+    "collector": {
+     "name": "same_as_baseline",
+     "reason": "자동 추천이 기준 구성 유지"
+    }
+   },
+   "score": {
+    "kit": "B03",
+    "title": "구성 자동 추천",
+    "criterion": "고정 구조 대비 +5pp 또는 같은 품질 비용 20% 감소",
+    "source": "sample",
+    "n": 8,
+    "min_records": 30,
+    "metrics": {
+     "gain": 0.0,
+     "wins": 0,
+     "losses": 0,
+     "cost_cut": null,
+     "safety_regressions": 0,
+     "restore_rate": null
+    },
+    "threshold": {
+     "gain": 0.05,
+     "cost": 0.2
+    },
+    "threshold_source": "spec",
+    "meets_threshold": false,
+    "verdict": "TOO_FEW",
+    "evidence": false,
+    "input_sha256": "1250f8068be361302b988248abea109040a241fb7c28abd3977cd60a11687ce2"
+   }
+  },
+  "D05": {
+   "payload": {
+    "kit": "D05",
+    "source": "sample",
+    "collected_by": "scripts/studio_v6_independent_eval.py",
+    "collected_at": "2026-12-29",
+    "description": "recall · 후보 없음(자동 추천이 기준 구성 유지) · 기준 eval_ffd5ee4063dd",
+    "records": [
+     {
+      "case_id": "case_c4c61a567cc7",
+      "baseline": 0.0,
+      "candidate": 0.0
+     },
+     {
+      "case_id": "case_e02ab12fa30c",
+      "baseline": 1.0,
+      "candidate": 1.0
+     },
+     {
+      "case_id": "case_274de972c7aa",
+      "baseline": 1.0,
+      "candidate": 1.0
+     },
+     {
+      "case_id": "case_7c16bc4bf3eb",
+      "baseline": 1.0,
+      "candidate": 1.0
+     },
+     {
+      "case_id": "case_558c617bf372",
+      "baseline": 1.0,
+      "candidate": 1.0
+     },
+     {
+      "case_id": "case_8ddda2e14ac3",
+      "baseline": 1.0,
+      "candidate": 1.0
+     },
+     {
+      "case_id": "case_db6468bd9cbd",
+      "baseline": 1.0,
+      "candidate": 1.0
+     },
+     {
+      "case_id": "case_31dc584fd4f9",
+      "baseline": 0.0,
+      "candidate": 0.0
+     }
+    ],
+    "collector": {
+     "name": "same_as_baseline",
+     "reason": "자동 추천이 기준 구성 유지"
+    }
+   },
+   "score": {
+    "kit": "D05",
+    "title": "구성 진화",
+    "criterion": "고정 구조 대비 독립 개선, 실패 시 복원 100%",
+    "source": "sample",
+    "n": 8,
+    "min_records": 30,
+    "metrics": {
+     "gain": 0.0,
+     "wins": 0,
+     "losses": 0,
+     "cost_cut": null,
+     "safety_regressions": 0,
+     "restore_rate": null
+    },
+    "threshold": {
+     "gain": 0.0001,
+     "cost": 1.0
+    },
+    "threshold_source": "spec",
+    "meets_threshold": false,
+    "verdict": "TOO_FEW",
+    "evidence": false,
+    "input_sha256": "da81c1bcefcc7492ca44ad355190d019cc8ec95730b68ed10ca4014904bc3068"
+   }
+  }
+ },
+ "timings": {
+  "ingest_s": 21.8
+ },
+ "status": "completed",
+ "seconds": 227.4,
+ "external_connections_blocked": [],
+ "peak_rss_mib": 2263.5
+}

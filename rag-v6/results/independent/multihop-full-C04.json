@@ -1,0 +1,493 @@
+{
+ "preregistration": {
+  "id": "v6-independent-eval-v1",
+  "sha256": "af7e31c67d3a87ed71f8926d26df1cb322d7e00495a6235a957155ee9bc35625"
+ },
+ "phase": "full",
+ "mechanics_only": false,
+ "set": "multihop",
+ "kits": [
+  "C04"
+ ],
+ "environment": {
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "python": "3.12.16",
+  "cpu": "x86_64"
+ },
+ "git_commit": "0f13abd8357562e7315562c5cd628d7043b76c39",
+ "ollama_models": [
+  {
+   "name": "qwen2.5:1.5b",
+   "digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+   "size": 986061892
+  }
+ ],
+ "datasets": {
+  "test": {
+   "questions": 60,
+   "unresolved_quotes": 0,
+   "no_gold": 0,
+   "leaks": {
+    "group_leaks": {},
+    "similar_across_splits": [],
+    "leaks": 0
+   }
+  },
+  "info": {
+   "eligible": 2255,
+   "excluded": {
+    "null_query": 301
+   },
+   "duplicate_titles": 0
+  }
+ },
+ "evaluations": {},
+ "C04_seconds": 1371.0,
+ "acceptance": {
+  "C04": {
+   "payload": {
+    "kit": "C04",
+    "source": "independent",
+    "collected_by": "scripts/studio_v6_independent_eval.py",
+    "collected_at": "2026-12-29",
+    "description": "dataset ds_97eded3e60e6 · ollama/qwen2.5:1.5b · 같은 한도",
+    "records": [
+     {
+      "case_id": "case_0107c4f83e15",
+      "baseline_quality": 0.0,
+      "baseline_cost": 380.0,
+      "baseline_status": "completed",
+      "candidate_quality": 0.0,
+      "candidate_cost": 7635.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_00adcee3b9a5",
+      "baseline_quality": 0.0,
+      "baseline_cost": 2108.0,
+      "baseline_status": "completed",
+      "candidate_quality": 0.0,
+      "candidate_cost": 2390.0,
+      "candidate_status": "completed",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_f9e7085c3c8e",
+      "baseline_quality": 0.0,
+      "baseline_cost": 2003.0,
+      "baseline_status": "completed",
+      "candidate_quality": 0.0,
+      "candidate_cost": 2396.0,
+      "candidate_status": "completed",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_f33b3682f2c6",
+      "baseline_quality": 0.0,
+      "baseline_cost": 7051.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5467.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_56b4115f0945",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5363.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 6151.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_8ef20f81d739",
+      "baseline_quality": 0.0,
+      "baseline_cost": 6435.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 7131.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_4da8fdb9f8ec",
+      "baseline_quality": 0.0,
+      "baseline_cost": 886.0,
+      "baseline_status": "output_invalid",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5539.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_cdc8759e46b5",
+      "baseline_quality": 0.0,
+      "baseline_cost": 6483.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 7235.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_2dae2cf92ad8",
+      "baseline_quality": 0.0,
+      "baseline_cost": 4538.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5607.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_692ce9756737",
+      "baseline_quality": 0.0,
+      "baseline_cost": 7083.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 7835.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_2ab1a9d6e849",
+      "baseline_quality": 0.0,
+      "baseline_cost": 4955.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5707.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_c2c47af71e61",
+      "baseline_quality": 0.0,
+      "baseline_cost": 4999.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 2213.0,
+      "candidate_status": "completed",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_9f87fa47949c",
+      "baseline_quality": 0.0,
+      "baseline_cost": 4603.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5355.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_5087ebf970ca",
+      "baseline_quality": 0.0,
+      "baseline_cost": 950.0,
+      "baseline_status": "completed",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5027.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_b1a4460499c0",
+      "baseline_quality": 0.0,
+      "baseline_cost": 7099.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 7907.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_b19a5bc574b5",
+      "baseline_quality": 0.0,
+      "baseline_cost": 9032.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 9123.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_27f0669c5297",
+      "baseline_quality": 0.0,
+      "baseline_cost": 4191.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5787.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_67f19dccf3d8",
+      "baseline_quality": 0.0,
+      "baseline_cost": 4407.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5375.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_3e4635835014",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5383.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 6175.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_e2b3c313f6a9",
+      "baseline_quality": 0.0,
+      "baseline_cost": 4812.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 7287.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_8bbce55171e0",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5015.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 1348.0,
+      "candidate_status": "completed",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_8396c60438cf",
+      "baseline_quality": 0.0,
+      "baseline_cost": 1070.0,
+      "baseline_status": "output_invalid",
+      "candidate_quality": 0.0,
+      "candidate_cost": 7931.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_1db34bda00ee",
+      "baseline_quality": 0.0,
+      "baseline_cost": 6683.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 1142.0,
+      "candidate_status": "completed",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_8114a474a60a",
+      "baseline_quality": 0.0,
+      "baseline_cost": 2280.0,
+      "baseline_status": "completed",
+      "candidate_quality": 0.0,
+      "candidate_cost": 6135.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_69e1e0efa0f6",
+      "baseline_quality": 0.0,
+      "baseline_cost": 4259.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5711.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_6b34f2fb692c",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5567.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 6019.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_64de078d1160",
+      "baseline_quality": 0.0,
+      "baseline_cost": 4838.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 6203.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_b484cb66faf5",
+      "baseline_quality": 0.0,
+      "baseline_cost": 1790.0,
+      "baseline_status": "completed",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5643.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_3fd33fef9b50",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5563.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5839.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_6a87bc4b6051",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5923.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 8019.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_b6ab2ff1857e",
+      "baseline_quality": 0.0,
+      "baseline_cost": 993.0,
+      "baseline_status": "output_invalid",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5463.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_9d596812cddd",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5007.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 6011.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_8957b8713048",
+      "baseline_quality": 0.0,
+      "baseline_cost": 4764.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5658.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_12509ba86f87",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5823.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 6115.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_d6c581ec6cdb",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5759.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 6651.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_45137b74a313",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5195.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 6087.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_b213d33a0834",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5987.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 6795.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_e270f03ef1e2",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5747.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 7815.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_9476abb2594c",
+      "baseline_quality": 0.0,
+      "baseline_cost": 5307.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 5955.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     },
+     {
+      "case_id": "case_095272b5d67e",
+      "baseline_quality": 0.0,
+      "baseline_cost": 4774.0,
+      "baseline_status": "budget_exhausted",
+      "candidate_quality": 0.0,
+      "candidate_cost": 6559.0,
+      "candidate_status": "budget_exhausted",
+      "approval_bypass": false
+     }
+    ],
+    "collector": {
+     "name": "agent_service.compare",
+     "kit": "C04",
+     "notes": []
+    }
+   },
+   "score": {
+    "kit": "C04",
+    "title": "특화 에이전트",
+    "criterion": "같은 예산 품질 개선 또는 토큰 10% 감소",
+    "source": "independent",
+    "n": 40,
+    "min_records": 20,
+    "metrics": {
+     "cost_cut": -0.2665,
+     "quality_drop": 0,
+     "approval_bypass": 0
+    },
+    "threshold": {
+     "cost": 0.1,
+     "drop": 0.0
+    },
+    "threshold_source": "spec",
+    "meets_threshold": false,
+    "verdict": "FAIL",
+    "evidence": true,
+    "input_sha256": "90b9360a4a9b252da98001382fcaa6d0ef1b288ed41634cfd7741004aa1ebc7f"
+   }
+  }
+ },
+ "timings": {
+  "ingest_s": 39.6
+ },
+ "status": "completed",
+ "seconds": 1415.2,
+ "external_connections_blocked": [],
+ "peak_rss_mib": 303.7
+}

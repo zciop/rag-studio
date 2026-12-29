@@ -695,6 +695,7 @@ export const MESSAGES: Readonly<Record<string, string>> = {
   "쓰기 도구는 넘길 수 없어요: {}": "Write tools cannot be passed on: {0}",
   "쓰기 도구는 넣을 수 없어요: {}": "Write tools cannot be added: {0}",
   "limit은 1~200 사이 정수예요": "limit must be a whole number from 1 to 200.",
+  "kit은 C04 또는 C02예요": "kit must be C04 or C02.",
   "mode는 single 또는 specialists예요": "mode must be single or specialists.",
   "target에 연결할 폴더의 전체 경로를 적어 주세요": "Put the full path of the folder to connect in target.",
   "{}는 {}~{} 사이 정수예요": "{0} must be a whole number from {1} to {2}.",

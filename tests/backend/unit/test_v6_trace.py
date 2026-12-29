@@ -17,14 +17,20 @@ def load():
     return module
 
 
-def test_trace_covers_every_feature_and_research_with_real_files():
+def test_trace_covers_every_feature_and_research_with_real_files(tmp_path: Path):
     trace = load()
+    # 저장된 독립 실측이 없을 때: junit 없이는 어떤 인수도 통과로 세지 않는다.
+    empty = trace.build({}, tmp_path)["summary"]
+    assert empty["acceptance_pass"] == 0 and "PASS" not in empty["acceptance"]
     result = trace.build({})
     s = result["summary"]
     assert s["features"] == 63 and sum(s["scope_counts"].values()) == 63
     assert len(result["research"]) == 14 and s["research_pass"] == 0
-    # junit 없이는 어떤 인수도 통과로 세지 않는다.
-    assert s["acceptance_pass"] == 0 and "PASS" not in s["acceptance"]
+    # 저장소의 측정 입력을 다시 채점한 통과만 있을 수 있다: 독립 자료 실측(잠근 test 문항)이고 계약 시험 통과는 0
+    for row in result["features"]:
+        if row["acceptance"] == "PASS":
+            assert row["evidence_basis"] == "independent_measurement" and row["measured_source"] == "independent"
+    assert "PASS" not in s["acceptance_by_basis"]["contract_tests"]
     for row in result["features"]:
         if row["status"] == "IMPLEMENTED":
             assert row["v5_modules"] and row["tests"], row["id"]

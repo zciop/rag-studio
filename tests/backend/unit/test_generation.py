@@ -228,6 +228,34 @@ def test_llm_forged_citation_blocked_and_valid_answer(client: TestClient, app, m
     assert '<document id="1">' in sent
 
 
+def test_context_keep_sends_less_evidence_to_the_model(client: TestClient, app, monkeypatch: pytest.MonkeyPatch):
+    """v6 C05: context_keep가 1보다 작으면 겹침 제거·글자 예산 안의 근거만 모델에 넘긴다(기본 1은 그대로)."""
+    sent: dict[str, str] = {}
+    for keep in (1.0, 0.3):
+        params = {"provider_id": "ollama", "model": "qwen", "evidence_k": 4, "context_keep": keep}
+        pid = ready(client, app, spec_with({"type": "answer.llm", "params": params}))
+        rec = Recorder(ollama_reply("연차는 15일입니다 [1]."))
+        monkeypatch.setattr(qsvc, "TRANSPORT", rec.transport)
+        r = q(client, pid, "연차는 며칠?").json()["data"]
+        sent[str(keep)] = json.loads(rec.calls[-1].content)["messages"][1]["content"]
+        note = r["generation"].get("context_budget")
+        if keep == 1.0:
+            assert note is None
+        else:
+            assert note["applied"] is True and note["evidence_after"] < note["evidence_before"]
+            assert note["chars_after"] <= note["chars_before"] and note["evidence_after"] >= 1
+    assert sent["0.3"].count("<document id=") < sent["1.0"].count("<document id=")
+    assert '<document id="1">' in sent["0.3"]  # 첫 근거는 늘 남는다
+
+
+def test_context_keep_outside_range_is_rejected():
+    from rag_studio.runtime.nodes import AnswerLLMP
+
+    with pytest.raises(ValueError):
+        AnswerLLMP.model_validate({"context_keep": 0.2})
+    assert AnswerLLMP.model_validate({}).context_keep == 1.0
+
+
 def test_paid_provider_gate_zero_calls(client: TestClient, app, monkeypatch: pytest.MonkeyPatch):
     pid = ready(
         client,

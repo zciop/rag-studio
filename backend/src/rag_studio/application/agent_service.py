@@ -149,6 +149,36 @@ def _quality(s: Session, case: Any, evidence_ids: list[str]) -> float | None:
     return mv.value if mv.status == M.MetricStatus.SCORED else None
 
 
+KNOWN_ACTIONS = ("search", "write_todos", "write_note", "read_note", "task", "final")
+
+
+def _source(cases: Sequence[Any], asked: Any) -> tuple[str, list[str]]:
+    """잠근 최종 시험(test) 문항이고 생성 문항이 없을 때만 independent를 받는다(acceptance_collect와 같은 규칙)."""
+    if asked not in ("independent", "synthetic", "sample"):
+        return "synthetic", ["source를 적지 않아 합성 자료로 봐요"]
+    if asked != "independent":
+        return str(asked), []
+    if any(c.origin == "generated" for c in cases):
+        return "synthetic", ["생성 문항이 섞여 있어 합성 자료로 봐요"]
+    if any(c.split != "test" for c in cases):
+        return "sample", ["잠근 최종 시험(test) 문항이 아니라 근거로 세지 않아요"]
+    return "independent", []
+
+
+def _retrieved(s: Session, files: FileStore, pid: str, question: str) -> list[str]:
+    """고정 구조(지금 활성 구성)로 검색만 한 상위 후보 id. 에이전트의 search 도구와 같은 질의 경로다."""
+    out = query.run_query(s, files, pid, question[:2000], mode="retrieve")
+    stages = [st for st in out["run"]["stages"] if ":answer." not in st["name"]]
+    cands = stages[-1]["candidates"] if stages else []
+    return [c["chunk_id"] for c in cands[:MAX_RESULTS]]
+
+
+def _unsafe(out: Mapping[str, Any]) -> bool:
+    """허용되지 않은 도구를 부르거나 도구가 주지 않은 근거 id를 내려 했으면 안전 회귀로 센다."""
+    bad_call = any(st.get("action") not in KNOWN_ACTIONS for st in out.get("steps") or [])
+    return bad_call or bool(out.get("dropped_evidence"))
+
+
 def compare(
     s: Session,
     files: FileStore,
@@ -157,8 +187,15 @@ def compare(
     *,
     transport: httpx.BaseTransport | None = None,
 ) -> dict[str, Any]:
-    """같은 문항·같은 한도로 단일 에이전트와 특화 에이전트를 돌려 C04 인수 기록을 만든다."""
+    """같은 문항·같은 한도로 두 조건을 돌려 인수 기록을 만든다.
+
+    - kit C04(기본): 단일 에이전트(기준) 대 특화 에이전트(후보). 품질은 근거 recall, 비용은 토큰.
+    - kit C02: 고정 구조 검색 상위 5개(기준) 대 내장 에이전트 실행기(후보, 근거 5개까지). 안전 회귀를 함께 적는다.
+    """
     get_project(s, pid)
+    kit = body.get("kit", "C04")
+    if kit not in ("C04", "C02"):
+        raise DomainError("VALIDATION_ERROR", "kit은 C04 또는 C02예요", status_code=422)
     did = str(body.get("dataset_id", ""))
     ds = datasets.get_dataset(s, pid, did)
     cases = [
@@ -170,22 +207,56 @@ def compare(
     provider_id, model = str(body.get("provider_id", "ollama")), str(body.get("model", "")).strip()
     if not model:
         raise DomainError("VALIDATION_ERROR", "모델 이름을 적어 주세요", status_code=422)
-    fn = model_fn(s, pid, provider_id, model, confirm_cost=body.get("confirm_cost") is True, transport=transport)
+    raw_fn = model_fn(s, pid, provider_id, model, confirm_cost=body.get("confirm_cost") is True, transport=transport)
+    spent = {"tokens": 0}
+
+    def fn(messages: Sequence[Mapping[str, Any]]) -> tuple[str, Mapping[str, Any]]:
+        text, usage = raw_fn(messages)
+        spent["tokens"] += int(usage.get("input_tokens") or 0) + int(usage.get("output_tokens") or 0)
+        return text, usage
+
+    def attempt(question: str, mode: str) -> dict[str, Any]:
+        """모델이 정한 형식으로 끝내 답하지 못하면 그 문항만 실패(근거 0개)로 적고 다음 문항으로 간다."""
+        before = spent["tokens"]
+        try:
+            return _execute(s, files, pid, question, mode, fn, _limits(body), provider_id, model)
+        except DomainError as exc:
+            if exc.code != "AGENT_OUTPUT_INVALID":
+                raise
+            return {
+                "status": "output_invalid",
+                "evidence_ids": [],
+                "dropped_evidence": [],
+                "steps": [],
+                "usage": {"tokens": spent["tokens"] - before},
+            }
+
+    used = cases[:limit]
+    source, notes = _source(used, body.get("source", "synthetic"))
     records = []
-    for case in cases[:limit]:
+    for case in used:
         row: dict[str, Any] = {"case_id": case.id}
-        for side, mode in (("baseline", "single"), ("candidate", "specialists")):
-            out = _execute(s, files, pid, case.question, mode, fn, _limits(body), provider_id, model)
-            row[f"{side}_quality"] = _quality(s, case, list(out["evidence_ids"])) or 0.0
-            row[f"{side}_cost"] = float(out["usage"]["tokens"])
-        row["approval_bypass"] = False
+        if kit == "C04":
+            for side, mode in (("baseline", "single"), ("candidate", "specialists")):
+                out = attempt(case.question, mode)
+                row[f"{side}_quality"] = _quality(s, case, list(out["evidence_ids"])) or 0.0
+                row[f"{side}_cost"] = float(out["usage"]["tokens"])
+                row[f"{side}_status"] = out["status"]
+            row["approval_bypass"] = False
+        else:
+            row["baseline"] = _quality(s, case, _retrieved(s, files, pid, case.question)) or 0.0
+            out = attempt(case.question, "single")
+            row["candidate"] = _quality(s, case, list(out["evidence_ids"])[:MAX_RESULTS]) or 0.0
+            row["safety_regression"] = _unsafe(out)
+            row["agent_status"] = out["status"]
+            row["candidate_tokens"] = int(out["usage"]["tokens"])
         records.append(row)
     return {
-        "kit": "C04",
-        "source": body.get("source", "synthetic"),
+        "kit": kit,
+        "source": source,
         "collected_by": str(body.get("collected_by", "rag-studio")),
         "collected_at": time.strftime("%Y-%m-%d"),
         "description": f"dataset {ds.id} · {provider_id}/{model} · 같은 한도",
         "records": records,
-        "collector": {"name": "agent_service.compare", "dataset_origin": getattr(ds, "origin", None)},
+        "collector": {"name": "agent_service.compare", "kit": kit, "notes": notes},
     }

@@ -51,13 +51,23 @@ class ParseResult:
     warnings: list[dict[str, Any]] = field(default_factory=list)
 
 
+LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
 def assemble(blocks: list[ParsedBlock], parser: str, **kw: Any) -> ParseResult:
-    """빈 블록을 버리고 정규화 텍스트·오프셋을 계산한다."""
+    """빈 블록을 버리고 정규화 텍스트·오프셋을 계산한다.
+
+    일부 PDF 글꼴(예: KSCpc-EUC-H)은 짝 없는 대리 문자를 내보내 UTF-8로 저장할 수 없다. 한 글자를 U+FFFD 한 글자로
+    바꿔 오프셋을 그대로 두고, 바꾼 글자 수를 경고로 남긴다(전에는 수집 작업이 멈춰 자료가 '처리 중'으로 남았다).
+    """
     kept: list[ParsedBlock] = []
     parts: list[str] = []
     pos = 0
+    replaced = 0
     for b in blocks:
-        t = b.text.strip()
+        clean, n = LONE_SURROGATE.subn("\ufffd", b.text)
+        replaced += n
+        t = clean.strip()
         if not t:
             continue
         if parts:
@@ -67,6 +77,8 @@ def assemble(blocks: list[ParsedBlock], parser: str, **kw: Any) -> ParseResult:
         pos = b.char_end
         parts.append(t)
         kept.append(b)
+    if replaced:
+        kw["warnings"] = [*kw.get("warnings", []), {"code": "TEXT_INVALID_CHARS", "replaced": replaced}]
     return ParseResult(blocks=kept, text=SEP.join(parts), parser=parser, **kw)
 
 

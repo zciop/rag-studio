@@ -1,0 +1,133 @@
+{
+ "kit": "D01",
+ "source": "independent",
+ "collected_by": "scripts/studio_v6_independent_eval.py",
+ "collected_at": "2026-12-29",
+ "description": "recall · 후보 없음(적용 가능한 단일 변수 수정 없음) · 기준 eval_bd7e437e4a4c",
+ "records": [
+  {
+   "case_id": "case_64520b2e11bd",
+   "baseline": 0.0,
+   "candidate": 0.0
+  },
+  {
+   "case_id": "case_f13c6100b23b",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_cc622447335d",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_b0d4504b7070",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_cc6c26d161bd",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_0bfddae8d06c",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_fa218418d8c5",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_e5e18973cfc3",
+   "baseline": 0.0,
+   "candidate": 0.0
+  },
+  {
+   "case_id": "case_b4416e1fe219",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_ee11a16db81d",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_21e14fc102be",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_469e4c4cc49f",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_7816b9eb40ed",
+   "baseline": 0.0,
+   "candidate": 0.0
+  },
+  {
+   "case_id": "case_516604b2f603",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_f05675e02f4e",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_b2734921f6e3",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_10059e433a3f",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_9ce1ef8b8b7c",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_a3ade83b8351",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_d37504a6b633",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_648c5394d18d",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_f967a304a0ca",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_e77d1948c882",
+   "baseline": 1.0,
+   "candidate": 1.0
+  },
+  {
+   "case_id": "case_ae2fef8ea6ea",
+   "baseline": 1.0,
+   "candidate": 1.0
+  }
+ ],
+ "collector": {
+  "name": "same_as_baseline",
+  "reason": "적용 가능한 단일 변수 수정 없음"
+ }
+}

@@ -72,6 +72,8 @@ export const MESSAGES: Readonly<Record<string, string>> = {
   "JSON이 아닌 응답이에요": "The response isn't JSON.",
   "다른 주소로 옮기는 응답은 따라가지 않아요": "Responses that redirect to another address aren't followed.",
   "응답이 너무 커요": "The response is too large.",
+  "같은 구성·스냅샷·평가셋에서 dev와 test로 끝낸 평가끼리만 비교해요": "Only finished dev and test evaluations of the same setup, snapshot and dataset can be compared.",
+  "source는 human 또는 crowd예요": "source must be human or crowd.",
   "후보 {}의 평가가 아직 끝나지 않았어요 — 끝난 뒤 반사실 보고를 만드세요": "The evaluation of candidate {0} isn't finished yet. Create the counterfactual report after it finishes.",
   "음성 대조군은 기준 A를 다시 잰 다른 실행이어야 해요": "The negative control must be a separate run that measures baseline A again.",
   "같은 질문·같은 스냅샷으로 잰 평가끼리만 반사실 비교를 해요: {}": "Counterfactual comparison only works between evaluations on the same questions and snapshot: {0}",

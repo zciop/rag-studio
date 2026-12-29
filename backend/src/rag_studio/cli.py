@@ -16,6 +16,11 @@ from .storage.migrate import upgrade
 
 def main(argv: list[str] | None = None) -> None:
     args_list = list(sys.argv[1:] if argv is None else argv)
+    if args_list and args_list[0] == "plugin":
+        code = plugin_cli(args_list[1:])
+        if code:
+            raise SystemExit(code)
+        return
     if args_list and args_list[0] == "api":
         code = api_cli(args_list[1:])
         if code:
@@ -76,6 +81,45 @@ def main(argv: list[str] | None = None) -> None:
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()
     # 로컬 서버 앞에는 프록시가 없다. 요청이 적어 온 X-Forwarded-*를 믿지 않는다.
     uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="info", proxy_headers=False)
+
+
+def plugin_cli(argv: list[str]) -> int:
+    """내보낸 플러그인 패키지를 이 PC 폴더에 설치·갱신·제거·목록.
+
+    계약 검사를 통과한 것만 놓고, 패키지 코드는 실행하지 않는다."""
+    import json
+    from pathlib import Path
+
+    from .application import plugin_install as pi
+
+    ap = argparse.ArgumentParser(prog="rag-studio plugin", description="내보낸 플러그인 패키지 설치 관리")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("install", "remove", "list"):
+        p = sub.add_parser(name)
+        if name == "install":
+            p.add_argument("package", type=Path, help="내보낸 패키지 폴더(plugin.json이 있는 곳)")
+        if name == "remove":
+            p.add_argument("name")
+        p.add_argument("--target", type=Path, required=True, help="설치할 폴더(예: 에이전트의 skills 폴더)")
+    args = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    try:
+        if args.cmd == "install":
+            out: object = pi.install(args.package, args.target)
+        elif args.cmd == "remove":
+            out = pi.remove(args.name, args.target)
+        else:
+            out = pi.installed(args.target)
+    except pi.InstallError as exc:
+        print(
+            json.dumps({"error": exc.code, "message": exc.message, "details": exc.details}, ensure_ascii=False),
+            file=sys.stderr,
+        )
+        return 1
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0
 
 
 def api_cli(argv: list[str], client: object | None = None) -> int:

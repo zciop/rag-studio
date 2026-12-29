@@ -42,7 +42,7 @@ from ..storage.models_data import (
     PipelineVersion,
     Snapshot,
 )
-from . import adoption, budget, export_plugin, export_readme, final_test, jobs, pipelines, snapshots
+from . import adoption, budget, export_plugin, export_readme, final_test, jobs, pipelines, skill_generator, snapshots
 from .projects import get_project
 
 PKG_ROOT = Path(__file__).resolve().parents[1]  # backend/src/rag_studio
@@ -436,6 +436,7 @@ def preview(s: Session, pid: str, body: dict[str, Any]) -> dict[str, Any]:
 def create(s: Session, files: FileStore | None, pid: str, body: dict[str, Any]) -> ExportRow:
     if not isinstance(files, LocalFileStore):
         raise DomainError("LOCAL_ONLY", "내보내기 패키지 생성·검증은 로컬 모드에서만 할 수 있어요", status_code=409)
+    skill_request = skill_generator.parse(body.get("skill"))  # v6 F07: 쓰는 때 문장만, 권한은 manifest에서
     pv = preview(s, pid, body)
     if pv["blockers"]:
         raise DomainError(
@@ -457,6 +458,7 @@ def create(s: Session, files: FileStore | None, pid: str, body: dict[str, Any]) 
             "consented": bool(body.get("confirm_include_text")),
             "enable_local_answer": c["enable_local_answer"],
             "external_config": c["external_config"],
+            "skill": skill_request,
         },
         status="queued",
         checks=pv["checks"],
@@ -697,6 +699,7 @@ def build(s: Session, files: LocalFileStore, x: ExportRow) -> dict[str, Any]:
             if answer_enabled
             else "none"
         ),
+        "skill_request": x.options.get("skill"),
         "external_config": external_config,
         "sdk": {
             "module": "rag.py",

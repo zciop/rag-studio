@@ -112,6 +112,17 @@ def _answer_lines(manifest: dict[str, Any]) -> list[str]:
     ]
 
 
+def _request_lines(manifest: dict[str, Any]) -> list[str]:
+    """내보낼 때 사용자가 준 쓰는 때·쓰지 않을 때(skill_generator가 검사한 평문). 권한·도구는 바꾸지 않는다."""
+    req = manifest.get("skill_request") or {}
+    lines: list[str] = []
+    if req.get("use_when"):
+        lines += ["", "이럴 때 써요(내보낸 사람이 정함):", *(f"- {x}" for x in req["use_when"])]
+    if req.get("avoid_when"):
+        lines += ["", "이럴 때는 쓰지 마세요(내보낸 사람이 정함):", *(f"- {x}" for x in req["avoid_when"])]
+    return lines
+
+
 def skill_markdown(manifest: dict[str, Any]) -> str:
     """manifest에 적힌 사실로만 SKILL.md를 만든다."""
     name = skill_name(manifest)
@@ -148,6 +159,7 @@ def skill_markdown(manifest: dict[str, Any]) -> str:
         "",
         f"사용자가 '{display}' 자료의 내용을 물을 때 써요. 답은 이 패키지가 돌려준 근거로만 하고,",
         "근거의 문서·쪽 위치를 함께 알려 주세요. 근거가 없으면 모른다고 말하세요.",
+        *_request_lines(manifest),
         "",
         "## 실행 위치",
         "",

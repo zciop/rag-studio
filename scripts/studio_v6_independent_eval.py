@@ -899,8 +899,11 @@ def run_allganize(
         out["routing_smoke"] = {
             "tier": m.get("tier"),
             "model": m.get("model"),
-            "high_model": (m.get("high") or {}).get("model") if isinstance(m.get("high"), dict) else None,
-            "blockers": m.get("blockers"),
+            "high_model": (m.get("upgrade") or {}).get("model"),
+            # 2026-12-30까지는 없는 키(model.blockers·model.high)를 적어 늘 null이었다.
+            # 막는 이유는 upgrade.blockers, 고른 이유는 reasons다.
+            "reasons": [r.get("code") for r in m.get("reasons") or [] if isinstance(r, dict)],
+            "upgrade_blockers": (m.get("upgrade") or {}).get("blockers"),
             "note": "외부 고성능 모델 기준이 없어 D09 비용 판정은 키가 필요한 검증으로 남김(인수 기록 아님)",
         }
     out["kit_seconds"] = round(time.perf_counter() - t0, 1)

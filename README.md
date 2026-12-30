@@ -260,6 +260,15 @@ Most documents are written in Korean; the Korean README is [README.ko.md](README
 - Not tried yet: real users' documents, answers written by a paid model, a clean physical PC, and usability tests with people.
 - Remote and paid API calls are blocked by default and must pass budget and confirmation gates.
 
+## v6.0 baseline (2026-12-30)
+
+v6.0 is the **feature-complete baseline**. It does not mean that every acceptance check or research study is done.
+
+- Features with code 63/63, acceptance passed 20/63 (19 by contract and regression tests, 1 by independent measurement). Two features failed independent measurement (agent integration C02, specialized agents C04), and research passed 0/14.
+- Free independent evaluation (no paid API calls, small local model qwen2.5:1.5b): context trimming (C05) cut tokens by 30.6% and met its target. Most of that model's answers broke the citation format and scored zero, so this is weak evidence that answer quality holds. Adaptive architecture, evidence-causal fixes and architecture evolution (B03, D01, D05) could not be judged because too few documents could be downloaded.
+- The 43 features still waiting for acceptance are sorted into real failures, too little data, waiting for an external model or host, waiting for human studies, and no measurement kit yet.
+- [Final report](rag-v6/V6_FINAL_REPORT.md) · [Pending acceptance](rag-v6/V6_PENDING_ACCEPTANCE.md) · [Benchmark baseline](rag-v6/V6_BENCHMARK_BASELINE.md) · [Handover (install, evaluate, export, contracts)](rag-v6/V6_HANDOVER.md) (Korean)
+
 ## License
 
 MIT License © 2026 zciop. See [LICENSE](LICENSE).

@@ -1040,7 +1040,8 @@ def _rate(num: int, den: int) -> dict:
 def metrics(rows: list[dict], research: list[dict], junit: dict[str, Counter[str]]) -> dict:
     """진행률과 따로 보는 지표 8개(%). 분모가 0이거나 junit이 없으면 value는 None(미측정).
 
-    - automated_tests_passed: junit 전체(시험 파일마다 한 번씩)의 통과/(통과+실패). 건너뜀은 분모에 넣지 않고 따로 적는다.
+    - automated_tests_passed: junit 전체(시험 파일마다 한 번씩)의 통과/(통과+실패).
+      건너뜀은 분모에 넣지 않고 따로 적는다.
       예전에는 기능마다 연결한 시험 수를 더해 여러 기능이 쓰는 시험 파일을 여러 번 셌다(2026-12-30 바로잡음).
     - external_verified: 외부 모델 키·실제 호스트가 필요한 기능 중, 외부 모델·실제 호스트로 잰 입력으로 PASS인 것.
       로컬 모델로 잰 입력(LOCAL_MODEL_INPUTS)의 PASS는 인수 판정은 그대로지만 여기에는 세지 않는다.

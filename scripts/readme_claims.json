@@ -1122,6 +1122,65 @@
      "text": "| Reader Gate off (default) | 0 | 0 | 0 | 19 | 11 |"
     }
    ]
+  },
+  {
+   "id": "v6-baseline-status",
+   "en": "Features with code 63/63, acceptance passed 20/63 (19 by contract and regression tests, 1 by independent measurement). Two features failed independent measurement (agent integration C02, specialized agents C04), and research passed 0/14.",
+   "ko": "기능 코드 구현 63/63, 인수 통과 20/63(계약·회귀 시험 19개, 독립 실측 1개). 독립 실측 실패 2개(에이전트 연동 C02, 특화 에이전트 C04), 연구 통과 0/14.",
+   "evidence": [
+    {
+     "file": "rag-v6/results/trace-summary.json",
+     "path": "implemented",
+     "value": 63
+    },
+    {
+     "file": "rag-v6/results/trace-summary.json",
+     "path": "features",
+     "value": 63
+    },
+    {
+     "file": "rag-v6/results/trace-summary.json",
+     "path": "acceptance_pass",
+     "value": 20
+    },
+    {
+     "file": "rag-v6/results/trace-summary.json",
+     "path": "acceptance_by_basis/contract_tests/PASS",
+     "value": 19
+    },
+    {
+     "file": "rag-v6/results/trace-summary.json",
+     "path": "acceptance_by_basis/independent_measurement/PASS",
+     "value": 1
+    },
+    {
+     "file": "rag-v6/results/trace-summary.json",
+     "path": "acceptance_by_basis/independent_measurement/FAIL",
+     "value": 2
+    },
+    {
+     "file": "rag-v6/results/trace-summary.json",
+     "path": "metrics/independent_research_accepted/num",
+     "value": 0
+    },
+    {
+     "file": "rag-v6/results/trace-summary.json",
+     "path": "metrics/independent_research_accepted/den",
+     "value": 14
+    }
+   ]
+  },
+  {
+   "id": "v6-c05-tokens",
+   "en": "context trimming (C05) cut tokens by 30.6% and met its target",
+   "ko": "문맥 줄이기(C05)는 토큰을 30.6% 줄여 기준을 넘었어요",
+   "evidence": [
+    {
+     "file": "rag-v6/results/independent/multihop-full-C05.json",
+     "path": "acceptance/C05/score/metrics/cost_cut",
+     "value": 0.3058
+    }
+   ]
   }
  ]
 }

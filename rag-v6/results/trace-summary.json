@@ -56,12 +56,13 @@
     },
     "automated_tests_passed": {
       "value": 100.0,
-      "num": 2419,
-      "den": 2419
+      "num": 2498,
+      "den": 2498,
+      "skipped": 16
     },
     "external_verified": {
-      "value": 11.1,
-      "num": 1,
+      "value": 0.0,
+      "num": 0,
       "den": 9
     },
     "independent_research_accepted": {
@@ -75,7 +76,16 @@
       "den": 15
     },
     "_note": {
-      "ran_features": 63
+      "ran_features": 63,
+      "linked_test_files": 58,
+      "linked_tests": {
+        "passed": 967,
+        "failed": 0,
+        "skipped": 4
+      },
+      "external_pass_local_model": [
+        "C05"
+      ]
     }
   },
   "acceptance_by_basis": {

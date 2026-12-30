@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import ast
 import csv
+import hashlib
 import json
 import xml.etree.ElementTree as ET
 from collections import Counter
@@ -811,6 +812,15 @@ RESEARCH_BLOCKED = {
 }
 
 NOT_RUN_REASON = "실험 기록 없음(합성 자료는 근거로 세지 않음)"
+
+# 외부 모델 키가 필요한 측정 묶음을 로컬 모델로 잰 입력(sha256). 이 입력으로 나온 판정은 '실제 외부 연동 검증'으로
+# 세지 않는다(external_verified). 판정(acceptance) 자체는 그대로다. 같은 기능을 외부 모델로 다시 재 입력 파일이 바뀌면
+# 해시가 달라져 이 목록에서 빠진다. 2026-12-30 무료 독립 평가: 로컬 Ollama qwen2.5:1.5b, 외부 연결 0.
+LOCAL_MODEL_INPUTS = {
+    "C02": "58bd285556c5f7f347b25a13488917e5957405e62d453850b6cd59655d0692f5",
+    "C04": "04eb8e7a3e819bb125a04d112cc30ce68239ff1a9d1aab5193be505a879da8de",
+    "C05": "3e3208cf5a584aa9be47700874060ad170dea83be8b5c92e6f8ce18ae322b690",
+}
 WEIGHT = {"IMPLEMENTED": 1.0, "PARTIAL": 0.5, "NOT_STARTED": 0.0, "BLOCKED": 0.0}
 
 
@@ -861,6 +871,14 @@ def kit_result(fid: str, accept_dir: Path) -> dict | None:
         return acceptance_kits.score(payload)
     except (OSError, ValueError):
         return None
+
+
+def local_model_input(fid: str, accept_dir: Path) -> bool:
+    """저장된 측정 입력이 로컬 모델로 잰 것으로 동결한 입력과 같으면 True."""
+    path = accept_dir / f"{fid}.json"
+    if fid not in LOCAL_MODEL_INPUTS or not path.is_file():
+        return False
+    return hashlib.sha256(path.read_bytes()).hexdigest() == LOCAL_MODEL_INPUTS[fid]
 
 
 def _imports(path: Path, package: Path) -> set[Path]:
@@ -963,6 +981,9 @@ def build(junit: dict[str, Counter[str]], accept_dir: Path = ACCEPT_DIR) -> dict
                 connected=_connected(modules, seen) if modules else False,
                 needs=";".join(kit.needs) if kit else "",
                 external=bool(kit and set(kit.needs) & EXTERNAL_NEEDS),
+                external_exercised=bool(
+                    kit and set(kit.needs) & EXTERNAL_NEEDS and measured and not local_model_input(fid, accept_dir)
+                ),
                 human=bool(kit and set(kit.needs) & HUMAN_NEEDS),
                 measured=measured["verdict"] if measured else "",
                 measured_source=measured["source"] if measured else "",
@@ -998,7 +1019,7 @@ def build(junit: dict[str, Counter[str]], accept_dir: Path = ACCEPT_DIR) -> dict
         "progress_pct": {"P0": pct("P0"), "P1": pct("P1"), "P2": pct("P2"), "all": pct(None)},
         "scope_counts": dict(Counter(r["scope"] for r in rows)),
         "weights": WEIGHT,
-        "metrics": metrics(rows, research, bool(junit)),
+        "metrics": metrics(rows, research, junit),
         "acceptance_by_basis": {
             b: dict(Counter(r["acceptance"] for r in rows if r["evidence_basis"] == b))
             for b in ("independent_measurement", "independent_insufficient", "contract_tests", "synthetic_or_sample")
@@ -1016,26 +1037,45 @@ def _rate(num: int, den: int) -> dict:
     return {"value": round(100 * num / den, 1) if den else None, "num": num, "den": den}
 
 
-def metrics(rows: list[dict], research: list[dict], has_junit: bool) -> dict:
-    """진행률과 따로 보는 지표 8개(%). 분모가 0이거나 junit이 없으면 value는 None(미측정)."""
+def metrics(rows: list[dict], research: list[dict], junit: dict[str, Counter[str]]) -> dict:
+    """진행률과 따로 보는 지표 8개(%). 분모가 0이거나 junit이 없으면 value는 None(미측정).
+
+    - automated_tests_passed: junit 전체(시험 파일마다 한 번씩)의 통과/(통과+실패). 건너뜀은 분모에 넣지 않고 따로 적는다.
+      예전에는 기능마다 연결한 시험 수를 더해 여러 기능이 쓰는 시험 파일을 여러 번 셌다(2026-12-30 바로잡음).
+    - external_verified: 외부 모델 키·실제 호스트가 필요한 기능 중, 외부 모델·실제 호스트로 잰 입력으로 PASS인 것.
+      로컬 모델로 잰 입력(LOCAL_MODEL_INPUTS)의 PASS는 인수 판정은 그대로지만 여기에는 세지 않는다.
+    """
+    has_junit = bool(junit)
     impl = [r for r in rows if r["status"] == "IMPLEMENTED"]
     ext = [r for r in rows if r["external"]]
     human = [r for r in rows if r["human"]]
     ran = [r for r in rows if r["tests"]]
-    passed = sum(r["tests_passed"] for r in rows)
-    failed = sum(r["tests_failed"] for r in rows)
+    total = sum(junit.values(), Counter())
+    linked = {t for r in rows for t in r["tests"].split(";") if t}
+    linked_total = sum((junit.get(t, Counter()) for t in linked), Counter())
     local_ok = sum(bool(r["tests"]) and r["tests_passed"] > 0 and r["tests_failed"] == 0 for r in rows)
     out = {
         "code_implemented": _rate(len(impl), len(rows)),
         "internally_connected": _rate(sum(r["connected"] for r in rows), len(rows)),
         "local_run_verified": _rate(local_ok, len(rows)) if has_junit else _rate(0, 0),
         "external_ready": _rate(sum(r["status"] == "IMPLEMENTED" for r in ext), len(ext)),
-        "automated_tests_passed": _rate(passed, passed + failed) if has_junit else _rate(0, 0),
-        "external_verified": _rate(sum(r["acceptance"] == "PASS" for r in ext), len(ext)),
+        "automated_tests_passed": (
+            _rate(total["passed"], total["passed"] + total["failed"]) | {"skipped": total["skipped"]}
+            if has_junit
+            else _rate(0, 0)
+        ),
+        "external_verified": _rate(sum(r["acceptance"] == "PASS" and r["external_exercised"] for r in ext), len(ext)),
         "independent_research_accepted": _rate(sum(r["status"] == "PASS" for r in research), len(research)),
         "human_evaluated": _rate(sum(r["measured"] in ("PASS", "FAIL") for r in human), len(human)),
     }
-    out["_note"] = {"ran_features": len(ran)}
+    out["_note"] = {
+        "ran_features": len(ran),
+        "linked_test_files": len(linked),
+        "linked_tests": {k: linked_total[k] for k in ("passed", "failed", "skipped")},
+        "external_pass_local_model": sorted(
+            r["id"] for r in ext if r["acceptance"] == "PASS" and not r["external_exercised"]
+        ),
+    }
     return out
 
 
